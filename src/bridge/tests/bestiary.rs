@@ -284,3 +284,17 @@ fn of_two_families_with_one_name_the_one_with_the_most_kills_counts() {
         assert_eq!(game_line(&command, &profiles), expected);
     }
 }
+
+#[test]
+fn the_time_of_old_data_joins_the_small_text_of_the_answer() {
+    let (mut core, now) = settled_core_with(knows_steve());
+    let kills = profile(&[("atoll_croaker_45", 120)], &[("atoll_croaker_45", 2)]);
+    let mut post = String::new();
+    for at in [now, now + Duration::from_secs(300)] {
+        let asks = steve_types("!be PolarBlunk atoll croaker");
+        let (actions, _) = answered(&mut core, asks, at, &kills, families);
+        post = told(shown_over_time(&mut core, actions, at)).1;
+    }
+    let end = "\n-# Tier 10 of 15, 30 kills to tier 11. Updated <t:1700000003:R>.";
+    assert!(post.ends_with(end), "{post}");
+}

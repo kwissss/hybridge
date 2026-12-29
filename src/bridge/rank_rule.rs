@@ -33,6 +33,12 @@ impl RankRule {
             .collect()
     }
 
+    // Whether the daily run can give the rank. A SkyBlock level and guild experience come from the
+    // Hypixel API, whose policy allows a read of them only when somebody asks, as !nextrank does.
+    pub(super) fn given_daily(&self) -> bool {
+        self.level.is_none() && self.experience.is_none()
+    }
+
     pub(super) fn meets(
         &self,
         experience: Option<u64>,

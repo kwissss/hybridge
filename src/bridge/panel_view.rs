@@ -6,7 +6,6 @@ use super::cards::{YELLOW, unix};
 use super::commands::Level;
 use super::components::Parts;
 use super::disabled::notice;
-use super::lookups::KeyState;
 use super::panel::Change;
 use super::panel_pages::{Area, Blocks, Control, Page};
 use super::setting::{Key, SettingValue, describe};
@@ -370,17 +369,6 @@ impl Core {
         }
         let lines: Vec<String> = self.panels.history.iter().map(history_line).collect();
         format!("-# **Recent changes**\n{}", lines.join("\n"))
-    }
-
-    pub(super) fn key_status(&self) -> &'static str {
-        if !self.settings.lookups() {
-            return "not set";
-        }
-        match self.lookups.key {
-            KeyState::Unknown => "set, checking it with Hypixel",
-            KeyState::Working => "working",
-            KeyState::Rejected => "rejected by Hypixel",
-        }
     }
 }
 

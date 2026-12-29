@@ -26,6 +26,8 @@ pub struct Links {
     pub(super) finding: Waiting<LinkFinding>,
     // With the name as Mojang writes it.
     pub(super) asking: Asking<(ProfileLink, String)>,
+    // When a failed /link last asked for a profile again, by the player.
+    pub(super) asked_again: HashMap<PlayerUuid, Instant>,
 }
 
 pub(super) enum LinkFinding {
@@ -51,6 +53,7 @@ impl Links {
             codes: HashMap::new(),
             finding: Waiting::default(),
             asking: Asking::default(),
+            asked_again: HashMap::new(),
         }
     }
 
@@ -134,9 +137,10 @@ impl Core {
         }
     }
 
-    // A player outside the guild cannot use guild chat, but the Hypixel profile needs the key.
+    // A player outside the guild cannot use guild chat, but the Hypixel profile needs the
+    // key that reads them.
     pub(super) fn outside_guild_way(&self) -> &'static str {
-        if self.settings.lookups() {
+        if self.settings.reads_outside_guild() {
             " Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name."
         } else {
             ""
@@ -284,8 +288,7 @@ impl Core {
 
     pub(super) fn remove_link(&mut self, link: &Link) -> Vec<Action> {
         self.links.links.retain(|other| other != link);
-        let mut ended = vec![self.refuse_auto_link(link)];
-        ended.extend(self.unsync(link));
+        let ended = self.unsync(link);
         let mut actions = self.with_links_saved(ended);
         actions.push(self.link_removed(link));
         actions

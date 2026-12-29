@@ -14,6 +14,11 @@ pub fn unix(time: SystemTime) -> u64 {
         .map_or(0, |since| since.as_secs())
 }
 
+// The small text that says when the Hypixel API gave an answer about a player.
+pub fn hypixel_read(at: SystemTime) -> String {
+    format!("Updated <t:{}:R>.", unix(at))
+}
+
 // Discord shows a head small, so a 128 pixel face is enough. A head emoji is 128 pixels too.
 pub fn head(player: PlayerUuid) -> String {
     format!("https://nmsr.nickac.dev/face/{player}?width=128")

@@ -4,7 +4,7 @@ use super::answer_style::thousands;
 use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
 use super::join_cards::{JoinCheck, Progress};
 use super::joining::Decision;
-use super::lookups::{Profile, Question};
+use super::lookups::{Profile, Question, Read};
 use super::{Action, Core, PlayerUuid};
 
 // Officers see a request this long after it at the latest, and an answer that is still missing
@@ -12,7 +12,7 @@ use super::{Action, Core, PlayerUuid};
 const WAITS: Duration = Duration::from_secs(3);
 
 // None when the player has no SkyBlock profile.
-pub(super) type FoundLevel = Result<Option<Progress>, String>;
+pub(super) type FoundLevel = Result<Read<Option<Progress>>, String>;
 // None when the player's SkyBlock API is hidden.
 pub(super) type FoundColeweight = Result<Option<Coleweight>, String>;
 
@@ -138,7 +138,7 @@ impl Core {
     // `join_decision` leaves the request to the officers.
     fn mark_new_minimums(&mut self) {
         let settings = &self.settings;
-        let level = settings.min_level() > 0 && settings.lookups();
+        let level = settings.min_level() > 0 && settings.reads_outside_guild();
         let place = settings.max_coleweight_place().is_some() && settings.coleweight();
         for check in &mut self.joining.checks.auto_accepts {
             check.level.need_if(level);
@@ -233,15 +233,18 @@ impl Core {
         if min == 0 {
             return Some(Ok(None));
         }
-        Some(match level {
-            Wanted::NotLookedUp => Ok(None),
+        let read = match level {
+            Wanted::NotLookedUp => return Some(Ok(None)),
             Wanted::ToAsk | Wanted::Asked => return None,
-            Wanted::Found(Err(_)) => Err("Hybridge couldn't check the SkyBlock level".into()),
-            Wanted::Found(Ok(None)) => Err("they have no SkyBlock profile".into()),
-            Wanted::Found(Ok(Some(Progress { level, .. }))) if *level < u64::from(min) => Err(
-                format!("their SkyBlock level is {level}, below the minimum of {min}"),
-            ),
-            Wanted::Found(Ok(Some(Progress { level, .. }))) => {
+            Wanted::Found(read) => read,
+        };
+        Some(match read.as_ref().map(|read| &read.found) {
+            Err(_) => Err("Hybridge couldn't check the SkyBlock level".into()),
+            Ok(None) => Err("they have no SkyBlock profile".into()),
+            Ok(Some(Progress { level, .. })) if *level < u64::from(min) => Err(format!(
+                "their SkyBlock level is {level}, below the minimum of {min}"
+            )),
+            Ok(Some(Progress { level, .. })) => {
                 Ok(Some(format!("SkyBlock level {level} of at least {min}")))
             }
         })
@@ -282,11 +285,14 @@ impl Core {
     pub(super) fn join_level_found(
         &mut self,
         uuid: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
+        read: &Result<Read<Option<Profile>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let found = match profile {
-            Ok(profile) => Ok(profile.as_ref().map(Progress::of)),
+        let found = match read {
+            Ok(read) => Ok(Read {
+                found: read.found.as_ref().map(Progress::of),
+                at: read.at,
+            }),
             Err(text) => Err(text.clone()),
         };
         for check in self.join_checks_of(uuid) {

@@ -1,9 +1,9 @@
 use super::accounts::forcelink;
-use super::auto_links::press;
 use super::auto_ranks::profile;
 use super::coleweight::{asked, at_place, coleweight, hidden, throttled};
 use super::lookups::{answered, profiles};
 use super::panel::{member_press, panel_of, panel_press, text};
+use super::player_links::press;
 use super::waitlist::{open_waitlist, private, refused};
 use super::waitlist_level::{
     JOINED, LEFT_FIRST, deferred, pressed, replaced, steve_is_queued, steve_joins,

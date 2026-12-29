@@ -119,6 +119,21 @@ impl Core {
         actions
     }
 
+    // The bridge can miss the rejoin of a member who left, and the days before the leave do not count
+    // after it. So the date goes, until the join line or the guild data brings a new one.
+    pub(super) fn join_dates_outside(&mut self) -> Option<Action> {
+        let outside: Vec<PlayerUuid> = (self.join_dates.by_uuid.keys().copied())
+            .filter(|uuid| self.surely_left(*uuid))
+            .collect();
+        if outside.is_empty() {
+            return None;
+        }
+        for uuid in outside {
+            self.join_dates.by_uuid.remove(&uuid);
+        }
+        Some(self.join_dates.save())
+    }
+
     // A rejoin brings a new join date, and the guild data corrects the time of a join line.
     pub(super) fn joined_on(&mut self, uuid: PlayerUuid, joined: SystemTime) -> Vec<Action> {
         if !self.join_dates.set_joined(uuid, joined) {

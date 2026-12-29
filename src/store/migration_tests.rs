@@ -6,7 +6,7 @@ use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{
     Ban, BanCard, ColeweightChange, ColeweightGain, Dice, DiceCount, GracePeriod, InactivityGrace,
-    InactivityNotice, MessageRef, RankRule, SkyBlockLevel,
+    InactivityNotice, MessageRef, RankRule,
 };
 
 // A database as a release with the first entries of MIGRATIONS left it.
@@ -33,7 +33,7 @@ fn token_of(connection: &Connection) -> String {
         .unwrap()
 }
 
-const TOKEN: &str = "INSERT INTO microsoft_token (id, token) VALUES (1, 'kept')";
+pub(super) const TOKEN: &str = "INSERT INTO microsoft_token (id, token) VALUES (1, 'kept')";
 
 #[test]
 fn a_database_of_the_starting_schema_keeps_its_values_and_has_no_announced_version() {
@@ -110,9 +110,7 @@ fn a_database_of_version_3_keeps_its_values_and_has_no_rank_holds() {
         .execute_batch(&format!(
             "{TOKEN};
              INSERT INTO left_server (id, server) VALUES (1, 800);
-             INSERT INTO rank_rules (rank, experience, place) VALUES ('Elite', 50000, 0);
-             INSERT INTO skyblock_levels (uuid, level, at) VALUES ('{}', 234, 0);",
-            STEVE.as_str()
+             INSERT INTO rank_rules (rank, experience, place) VALUES ('Elite', 50000, 0);"
         ))
         .unwrap();
     drop(connection);
@@ -128,14 +126,6 @@ fn a_database_of_version_3_keeps_its_values_and_has_no_rank_holds() {
             days: None,
             level: None,
             global_place: None,
-        }]
-    );
-    assert_eq!(
-        state.skyblock_levels,
-        [SkyBlockLevel {
-            uuid: STEVE,
-            level: 234,
-            at: UNIX_EPOCH,
         }]
     );
     assert_eq!(state.rank_holds, []);

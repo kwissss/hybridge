@@ -6,7 +6,7 @@ use super::*;
 
 pub(super) fn mojang(status: u16) -> Event {
     let body = if status == 200 {
-        super::auto_links::MOJANG_STEVE
+        super::player_links::MOJANG_STEVE
     } else {
         ""
     };
@@ -174,7 +174,7 @@ fn a_request_card_ends_as_joined_once_a_lookup_of_the_uuid_names_its_player() {
     };
     let uuid_named = || {
         let fetch = Fetch::NameOfUuid(STEVE);
-        fetched_with_limit(fetch, 200, super::auto_links::MOJANG_STEVE, None)
+        fetched_with_limit(fetch, 200, super::player_links::MOJANG_STEVE, None)
     };
     for (label, named) in [("control: by name", mojang(200)), ("by UUID", uuid_named())] {
         let (mut core, now) = unnamed_card();
@@ -193,7 +193,7 @@ fn a_request_card_ends_as_joined_once_a_lookup_of_the_uuid_names_its_player() {
 fn a_request_goes_on_only_with_the_lookup_of_its_name() {
     let steps = |auto_accept: bool, joins: bool| {
         let kept = Kept {
-            links: vec![super::auto_links::link(8, "Steve")],
+            links: vec![super::player_links::link(8, "Steve")],
             ..Kept::default()
         };
         let settings = settings().with_lookups(false).with_auto_accept(auto_accept);
@@ -202,7 +202,7 @@ fn a_request_goes_on_only_with_the_lookup_of_its_name() {
         if joins {
             core.handle(line(JOINED), now);
         }
-        let uuid_named = fetched(Fetch::NameOfUuid(STEVE), super::auto_links::MOJANG_STEVE);
+        let uuid_named = fetched(Fetch::NameOfUuid(STEVE), super::player_links::MOJANG_STEVE);
         [uuid_named, mojang(200)].map(|answer| {
             let actions = core.handle(answer, now);
             let cards = (actions.iter())
@@ -237,7 +237,7 @@ fn a_request_of_a_renamed_player_who_joined_since_posts_no_card() {
 fn a_request_keeps_the_players_name_when_only_the_lookup_of_the_uuid_answers() {
     let (mut core, now) = settled_core_with(settings().with_lookups(false));
     core.handle(line(REQUEST), now);
-    let uuid_named = fetched(Fetch::NameOfUuid(STEVE), super::auto_links::MOJANG_STEVE);
+    let uuid_named = fetched(Fetch::NameOfUuid(STEVE), super::player_links::MOJANG_STEVE);
     core.handle(uuid_named, now);
     let card = format!("{:?}", core.handle(mojang(500), now));
     assert!(
@@ -298,7 +298,7 @@ fn ends_as_joined(steps: &[Step], by_uuid: bool) -> bool {
     let named = match by_uuid {
         true => {
             let fetch = Fetch::NameOfUuid(STEVE);
-            core.handle(fetched(fetch, super::auto_links::MOJANG_STEVE), now)
+            core.handle(fetched(fetch, super::player_links::MOJANG_STEVE), now)
         }
         false => names_steve(&mut core, now),
     };

@@ -1,11 +1,11 @@
 use super::auto_accept::accept_audit;
-use super::auto_links::{MOJANG_POLARBLUNK, link};
 use super::bans::{ban, banned_kick_audit, steve};
 use super::boop::{BOOPED, slash_boop};
 use super::join_requests::{JOINED, polarblunk_request};
 use super::members_page::four_members;
 use super::moderation::KICKED;
 use super::panel::panel_press;
+use super::player_links::{MOJANG_POLARBLUNK, link};
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::purge_kicks::{ALEX_KICKED, kick_audit};
 use super::*;

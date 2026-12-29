@@ -1,4 +1,4 @@
-use super::auto_links::MOJANG_STEVE;
+use super::player_links::MOJANG_STEVE;
 use super::*;
 
 const UPLOADED: u64 = 5001;

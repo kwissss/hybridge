@@ -15,22 +15,23 @@ pub(super) enum Asked {
 impl Core {
     // A feature keeps its entry in its own state first, because a cached answer comes at once.
     pub(super) fn ask_hypixel(&mut self, question: Question, now: Instant) -> Vec<Action> {
-        let outcomes = self.lookups.ask(question, now);
-        self.hypixel_outcomes(outcomes, now)
+        self.ask_hypixel_as(question, Asked::BySomebody, now)
     }
 
-    pub(super) fn asked_outcomes(
+    pub(super) fn ask_hypixel_as(
         &mut self,
-        outcomes: Vec<Outcome>,
+        question: Question,
         asked: Asked,
         now: Instant,
     ) -> Vec<Action> {
+        let key = self.key_for(question);
+        let outcomes = self.lookups.ask(question, key, now);
         let mut actions = Vec::new();
         let mut rest = Vec::new();
         for outcome in outcomes {
             match (outcome, asked) {
-                (Outcome::Fetch(fetch), Asked::InBackground) => {
-                    actions.extend(self.fetch_hypixel_in_background(fetch, now));
+                (Outcome::Fetch(fetch, key), Asked::InBackground) => {
+                    actions.extend(self.fetch_hypixel_in_background(fetch, key, now));
                 }
                 (outcome, _) => rest.push(outcome),
             }
@@ -39,14 +40,27 @@ impl Core {
         actions
     }
 
+    // For a kept answer that does not help the person who waits.
+    pub(super) fn ask_hypixel_again(&mut self, question: Question, now: Instant) -> Vec<Action> {
+        let key = self.key_for(question);
+        let outcomes = self.lookups.ask_again(question, key, now);
+        self.hypixel_outcomes(outcomes, now)
+    }
+
     pub(super) fn hypixel_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for outcome in outcomes {
             match outcome {
-                Outcome::Fetch(fetch) => actions.extend(self.fetch(fetch, now)),
+                Outcome::Fetch(fetch, key) => {
+                    actions.extend(self.fetch_hypixel(fetch, key, now));
+                }
                 Outcome::Alert(text) => {
                     actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));
                 }
+                Outcome::Refused(fetch, cause) => {
+                    actions.push(Action::LogRefusedFetch { fetch, cause });
+                }
+                Outcome::Outside(question) => actions.extend(self.ask_as_outside(question, now)),
                 Outcome::Answer(answer) => actions.extend(self.hypixel_answered(*answer, now)),
             }
         }
@@ -56,30 +70,29 @@ impl Core {
     // Each feature takes the entries that waited for the answer from its own state.
     fn hypixel_answered(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
         match answer {
-            Answer::Profile(uuid, profile) => {
-                let mut actions = self.lookup_answered(uuid, &profile);
-                actions.extend(self.networth_profile(uuid, &profile, now));
-                actions.extend(self.join_level_found(uuid, &profile, now));
+            Answer::Profile(uuid, read) => {
+                let mut actions = self.lookup_answered(uuid, &read, now);
+                actions.extend(self.networth_profile(uuid, &read, now));
+                actions.extend(self.join_level_found(uuid, &read, now));
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
-                    actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, now));
+                    actions.extend(self.sign_up_level_found(sign_up, uuid, &read, now));
                 }
-                actions.extend(self.rank_level_found(uuid, &profile, now));
-                // After the run took the same answer, so its level is not saved twice.
-                actions.extend(self.next_rank_profile(uuid, &profile, now));
+                actions.extend(self.next_rank_profile(uuid, &read, now));
                 actions
             }
-            Answer::DiscordName(uuid, named) => {
-                let mut actions = self.profile_link_answered(uuid, &named);
-                actions.extend(self.profile_name_read(uuid, &named, now));
-                actions.extend(self.auto_link_answered(uuid, named, now));
+            Answer::DiscordName(uuid, read) => {
+                let mut actions = self.profile_link_answered(uuid, &read, now);
+                actions.extend(self.profile_name_read(uuid, &read, now));
                 actions
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
-            Answer::Museum(uuid, museum) => self.museum_read(uuid, museum, now),
+            Answer::Museum(uuid, read) => self.museum_read(uuid, read, now),
             Answer::Guild(read) => {
+                let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);
                 actions.extend(self.answer_top_week());
+                actions.extend(self.next_rank_guild(good, now));
                 actions
             }
         }

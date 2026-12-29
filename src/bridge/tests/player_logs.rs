@@ -1,7 +1,7 @@
 // The log lines that name a player: the joins, the leaves, and the kicks, the links, and the new
 // names of guild members.
 use super::accounts::{forcelink, unlink_slash};
-use super::auto_links::{directory_knows, link, mojang};
+use super::player_links::{directory_knows, link, mojang};
 use super::*;
 
 const JOINED: &str = "[VIP] Steve joined the guild!";

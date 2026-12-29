@@ -11,7 +11,12 @@ impl Settings {
     }
 
     pub(in crate::bridge) fn with_lookups(mut self, lookups: bool) -> Self {
-        self.lookups = lookups;
+        self.hypixel_keys.application = lookups;
+        self
+    }
+
+    pub(in crate::bridge) fn with_guild_key(mut self, guild_key: bool) -> Self {
+        self.hypixel_keys.guild = guild_key;
         self
     }
 

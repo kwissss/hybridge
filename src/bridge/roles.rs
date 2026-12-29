@@ -10,11 +10,12 @@ use super::{Action, Core, Link, MemberSync, PlayerUuid, Settings};
 // Each role and the nicknames of role sync are off without their setting.
 impl Settings {
     pub(super) fn role_sync_on(&self) -> bool {
-        self.verified_role().is_some()
-            || !self.guild_member_roles().is_empty()
-            || !self.rank_roles().is_empty()
-            || self.sync_nicknames()
-            || !self.join_roles().is_empty()
+        self.syncs_roles() || self.sync_nicknames()
+    }
+
+    // Unlike role_sync_on, false while only the nicknames sync.
+    pub(super) fn syncs_roles(&self) -> bool {
+        self.managed_roles().next().is_some() || !self.join_roles().is_empty()
     }
 
     pub(super) fn managed_roles(&self) -> impl Iterator<Item = NonZeroU64> + '_ {

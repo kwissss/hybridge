@@ -43,7 +43,7 @@ pub(super) fn core_from(start: impl Start) -> Core {
 pub(super) fn account_login(name: &str) -> Event {
     let uuid = match name {
         "TIDEWATERRRRRRRR" => members_page::BRIDGE_ACCOUNT,
-        _ => auto_links::uuid_for(name),
+        _ => player_links::uuid_for(name),
     };
     Event::BridgeAccount {
         name: name.into(),
@@ -56,18 +56,10 @@ pub(super) fn ready_core() -> (Core, Instant) {
     ready_core_with(settings())
 }
 
-// The guild data was read at the wall clock of the settings, so its daily read waits a day.
-pub(super) fn guild_data_read() -> Kept {
-    Kept {
-        last_guild_data_read: Some(wall(0)),
-        ..Kept::default()
-    }
-}
-
 // The player directory knows Steve, so his commands in the game run at once.
 pub(super) fn knows_steve() -> Kept {
     Kept {
-        player_names: auto_links::directory_knows(&["Steve"]),
+        player_names: player_links::directory_knows(&["Steve"]),
         ..Kept::default()
     }
 }
@@ -112,6 +104,14 @@ fn wall_clock_earlier(start: impl Start) -> (Settings, Kept, Random) {
     let (settings, kept, random) = start.start();
     let wall_start = settings.wall_start() - Duration::from_secs(1);
     (settings.with_wall_start(wall_start), kept, random)
+}
+
+// The member list, which the bridge reads every 6 hours, comes before a test looks at the time
+// after it.
+pub(super) fn member_list_came(core: &mut Core, now: Instant) {
+    let sent = core.handle(Event::Tick, now);
+    assert_eq!(sends(sent), [Action::SendInGame("g members".into())]);
+    feed_online_list(core, now);
 }
 
 pub(super) fn settled_core() -> (Core, Instant) {

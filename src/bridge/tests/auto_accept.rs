@@ -1,13 +1,13 @@
-use super::auto_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
 use super::invite_ranks::ranked_guild;
 use super::join_requests::{
-    HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, REQUEST, polarblunk_request,
-    request_post,
+    HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, READ, REQUEST,
+    polarblunk_request, request_post,
 };
 use super::lookups::POLARBLUNK_LEVEL;
 use super::members_page::fetches;
 use super::members_page::{feed, list_of, listed};
 use super::moderation::OFFICER;
+use super::player_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
 use super::*;
 
 pub(super) fn auto_accept(min_level: u16) -> (Settings, Kept) {
@@ -130,6 +130,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
                         NOT_BANNED,
                         "📈 SkyBlock level 539.",
                         NO_STATS,
+                        READ,
                     ],
                     "Auto-accept didn't take this player, because their SkyBlock level is 539, below the minimum of 540.",
                     true,
@@ -177,6 +178,30 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
             GREEN,
             2
         )
+    );
+}
+
+#[test]
+fn with_only_a_guild_key_the_officers_read_why_the_level_is_missing() {
+    let (settings, mut kept) = auto_accept(100);
+    kept.player_names = player_links::directory_knows(&["Steve"]);
+    let settings = settings.with_lookups(false).with_guild_key(true);
+    let (mut core, now) = settled_core_with((settings, kept));
+    assert_eq!(
+        untagged(without_saves(core.handle(line(REQUEST), now))),
+        [known(
+            request_post(
+                "Steve",
+                &[
+                    "🔗 Linked to <@8>.",
+                    NOT_BANNED,
+                    "📈 Couldn't check the SkyBlock level. The bridge's Guild key reads only guild members. Ask an admin to set an API key too.",
+                ],
+                "Auto-accept didn't take this player, because the Guild key reads only guild members and the API key is missing.",
+                true
+            ),
+            STEVE
+        )]
     );
 }
 
@@ -388,6 +413,7 @@ fn auto_accept_tries_again_a_day_after_the_refusal_and_after_a_rank_change() {
     let (mut core, now) = settled_core_with(auto_accept(0));
     steve_requests(&mut core, now);
     core.handle(line(NO_INVITES), now);
+    member_list_came(&mut core, now + Duration::from_secs(86_340));
     let almost = now + Duration::from_secs(86_399);
     assert!(joining_page(&mut core, almost).contains(DISABLED));
     let day = now + Duration::from_secs(86_400);
@@ -444,7 +470,7 @@ fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
 fn a_lookup_and_auto_accept_of_one_player_share_one_fetch() {
     let (settings, kept) = auto_accept(500);
     let kept = Kept {
-        player_names: auto_links::directory_knows(&["Steve"]),
+        player_names: player_links::directory_knows(&["Steve"]),
         ..kept
     };
     let (mut core, now) = connected_core_with((settings, kept));

@@ -425,8 +425,8 @@ fn a_member_query_shows_the_guild_experience_of_the_last_guild_data_and_reads_no
         actions.pop().expect("the query answers")
     };
     let (mut core, now) = settled_core_with(Kept {
-        player_names: super::auto_links::directory_knows(&["Steve", "Bob"]),
-        ..guild_data_read()
+        player_names: super::player_links::directory_knows(&["Steve", "Bob"]),
+        ..Kept::default()
     });
     let without = shown("Guild Member", "```\nSteve\nRank: Member\n```");
     assert_eq!(asks(&mut core, "steve", output, now), without);
@@ -441,7 +441,7 @@ fn a_member_query_shows_the_guild_experience_of_the_last_guild_data_and_reads_no
         asks(&mut core, "steve", output, later(20)),
         shown(
             "Guild Member",
-            "```\nSteve\nRank: Member\n```\n12,345 guild experience in 7 days"
+            "```\nSteve\nRank: Member\n```\n12,345 guild experience in 7 days\n-# The guild data is from <t:1700000003:R>."
         )
     );
     // The guild data does not list Bob, and Hypixel's refusal shows alone.

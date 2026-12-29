@@ -19,7 +19,6 @@ fn guild(officer: RankRule, until: u64) -> (Core, Instant) {
             }],
             grace_periods: vec![carls_grace(until, None)],
             last_rank_run: Some(wall(0)),
-            last_guild_data_read: None,
             ..kept
         },
     ))
@@ -36,7 +35,8 @@ fn both(officer: &RankRule, until: u64, demoted: bool) -> (String, String) {
         (core, now, actions)
     };
     let (mut core, now, typed) = ask(line("Guild > [MVP] Carl [Elite]: !nextrank"));
-    let sent = sends_over_time(&mut core, typed, now);
+    let mut sent = sends_over_time(&mut core, typed, now);
+    sent.retain(|action| !matches!(action, Action::SendInGame(line) if line.starts_with("g ")));
     let [Action::SendInGame(line)] = sent.as_slice() else {
         panic!("{sent:?}");
     };
@@ -90,12 +90,12 @@ fn a_member_without_a_higher_rank_sees_the_grace_period_too() {
 }
 
 #[test]
-fn a_member_whom_the_next_run_promotes_loses_nothing() {
+fn a_member_whom_the_check_promotes_loses_nothing() {
     let officer = rule("Officer", None, Some(200), None);
     let (line, _) = both(&officer, 561_608, false);
     assert_eq!(
         line,
-        "Carl's next rank is Officer, with 231 of 200 days in the guild. They get Officer with the next daily run."
+        "Carl's next rank is Officer, with 231 of 200 days in the guild. They get Officer now."
     );
 }
 

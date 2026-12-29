@@ -1,8 +1,8 @@
 use super::approvals::with_approval;
-use super::auto_links::id;
 use super::join_requests::{CARD, JOINED, edits, request_posted, without_key};
 use super::moderation::officer_slash;
 use super::offers::{dm_ref, offer, saved_offers};
+use super::player_links::id;
 use super::waitlist::{
     EMPTY, SIGN_UP_CHANNEL, SIGN_UP_MESSAGE, open_waitlist, saved, sign_up, sign_up_access,
     sign_up_ref, state,

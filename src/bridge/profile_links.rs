@@ -1,13 +1,17 @@
 use std::num::NonZeroU64;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::accounts::{Link, LinkFinding};
-use super::cards::GREEN;
+use super::cards::{GREEN, unix};
 use super::commands;
 use super::directory::{Player, Unknown};
 use super::discord_text::OutsideText;
-use super::lookups::Question;
+use super::lookups::{Question, Read};
 use super::{Action, Card, CommandAnswer, Core, PlayerUuid, Requester};
+
+// A player who sets the Discord name on Hypixel after a failed /link can try again this long after
+// the last request.
+const LINK_RETRY: Duration = Duration::from_secs(5 * 60);
 
 // A link through the Hypixel profile.
 pub(super) struct ProfileLink {
@@ -28,7 +32,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if !self.settings.lookups() {
-            let text = "Linking by Hypixel profile needs a Hypixel API key. Run /link without a name to get a code instead.";
+            let text = "Linking by Hypixel profile needs a Hypixel key. Run /link without a name to get a code instead.";
             return self.profile_link_failed(requester, text);
         }
         let (wait, requester) = requester.waits(true);
@@ -64,33 +68,63 @@ impl Core {
     pub(super) fn profile_link_answered(
         &mut self,
         uuid: PlayerUuid,
-        named: &Result<Option<String>, String>,
+        read: &Result<Read<Option<String>>, String>,
+        now: Instant,
     ) -> Vec<Action> {
+        let question = Question::DiscordName(uuid);
         let mut actions = Vec::new();
-        for (
-            ProfileLink {
-                member,
-                username,
-                requester,
-            },
-            player,
-        ) in self.links.asking.collect(uuid)
-        {
+        for (link, player) in self.links.asking.collect(uuid) {
+            let ProfileLink {
+                member, username, ..
+            } = &link;
             let shown = OutsideText::from(&player);
-            let text = match named {
-                Ok(Some(named)) if named.eq_ignore_ascii_case(&username) => {
-                    actions.extend(self.linked_by_profile(member, uuid, requester, &player));
+            let read = match read {
+                Ok(read) => read,
+                Err(text) => {
+                    actions.extend(self.profile_link_failed(link.requester, text));
                     continue;
                 }
-                Ok(Some(_)) => format!("{shown}'s Hypixel profile names another Discord account."),
-                Ok(None) => format!(
-                    "{shown}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again."
-                ),
-                Err(text) => text.clone(),
             };
-            actions.extend(self.profile_link_failed(requester, &text));
+            let text = match &read.found {
+                Some(named) if named.eq_ignore_ascii_case(username) => {
+                    actions.extend(self.linked_by_profile(*member, uuid, link.requester, &player));
+                    continue;
+                }
+                // This is the kept answer, and the new one decides.
+                _ if self.lookups.is_asking(question) => {
+                    self.links.asking.push(uuid, (link, player));
+                    continue;
+                }
+                Some(_) => {
+                    format!("{shown}'s Hypixel profile names another Discord account.")
+                }
+                None => format!(
+                    "{shown}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media."
+                ),
+            };
+            let next = self.next_read(uuid, read.at);
+            if now >= next {
+                // Older times limit nothing.
+                (self.links.asked_again).retain(|_, asked| now - *asked < LINK_RETRY);
+                self.links.asked_again.insert(uuid, now);
+                self.links.asking.push(uuid, (link, player));
+                actions.extend(self.ask_hypixel_again(question, now));
+                continue;
+            }
+            // The code needs no read.
+            let text = format!(
+                "{text} Hybridge can read the profile again <t:{}:R>. Guild members can run /link without a name to link with a code now.",
+                unix(self.wall_time(next))
+            );
+            actions.extend(self.profile_link_failed(link.requester, &text));
         }
         actions
+    }
+
+    // When a failed /link may ask Hypixel again, also after a request that failed.
+    fn next_read(&self, uuid: PlayerUuid, read_at: Instant) -> Instant {
+        let asked = self.links.asked_again.get(&uuid);
+        asked.map_or(read_at, |asked| read_at.max(*asked)) + LINK_RETRY
     }
 
     fn linked_by_profile(

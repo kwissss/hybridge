@@ -24,7 +24,6 @@ Where a row lists several values, the first one is the default.
 | `discord.rank_roles`            | `HYBRIDGE__DISCORD__RANK_ROLES`            | none, as `Officer=123,Member=456`                                                        |
 | `discord.sync_nicknames`        | `HYBRIDGE__DISCORD__SYNC_NICKNAMES`        | `false`                                                                                  |
 | `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456`                                                                       |
-| `discord.auto_link`             | `HYBRIDGE__DISCORD__AUTO_LINK`             | `true`                                                                                   |
 | `relay.chat_look`               | `HYBRIDGE__RELAY__CHAT_LOOK`               | `card` or `player`                                                                       |
 | `relay.card_head`               | `HYBRIDGE__RELAY__CARD_HEAD`               | `small`, `large`, or `off`                                                               |
 | `relay.player_post`             | `HYBRIDGE__RELAY__PLAYER_POST`             | `text` or `card`                                                                         |
@@ -63,6 +62,7 @@ Where a row lists several values, the first one is the default.
 | `hypixel_news.spooky_festival`  | `HYBRIDGE__HYPIXEL_NEWS__SPOOKY_FESTIVAL`  | `false`                                                                                  |
 | `hypixel_news.season_of_jerry`  | `HYBRIDGE__HYPIXEL_NEWS__SEASON_OF_JERRY`  | `false`                                                                                  |
 | `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none, only with the variable                                                             |
+| `hypixel.guild_key`             | `HYBRIDGE__HYPIXEL__GUILD_KEY`             | none, only with the variable                                                             |
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, one of `! ? . - + $ % & = * _ ~ >`                                                  |
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                   |
 | `commands.fun`                  | `HYBRIDGE__COMMANDS__FUN`                  | `true`                                                                                   |
@@ -95,14 +95,24 @@ With `relay.reactions`, a member's reaction on Discord to a player's line shows 
 
 With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soopy-commands).
 
+With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. How a member gets a rank depends on its conditions:
+
+- The daily run gives a rank that asks only for days in the guild, a coleweight place, or both. It reads nothing from the Hypixel API, so the days count from the join dates that Hybridge already has. When a member leaves, Hybridge deletes their join date. If it then misses that they come back, they get no rank by days until it reads the guild again, for example when an admin opens the Automatic ranks page.
+- A rank that asks for a SkyBlock level or guild experience, also next to other conditions, comes only from [`nextrank`](commands.md#commands). The daily run still promotes the members of such a rank to a higher rank that it gives.
+- The daily run can't give a rank whose place in the guild Hybridge doesn't know, because nobody holds it. With a Hypixel key, the log channel then gets one alert, and opening the Automatic ranks page makes Hybridge read the ranks.
+
 With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight), the card of a join request shows the player's coleweight and its place on ninjune.dev, and the settings below work.
 
 - `joining.max_coleweight_place` is the lowest coleweight place that auto-accept and the waitlist take, so `5000` takes the top 5,000. Auto-accept leaves a player to the officers when they are not in that top, their SkyBlock API is hidden, or no answer comes within 3 seconds.
-- On the Automatic ranks page, a rank can ask for a coleweight place in the top 5,000, or in a smaller top such as the top 100. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read stays at their rank until the next daily run.
+- On the Automatic ranks page, a rank can ask for a coleweight place in the top 5,000, or in a smaller top such as the top 100. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read gets no promotion from that daily run.
 - `coleweight.leaderboards` turns on the [leaderboards of the guild](commands.md#coleweight). Hybridge then reads every member once a day. It works only while `coleweight.enabled` is `true`. [Competitions](commands.md#competitions) need both, so turning one of them off cancels the running and the planned ones, and only `/config` asks before that.
 - With `auto_ranks.demote_lost_place`, automatic ranks also demote a member who no longer meets the coleweight place of their rank, or who hides their SkyBlock API. The member keeps the rank for 7 days, and two daily runs in a row with the place met end this grace period. After it, they move to the next lower rank whose place they meet, or down one rank while their API is hidden. A linked member gets a DM about it, and the officers get a notice.
 
   No other condition demotes. Right before a demotion, Hybridge reads the member's place once more, so a place that came back in time counts. A rank that an officer gave by hand counts only once the member meets its place. The switch on the Automatic ranks page first shows who is below their place, and a variable turns the setting on without that preview.
+
+  A demotion waits while it could skip a rank whose place in the guild Hybridge doesn't know, because nobody holds it. Hybridge learns the order of all ranks from the Hypixel API, for example when an admin opens the Automatic ranks page, and keeps it. Without a Hypixel key, it learns the place of a rank once a member holds it. While a demotion waits, the log channel gets one alert, and the Automatic ranks page says so.
+
+  After you move a rank in the game, open the Automatic ranks page an hour later, because Hybridge can't notice the new order by itself and keeps each answer about the guild for an hour.
 
 While `coleweight.enabled` is `false`, auto-accept with a minimum coleweight place leaves every request to the officers, and the waitlist takes sign-ups unchecked. Nobody moves up to a rank that asks for a coleweight place, and nobody loses one. The Joining page and the Automatic ranks page say so.
 

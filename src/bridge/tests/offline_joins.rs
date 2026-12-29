@@ -1,7 +1,7 @@
-use super::auto_links::press;
 use super::join_requests::{JOINED, edits, request_posted, without_key};
 use super::link_members::guild_list;
 use super::offers::{dm_ref, ended, feed, info, offer};
+use super::player_links::press;
 use super::waitlist::{open_waitlist, refused, sign_up_ref, state};
 use super::*;
 
@@ -28,7 +28,7 @@ fn listed(core: &mut Core, now: Instant) -> Vec<Action> {
 
 fn mojang(status: u16) -> Event {
     let body = if status == 200 {
-        super::auto_links::MOJANG_STEVE
+        super::player_links::MOJANG_STEVE
     } else {
         ""
     };

@@ -1,10 +1,10 @@
-use super::auto_links::uuid_for;
 use super::invites::prefix_invite;
 use super::invites::{INVITED, named};
 use super::join_requests::JOINED;
 use super::member_list::read_list;
 use super::members_page::{list_of, listed};
 use super::moderation::{OFFICER, officer_slash};
+use super::player_links::uuid_for;
 use super::*;
 
 // The bridge account is Staff, so it can give Officer, Veteran, Senior Member, and Member. The officer's

@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
@@ -8,8 +8,8 @@ use super::commands::networth::{Coins, NETWORTH, networth_answer};
 use super::commands::skyblock::api_off;
 use super::directory::Player;
 use super::fetches::unavailable;
-use super::lookup_answers::needed;
-use super::lookups::{Asking, Profile, Question};
+use super::lookup_answers::{failure, needed};
+use super::lookups::{Asking, Profile, Question, Read};
 use super::market_prices::NAMES_COUNT;
 use super::{Action, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
@@ -57,6 +57,8 @@ struct Pending {
     profile: String,
     profile_id: Option<ProfileId>,
     coins: Coins,
+    // The time of the older of the two answers, the profile and the museum.
+    read_at: Instant,
     // The engine takes it.
     member: Value,
     // None until it is known. The engine takes the value of a shown one.
@@ -90,22 +92,26 @@ impl Core {
     pub(super) fn networth_profile(
         &mut self,
         uuid: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
+        read: &Result<Read<Option<Profile>>, String>,
         now: Instant,
     ) -> Vec<Action> {
         let mut asked_by = self.networths.asking.collect(uuid);
         let Some((_, player)) = asked_by.first() else {
             return vec![];
         };
-        let found = needed(profile, player).and_then(|found| {
+        let found = needed(read, player).and_then(|found| {
             if found.member["inventory"]["inv_contents"].is_null() {
                 return Err(api_off("Inventory", player, &found.name));
             }
             Ok(found)
         });
+        let read_at = read.as_ref().map_or(now, |read| read.at);
         let found = match found {
             Ok(found) => found,
-            Err(text) => return self.networth_failure(asked_by, &text),
+            Err(text) => {
+                let at = self.old_read(read_at, now);
+                return self.networth_failure(asked_by, &text, at);
+            }
         };
         if let Some(pending) = (self.networths.pending.iter_mut()).find(|one| one.player == uuid) {
             pending.asked_by.append(&mut asked_by);
@@ -117,6 +123,7 @@ impl Core {
             profile: found.name.clone(),
             profile_id: found.id,
             coins: Coins::of(found),
+            read_at,
             member: found.member.clone(),
             museum: None,
             calculating: false,
@@ -144,7 +151,7 @@ impl Core {
     pub(super) fn museum_read(
         &mut self,
         uuid: PlayerUuid,
-        museum: Result<Option<Value>, String>,
+        museum: Result<Read<Option<Value>>, String>,
         now: Instant,
     ) -> Vec<Action> {
         let networths = &mut self.networths;
@@ -159,7 +166,10 @@ impl Core {
                 .retain(|_, at| now.duration_since(*at) < MUSEUM_PAUSE);
             networths.failed_museums.insert(id, now);
         }
-        pending.museum = Some(match museum {
+        if let Ok(read) = &museum {
+            pending.read_at = pending.read_at.min(read.at);
+        }
+        pending.museum = Some(match museum.map(|read| read.found) {
             Ok(Some(museum)) => Museum::Shown(museum),
             Ok(None) => Museum::Hidden,
             Err(_) => Museum::NotAvailable,
@@ -204,7 +214,7 @@ impl Core {
                 .extract_if(.., |one| !one.calculating)
                 .collect();
             return (waiting.into_iter())
-                .flat_map(|one| self.networth_failure(one.asked_by, &text))
+                .flat_map(|one| self.networth_failure(one.asked_by, &text, None))
                 .collect();
         }
         let missing: Vec<Fetch> = (tables.into_iter())
@@ -240,6 +250,7 @@ impl Core {
         &mut self,
         player: PlayerUuid,
         total: Result<f64, NetworthFailure>,
+        now: Instant,
     ) -> Vec<Action> {
         let calculated = (self.networths.pending)
             .extract_if(.., |one| one.calculating && one.player == player)
@@ -249,36 +260,49 @@ impl Core {
             profile,
             coins,
             museum,
+            read_at,
             ..
         }) = calculated
         else {
             return vec![];
         };
+        let at = self.old_read(read_at, now);
         (asked_by.into_iter())
-            .flat_map(|(requester, name)| match total {
-                Ok(total) => {
-                    let line = networth_answer(&name, &profile, &coins, museum.as_ref(), total);
-                    self.answer(requester, CommandAnswer::in_game(line))
-                }
-                Err(failure) => {
-                    let text = match failure {
-                        NetworthFailure::Undecodable => format!(
+            .flat_map(|(requester, name)| {
+                let answer = match total {
+                    Ok(total) => {
+                        let line = networth_answer(&name, &profile, &coins, museum.as_ref(), total);
+                        CommandAnswer::in_game(line).read_at(at)
+                    }
+                    Err(NetworthFailure::Undecodable) => {
+                        let text = format!(
                             "{name} ({profile}) has an item that Hybridge can't read, so the \
                              networth is not known."
-                        ),
-                        NetworthFailure::Other => format!(
-                            "The networth of {name} could not be calculated. Try again later."
-                        ),
-                    };
-                    self.lookup_failure(&NETWORTH, requester, text)
-                }
+                        );
+                        failure(&NETWORTH, text).read_at(at)
+                    }
+                    Err(NetworthFailure::Other) => failure(
+                        &NETWORTH,
+                        format!("The networth of {name} could not be calculated. Try again later."),
+                    ),
+                };
+                self.answer(requester, answer)
             })
             .collect()
     }
 
-    fn networth_failure(&mut self, asked_by: Vec<AskedBy>, text: &str) -> Vec<Action> {
+    // Without a time when the text says nothing about what Hypixel answered, or the data is fresh.
+    fn networth_failure(
+        &mut self,
+        asked_by: Vec<AskedBy>,
+        text: &str,
+        at: Option<SystemTime>,
+    ) -> Vec<Action> {
         (asked_by.into_iter())
-            .flat_map(|(requester, _)| self.lookup_failure(&NETWORTH, requester, text.into()))
+            .flat_map(|(requester, _)| {
+                let answer = failure(&NETWORTH, text.into()).read_at(at);
+                self.answer(requester, answer)
+            })
             .collect()
     }
 }

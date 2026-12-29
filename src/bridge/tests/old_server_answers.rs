@@ -1,12 +1,12 @@
 // Answers from a Discord server that the bridge moved away from, while the bot is on both servers,
 // or that the bridge no longer knows as its own.
-use super::auto_links::{
-    HYPIXEL_PLAYER, auto_settings, core_with_members, directory_knows, found_on, link,
-};
 use super::discord_servers::manager_on;
-use super::link_members::{each_source, guild_list, server_member};
+use super::link_members::{
+    admin_opens, each_source, guild_core, guild_list, pick_everyone, server_member,
+};
 use super::members_page::feed;
 use super::panel::{PANEL, member_press, panel_press, text};
+use super::player_links::{directory_knows, found_on, link};
 use super::role_answers::{added, fails};
 use super::role_queue::role_jobs;
 use super::roles::{
@@ -254,21 +254,35 @@ fn guild_channel_deleted(core: &mut Core, now: Instant) {
 }
 
 #[test]
-fn auto_link_goes_on_when_the_guild_channel_is_deleted_during_a_search() {
-    let (mut core, now) = core_with_members(auto_settings());
-    core.handle(bot_has_role_sync_permissions(), now);
-    let search = Action::FindMember {
+fn the_searches_of_link_members_go_on_when_the_guild_channel_is_deleted_during_a_search() {
+    let guild = each_source();
+    let (mut core, now) = guild_core(&guild);
+    admin_opens(&mut core, now);
+    pick_everyone(&mut core, &guild, now);
+    let search = |username: &str| Action::FindMember {
         server: Some(SERVER),
-        username: "kwis.".into(),
+        username: username.into(),
     };
-    let profile = fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER);
-    assert_eq!(core.handle(profile, now), [search]);
+    let no_intent = Event::ServerMembers {
+        server: Some(SERVER),
+        read: ServerMemberRead::NoIntent,
+    };
+    let first = core.handle(no_intent, now);
+    assert!(first.contains(&search("lantern.moth")), "{first:?}");
     guild_channel_deleted(&mut core, now);
-    let found = core.handle(found_on(Some(SERVER), "kwis.", Some(9)), now);
-    let linked = Action::Save(Part::Links(vec![link(9, "PolarBlunk")]));
-    assert!(found.contains(&linked), "{found:?}");
-    let next = Action::Fetch(Fetch::Player(STEVE));
-    assert!(found.contains(&next), "{found:?}");
+    let next = core.handle(found_on(Some(SERVER), "lantern.moth", Some(101)), now);
+    assert!(
+        (next.iter()).any(|action| matches!(
+            action,
+            Action::FindMember { username, .. } if username == "quillwrites"
+        )),
+        "{next:?}"
+    );
+    let page = text(&super::link_members::shown(&mut core, "list", &[], now));
+    assert!(
+        page.contains("Lanternmoth → <@101> · Hypixel profile"),
+        "{page}"
+    );
 }
 
 #[test]

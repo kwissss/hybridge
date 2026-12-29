@@ -211,8 +211,8 @@ fn a_fresh_install_shows_every_step_as_not_done() {
         ⬜ Officer channel\n\
         ⬜ Officer roles\n\
         ⬜ Admin roles\n\
-        ⬜ Hypixel API key\n\
-        [Log channel][Officer channel][Officer roles][Admin roles][Hypixel API key]\n\
+        ⬜ Hypixel key\n\
+        [Log channel][Officer channel][Officer roles][Admin roles][Hypixel key]\n\
         ---"
     );
 }
@@ -262,7 +262,7 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
         ✅ Officer channel\n\
         ✅ Officer roles\n\
         ✅ Admin roles\n\
-        ✅ Hypixel API key\n\
+        ✅ Hypixel key\n\
         [Log channel]\n\
         ---"
     );
@@ -293,7 +293,7 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
         ✅ Officer channel\n\
         ✅ Officer roles\n\
         ✅ Admin roles\n\
-        ✅ Hypixel API key\n\
+        ✅ Hypixel key\n\
         [Log channel]\n\
         ---"
     );
@@ -328,7 +328,7 @@ fn a_guild_channel_that_the_bot_cannot_use_keeps_its_setup_step_open() {
         ✅ Officer channel\n\
         ✅ Officer roles\n\
         ✅ Admin roles\n\
-        ✅ Hypixel API key\n\
+        ✅ Hypixel key\n\
         [Log channel]\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
@@ -373,7 +373,7 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
         ✅ Officer channel\n\
         ✅ Officer roles\n\
         ✅ Admin roles\n\
-        ✅ Hypixel API key\n\
+        ✅ Hypixel key\n\
         [Log channel]\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\

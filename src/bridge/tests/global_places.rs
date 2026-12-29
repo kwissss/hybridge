@@ -1,5 +1,5 @@
-use super::auto_rank_runs::{logged_in, logged_in_with, read};
-use super::auto_ranks::{guild, members};
+use super::auto_rank_runs::{logged_in, logged_in_with, read, read_list};
+use super::auto_ranks::{members, ranked_list};
 use super::coleweight::{asked, coleweight, throttled};
 use super::coleweight_ranks::{
     answer_reads, member_elite_officer, promotions, unchecked, with_coleweight,
@@ -7,7 +7,7 @@ use super::coleweight_ranks::{
 use super::coleweight_rounds::{COSTS, both_on, costs, leaderboards_on, placed_alex, round};
 use super::game_lines::GUILD_MASTER;
 use super::lookups::answered;
-use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
+use super::members_page::feed;
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::rank_graces::{DAY, carls_grace, demoting, list_with};
 use super::*;
@@ -134,13 +134,10 @@ fn a_read_that_a_preview_sent_before_a_run_counts_from_the_start_of_the_run() {
     let started = core.handle(Event::Tick, start);
     assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(30))))));
     assert_eq!(asked(&started), []);
-    let answer = core.handle(placed_alex(first), start + Duration::from_secs(5));
-    let (at, rest, _) = answer_reads(
-        &mut core,
-        answer,
-        start + Duration::from_secs(5),
-        placed_alex,
-    );
+    let (later, listed) = read(&mut core, started, start);
+    assert_eq!(asked(&listed), []);
+    let answer = core.handle(placed_alex(first), later);
+    let (at, rest, _) = answer_reads(&mut core, answer, later, placed_alex);
     assert_eq!(rest.len(), 3);
     core.handle(panel_press("auto_ranks:cancel", &[], "b2"), at);
 
@@ -152,7 +149,8 @@ fn a_read_that_a_preview_sent_before_a_run_counts_from_the_start_of_the_run() {
     assert_eq!(asked(&preview(&mut core, later)), []);
     core.handle(panel_press("auto_ranks:cancel", &[], "b3"), later);
     let next = core.handle(Event::Tick, start + DAY);
-    let (_, again, _) = answer_reads(&mut core, next, start + DAY, placed_alex);
+    let (later, listed) = read(&mut core, next, start + DAY);
+    let (_, again, _) = answer_reads(&mut core, listed, later, placed_alex);
     assert_eq!(again.len(), 4);
     assert!(again.contains(&first));
 }
@@ -160,7 +158,7 @@ fn a_read_that_a_preview_sent_before_a_run_counts_from_the_start_of_the_run() {
 // The round waited 400 seconds for its throttles, and the second one has 200 seconds left. The
 // run reads Carl again before it demotes him, and the 5 minutes of both are used up.
 #[test]
-fn a_run_whose_round_ended_by_a_long_throttle_does_not_wait_again() {
+fn a_long_throttle_ends_a_run_and_its_round_together() {
     let (settings, kept) = demoting(member_elite_officer());
     let kept = Kept {
         ranks_adopted: true,
@@ -182,24 +180,22 @@ fn a_run_whose_round_ended_by_a_long_throttle_does_not_wait_again() {
     let start = (settings.with_coleweight_leaderboards(true), kept);
     let list = || list_with("Officer", "Elite");
     let (mut core, now, started) = logged_in_with(start, &GUILD_MASTER, list());
-    // The guild data comes after the round, so the run waits for it.
-    assert!(fetches(&started).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
+    let (now, _) = read_list(&mut core, started, now, list());
     let wait = Duration::from_secs(200);
     let first = one_read(&core.handle(costs(COSTS), now));
     core.handle(throttled(first, Some(wait)), now);
     let second = one_read(&core.handle(Event::Tick, now + wait));
-    core.handle(throttled(second, Some(wait)), now + wait);
-    let ended = core.handle(Event::Tick, now + wait + Duration::from_secs(1));
+    let mut ended = core.handle(throttled(second, Some(wait)), now + wait);
+    for second in 1..=2 {
+        ended.extend(core.handle(Event::Tick, now + wait + Duration::from_secs(second)));
+    }
     assert_eq!(saved_places(&ended).len(), 1);
-
-    let at = now + wait + Duration::from_secs(2);
-    feed(&mut core, list(), at);
-    let ran = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), at);
     let count = "4 members, so they stay";
-    assert!(ran.contains(&unchecked(count)), "{ran:?}");
-    let mut after = ran;
-    for second in 1..=400 {
-        after.extend(core.handle(Event::Tick, at + Duration::from_secs(second)));
+    assert!(ended.contains(&unchecked(count)), "{ended:?}");
+
+    let mut after = ended;
+    for second in 3..=400 {
+        after.extend(core.handle(Event::Tick, now + wait + Duration::from_secs(second)));
     }
     assert_eq!(asked(&after), []);
     assert_eq!(promotions(&after), Vec::<&str>::new());
@@ -233,12 +229,11 @@ fn a_round_and_a_run_that_are_due_on_the_same_tick_read_each_member_once() {
         ..round_due_at(30, kept)
     };
     let (mut core, now, _) = logged_in((settings, kept));
-    // The page reads the guild data, so the run does not wait for it.
-    let opened = open_page(&mut core, now);
-    read(&mut core, opened, now);
     let due = now + Duration::from_secs(26);
-    let started = core.handle(Event::Tick, due);
+    let mut started = core.handle(Event::Tick, due);
     assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(30))))));
+    assert!(started.contains(&Action::SendInGame("g members".into())));
+    started.extend(feed(&mut core, ranked_list(), due));
     let end = round(&mut core, started, due, placed_alex);
     assert_eq!(end.read, coleweight_rounds::MEMBERS);
     // The cost table, four members, and the cost table again.

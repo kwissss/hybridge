@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
 use super::accounts::forcelink;
-use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_of, panel_press, rows, text};
 use super::panel_redraws::other;
+use super::player_links::{directory_knows, link};
 use super::role_queue::role_jobs;
 use super::sync_runs::takes;
 use super::*;

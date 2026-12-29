@@ -14,7 +14,10 @@ pub use super::setting_spec::describe;
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
 use super::version_notice::VERSION;
-use super::{Chat, ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank};
+use super::{
+    ByKey, Chat, ChatColor, ChatLook, HeadSize, HypixelKey, LinkEncoder, LoginNotices, PlayerPost,
+    Rank,
+};
 use crate::config::Source;
 
 #[cfg(test)]
@@ -80,12 +83,6 @@ settings! {
             "Exceptions",
             "members with these roles keep their own nickname.",
             "Roles that keep their nickname",
-        );
-    AutoLink auto_link with_auto_link: Flag(bool) = true,
-        "discord.auto_link", "auto-link", Roles, None,
-        on_button(
-            "Auto-link",
-            "Links members whose Hypixel profile names their Discord account.",
         );
     Prefix command_prefix with_command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
         "commands.prefix", "command prefix", Commands,
@@ -273,7 +270,7 @@ settings! {
         "auto_ranks.enabled", "automatic ranks", AutoRanks, None,
         on_button(
             "Automatic ranks",
-            "Once a day, moves members up to the highest rank whose conditions they meet.",
+            "Once a day, moves members up by their days in the guild and their coleweight place.",
         );
     DemoteLostPlace demote_lost_place with_demote_lost_place: Flag(bool) = false,
         "auto_ranks.demote_lost_place", "demotions for a lost place", AutoRanks, None,
@@ -303,7 +300,7 @@ settings! {
 
 impl Settings {
     pub fn new(
-        lookups: bool,
+        hypixel_keys: ByKey<bool>,
         wall_start: SystemTime,
         server: Option<NonZeroU64>,
         backups: u32,
@@ -312,7 +309,7 @@ impl Settings {
         values: &[(Key, SettingValue, Source)],
     ) -> Self {
         let mut settings = Settings {
-            lookups,
+            hypixel_keys,
             wall_start,
             server,
             backups,
@@ -328,7 +325,16 @@ impl Settings {
     }
 
     pub fn lookups(&self) -> bool {
-        self.lookups
+        self.has_key(HypixelKey::Application) || self.has_key(HypixelKey::Guild)
+    }
+
+    pub(super) fn has_key(&self, key: HypixelKey) -> bool {
+        *self.hypixel_keys.of(key)
+    }
+
+    // Whether lookups can read a player outside the guild, which the Guild key does not.
+    pub(super) fn reads_outside_guild(&self) -> bool {
+        self.has_key(HypixelKey::Application)
     }
 
     pub fn wall_start(&self) -> SystemTime {

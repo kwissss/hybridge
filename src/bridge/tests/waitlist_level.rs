@@ -1,8 +1,8 @@
 use super::accounts::forcelink;
-use super::auto_links::press;
 use super::auto_ranks::profile;
 use super::lookups::{HYPIXEL_NO_PROFILES, answered, profiles};
 use super::panel::{member_press, panel_of, panel_press, text};
+use super::player_links::press;
 use super::waitlist::{ONE, edited, open_waitlist, private, refused, saved, sign_up_ref};
 use super::*;
 
@@ -156,7 +156,7 @@ fn a_player_below_the_minimum_level_cannot_join_the_queue() {
         core.handle(steve_has(18_099), now),
         [replaced(
             "b1",
-            "You're level 180, and the guild asks for 200. Press Join again once you reach it.",
+            "You're level 180, and the guild asks for 200. Press Join again once you reach it. Hybridge can read your profile again <t:1700010802:R>.",
             RED
         )]
     );
@@ -181,11 +181,29 @@ fn a_player_without_a_skyblock_profile_cannot_join_the_queue() {
         core.handle(fetched(profiles(STEVE), HYPIXEL_NO_PROFILES), now),
         [replaced(
             "b1",
-            "You have no SkyBlock profile, and the guild asks for level 200. Press Join again once you reach it.",
+            "You have no SkyBlock profile, and the guild asks for level 200. Press Join again once you reach it. Hybridge can read your profile again <t:1700010802:R>.",
             RED
         )]
     );
     assert!(!steve_is_queued(&mut core, now));
+}
+
+#[test]
+fn a_refused_player_can_join_once_the_profile_is_read_again() {
+    let (mut core, now) = connected_core_with(level_200());
+    let at = |seconds| now + Duration::from_secs(seconds);
+    steve_waits(&mut core, now);
+    let refused = "You're level 180, and the guild asks for 200. Press Join again once you reach it. Hybridge can read your profile again <t:1700010802:R>.";
+    core.handle(steve_has(18_099), now);
+    assert_eq!(
+        without_saves(core.handle(pressed(8, "b2"), at(10_799))),
+        [deferred("b2"), replaced("b2", refused, RED)]
+    );
+    steve_waits(&mut core, at(10_800));
+    assert_eq!(
+        core.handle(steve_has(20_000), at(10_800)),
+        steve_joins("b1").as_slice()
+    );
 }
 
 // The pause covers every player, so an outage gets no request for each press.
@@ -245,6 +263,31 @@ fn a_join_without_an_api_key_needs_no_level() {
     assert_eq!(core.handle(pressed(8, "b1"), now), expected);
 }
 
+// The Guild key does not read Steve, who is outside the guild.
+#[test]
+fn a_join_with_only_a_guild_key_needs_no_level() {
+    let (settings, kept) = level_200();
+    let settings = settings.with_lookups(false).with_guild_key(true);
+    let (mut core, now) = connected_core_with((settings, kept));
+    let mut expected = steve_joins("b1");
+    expected[0] = private(JOINED);
+    assert_eq!(core.handle(pressed(8, "b1"), now), expected);
+}
+
+#[test]
+fn with_only_a_guild_key_the_panel_says_why_the_waitlist_cannot_check_the_level() {
+    let (settings, kept) = level_200();
+    let settings = settings.with_lookups(false).with_guild_key(true);
+    let (mut core, now) = ready_core_with((settings, kept));
+    let opened = core.handle(
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let shown = text(panel_of(&opened));
+    let note = "> ⚠️ **The waitlist doesn't check SkyBlock levels** because the Guild key reads only guild members and the API key is missing.";
+    assert!(shown.contains(note), "{shown}");
+}
+
 #[test]
 fn the_waitlist_can_close_during_the_level_check() {
     let (mut core, now) = ready_core_with(level_200());
@@ -279,7 +322,7 @@ fn a_link_that_moved_during_the_level_check_adds_nobody() {
 #[test]
 fn players_in_the_queue_stay_when_the_minimum_level_rises() {
     let (settings, mut kept) = open_waitlist();
-    kept.waitlist.queue = vec![super::auto_links::id(8)];
+    kept.waitlist.queue = vec![super::player_links::id(8)];
     let (mut core, now) = ready_core_with((settings, kept));
     core.handle(
         member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),

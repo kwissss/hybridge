@@ -1,13 +1,27 @@
+use std::fmt;
 use std::num::NonZeroU64;
+use std::time::SystemTime;
 
-use super::bold::without_bold;
+use super::bold::{on_discord, without_bold};
+use super::cards::hypixel_read;
 use super::directory::Player;
 use super::{Action, Card, Chat, Core, Interaction, MessageRef, PlayerUuid, Response};
 
+#[derive(Clone)]
 pub(super) enum Caller {
     // After the player directory named the author of the chat line.
     Game(Player),
     Discord(NonZeroU64),
+}
+
+// Discord text, for an audit entry.
+impl fmt::Display for Caller {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Caller::Game(player) => player.name.fmt(f),
+            Caller::Discord(member) => write!(f, "<@{member}>"),
+        }
+    }
 }
 
 // Whose cooldown a command starts. A player's is kept by UUID, so a name change keeps it.
@@ -87,6 +101,23 @@ impl CommandAnswer {
             post: Some(post),
             ..self
         }
+    }
+
+    // The bridge channel shows when Hypixel gave the data. A line in the game has no room for it.
+    // None for an answer without data from Hypixel, such as a failed read, or with fresh data.
+    pub(super) fn read_at(self, at: Option<SystemTime>) -> Self {
+        let post = (self.post.clone()).or_else(|| self.line.as_deref().map(on_discord));
+        let (Some(at), Some(post)) = (at, post) else {
+            return self;
+        };
+        let last = post.lines().next_back().unwrap_or_default();
+        let joint = if last.starts_with("-# ") {
+            ". "
+        } else {
+            "\n-# "
+        };
+        let age = hypixel_read(at);
+        self.posted_as(format!("{post}{joint}{age}"))
     }
 
     pub(super) fn private(self) -> Self {

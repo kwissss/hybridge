@@ -32,11 +32,10 @@ impl Core {
                 players.sort();
                 let players: Vec<PlayerUuid> = players.into_iter().map(|(_, uuid)| uuid).collect();
                 actions.extend(self.joined_in_list(&players, now));
-                actions.extend(self.auto_link_queue(players, now));
                 actions.extend(self.link_members_listed(now));
                 actions.extend(self.ranks_listed(now));
                 actions.extend(self.bans_outside());
-                actions.extend(self.levels_outside());
+                actions.extend(self.join_dates_outside());
                 actions.extend(self.rank_records_listed(now));
                 actions.extend(self.gains_outside(now));
                 self.slots_after_list(now);
@@ -46,32 +45,30 @@ impl Core {
                 self.guild_data_listed();
                 self.ranks_not_listed()
             }
-            ListAnnouncement::Joined(uuid) => {
-                let mut actions = self.auto_link_queue(vec![uuid], now);
-                actions.extend(self.link_members_named(uuid, now));
-                actions
-            }
+            // /link can have read the new member's profile before.
+            ListAnnouncement::Joined => self.next_member_search(now),
             ListAnnouncement::Named(uuid) => {
                 let mut actions = self.banned_listed(&[uuid], now);
+                actions.extend(self.joins_missed(&[uuid], now));
                 actions.extend(self.joined_in_list(&[uuid], now));
                 actions.extend(self.sync_link_of(uuid));
-                actions.extend(self.auto_link_queue(vec![uuid], now));
-                actions.extend(self.link_members_named(uuid, now));
+                actions.extend(self.next_member_search(now));
                 actions
             }
             ListAnnouncement::Changed(uuid) => {
                 let mut actions = self.sync_link_of(uuid);
                 actions.extend(self.bans_outside());
+                actions.extend(self.join_dates_outside());
                 actions
             }
             ListAnnouncement::Settled => {
                 self.slots_after_list(now);
                 let mut actions = self.sync_unlisted_links();
                 actions.extend(self.settle_last_seen());
-                actions.extend(self.levels_outside());
                 actions.extend(self.rank_records_listed(now));
                 actions.extend(self.gains_outside(now));
                 actions.extend(self.bans_outside());
+                actions.extend(self.join_dates_outside());
                 actions
             }
         }

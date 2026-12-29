@@ -28,8 +28,7 @@ fn promoted_on_day(preview: bool) -> Option<u32> {
     let open = member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1");
     let opened = core.handle(open, now);
     read(&mut core, opened, now);
-    // now is wall(4), so both are due at second 16, 26 seconds after the guild data was read. The
-    // daily read of the guild data comes before the later runs in the same way.
+    // now is wall(4), so both are due at second 16.
     let first_day = now + Duration::from_secs(10);
     let mut on_the_way: Vec<(Instant, Fetch)> = Vec::new();
     for day in 1..=3 {

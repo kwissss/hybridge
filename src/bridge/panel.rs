@@ -3,7 +3,6 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::commands::{Level, failure_card};
-use super::lookups::KeyState;
 use super::page_view::{PageView, View};
 use super::panel_pages::{AREAS, Answer, Area, Control, PagePress};
 use super::panel_view::{Panel, REOPEN};
@@ -230,12 +229,7 @@ impl Core {
         );
         let pinned = self.pin_server(server, now);
         let opened = self.area_opened(id, area, now);
-        // A key that failed to answer before gets another check when someone looks.
-        let mut checks = Vec::new();
-        if self.settings.lookups() && self.lookups.key == KeyState::Unknown {
-            let outcomes = self.lookups.check_key();
-            checks = self.hypixel_outcomes(outcomes, now);
-        }
+        let checks = self.check_unknown_keys(now);
         let panel = self.panel_view(id, area, level);
         if let Some(open) = self.panels.open.get_mut(&id) {
             open.shown = panel.clone();

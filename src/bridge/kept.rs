@@ -3,10 +3,10 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
-    CompetitionChange, Departure, DiceCount, Downtime, ExperienceDay, GivenRank, GracePeriod,
-    HeadArt, InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended, Refusal,
-    RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
+    CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
+    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule, NamedRanks,
+    PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended,
+    RolePermissions, Seen, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -36,15 +36,12 @@ impl<T> RowChanges<T> {
 
 // One line gives a table both its field and its part, so the store cannot load a table that
 // it never saves, or save one that it never loads. A line with `=> Changes` saves only the
-// changed rows of its table, as that type holds them. A line after the `;` gives only a part,
-// for a table that the store saves and the bridge never loads.
+// changed rows of its table, as that type holds them.
 macro_rules! kept_state {
     (@part $type:ty) => { $type };
     (@part $type:ty, $changes:ty) => { $changes };
     (
         $($part:ident $field:ident: $type:ty $(=> $changes:ty)?,)*
-        ;
-        $($saved:ident $saved_field:ident: $saved_type:ty,)*
     ) => {
         // Without Default outside the tests, the store's loader names every part.
         #[cfg_attr(test, derive(Default))]
@@ -61,14 +58,12 @@ macro_rules! kept_state {
         #[derive(Debug, Clone, PartialEq)]
         pub enum Part {
             $($part(kept_state!(@part $type $(, $changes)?)),)*
-            $($saved($saved_type),)*
         }
 
         impl Part {
             pub fn name(&self) -> &'static str {
                 match self {
                     $(Part::$part(_) => concat!("save_", stringify!($field)),)*
-                    $(Part::$saved(_) => concat!("save_", stringify!($saved_field)),)*
                 }
             }
         }
@@ -77,10 +72,9 @@ macro_rules! kept_state {
 
 kept_state! {
     Links links: Vec<Link>,
-    // Auto-links that their members have not heard about.
+    // Links that version 0.1.10 and older made without asking, and that their members have not
+    // heard about.
     LinkNotices link_notices: Vec<Link>,
-    // Removed links that auto-link does not make again.
-    LinkRefusals link_refusals: Vec<Refusal>,
     // Game mutes of guild members by UUID, with the time left.
     Mutes mutes: Vec<(PlayerUuid, Duration)>,
     // The table has a row for each guild member, so a save holds only the changed rows.
@@ -107,11 +101,9 @@ kept_state! {
     WaitingRoleRemovals waiting_role_removals: WaitingRemovals,
     // The confirmed rules of automatic ranks.
     RankRules rank_rules: Vec<RankRule>,
+    GuildRanks guild_ranks: NamedRanks,
     // The start of the last daily run of automatic ranks.
     LastRankRun last_rank_run: Option<SystemTime>,
-    // A row for each guild member whom a level rule covers, so a save holds only the changed
-    // rows.
-    SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => RowChanges<SkyBlockLevel>,
     // The members with a rank hold.
     RankHolds rank_holds: Vec<PlayerUuid> => RowChanges<PlayerUuid>,
     // Whether the ranks of the members were adopted since demotions for a lost place turned on.
@@ -121,8 +113,6 @@ kept_state! {
     GracePeriods grace_periods: Vec<GracePeriod> => RowChanges<GracePeriod>,
     // The automatic demotions that Hypixel has not confirmed.
     PendingDemotions pending_demotions: Vec<PendingDemotion> => RowChanges<PendingDemotion>,
-    // The last read of the guild data, for a page, a run, or the daily read.
-    LastGuildDataRead last_guild_data_read: Option<SystemTime>,
     // The officers' invites that Hypixel took, with the time left.
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.
@@ -149,9 +139,4 @@ kept_state! {
     // The open competitions, and those that ended in the last 365 days, so a save holds only the
     // changed ones.
     Competitions competitions: Vec<Competition> => CompetitionChange,
-    ;
-    // The days of each member that a read of the guild data gave, which the store drops after 365
-    // days. Rows of members who left stay, because some leave for a short time and come back.
-    // Nothing reads the days back yet.
-    GuildExperience guild_experience: Vec<ExperienceDay>,
 }

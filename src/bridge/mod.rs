@@ -6,8 +6,7 @@ mod anniversaries;
 mod answer_style;
 mod art;
 mod audit_entries;
-mod auto_link;
-mod auto_rank_levels;
+mod auto_rank_checks;
 mod auto_rank_moves;
 mod auto_rank_places;
 mod auto_rank_preview;
@@ -69,8 +68,10 @@ mod guild_ranks;
 mod guild_reads;
 mod head_emojis;
 mod head_names;
+mod held_demotions;
 mod held_posts;
 mod hypixel_answers;
+mod hypixel_keys;
 mod hypixel_news;
 mod in_game;
 mod inactivity;
@@ -103,7 +104,6 @@ mod lost_messages;
 mod lost_ranks;
 mod market_prices;
 mod marks;
-mod member_answers;
 mod member_card;
 mod member_card_control;
 mod member_facts;
@@ -172,7 +172,6 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
-mod shared_searches;
 mod shown_guild;
 mod shown_name;
 mod silence_watch;
@@ -205,9 +204,6 @@ pub use alert_kinds::{AlertKind, AlertLevel};
 pub use anniversaries::JoinDate;
 use anniversaries::JoinDates;
 pub use art::Art;
-use auto_link::AutoLinks;
-pub use auto_link::Refusal;
-pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
 use backups::Backups;
 pub use ban_cards::BanCard;
@@ -275,13 +271,13 @@ use full_standings::FullStandings;
 use game_permissions::GameRefusals;
 use global_places::GlobalPlaces;
 use grouped_notices::GroupedNotices;
-pub use guild_data::ExperienceDay;
 use guild_data::GuildData;
 use guild_notifications::GuildNotifications;
-pub use guild_ranks::Rank;
+pub use guild_ranks::{NamedRanks, Rank};
 use head_emojis::HeadEmojis;
 pub use head_emojis::{HeadArt, HeadEmoji, HeadUpload};
 use held_posts::HeldPosts;
+pub use hypixel_keys::{ByKey, HypixelKey};
 use hypixel_news::HypixelNews;
 use inactivity::InactivityNotices;
 pub use inactivity::{InactivityGrace, InactivityNotice};
@@ -295,6 +291,7 @@ pub use last_seen::{Downtime, Seen};
 use limbo::Limbo;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
+use link_notice::LinkNotices;
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
 use list_lookups::ListLookups;
@@ -346,7 +343,6 @@ use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
-use shared_searches::SharedSearches;
 use shown_guild::ShownGuild;
 use soopy::Soopy;
 pub use stops::StopReason;
@@ -401,10 +397,9 @@ pub struct Core {
     competitions: Competitions,
     full_standings: FullStandings,
     links: Links,
-    auto_links: AutoLinks,
+    link_notices: LinkNotices,
     profile_names: ProfileNames,
     member_searches: MemberSearches,
-    shared_searches: SharedSearches,
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
@@ -457,7 +452,6 @@ impl Core {
         let Kept {
             links,
             link_notices,
-            link_refusals,
             mutes,
             last_seen,
             downtimes,
@@ -476,14 +470,13 @@ impl Core {
             given_join_roles,
             waiting_role_removals,
             rank_rules,
+            guild_ranks,
             last_rank_run,
-            skyblock_levels,
             rank_holds,
             ranks_adopted,
             given_ranks,
             grace_periods,
             pending_demotions,
-            last_guild_data_read,
             invites,
             skyblock_version,
             announced_version,
@@ -500,11 +493,10 @@ impl Core {
         } = kept;
         Self {
             links: Links::new(links),
-            auto_links: AutoLinks::new(link_notices, link_refusals),
+            link_notices: LinkNotices::new(link_notices),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
-            shared_searches: SharedSearches::default(),
-            member_list: MemberList::default(),
+            member_list: MemberList::new(guild_ranks),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::default(),
             role_queue: RoleQueue::default(),
@@ -566,9 +558,9 @@ impl Core {
             coleweight_commands: ColeweightCommands::default(),
             global_places: GlobalPlaces::new(&coleweight.places),
             coleweight_rounds: ColeweightRounds::new(coleweight.last_round),
-            guild_data: GuildData::new(last_guild_data_read),
+            guild_data: GuildData::default(),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run),
             rank_records: RankRecords::new(
                 rank_holds,
                 ranks_adopted,

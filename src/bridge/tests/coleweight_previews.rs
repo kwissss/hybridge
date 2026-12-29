@@ -151,7 +151,8 @@ fn a_run_after_the_preview_reads_only_what_the_preview_did_not() {
     assert_eq!(first.len(), 3);
     let at = at + Duration::from_secs(60);
     let confirmed = core.handle(panel_press("auto_ranks:confirm", &[], "b3"), at);
-    let (_, again, _) = answer_reads(&mut core, confirmed, at, bob_fails);
+    let (later, listed) = read(&mut core, confirmed, at);
+    let (_, again, _) = answer_reads(&mut core, listed, later, bob_fails);
     assert_eq!(again, [BOB]);
 }
 

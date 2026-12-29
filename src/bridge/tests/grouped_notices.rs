@@ -1,5 +1,5 @@
-use super::auto_links::{MOJANG_STEVE, directory_knows};
 use super::head_emojis::{head, listed, uploaded};
+use super::player_links::{MOJANG_STEVE, directory_knows};
 use super::*;
 
 const BLANK: &str = "<:blank:950>\u{2002}";

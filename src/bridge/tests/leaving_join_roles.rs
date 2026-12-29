@@ -1,7 +1,7 @@
 use super::accounts::{forcelink, unlink_slash};
-use super::auto_links::{directory_knows, link};
 use super::leaving_roles::{only, parts};
 use super::panel::{open, panel_press};
+use super::player_links::{directory_knows, link};
 use super::replaced_links::last_name;
 use super::role_answers::{added, list_without_steve, removed, saved_join_roles, with_join_roles};
 use super::role_queue::{role_jobs, waiting_removals};

@@ -1,6 +1,6 @@
-use super::auto_links::MOJANG_STEVE;
 use super::members_page::{core_with_rows, feed, list_of, listed, steve_offline};
 use super::moderation::KICKED;
+use super::player_links::MOJANG_STEVE;
 use super::*;
 
 fn steve_seen(at: u64) -> Seen {
@@ -146,7 +146,9 @@ fn a_listed_name_that_no_player_has_keeps_no_row_of_a_member_who_left() {
     assert_eq!(stored(core.handle(no_player("steve"), later)), []);
     let guild = super::old_name_bridge::guild_of(&[super::members_page::BRIDGE_ACCOUNT, STEVE]);
     assert_eq!(
-        stored(core.handle(guild, later)),
+        stored(super::members_page::card_reads_guild(
+            &mut core, guild, later
+        )),
         [Action::Save(Part::LastSeen(RowChanges {
             written: Vec::new(),
             removed: vec![gone],

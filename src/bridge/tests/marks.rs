@@ -1,4 +1,3 @@
-use super::auto_links::directory_knows;
 use super::head_emojis::listed;
 use super::join_requests::{JOINED, REQUEST};
 use super::member_card::{facts, page_open, picks};
@@ -6,6 +5,7 @@ use super::member_list::read_list;
 use super::members_page::four_members;
 use super::page_marks::PAGE_MARKS;
 use super::panel::{PANEL, member_press, open, panel_of, panel_press, text};
+use super::player_links::directory_knows;
 use super::setup::top;
 use super::*;
 
@@ -166,8 +166,8 @@ fn without_the_list_the_checklist_shows_plain_marks() {
         ⬜ Officer channel\n\
         ⬜ Officer roles\n\
         ⬜ Admin roles\n\
-        ⬜ Hypixel API key\n\
-        [Log channel][Officer channel][Officer roles][Admin roles][Hypixel API key]\n\
+        ⬜ Hypixel key\n\
+        [Log channel][Officer channel][Officer roles][Admin roles][Hypixel key]\n\
         ---"
     );
 }
@@ -214,8 +214,8 @@ fn recommended_items_never_get_the_next_mark() {
             {TODO} Officer channel\n\
             {TODO} Officer roles\n\
             {TODO} Admin roles\n\
-            {TODO} Hypixel API key\n\
-            [Log channel][Officer channel][Officer roles][Admin roles][Hypixel API key]\n\
+            {TODO} Hypixel key\n\
+            [Log channel][Officer channel][Officer roles][Admin roles][Hypixel key]\n\
             ---"
         )),
         "{shown}"

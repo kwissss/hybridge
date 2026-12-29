@@ -13,6 +13,7 @@ use crate::api::price_tables;
 // collections and without what each tier unlocks.
 const COLLECTIONS: &str = include_str!("fixtures/collections.json");
 
+// These tests use settled_core_with.
 // The pattern from formats_default.json of shrimple-guild/pridge at commit 480d447.
 const PRIDGE_NEXT_TIER: &str = r"^(.+) data for (.+) \((.+)\): (.+)\/(.+) \((.+)\/(.+)\)$";
 

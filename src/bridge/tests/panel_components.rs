@@ -1,7 +1,7 @@
-use super::auto_links::{directory_knows, uuid_for};
 use super::marks::list_long_marks;
 use super::members_page::{feed, list_of, listed};
 use super::panel::{PANEL, member_press, text};
+use super::player_links::{directory_knows, uuid_for};
 use super::*;
 use crate::bridge::components::{COMPONENTS, component_count};
 use crate::bridge::panel_pages::AREAS;
@@ -155,7 +155,6 @@ fn configured() -> (Settings, Kept) {
         .with_join_roles(roles(500))
         .with_rank_roles(rank_roles)
         .with_sync_nicknames(true)
-        .with_auto_link(true)
         .with_waitlist_channel(Some(WAITLIST_CHANNEL))
         .with_auto_accept(true)
         .with_welcome(true)
@@ -364,7 +363,7 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_limits() {
     let settings = settings
         .with_chat_look(ChatLook::AsPlayer)
         .with_waitlist_channel(None);
-    kept.links = vec![super::auto_links::link(8, "Steve")];
+    kept.links = vec![super::player_links::link(8, "Steve")];
     let (mut core, now) = settled_core_with((settings, kept));
     list_long_marks(&mut core, now);
     read_many_ranks(&mut core, now);

@@ -1,4 +1,3 @@
-use super::auto_links::{id, link, uuid_for};
 use super::joining_page::private_text;
 use super::link_members::{
     Guild, LINKER_ROLE, admin_opens, each_source, guild_core, guild_list, page_core, press,
@@ -6,6 +5,7 @@ use super::link_members::{
 };
 use super::members_page::feed;
 use super::panel::{PANEL, linked_pages, member_press, panel_of, rows, text};
+use super::player_links::{id, link, uuid_for};
 use super::*;
 
 fn card(actions: &[Action]) -> String {
@@ -199,7 +199,7 @@ fn a_link_from_the_page_sends_the_member_nothing() {
         )),
         "{actions:?}"
     );
-    // The member speaks in a bridge channel, which is when an auto-link's notice goes out.
+    // The member speaks in a bridge channel, which is when a link notice goes out.
     let spoke = core.handle(
         Event::DiscordMessage(Box::new(DiscordMessage {
             user: id(101),
@@ -299,10 +299,6 @@ fn link_links_the_member_that_the_card_shows() {
         },
         now,
     );
-    let none = super::auto_links::named(None);
-    for player in ["Fern_Glade", "Lanternmoth"] {
-        core.handle(fetched(Fetch::Player(uuid_for(player)), &none), now);
-    }
     let mossy = uuid_for("Mossy");
     let shown = press(&mut core, "pick", &[mossy.as_str()], now);
     assert!(
@@ -310,7 +306,7 @@ fn link_links_the_member_that_the_card_shows() {
         "{}",
         card(&shown)
     );
-    let named = super::auto_links::named(Some("rockgarden"));
+    let named = super::player_links::named(Some("rockgarden"));
     core.handle(fetched(Fetch::Player(mossy), &named), now);
     let linked = press(&mut core, "link", &[], now);
     assert!(

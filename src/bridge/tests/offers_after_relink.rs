@@ -1,10 +1,10 @@
 use super::accounts::forcelink;
-use super::auto_links::{id, press};
 use super::join_requests::JOINED;
 use super::offer_endings::offer_dm_closed_by_join;
 use super::offers::{
     INVITED, audit, core_with_offer, core_with_offer_dm, dm_ref, ended, feed, info, saved_offers,
 };
+use super::player_links::{id, press};
 use super::*;
 
 fn second_dm_ref() -> MessageRef {

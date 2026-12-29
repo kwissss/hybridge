@@ -29,7 +29,7 @@ A bridge channel shows the line of the game, with its result in bold. An answer 
 
 - A live time in place of a duration or a date: `ends <t:1700352000:R>` for `ends in 1d 23h`. It can be a countdown, a clock time, or both, as `!seen` and `!events` show them. A live time is not bold, because Discord marks it already.
 - Line breaks, such as one line for each entry. A line break can take the place of a comma or a period, so the mayor and the minister show on a line each, and a line that is not a sentence has no period.
-- One line of detail in small text (`-#`), at the end.
+- One line of detail in small text (`-#`), at the end. The time of data from Hypixel about a player joins it once the data is 5 minutes old: `-# Tier 10 of 15, 30 kills to tier 11. Updated <t:1700000003:R>.`
 
 The line in the game always holds the main result, so nobody in the game misses it.
 

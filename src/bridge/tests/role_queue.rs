@@ -1,5 +1,5 @@
 use super::accounts::unlink_slash;
-use super::auto_links::link;
+use super::player_links::link;
 use super::roles::{
     EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, bot_role_at, manage_roles, read_members, role,
     sync, synced_settings,

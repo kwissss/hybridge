@@ -1,4 +1,4 @@
-use super::auto_links::{directory_knows, link};
+use super::player_links::{directory_knows, link};
 use super::role_answers::list_without_steve;
 use super::role_queue::{core_with_many_links, role_jobs};
 use super::roles::{

@@ -4,7 +4,7 @@ use super::coleweight::{
 };
 use super::coleweight_ranks::{placed, with_coleweight};
 use super::lookups::{answered, profiles};
-use super::members_page::{BRIDGE_ACCOUNT, fetches};
+use super::members_page::{BRIDGE_ACCOUNT, card_reads_guild, fetches};
 use super::next_ranks::{answer_card, asked, member_start, start, with_guild_data};
 use super::purge::LONG_AGO;
 use super::*;
@@ -185,7 +185,7 @@ fn a_member_who_meets_the_place_needs_no_leaderboard() {
         card_text(&answer_card(answered)),
         "Alex's next rank is Elite.\n\
          ✅ coleweight place 5,000 (needs the top 5,000)\n\
-         They get Elite with the next daily run."
+         They get Elite now."
     );
 }
 
@@ -385,13 +385,17 @@ fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
     members_page::feed(&mut core, list, now);
     all_permissions(&mut core, now);
     let now = guild_info_answered(&mut core, now);
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
+    card_reads_guild(
+        &mut core,
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()),
+        now,
+    );
     let typed = line(&format!("Guild > [MVP+] {name} [Member]: !nextrank"));
     let mut actions = core.handle(typed, now);
     actions.extend(core.handle(fetched(profiles(ALEX), &profile(ALEX, 18_850)), now));
     actions.extend(core.handle(alex(&one_profile()), now));
     actions.extend(core.handle(leaderboard(), now));
     let sent = sends_over_time(&mut core, actions, now);
-    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and coleweight place 17,745 (needs the top 5). They get Officer with the next daily run.";
+    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and coleweight place 17,745 (needs the top 5). They get Officer now.";
     assert!(sent.contains(&Action::SendInGame(whole.into())), "{sent:?}");
 }

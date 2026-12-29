@@ -28,7 +28,6 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.rank_roles", "Officer=11,Guild Master=13"),
         ("discord.sync_nicknames", "true"),
         ("discord.nickname_exempt_roles", "38,39"),
-        ("discord.auto_link", "false"),
         ("commands.prefix", "?"),
         ("commands.in_game", "false"),
         ("commands.fun", "false"),

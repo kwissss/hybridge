@@ -1,19 +1,18 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::cards::{YELLOW, alert};
 use super::disabled::{Feature, notice};
 use super::global_places::PlaceRead;
-use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
-use super::hypixel_answers::Asked;
+use super::held_demotions::HeldDemotions;
+use super::member_list::ListWanted;
 use super::rank_rule::{RankRule, has_conditions};
+use super::requester::Caller;
 use super::shown_name::ShownName;
-use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
+use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid};
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
-// As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
-const GUILD_FRESH: Duration = Duration::from_secs(3600);
 // A run that missed data runs again after this long, instead of a day.
 const RUN_AGAIN: Duration = Duration::from_secs(3600);
 // How long a run that is due waits for a round of the leaderboards. Each start sets the time of
@@ -21,7 +20,6 @@ const RUN_AGAIN: Duration = Duration::from_secs(3600);
 // can take the places of the day before.
 const ROUND_WAIT: Duration = Duration::from_secs(600);
 
-const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
 const READING_LIST: &str = "Still reading the member list.";
 
 pub(super) struct Promotion {
@@ -30,6 +28,8 @@ pub(super) struct Promotion {
     pub(super) from: Rank,
     pub(super) to: Rank,
     pub(super) rule: RankRule,
+    // Whoever asked for the check that gives it. None for the daily run.
+    pub(super) by: Option<Caller>,
 }
 
 // What rules can do for a member of the guild.
@@ -44,6 +44,7 @@ pub(super) enum Climb<'a> {
 // The ranks above a member's own that rules can give, with what the bridge knows of the member.
 pub(super) struct Prospects<'a> {
     higher: Vec<(Place, &'a RankRule)>,
+    // None until !nextrank fills in what it read, as is the level.
     pub(super) experience: Option<u64>,
     pub(super) days: Option<u64>,
     pub(super) level: Option<u64>,
@@ -61,27 +62,39 @@ impl<'a> Prospects<'a> {
             .any(|(_, rule)| rule.global_place.is_some())
     }
 
+    pub(super) fn want_experience(&self) -> bool {
+        self.higher
+            .iter()
+            .any(|(_, rule)| rule.experience.is_some())
+    }
+
+    // A days rule could move the member, but they have no join date.
+    pub(super) fn want_join_date(&self) -> bool {
+        self.days.is_none() && self.higher.iter().any(|(_, rule)| rule.days.is_some())
+    }
+
     pub(super) fn next(&self) -> Option<&'a RankRule> {
         let next = self.higher.iter().min_by_key(|&&(to, _)| to);
         next.map(|&(_, rule)| rule)
     }
 
-    // The highest rank whose conditions the member meets, which a run gives.
-    fn best(&self) -> Option<(Place, &'a RankRule)> {
+    fn keep_daily(&mut self) {
+        self.higher.retain(|(_, rule)| rule.given_daily());
+    }
+
+    // The highest rank whose conditions the member meets.
+    pub(super) fn best(&self) -> Option<(Place, &'a RankRule)> {
         (self.higher.iter().copied())
             .filter(|(_, rule)| rule.meets(self.experience, self.days, self.level, self.place))
             .max_by_key(|&(to, _)| to)
     }
 }
 
-// The promotions that rules give now, and what they still wait for.
+// The promotions that the daily run gives by rules now, and what they still wait for.
 #[derive(Default)]
 pub(super) struct Judgement {
     pub(super) promotions: Vec<Promotion>,
     pub(super) held: Vec<(ShownName, Rank)>,
-    // Each member whose SkyBlock level a rule asks for.
-    pub(super) wanted: Vec<PlayerUuid>,
-    pub(super) known: usize,
     // The members whose coleweight place the rules read: everybody on the ladder while a rule asks
     // for a place.
     pub(super) places_wanted: usize,
@@ -93,20 +106,14 @@ pub(super) struct Judgement {
     pub(super) unknown: Vec<String>,
     // The members whom a days rule could move but who have no join date.
     pub(super) no_join_date: usize,
-    // When the last good read of the guild data was, while the reads since failed.
-    pub(super) old_guild_data: Option<SystemTime>,
 }
 
 impl Judgement {
     pub(super) fn complete(&self) -> bool {
-        self.only_places_missing() && self.places_missing.is_empty()
+        !self.blocked() && self.places_missing.is_empty()
     }
 
-    fn only_places_missing(&self) -> bool {
-        !self.blocked() && self.known == self.wanted.len()
-    }
-
-    // Something other than a SkyBlock level or a place is missing. A run reads those itself.
+    // Something other than a place is missing. A run reads the places itself.
     fn blocked(&self) -> bool {
         self.waiting.is_some() || !self.unknown.is_empty()
     }
@@ -116,46 +123,28 @@ impl Judgement {
 pub(super) struct AutoRanks {
     pub(super) rules: Vec<RankRule>,
     last_run: Option<SystemTime>,
-    // Each member's SkyBlock level by UUID.
-    pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
-    pub(super) fetching: HashSet<PlayerUuid>,
     // The members whose place the run that is on reads again before it demotes them.
     pub(super) read_again: HashSet<PlayerUuid>,
-    // Asked since the page opened or the run started, so a failed fetch waits for the next one.
-    pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
     // The last run missed data, and its alert went out.
     missed: bool,
     // The last run had a failed read of a place, and its alert went out.
     pub(super) places_alerted: bool,
+    pub(super) held: HeldDemotions,
 }
 
 impl AutoRanks {
-    pub(super) fn new(
-        rules: Vec<RankRule>,
-        last_run: Option<SystemTime>,
-        levels: Vec<SkyBlockLevel>,
-    ) -> Self {
+    pub(super) fn new(rules: Vec<RankRule>, last_run: Option<SystemTime>) -> Self {
         AutoRanks {
             rules,
             last_run,
-            levels: (levels.into_iter()).map(|row| (row.uuid, row)).collect(),
             ..AutoRanks::default()
         }
-    }
-
-    fn level(&self, uuid: PlayerUuid) -> Option<u64> {
-        let row = self.levels.get(&uuid)?;
-        (!self.fetching.contains(&uuid)).then_some(row.level)
     }
 
     // The start of the run that is on, if one is.
     pub(super) fn run_since(&self) -> Option<SystemTime> {
         self.last_run.filter(|_| self.running)
-    }
-
-    pub(super) fn retry_levels(&mut self) {
-        self.tried.clear();
     }
 }
 
@@ -169,6 +158,14 @@ impl Core {
             .collect();
         ladder.sort_by_key(|&(place, _)| place);
         ladder.into_iter().map(|(_, rule)| rule).collect()
+    }
+
+    // The rules whose rank can be anywhere on the ladder: the member list does not name it, and the
+    // guild data never named the guild's ranks. Without a Hypixel key it never does.
+    pub(super) fn unplaced<'a>(&self, rules: &'a [RankRule]) -> impl Iterator<Item = &'a RankRule> {
+        let ranks = self.guild_ranks();
+        (rules.iter())
+            .filter(|rule| ranks.named().ranks.is_empty() && ranks.place(&rule.rank).is_none())
     }
 
     // The lowest rank above the start without a condition, which keeps the rules from use.
@@ -227,9 +224,9 @@ impl Core {
             .collect();
         Some(Climb::Rises(Prospects {
             higher,
-            experience: facts.experience,
+            experience: None,
             days: facts.days_in_guild(self.wall_time(now)),
-            level: self.auto_ranks.level(uuid),
+            level: None,
             place: self.known_place(uuid, now),
         }))
     }
@@ -238,25 +235,9 @@ impl Core {
     // ranks here, so no officer's rank limit applies, only the rank reach.
     pub(super) fn judge(&self, rules: &[RankRule], now: Instant) -> Judgement {
         let mut judgement = Judgement::default();
-        let experience_rule = rules.iter().any(|rule| rule.experience.is_some());
-        if (experience_rule || rules.iter().any(|rule| rule.level.is_some()))
-            && !self.settings.lookups()
-        {
-            judgement.waiting = Some(NO_KEY);
-            return judgement;
-        }
         if !self.member_list_known() {
             judgement.waiting = Some(READING_LIST);
             return judgement;
-        }
-        if experience_rule {
-            let state = self.guild_data.state();
-            judgement.waiting = state.waiting_for_run(now);
-            if let GuildDataState::Old(at) = state
-                && judgement.waiting.is_none()
-            {
-                judgement.old_guild_data = Some(self.wall_time(at));
-            }
         }
         let reads_places =
             self.settings.coleweight() && rules.iter().any(|rule| rule.global_place.is_some());
@@ -289,19 +270,12 @@ impl Core {
                     }
                 }
             }
-            let Climb::Rises(prospects) = climb else {
+            let Climb::Rises(mut prospects) = climb else {
                 judgement.held.push((name, ranks.rank(from).clone()));
                 continue;
             };
-            if prospects.want_level() {
-                judgement.wanted.push(uuid);
-                judgement.known += usize::from(prospects.level.is_some());
-            }
-            if prospects.days.is_none()
-                && (prospects.higher.iter()).any(|(_, rule)| rule.days.is_some())
-            {
-                judgement.no_join_date += 1;
-            }
+            prospects.keep_daily();
+            judgement.no_join_date += usize::from(prospects.want_join_date());
             if !place_failed && let Some((to, rule)) = prospects.best() {
                 judgement.promotions.push(Promotion {
                     uuid,
@@ -309,6 +283,7 @@ impl Core {
                     from: ranks.rank(from).clone(),
                     to: ranks.rank(to).clone(),
                     rule: rule.clone(),
+                    by: None,
                 });
             }
         }
@@ -319,27 +294,11 @@ impl Core {
         judgement
     }
 
-    fn ranks_can_run(&self) -> bool {
+    pub(super) fn ranks_can_run(&self) -> bool {
         self.auto_ranks.rules.len() > 1
             && self.can_run(Feature::AutoRanks)
             && self.connections.ready()
             && self.bridge_account.may_run_ranks()
-    }
-
-    // The rank that a run would give the member now.
-    pub(super) fn rank_of_run(&self, uuid: PlayerUuid, now: Instant) -> Option<Rank> {
-        let rules = &self.auto_ranks.rules;
-        if !self.ranks_can_run() || self.needs_condition(rules).is_some() {
-            return None;
-        }
-        let judgement = self.judge(rules, now);
-        if judgement.blocked() {
-            return None;
-        }
-        let mut promotions = judgement.promotions.into_iter();
-        let promotion = promotions.find(|promotion| promotion.uuid == uuid)?;
-        self.rank_line(&promotion.name, &promotion.to).ok()?;
-        Some(promotion.to)
     }
 
     // Without a last run, such as after new rules, the run waits for nothing.
@@ -352,14 +311,11 @@ impl Core {
             || (since >= DAY && !self.daily_round_due_within(ROUND_WAIT, wall))
     }
 
-    // Hypixel's API policy limits a regular check of the guild's members, so the run comes once
-    // a day, and levels refresh only while a rule asks for them.
+    // Hypixel's API policy allows no timer to read the guild or its members, so the run reads only
+    // the member list in the game and the coleweight places.
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = self.rank_graces_tick();
         actions.extend(self.grace_notice_tick(now));
-        for draft in self.drafts() {
-            actions.extend(self.fetch_levels(&draft, Asked::BySomebody, now));
-        }
         for draft in self.previewed() {
             let missing = self.judge(&draft, now).places_missing;
             actions.extend(self.fetch_places(&missing, now));
@@ -376,24 +332,12 @@ impl Core {
             }
             self.auto_ranks.running = true;
             self.auto_ranks.last_run = Some(wall);
-            self.auto_ranks.tried.clear();
             self.auto_ranks.read_again.clear();
             self.places_run_started(wall);
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
-            let fresh = (self.guild_data.last())
-                .is_some_and(|read| now.duration_since(read.at) < GUILD_FRESH);
-            // Hypixel's API policy limits the reads of the guild data, so a run after a missed
-            // one reads only what it missed.
-            let again = self.auto_ranks.missed && self.guild_data.good_for_run(now);
-            if !fresh && !again {
-                actions.extend(self.read_guild_data(Asked::InBackground, now));
-            }
+            self.want_member_list(ListWanted::Fresh, now);
         }
-        if self.guild_data.reading() {
-            return actions;
-        }
-        actions.extend(self.fetch_levels(&rules, Asked::InBackground, now));
-        if !self.auto_ranks.fetching.is_empty() || self.member_list_finding() {
+        if self.member_list_reading() || self.member_list_finding() {
             return actions;
         }
         if let Some(rank) = self.needs_condition(&rules) {
@@ -418,7 +362,7 @@ impl Core {
                 judgement = self.judge(&rules, now);
             }
         }
-        if judgement.only_places_missing() {
+        if !judgement.blocked() {
             actions.extend(self.fetch_places(&judgement.places_missing, now));
             judgement = self.judge(&rules, now);
             if !judgement.places_missing.is_empty() {
@@ -434,11 +378,7 @@ impl Core {
             if std::mem::replace(&mut self.auto_ranks.missed, true) {
                 return actions;
             }
-            let why = match judgement.waiting {
-                Some(why) => why,
-                None if !judgement.unknown.is_empty() => "Hybridge couldn't look up every member.",
-                None => "Hypixel didn't send every SkyBlock level.",
-            };
+            let why = (judgement.waiting).unwrap_or("Hybridge couldn't look up every member.");
             let text =
                 format!("Automatic ranks skipped this run. {why} It tries again in an hour.");
             actions.push(Action::alert(
@@ -449,12 +389,16 @@ impl Core {
         }
         self.auto_ranks.missed = false;
         actions.extend(self.places_checked(judgement.places_failed));
+        (judgement.promotions)
+            .retain(|promotion| self.promotion_on_its_way(promotion.uuid).is_none());
         let promoted = (judgement.promotions.iter())
             .map(|promotion| promotion.uuid)
             .collect();
         actions.extend(self.promote(judgement.promotions, now));
         if let Some(at) = self.auto_ranks.last_run {
-            actions.extend(self.check_lost_places(&rules, &promoted, at, now));
+            let (checked, waits_for) = self.check_lost_places(&rules, &promoted, at, now);
+            actions.extend(checked);
+            actions.extend(self.ranks_held(&rules, waits_for));
         }
         actions
     }

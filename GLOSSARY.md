@@ -194,12 +194,20 @@ Text that the bridge did not write: a player's name, a guild's name, a guild ran
 _Avoid_: Untrusted text, user input
 
 **Guild experience**:
-The experience that a guild member earns for the guild by playing on Hypixel. In the code, a member's experience of one day is an `ExperienceDay`, and the date of a day is a `Day`.
+The experience that a guild member earns for the guild by playing on Hypixel.
 _Avoid_: GEXP, GXP
 
 **Guild data**:
-The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience, and its ranks. Without a Hypixel API key, the bridge has no guild data.
+The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience, and its ranks. Without a Hypixel key, the bridge has no guild data.
 _Avoid_: Guild API data, guild info (that is the answer to `/g info`)
+
+**API key**:
+The Hypixel key of a Personal or Production application, which reads any player. In the code and the metrics, also "application key".
+_Avoid_: Hypixel key alone, which can be either key
+
+**Guild key**:
+The Hypixel key that only the guild owner can make. It reads only the guild and its members.
+_Avoid_: Guild API key
 
 **Member facts**:
 What the bridge knows about one guild member, so a fact means the same everywhere: the rank, the last seen time, the link, the inactivity notice, the guild experience, and the join date.
@@ -455,7 +463,7 @@ A member on the purge list whom the admin leaves out of the kicks of this review
 _Avoid_: Excluded member, protected member
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day, and demotions for a lost place. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
+The bridge's own promotions by the rank rules, and demotions for a lost place. The daily run gives ranks without a SkyBlock level or guild experience, and `!nextrank` gives all. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
@@ -493,10 +501,6 @@ _Avoid_: Invite (the guild invite is only one part of an offer), reservation
 **Link**:
 The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile, or which an admin sets with /forcelink.
 _Avoid_: Connection
-
-**Auto-link**:
-A link that the bridge makes without the member, because the player is in the guild and their Hypixel profile names the member's Discord username.
-_Avoid_: Auto-verify
 
 **Link members**:
 The page under Members where admins, and roles with /forcelink, link unlinked guild members to their Discord accounts.

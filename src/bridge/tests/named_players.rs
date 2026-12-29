@@ -1,9 +1,9 @@
 // The player whom the trace note of an event names.
 use super::accounts::unlink_slash;
-use super::auto_links::{MOJANG_STEVE, directory_knows, link, mojang};
 use super::join_requests::REQUEST;
 use super::moderation::press;
 use super::player_directory::MOJANG_BOB;
+use super::player_links::{MOJANG_STEVE, directory_knows, link, mojang};
 use super::suggestions::typing;
 use super::unhandled_lines::LOGIN_MOTD;
 use super::*;

@@ -74,7 +74,7 @@ fn game_answers_hold_no_colon_with_a_space() {
     for command in commands.into_iter().chain(help.iter().map(String::as_str)) {
         // The player directory knows Steve, so !unlink answers at once.
         let kept = Kept {
-            player_names: super::auto_links::directory_knows(&["Steve"]),
+            player_names: super::player_links::directory_knows(&["Steve"]),
             ..Kept::default()
         };
         // While one of them is off, help only says so.
@@ -299,7 +299,7 @@ fn a_name_change_keeps_the_in_game_cooldown() {
     assert_ne!(sends_over_time(&mut core, first, now), []);
     let later = now + Duration::from_secs(6);
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), later);
-    core.handle(super::auto_links::mojang("Steve"), later);
+    core.handle(super::player_links::mojang("Steve"), later);
     let again = core.handle(line("Guild > [VIP] Steve [Member]: !status"), later);
     assert_eq!(sends_over_time(&mut core, again, later), []);
 }
@@ -366,7 +366,7 @@ fn commands_that_wait_for_the_same_player_answer_in_the_order_of_the_questions()
             let sent = sends(core.handle(line(&typed), now));
             assert_eq!(sent, [], "{command}");
         }
-        let actions = core.handle(auto_links::mojang("Zork"), now);
+        let actions = core.handle(player_links::mojang("Zork"), now);
         assert_eq!(
             sends_over_time(&mut core, actions, now),
             [gc(its_answer), gc(other_answer)],

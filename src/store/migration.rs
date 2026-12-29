@@ -3,6 +3,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 use rusqlite::{Connection, ErrorCode};
+use tracing::{info, warn};
 
 use super::{DATABASE, MIGRATIONS};
 
@@ -90,7 +91,41 @@ pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<(), Op
         )?;
     }
     transaction.commit()?;
+    rewrite_if_due(connection);
     Ok(())
+}
+
+// secure_delete overwrites only what a migration deletes. The copies that earlier saves left in the
+// pages that they freed go away only when SQLite writes the whole file again, which it refuses in the
+// transaction of the migrations. So an entry that deletes stored rows creates the table
+// file_rewrite_due, and the rewrite drops it, so a stop in between only delays the rewrite.
+fn rewrite_if_due(connection: &Connection) {
+    let rewritten = connection
+        .table_exists(None, "file_rewrite_due")
+        .and_then(|due| {
+            if !due {
+                return Ok(());
+            }
+            // SQLite copies the database into a temporary file, because the memory limit can be
+            // smaller than the database. The copy goes into memory only where no folder for that file
+            // is writable or has the room.
+            if let Err(err) = connection.execute_batch("VACUUM") {
+                info!(error = %err, "cannot rewrite the database through a temporary file, so its copy goes into memory");
+                connection.execute_batch(
+                    "PRAGMA temp_store = MEMORY;
+                     VACUUM;
+                     PRAGMA temp_store = DEFAULT;",
+                )?;
+            }
+            // The checkpoint empties the WAL file of a database that an operator set to that mode.
+            connection.execute_batch(
+                "PRAGMA wal_checkpoint(TRUNCATE);
+                 DROP TABLE file_rewrite_due;",
+            )
+        });
+    if let Err(err) = rewritten {
+        warn!(error = %err, "cannot rewrite the database without its deleted rows, so the next start tries again");
+    }
 }
 
 // A copy from an earlier try at the same version is replaced.

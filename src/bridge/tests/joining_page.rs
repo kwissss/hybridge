@@ -1,7 +1,7 @@
-use super::auto_links::{id, link};
 use super::feature_permissions::channels;
 use super::join_requests::REQUEST;
 use super::panel::{PANEL, labels, member_press, panel_of, panel_press, text, values};
+use super::player_links::{id, link};
 use super::waitlist::SIGN_UP_CHANNEL;
 use super::*;
 
@@ -21,7 +21,7 @@ pub(super) fn private_text(actions: &[Action]) -> String {
 fn an_admin_turns_auto_accept_on_from_the_joining_page() {
     let (mut core, now) = connected_core_with(Kept {
         links: vec![link(8, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Steve"]),
+        player_names: super::player_links::directory_knows(&["Steve"]),
         ..Kept::default()
     });
     let opened = core.handle(

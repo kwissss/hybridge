@@ -1,8 +1,9 @@
 use super::auto_rank_runs::{logged_in_with, on, read_list};
-use super::auto_ranks::rule;
+use super::auto_ranks::{joined_days_ago, rule};
 use super::coleweight::{GOOD, at_place, coleweight, hidden};
 use super::coleweight_ranks::{answer_reads, member_elite_officer, placed, promotions};
 use super::game_lines::GUILD_MASTER;
+use super::kept_guild_ranks::{all_three, with_ranks};
 use super::lookups::answered;
 use super::members_page::{list_of, listed};
 use super::rank_demotions::given;
@@ -13,7 +14,7 @@ pub(super) const DAY: Duration = Duration::from_secs(86_400);
 pub(super) const WEEK_LATER: u64 = 604_802;
 
 // What ninjune.dev answers for a member.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub(super) enum Read {
     Place(u32),
     Hidden,
@@ -322,7 +323,9 @@ fn a_failed_read_after_seven_days_makes_the_demotion_wait() {
 
 #[test]
 fn a_hidden_api_moves_a_member_down_one_rank_a_week() {
-    let mut guild = Guild::new(member_elite_officer());
+    // Nobody is an officer after the first demotion.
+    let start = with_ranks(demoting(member_elite_officer()), all_three());
+    let mut guild = Guild::with(start, "Officer", "Elite");
     let reads = [(STEVE, Hidden)];
     guild.run(0, &reads);
     assert_eq!(promotions(&guild.run(7, &reads)), ["Steve Elite"]);
@@ -343,9 +346,12 @@ fn a_member_whom_the_run_promotes_gets_no_grace_period() {
     let rules = vec![
         rule("Member", None, None, None),
         placed("Elite", 5_000),
-        rule("Officer", Some(80_000), None, None),
+        rule("Officer", None, Some(200), None),
     ];
-    let mut guild = Guild::with(demoting(rules), "Officer", "Elite");
+    let (settings, kept) = demoting(rules);
+    let join_dates = joined_days_ago(&[(CARL, 231), (ALEX, 100), (BOB, 100)]);
+    let start = (settings, Kept { join_dates, ..kept });
+    let mut guild = Guild::with(start, "Officer", "Elite");
     let ran = guild.run(0, &carl_at(Hidden));
     assert_eq!(promotions(&ran), ["Carl Officer"]);
     assert_eq!(graces(&ran), none());

@@ -1,9 +1,9 @@
 use super::account_leaves;
 use super::accounts::link_slash;
-use super::auto_links::MOJANG_STEVE;
 use super::live_answers::told;
 use super::lookups::{answered, answers, prefix_from};
 use super::members_page::{fetches, list_of, listed};
+use super::player_links::MOJANG_STEVE;
 use super::*;
 
 const STATUS: Fetch = Fetch::OnlineStatus(STEVE);
@@ -24,7 +24,7 @@ fn in_skyblock(mode: &str) -> String {
 
 fn directory() -> Kept {
     Kept {
-        player_names: auto_links::directory_knows(&["Steve", "Alex"]),
+        player_names: player_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
     }
 }
@@ -425,7 +425,7 @@ fn seen_and_a_link_by_profile_about_one_player_both_get_their_answer() {
 
 #[test]
 fn a_question_that_cannot_be_asked_says_why() {
-    let no_key = "Lookups need a Hypixel API key. Ask an admin to set one.";
+    let no_key = "Lookups need a Hypixel key. Ask an admin to set one.";
     for (settings, command, expected) in [
         (
             settings(),

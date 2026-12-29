@@ -1,22 +1,47 @@
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::cards::GREEN;
-use super::commands::{self, failure_card};
+use super::commands::{self, Level, failure_card};
 use super::{
     Action, Block, Card, Core, Link, MessageRef, Panel, PanelButton, PanelResponse, Part,
-    PlayerUuid, PostOutcome, Press, Response, Style,
+    PlayerUuid, PostOutcome, Press, Requester, Response, Style,
 };
 
-// The buttons of an auto-link's notice, whose IDs hold the link that the notice is about, so they
-// work after a restart and never act on a later link.
+// The buttons of a link notice, whose IDs hold the link that the notice is about, so they work
+// after a restart and never act on a later link.
 const PREFIX: &str = "link-notice:";
 
 // The reply in the channel names the member to everyone there, so it goes after this long.
 const REPLY_TIME: Duration = Duration::from_secs(5 * 60);
 
+// Members open their DMs at any time, and Discord does not tell the bot, so a member whose DM
+// Discord refused gets another try after this long.
+const DM_RETRY: Duration = Duration::from_secs(24 * 3600);
+
+// The notices about links that version 0.1.10 and older made from the members' Hypixel profiles
+// without asking. No new link gets one.
+#[derive(Default)]
+pub struct LinkNotices {
+    // Links that their members have not heard about yet.
+    pub(super) waiting: Vec<Link>,
+    // When Discord last refused a DM to each member.
+    refused_dms: HashMap<NonZeroU64, Instant>,
+    replies: Vec<ChannelReply>,
+}
+
+impl LinkNotices {
+    pub(super) fn new(waiting: Vec<Link>) -> Self {
+        Self {
+            waiting,
+            ..Self::default()
+        }
+    }
+}
+
 // The message in the channel in place of a DM that did not go out.
-pub(super) struct ChannelReply {
+struct ChannelReply {
     link: Link,
     message: MessageRef,
     due: Instant,
@@ -26,6 +51,13 @@ pub(super) struct ChannelReply {
 pub(super) struct StoppingReplies {
     pub(super) saves: Vec<Action>,
     pub(super) deletes: Vec<Action>,
+}
+
+// The Unlink button of the notices that version 0.1.3 and older posted, with the member of the link.
+const NOTICE_UNLINK: &str = "unlink:";
+
+pub(super) fn old_notice_button(id: &str) -> Option<&str> {
+    id.strip_prefix(NOTICE_UNLINK)
 }
 
 pub(super) enum NoticeAction {
@@ -79,7 +111,7 @@ fn panel(text: String, buttons: Vec<PanelButton>) -> Panel {
 
 // Everyone in the channel sees it, so it names neither the player nor the reason. It names the
 // member, because without Read Message History it goes as a post and not as a reply.
-pub(super) fn channel_reply(link: &Link) -> Panel {
+fn channel_reply(link: &Link) -> Panel {
     panel(
         format!(
             "<@{}>, I have a note for you about your Minecraft account.",
@@ -90,8 +122,51 @@ pub(super) fn channel_reply(link: &Link) -> Panel {
 }
 
 impl Core {
+    // The member hears about the link when they next speak, so they see it then.
+    // A link that changed since then needs no notice.
+    pub(super) fn link_notice(
+        &mut self,
+        member: NonZeroU64,
+        server: Option<NonZeroU64>,
+        origin: MessageRef,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(at) = self
+            .link_notices
+            .waiting
+            .iter()
+            .position(|link| link.discord == member)
+        else {
+            return vec![];
+        };
+        let link = self.link_notices.waiting.remove(at);
+        let mut actions = vec![Action::Save(Part::LinkNotices(
+            self.link_notices.waiting.clone(),
+        ))];
+        if self.links.of_discord(member) == Some(&link) {
+            // A DM shows no server, so a link to the member's message says where it comes from.
+            let below = server.map(|server| {
+                format!(
+                    "-# Sent because of your message in https://discord.com/channels/{server}/{}/{}",
+                    origin.channel, origin.message
+                )
+            });
+            let refused = (self.link_notices.refused_dms.get(&member))
+                .is_some_and(|at| now.duration_since(*at) < DM_RETRY);
+            actions.push(Action::LinkNotice {
+                panel: self.private_notice(&link),
+                channel_panel: channel_reply(&link),
+                link,
+                below,
+                dm: !refused,
+                channel: origin.channel,
+                message: Some(origin.message),
+            });
+        }
+        actions
+    }
     // The notice itself, which only the member sees.
-    pub(super) fn private_notice(&self, link: &Link) -> Panel {
+    fn private_notice(&self, link: &Link) -> Panel {
         let player = self.link_name(link);
         panel(
             format!(
@@ -154,6 +229,28 @@ impl Core {
         actions
     }
 
+    // An old notice in a channel is public, so only its member may use its button.
+    pub(super) fn old_notice_pressed(
+        &mut self,
+        press: Press,
+        member: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        if member != press.user.to_string() {
+            return vec![Action::Respond {
+                interaction: press.interaction,
+                response: Response::PrivateCard(commands::failure_card(
+                    commands::link::UNLINK.title,
+                    &format!(
+                        "This button is for <@{member}>. Run /unlink to remove your own link."
+                    ),
+                )),
+            }];
+        }
+        let requester = Requester::press(press.interaction);
+        self.unlink(press.user, Level::Everyone, None, requester, now)
+    }
+
     pub(super) fn link_notice_failed(
         &mut self,
         link: Link,
@@ -162,11 +259,11 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if refused {
-            self.auto_links.refused_dms.insert(link.discord, now);
+            self.link_notices.refused_dms.insert(link.discord, now);
         }
         match reply {
             PostOutcome::Message(message) => {
-                self.auto_links.replies.push(ChannelReply {
+                self.link_notices.replies.push(ChannelReply {
                     link,
                     message,
                     due: now + REPLY_TIME,
@@ -181,7 +278,7 @@ impl Core {
     // A notice that reached no one waits for the member's next message again, unless the link
     // changed since.
     fn notice_waits_again(&mut self, link: Link) -> Option<Action> {
-        let notices = &mut self.auto_links.notices;
+        let notices = &mut self.link_notices.waiting;
         if self.links.of_discord(link.discord) != Some(&link)
             || notices.iter().any(|notice| notice.discord == link.discord)
         {
@@ -193,7 +290,7 @@ impl Core {
 
     // A reply that outlived a stop leaves its notice waiting, and a press on it answers both.
     fn end_waiting_notice(&mut self, link: &Link) -> Option<Action> {
-        let notices = &mut self.auto_links.notices;
+        let notices = &mut self.link_notices.waiting;
         let at = notices.iter().position(|notice| notice == link)?;
         notices.remove(at);
         Some(Action::Save(Part::LinkNotices(notices.clone())))
@@ -202,13 +299,13 @@ impl Core {
     // A reply in a channel that the bot lost goes once the access is back.
     pub(super) fn expire_notice_replies(&mut self, now: Instant) -> Vec<Action> {
         let mut deletes = Vec::new();
-        for reply in std::mem::take(&mut self.auto_links.replies) {
+        for reply in std::mem::take(&mut self.link_notices.replies) {
             let delete = (now >= reply.due)
                 .then(|| self.delete_reply(reply.message))
                 .flatten();
             match delete {
                 Some(delete) => deletes.push(delete),
-                None => self.auto_links.replies.push(reply),
+                None => self.link_notices.replies.push(reply),
             }
         }
         deletes
@@ -218,7 +315,7 @@ impl Core {
     // the members' next messages.
     pub(super) fn stopping_notice_replies(&mut self) -> StoppingReplies {
         let mut stopping = StoppingReplies::default();
-        for ChannelReply { link, message, .. } in std::mem::take(&mut self.auto_links.replies) {
+        for ChannelReply { link, message, .. } in std::mem::take(&mut self.link_notices.replies) {
             stopping.deletes.extend(self.delete_reply(message));
             stopping.saves.extend(self.notice_waits_again(link));
         }
@@ -230,7 +327,7 @@ impl Core {
     }
 
     pub(super) fn notice_replies_deleted(&mut self, messages: &[NonZeroU64]) {
-        (self.auto_links.replies).retain(|reply| !messages.contains(&reply.message.message));
+        (self.link_notices.replies).retain(|reply| !messages.contains(&reply.message.message));
     }
 
     // What the notice about this link says once the member has another link or none.

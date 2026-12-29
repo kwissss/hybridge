@@ -1,8 +1,8 @@
-use super::auto_links::directory_knows;
 use super::guild_notifications::{LEVEL_UP, guild_news};
 use super::marks::list_long_marks;
 use super::members_page::{feed, four_members, list_of, listed};
 use super::own_permissions::read_sent;
+use super::player_links::directory_knows;
 use super::*;
 
 fn steve_known() -> (Core, Instant) {
@@ -241,7 +241,7 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
             .with_guild_member_roles(vec![member])
             .with_rank_roles(vec![("Officer".into(), officer)]),
         Kept {
-            links: vec![super::auto_links::link(8, "Alex")],
+            links: vec![super::player_links::link(8, "Alex")],
             ..Kept::default()
         },
     ));
@@ -258,11 +258,11 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
         listed.contains(&Action::Fetch(Fetch::UuidOfName("alex".into()))),
         "{listed:?}"
     );
-    let actions = core.handle(super::auto_links::mojang("Alex"), now);
+    let actions = core.handle(super::player_links::mojang("Alex"), now);
     assert!(
         actions.contains(&Action::SyncRoles(MemberSync {
             server: None,
-            member: super::auto_links::id(8),
+            member: super::player_links::id(8),
             add: vec![member, officer],
             remove: vec![],
             nickname: None,
@@ -335,7 +335,12 @@ fn the_member_list_waits_while_the_account_is_outside_a_guild() {
     let listed = feed(&mut core, four_members(), later);
     assert_eq!(
         sends_over_time(&mut core, listed, later),
-        [read_sent(), Action::SendInGame("g info".into())]
+        [
+            read_sent(),
+            Action::SendInGame("g info".into()),
+            // The first read of the 6 hours, which waited for a guild.
+            Action::SendInGame("g members".into())
+        ]
     );
 }
 
@@ -359,5 +364,49 @@ fn a_guild_level_up_while_the_member_list_is_read_is_posted_and_the_list_still_r
     assert_eq!(
         card_of(&actions).sections[0],
         "## Guild Members\n4 members, 2 online."
+    );
+}
+
+// Nobody asks for a player here, so a read of a profile would be a lookup on a schedule.
+#[test]
+fn two_days_read_the_member_list_every_six_hours_and_no_profile_of_an_unlinked_member() {
+    let known = Kept {
+        player_names: directory_knows(&["TIDEWATERRRRRRRR", "Steve", "Alex", "Bob"]),
+        ..Kept::default()
+    };
+    let settings = Settings::default()
+        .with_guild_channel(Some(GUILD_CHANNEL))
+        .with_lookups(true);
+    let (mut core, now) = ready_core_with((settings, known));
+    let mut actions = feed(&mut core, four_members(), now);
+    let mut hours = Vec::new();
+    for seconds in (0..=48 * 3600).step_by(10) {
+        let at = now + Duration::from_secs(seconds);
+        let ticked = core.handle(Event::Tick, at);
+        if ticked.contains(&Action::SendInGame("g members".into())) {
+            hours.push(seconds / 3600);
+            actions.extend(feed(&mut core, four_members(), at));
+        }
+        actions.extend(ticked);
+    }
+    let profiles: Vec<&Action> = (actions.iter())
+        .filter(|action| matches!(action, Action::Fetch(Fetch::Player(_))))
+        .collect();
+    assert_eq!(profiles, Vec::<&Action>::new());
+    assert_eq!(hours, [6, 12, 18, 24, 30, 36, 42, 48]);
+}
+
+// The refresh catches changes that guild notifications missed, whatever the settings are.
+#[test]
+fn the_member_list_is_read_every_six_hours_without_any_feature_that_needs_it() {
+    let (mut core, now) = steve_known();
+    let later = read_list(&mut core, four_members(), now);
+    core.handle(Event::Tick, later);
+    let before = now + Duration::from_secs(6 * 3600 - 60);
+    assert_eq!(sends(core.handle(Event::Tick, before)), []);
+    let due = now + Duration::from_secs(6 * 3600 + 60);
+    assert_eq!(
+        sends(core.handle(Event::Tick, due)),
+        [Action::SendInGame("g members".into())]
     );
 }

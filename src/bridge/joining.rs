@@ -93,7 +93,6 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = self.end_offer_and_request(uuid, now);
         actions.extend(self.joined_on(uuid, joined));
-        actions.extend(self.auto_ranks_joined(uuid, now));
         actions
     }
 
@@ -268,6 +267,7 @@ impl Core {
             titles: (KICK.title, "Member kicked"),
             player: player.into(),
             uuid: Some(ban.uuid),
+            by: None,
             reason: format!("Banned: {}", OutsideText::from(&ban.reason)),
         };
         let mut actions = self.run_or_fail(line, BannedKick(kick), now);
@@ -307,6 +307,8 @@ impl Core {
             "they have no linked Discord account"
         } else if settings.min_level() > 0 && !settings.lookups() {
             "there's no Hypixel API key to check the SkyBlock level"
+        } else if settings.min_level() > 0 && !settings.reads_outside_guild() {
+            "the Guild key reads only guild members and the API key is missing"
         } else if settings.max_coleweight_place().is_some() && !settings.coleweight() {
             "there's a minimum coleweight place, but coleweight is off"
         } else {
@@ -343,6 +345,7 @@ impl Core {
             titles: ("Auto-accept", "Join request accepted"),
             player: player.into(),
             uuid: Some(uuid),
+            by: None,
             reason,
         };
         self.run_or_fail(line, accept, now)

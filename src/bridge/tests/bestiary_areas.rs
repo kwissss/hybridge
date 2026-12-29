@@ -71,7 +71,7 @@ fn a_family_without_a_kill_or_a_death_stays_out_of_its_area() {
     assert!(!post.contains("Drowned"), "{post}");
     let (line, post) = asked("lotus atoll", &[("wiki_tiki_400", 5)], &[]);
     let nothing = "PolarBlunk (Apple) has no Lotus Atoll kills or deaths.";
-    assert_eq!([line, post], [nothing, nothing]);
+    assert_eq!([line.as_str(), post.as_str()], [nothing, nothing]);
 }
 
 // The line leaves room for the ending that it gets when Hypixel refuses it as a repeat. Blaze 20/0
@@ -126,7 +126,8 @@ fn a_full_line_ends_before_the_first_family_that_does_not_fit() {
     );
 
     let (_, post) = asked("crimson isle", &kills[..6], &deaths[..4]);
-    assert!(post.ends_with("\n-# 1 more family didn't fit"), "{post}");
+    let end = "\n-# 1 more family didn't fit";
+    assert!(post.ends_with(end), "{post}");
 }
 
 #[test]

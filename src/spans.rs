@@ -277,6 +277,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
             | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
+            | Action::LogRefusedFetch { .. }
             | Action::LogPlayer(_)
             | Action::SetReadiness(_)
     ) {
@@ -302,7 +303,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
         } => {
             fields.push(("hybridge.discord.channel.id", channel.to_string()));
         }
-        Action::Fetch(fetch) => fields = fetch_fields(fetch),
+        Action::Fetch(fetch) | Action::FetchWithGuildKey(fetch) => fields = fetch_fields(fetch),
         Action::CalculateNetworth { player, .. } => {
             fields.push(("hybridge.player.uuid", player.to_string()));
         }
@@ -331,6 +332,7 @@ fn fetch_fields(fetch: &Fetch) -> Fields {
         Fetch::Player(uuid) => ("player", Some(uuid)),
         Fetch::OnlineStatus(uuid) => ("online_status", Some(uuid)),
         Fetch::KeyCheck => ("key_check", None),
+        Fetch::GuildKeyCheck => ("guild_key_check", None),
         Fetch::Guild(uuid) => ("guild", Some(uuid)),
         Fetch::HypixelStatus => ("hypixel_status", None),
         Fetch::HypixelMaintenance => ("hypixel_maintenance", None),

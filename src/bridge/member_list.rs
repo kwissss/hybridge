@@ -5,12 +5,12 @@ use std::time::{Duration, Instant};
 use super::chat_line::Notification;
 use super::directory::{Missing, Player, Waiting};
 use super::discord_text::OutsideText;
-use super::guild_ranks::{GuildRanks, Place, Rank};
+use super::guild_ranks::{GuildRanks, NamedRanks, Place, Rank};
 use super::guild_reads::{Answer, GuildRead};
 use super::new_members::{Joined, NewMembers};
 use super::rejections::{self, Rejection};
 use super::shown_name::ShownName;
-use super::{Action, Core, PlayerUuid};
+use super::{Action, Core, Part, PlayerUuid};
 
 mod old_names;
 mod pending;
@@ -55,8 +55,8 @@ pub(super) enum ListAnnouncement {
     },
     // Hypixel did not show the list, so the old one stays.
     Failed,
-    // The player with this UUID joined the guild between full lists.
-    Joined(PlayerUuid),
+    // A player joined the guild between full lists. Changed follows with the UUID.
+    Joined,
     // A pending name got this UUID.
     Named(PlayerUuid),
     // The member with this UUID joined, left, or got a rank.
@@ -101,6 +101,13 @@ pub(super) struct MemberList {
 }
 
 impl MemberList {
+    pub(super) fn new(named: NamedRanks) -> Self {
+        Self {
+            ranks: GuildRanks::new(named),
+            ..Self::default()
+        }
+    }
+
     fn read_sent(&mut self) {
         self.reading = true;
         self.new_members.read_sent();
@@ -158,15 +165,11 @@ impl Core {
     }
 
     pub(super) fn member_list_tick(&mut self, now: Instant) {
-        let wanted = self.settings.role_sync_on()
-            || self.auto_link_on()
-            || self.settings.leaderboards()
-            || !self.bridge_account.standing_known();
         if !self.connections.minecraft() || !self.bridge_account.may_read_member_list() {
             return;
         }
         let list = &mut self.member_list;
-        let refresh = wanted && list.next_refresh.is_none_or(|next| now >= next);
+        let refresh = list.next_refresh.is_none_or(|next| now >= next);
         if refresh {
             list.next_refresh = Some(now + REFRESH);
         }
@@ -279,7 +282,9 @@ impl Core {
             Joined::Pending(name) => pending.get(name).is_some_and(|(_, rank)| rank.is_some()),
         });
         list.failed.clear();
-        let mut actions = Vec::new();
+        let mut actions = Vec::from_iter(self.forget_other_guilds_ranks());
+        // Before the announcement, because its readers can ask for the guild.
+        actions.extend(self.joins_missed(&unseen, now));
         // All names wait before the first lookup, because a name that is not valid has its answer
         // at once, which would end the wait before the other names join it.
         for name in &names {
@@ -340,9 +345,12 @@ impl Core {
         let mut actions = Vec::new();
         let uuid = player.uuid;
         // Before the announcement, because its readers look for the player in the list.
-        self.member_list.members.insert(uuid, rank);
+        let unseen = self.member_list.members.insert(uuid, rank).is_none();
+        if unseen && kind != Notification::JoinedGuild {
+            actions.extend(self.joins_missed(&[uuid], now));
+        }
         if kind == Notification::JoinedGuild {
-            actions.extend(self.list_announced(ListAnnouncement::Joined(uuid), now));
+            actions.extend(self.list_announced(ListAnnouncement::Joined, now));
         }
         actions.extend(self.list_announced(ListAnnouncement::Changed(uuid), now));
         actions
@@ -360,6 +368,7 @@ impl Core {
             return vec![];
         };
         self.member_list.members.remove(&player.uuid);
+        self.guild_data.member_left(player.uuid);
         self.member_list.left.push(player.uuid);
         self.list_announced(ListAnnouncement::Changed(player.uuid), now)
     }
@@ -394,8 +403,36 @@ impl Core {
         &self.member_list.ranks
     }
 
-    pub(super) fn guild_data_ranks(&mut self, ranks: Vec<Rank>) {
-        self.member_list.ranks.api(ranks);
+    // The ranks of the guild data. The answer about the guild that the bridge account left can still
+    // come.
+    pub(super) fn guild_data_ranks(&mut self, named: NamedRanks) -> Option<Action> {
+        let other = (self.shown_guild.name()).is_some_and(|shown| named.of_other_guild(shown));
+        if other || *self.member_list.ranks.named() == named {
+            return None;
+        }
+        self.member_list.ranks.api(named.clone());
+        Some(Action::Save(Part::GuildRanks(named)))
+    }
+
+    // The bridge account can have moved to another guild while the bridge was off.
+    fn forget_other_guilds_ranks(&mut self) -> Option<Action> {
+        let shown = self.shown_guild.name()?;
+        if !self.guild_ranks().named().of_other_guild(shown) {
+            return None;
+        }
+        self.lookups.forget_guild();
+        Some(self.forget_guild_ranks())
+    }
+
+    // Hypixel does not find a rank that the last read of the guild named.
+    pub(super) fn guild_rank_missing(&mut self, rank: &Rank) -> Option<Action> {
+        let named = self.guild_ranks().named().ranks.contains(rank);
+        named.then(|| self.forget_guild_ranks())
+    }
+
+    fn forget_guild_ranks(&mut self) -> Action {
+        self.member_list.ranks.api(NamedRanks::default());
+        Action::Save(Part::GuildRanks(NamedRanks::default()))
     }
 
     // A pending name is not the name that Mojang gave a player after the list was read, or that

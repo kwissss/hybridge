@@ -4,12 +4,11 @@ use super::*;
 
 const MINUTE: Duration = Duration::from_secs(60);
 
-// The player directory knows the members, and the guild data was read before the start, so the
-// core has none and asks for none by itself.
+// The player directory knows the members, and the core has no guild data.
 fn week_core() -> (Core, Instant) {
     settled_core_with(Kept {
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex", "Bob"]),
-        ..guild_data_read()
+        player_names: super::player_links::directory_knows(&["Steve", "Alex", "Bob"]),
+        ..Kept::default()
     })
 }
 
@@ -68,9 +67,7 @@ pub(super) fn full_top() -> Card {
     let rows: Vec<(PlayerUuid, &str, u64)> = (players.iter())
         .map(|(uuid, name)| (*uuid, name.as_str(), 1_690_000_000))
         .collect();
-    let mut kept = seen_members(&rows);
-    kept.last_guild_data_read = Some(wall(0));
-    let (mut core, now) = settled_core_with(kept);
+    let (mut core, now) = settled_core_with(seen_members(&rows));
     top(&mut core, "week", "t1", now);
     let earned: Vec<(PlayerUuid, u64)> = (players.iter())
         .zip(1..)
@@ -333,7 +330,7 @@ fn the_week_says_what_it_needs_and_asks_no_api() {
     let (mut core, now) = settled_core_with(settings().with_lookups(false));
     assert_eq!(
         top(&mut core, "week", "t1", now),
-        refused("Guild experience in 7 days needs a Hypixel API key. Ask an admin to set one.")
+        refused("Guild experience in 7 days needs a Hypixel key. Ask an admin to set one.")
     );
     let mut core = core_from(settings());
     assert_eq!(

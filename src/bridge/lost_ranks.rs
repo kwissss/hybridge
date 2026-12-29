@@ -16,8 +16,13 @@ pub(super) enum PlaceCheck {
     Lost { needed: u32, place: Option<u32> },
 }
 
+// Whether a member with this place, or with a hidden API, stops at the rank on the way down.
+fn keeps(rule: &RankRule, place: Option<u32>) -> bool {
+    place.is_none() || (rule.global_place).is_none_or(|lowest| meets_place(place, lowest))
+}
+
 impl Core {
-    fn demotes_for_places(&self) -> bool {
+    pub(super) fn demotes_for_places(&self) -> bool {
         self.settings.auto_ranks()
             && self.settings.coleweight()
             && self.settings.demote_lost_place()
@@ -50,6 +55,14 @@ impl Core {
         can_demote.then_some(PlaceCheck::Lost { needed, place })
     }
 
+    // A rank that a member with this place keeps, but whose own place on the ladder is not known. A
+    // demotion could skip it.
+    pub(super) fn unplaced_below(&self, rules: &[RankRule], place: Option<u32>) -> Option<Rank> {
+        let mut unplaced = self.unplaced(rules);
+        let rule = unplaced.find(|rule| keeps(rule, place))?;
+        Some(rule.rank.clone())
+    }
+
     // The rank below that the member keeps. Everybody meets the start.
     fn rank_below(&self, rules: &[RankRule], from: &Rank, place: Option<u32>) -> Option<Rank> {
         let mut below: Vec<&RankRule> = (self.ladder(rules).into_iter())
@@ -57,13 +70,7 @@ impl Core {
             .collect();
         let start = below.first()?.rank.clone();
         below.reverse();
-        let next = match place {
-            None => below.first(),
-            Some(_) => (below.iter()).find(|rule| {
-                rule.global_place
-                    .is_none_or(|lowest| meets_place(place, lowest))
-            }),
-        };
+        let next = below.iter().find(|rule| keeps(rule, place));
         Some(next.map_or(start, |rule| rule.rank.clone()))
     }
 
@@ -107,6 +114,7 @@ impl Core {
                 let uuid = grace.uuid;
                 !self.auto_ranks.read_again.contains(&uuid)
                     && !promotions.iter().any(|promotion| promotion.uuid == uuid)
+                    && self.promotion_on_its_way(uuid).is_none()
                     && matches!(self.place_check(rules, uuid, now),
                         Some(PlaceCheck::Lost { needed, .. }) if self.loses_rank(grace, needed, at))
             })
@@ -114,24 +122,28 @@ impl Core {
             .collect()
     }
 
-    // What a run does with the places of the members whom it did not promote.
+    // What a run does with the places of the members whom nothing promotes, and the unknown rank that
+    // holds back a demotion.
     pub(super) fn check_lost_places(
         &mut self,
         rules: &[RankRule],
         promoted: &HashSet<PlayerUuid>,
         at: SystemTime,
         now: Instant,
-    ) -> Vec<Action> {
+    ) -> (Vec<Action>, Option<Rank>) {
         if !self.demotes_for_places() || !self.rank_records.adopted() {
-            return vec![];
+            return (vec![], None);
         }
         let mut members: Vec<(PlayerUuid, Rank)> = (self.listed_members().into_iter())
             .filter_map(|member| Some((member.uuid?, member.rank?.clone())))
-            .filter(|(uuid, _)| !promoted.contains(uuid))
+            .filter(|(uuid, _)| {
+                !promoted.contains(uuid) && self.promotion_on_its_way(*uuid).is_none()
+            })
             .collect();
         members.sort_by_key(|&(uuid, _)| self.shown_name(&uuid).sort_key());
         let mut changes = RunChanges::default();
         let (mut warned, mut demotions) = (vec![], vec![]);
+        let mut waits_for = None;
         for (uuid, rank) in members {
             let Some(check) = self.place_check(rules, uuid, now) else {
                 continue;
@@ -167,16 +179,18 @@ impl Core {
                         met: None,
                         ..grace.clone()
                     };
-                    if self.loses_rank(&grace, needed, at)
-                        && let Some(to) = self.rank_below(rules, &rank, place)
-                    {
-                        demotions.push(PendingDemotion {
-                            uuid,
-                            from: rank,
-                            to,
-                            needed,
-                            place,
-                        });
+                    if self.loses_rank(&grace, needed, at) {
+                        if let Some(unknown) = self.unplaced_below(rules, place) {
+                            waits_for.get_or_insert(unknown);
+                        } else if let Some(to) = self.rank_below(rules, &rank, place) {
+                            demotions.push(PendingDemotion {
+                                uuid,
+                                from: rank,
+                                to,
+                                needed,
+                                place,
+                            });
+                        }
                     }
                     if missed != grace {
                         changes.graces.push(missed);
@@ -203,6 +217,6 @@ impl Core {
         for demotion in demotions {
             actions.extend(self.demote(demotion, now));
         }
-        actions
+        (actions, waits_for)
     }
 }

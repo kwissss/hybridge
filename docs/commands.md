@@ -24,7 +24,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `online [rank] [count]`                                                                | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `!seen <player>`                                                                       | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
 | `/list`                                                                                | lists every guild member by rank                                                                                                        |
-| `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks                                                                  |
+| `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                           | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
 | `!events`                                                                              | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
@@ -51,9 +51,15 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
 
+`nextrank` promotes the member at once, to the highest rank whose conditions they meet. Any member can check another one. After a failed read, the value counts as unknown and gives no rank.
+
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
+
+Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen` and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
+
+`/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 
 `!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be a minute old.
 
@@ -95,7 +101,7 @@ An item needs only the starts of the words of its name, in their order: `!bz e d
 
 A pet has its rarity in its name, such as `!ah legendary black cat pet`. When a pet and a skin match equally well, the answer is the pet. An item that Hypixel gives no name, such as a helmet skin, has the words of its ID as its name.
 
-The answer shortens the prices, such as `13.3M`. Prices can be a minute old, and those of the auction house also as old as the service's own table. Neither command needs a Hypixel API key.
+The answer shortens the prices, such as `13.3M`. Prices can be a minute old, and those of the auction house also as old as the service's own table. Neither command needs a Hypixel key.
 
 The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`.
 
@@ -111,7 +117,7 @@ A player can hide parts of the profile in the game, and the line says what is mi
 - `museum not available` means that Hypixel didn't answer, so the total leaves the museum out.
 - Without the Inventory API, there is no total.
 
-The calculation is that of [skyhelper-networth](https://github.com/Altpapier/SkyHelper-Networth), and its prices come from [SkyHelper](https://github.com/SkyHelperBot/Prices). Neither is a part of Hybridge. Hybridge reads the prices at most every 5 minutes, and Hypixel's list of items once a day. A profile and its museum can be an hour old.
+The calculation is that of [skyhelper-networth](https://github.com/Altpapier/SkyHelper-Networth), and its prices come from [SkyHelper](https://github.com/SkyHelperBot/Prices). Neither is a part of Hybridge. Hybridge reads the prices at most every 5 minutes, and Hypixel's list of items once a day. A profile and its museum can be 3 hours old.
 
 An admin turns the command off with the setting `commands.networth`, on the Commands page of `/config`.
 

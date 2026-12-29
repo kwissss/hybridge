@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use super::auto_link::discord_username;
 use super::link_members_page::LinkMembersView;
 use super::link_suggestions::{ServerMember, tagless};
 use super::{Action, Core, MemberSearch};
@@ -32,6 +31,17 @@ pub(super) enum Searched {
     Nobody,
     Waiting,
     Failed,
+}
+
+// Discord usernames are 2 to 32 of these characters. A profile can hold anything, such as an
+// old name with #1234, which no member has now.
+fn discord_username(named: &str) -> Option<String> {
+    let name = named.trim().to_ascii_lowercase();
+    let valid = (2..=32).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'.');
+    valid.then_some(name)
 }
 
 // The username to search for. An old tag is no part of it.
@@ -79,40 +89,43 @@ impl Core {
         if searches.current.is_some() || paused || self.server_left() || !needed {
             return vec![];
         }
-        let wanted: Vec<String> = (self.unlinked_members().iter())
+        let wanted = (self.unlinked_members().iter())
             .filter_map(|uuid| searched_name(self.profile_names.named(uuid)?))
-            .filter(|username| {
+            .find(|username| {
                 (searches.answered.get(username))
                     .is_none_or(|(at, _)| now.duration_since(*at) >= FRESH)
-            })
-            .collect();
-        // The answer to a search that is on its way already comes here too, so the next name goes.
-        for username in wanted {
-            if let Some(find) = self.find_member(&username) {
-                self.member_searches.failed_at = None;
-                self.member_searches.current = Some(username);
-                return vec![find];
-            }
-        }
-        vec![]
+            });
+        let Some(username) = wanted else {
+            return vec![];
+        };
+        self.member_searches.failed_at = None;
+        self.member_searches.current = Some(username.clone());
+        vec![Action::FindMember {
+            server: None,
+            username,
+        }]
     }
 
-    // Each answer counts, also one that only another feature asked for.
-    pub(super) fn link_members_found(
+    // After a move away and back, an answer from before the move can come, and nobody waits for it.
+    // An answer from before the bot's return to the server says nothing about the members after it.
+    pub(super) fn member_found(
         &mut self,
         username: &str,
-        search: Option<&MemberSearch>,
+        search: MemberSearch,
         now: Instant,
     ) -> Vec<Action> {
-        (self.member_searches.current).take_if(|searched| searched == username);
+        let current = &mut self.member_searches.current;
+        let awaited = current.take_if(|searched| searched == username).is_some();
+        if !awaited || self.server_left() {
+            return vec![];
+        }
         let member = match search {
-            Some(MemberSearch::Member(member)) => Some(member.clone()),
-            Some(MemberSearch::NoMember) => None,
-            Some(MemberSearch::Failed) => {
+            MemberSearch::Member(member) => Some(member),
+            MemberSearch::NoMember => None,
+            MemberSearch::Failed => {
                 self.member_searches.failed_at = Some(now);
                 return vec![];
             }
-            None => return vec![],
         };
         (self.member_searches.answered).insert(username.into(), (now, member));
         self.next_member_search(now)

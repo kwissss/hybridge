@@ -5,20 +5,18 @@ mod accounts;
 mod action_filters;
 mod admin_users;
 mod anniversaries;
+mod answer_ages;
 mod answer_posts;
 mod answer_waits;
 mod any_game_line;
 mod approvals;
 mod auto_accept;
 mod auto_accept_waits;
-mod auto_link_notices;
-mod auto_link_refusals;
-mod auto_links;
 mod auto_rank_ladders;
 mod auto_rank_previews;
-mod auto_rank_retries;
 mod auto_rank_runs;
 mod auto_ranks;
+mod background_reads;
 mod backups;
 mod ban_cards;
 mod banned_joins;
@@ -69,6 +67,7 @@ mod config_changes;
 mod connection;
 mod connection_alerts;
 mod daily_limits;
+mod daily_run_requests;
 mod delivery;
 mod dice_board;
 mod dice_rolls;
@@ -100,11 +99,13 @@ mod game_lines;
 mod global_places;
 mod grouped_notices;
 mod guild_data;
-mod guild_experience;
 mod guild_info;
+mod guild_key_refusals;
+mod guild_keys;
 mod guild_notifications;
 mod guild_settings;
 mod head_emojis;
+mod held_demotions;
 mod help;
 mod help_cards;
 mod help_words;
@@ -121,10 +122,12 @@ mod invite_rank_limits;
 mod invite_ranks;
 mod invites;
 mod item_search;
+mod join_dates;
 mod join_request_stats;
 mod join_requests;
 mod join_roles;
 mod joining_page;
+mod kept_guild_ranks;
 mod kept_out_slash_commands;
 mod kick_and_ban_approvals;
 mod kicks;
@@ -140,6 +143,8 @@ mod line_kinds;
 mod link_members;
 mod link_members_without_intent;
 mod link_notice_buttons;
+mod link_notices;
+mod link_profile_reads;
 mod link_review;
 mod links;
 mod listed_requests;
@@ -177,6 +182,7 @@ pub(crate) mod named_players;
 mod networth;
 mod new_member_ranks;
 mod next_mayor;
+mod next_rank_promotions;
 mod next_rank_runs;
 mod next_ranks;
 mod nickname_previews;
@@ -206,6 +212,7 @@ mod panel_topics;
 mod pending_approvals;
 mod permissions;
 mod player_directory;
+mod player_links;
 mod player_logs;
 mod player_post_webhooks;
 mod posts_without_id;
@@ -244,7 +251,6 @@ mod repeated_commands;
 mod repeated_messages;
 mod replaced_links;
 
-pub(crate) use guild_experience::{day, saved_days};
 mod restarts;
 mod returning_players;
 mod role_answers;
@@ -313,8 +319,8 @@ use game_lines::{
 use role_sync_jobs::{confirmed, in_run, keeping_name, renamed, role_answer, without_server};
 use starting_cores::{
     Start, account_login, bot_has_role_sync_permissions, connected_core, connected_core_with,
-    core_from, core_with_bot_access, guild_data_read, guild_info_answered, guild_info_sent,
-    knows_steve, ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with,
+    core_from, core_with_bot_access, guild_info_answered, guild_info_sent, knows_steve,
+    member_list_came, ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with,
     settled_core, settled_core_with,
 };
 
@@ -412,7 +418,6 @@ fn settings() -> Settings {
         .with_officer_roles(vec![NonZeroU64::new(OFFICER_ROLE).unwrap()])
         .with_admin_roles(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()])
         .with_lookups(true)
-        .with_auto_link(false)
         // coleweight.rs and the files beside it turn it on.
         .with_coleweight(false)
         .with_hypixel_status(false)

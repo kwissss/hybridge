@@ -1,10 +1,10 @@
-use super::auto_links::{MOJANG_STEVE, steve_stored};
 use super::daily_limits::counted;
 use super::moderation::{
     KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
     result, slash_interaction, submit,
 };
 use super::panel::{PANEL, member_press, panel_of};
+use super::player_links::{MOJANG_STEVE, steve_stored};
 use super::*;
 
 pub(super) fn steve() -> Event {
@@ -55,7 +55,7 @@ fn confirm_buttons(id: u64) -> Vec<Button> {
 fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     let ceiling = Kept {
         role_permissions: ranked_kept().role_permissions,
-        ..guild_data_read()
+        ..Kept::default()
     };
     let (mut core, now) = ready_core_with(ceiling);
     assert_eq!(
@@ -123,7 +123,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
 fn the_kick_after_a_ban_is_cut_to_one_line_when_the_filter_grows_its_reason_during_the_wait() {
     let (mut core, now) = ready_core_with(Kept {
         role_permissions: ranked_kept().role_permissions,
-        ..guild_data_read()
+        ..Kept::default()
     });
     let reason = ["x"; 50].join(" ");
     core.handle(officer_slash("ban", &["steve", &reason], "t1"), now);

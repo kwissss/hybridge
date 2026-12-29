@@ -1,9 +1,9 @@
 // A bridge with role sync, whose member list shows the old name of a member who renamed. It keeps a
 // record of each kind about two members, so a test sees everything that it takes from them.
-use super::auto_links::link;
 use super::coleweight_gains::gained;
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
 use super::name_changes::{members_with_dots, reconnect, role_syncs, synced_roles};
+use super::player_links::link;
 use super::*;
 
 const DAY: u64 = 86_400;
@@ -65,13 +65,6 @@ pub(super) fn kept(names: &[Named], last_seen: &[PlayerUuid]) -> Kept {
             })
             .collect(),
         rank_holds: both.to_vec(),
-        skyblock_levels: both
-            .map(|uuid| SkyBlockLevel {
-                uuid,
-                level: 200,
-                at: wall(0),
-            })
-            .into(),
         given_ranks: both
             .map(|uuid| GivenRank {
                 uuid,
@@ -98,7 +91,7 @@ pub(super) fn kept(names: &[Named], last_seen: &[PlayerUuid]) -> Kept {
             .into(),
         // The gains of a player outside the guild stay for 30 days.
         coleweight: gained(&both.map(|uuid| (uuid, 31, 5.0))),
-        ..guild_data_read()
+        ..Kept::default()
     }
 }
 
@@ -113,8 +106,14 @@ pub(super) struct Bridge {
 impl Bridge {
     pub(super) fn new(start: (Settings, Kept)) -> Self {
         let (settings, kept) = start;
-        let (mut core, now) = ready_core_with((synced_roles(settings), kept));
-        core.handle(bot_has_role_sync_permissions(), now);
+        let start = (synced_roles(settings), kept);
+        Self::with_access(start, bot_has_role_sync_permissions())
+    }
+
+    // With the roles that these settings sync, and this access of the bot.
+    pub(super) fn with_access(start: (Settings, Kept), access: Event) -> Self {
+        let (mut core, now) = ready_core_with(start);
+        core.handle(access, now);
         Self {
             core,
             now: now + Duration::from_secs(120),
@@ -226,7 +225,6 @@ impl Bridge {
             let removed = match part {
                 Part::LastSeen(changes) => &changes.removed,
                 Part::RankHolds(changes) => &changes.removed,
-                Part::SkyBlockLevels(changes) => &changes.removed,
                 Part::GivenRanks(changes) => &changes.removed,
                 Part::GracePeriods(changes) => &changes.removed,
                 Part::PendingDemotions(changes) => &changes.removed,

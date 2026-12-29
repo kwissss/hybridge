@@ -4,6 +4,7 @@
 use std::time::Instant;
 
 use super::{ListAnnouncement, MemberList, Membership};
+use crate::bridge::disabled::Feature;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::lookups::GUILD_TTL;
@@ -16,8 +17,12 @@ impl MemberList {
 }
 
 impl Core {
-    // Without the pause after a failed read, each list would send the request again.
+    // Hypixel's API policy allows a read of the guild that nobody asked for only to sync the Discord
+    // roles. Without the pause after a failed read, each list would send the request again.
     pub(super) fn ask_about_old_names(&mut self, now: Instant) -> Vec<Action> {
+        if !self.settings.syncs_roles() || !self.can_run(Feature::RoleSync) {
+            return vec![];
+        }
         if !self.member_list.has_old_names() || self.guild_data.failed_within(GUILD_TTL, now) {
             return vec![];
         }
@@ -58,6 +63,25 @@ impl Core {
         } else {
             Membership::Outside
         }
+    }
+
+    // For the join date, which no later list brings back. Without a key, `sure_membership` gives
+    // Outside for a member whom the list shows by an old name. Guild data newer than the list can
+    // name a member whose rejoin the bridge missed.
+    pub(in crate::bridge) fn surely_left(&self, uuid: PlayerUuid) -> bool {
+        let list = &self.member_list;
+        let newer = (self.guild_data.last())
+            .is_some_and(|read| list.read_at.is_none_or(|listed| read.at >= listed));
+        !self.may_be_member(uuid)
+            && (list.left.contains(&uuid) || !list.has_old_names() || self.settings.lookups())
+            && !(newer && self.guild_data.member(uuid).is_some())
+    }
+
+    // For the choice of the Hypixel key, and before a join date goes. `membership` gives Outside for a player whom the directory
+    // named since the list, also while the list shows a name that can be their old one.
+    pub(in crate::bridge) fn may_be_member(&self, uuid: PlayerUuid) -> bool {
+        self.sure_membership(uuid) != Membership::Outside
+            || self.member_list.membership(uuid) == Membership::Unknown
     }
 
     // Guild data from long before the list can lack a member who joined since, and the guild data

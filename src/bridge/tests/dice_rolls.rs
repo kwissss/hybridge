@@ -1,7 +1,7 @@
-use super::auto_links::{directory_knows, link, uuid_for};
 use super::fun::{numbers, steve_types};
 use super::interaction_answers::slash_with;
 use super::members_page::{feed, list_of, listed};
+use super::player_links::{directory_knows, link, uuid_for};
 use super::restarts::Folder;
 use super::*;
 use crate::store::Store;

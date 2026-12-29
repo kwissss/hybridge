@@ -1,6 +1,6 @@
-use super::auto_links::MOJANG_STEVE;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::members_page::{feed, four_members};
+use super::player_links::MOJANG_STEVE;
 use super::*;
 
 fn stored(names: &[&str]) -> Kept {

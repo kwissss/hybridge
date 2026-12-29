@@ -24,7 +24,7 @@ mod departures;
 mod dice_stats;
 mod downtimes;
 mod emoji_art;
-mod guild_experience;
+mod guild_ranks;
 mod inactivity;
 mod join_dates;
 mod last_seen;
@@ -43,7 +43,6 @@ mod read;
 mod read_error;
 mod recommended_pressed;
 mod settings;
-mod skyblock_levels;
 mod skyblock_version;
 mod waitlist;
 mod worker;
@@ -282,6 +281,20 @@ const MIGRATIONS: &[&str] = &["
     ALTER TABLE dice_stats ADD COLUMN longest_win_streak INTEGER NOT NULL DEFAULT 0;
     UPDATE dice_stats SET win_streak = rolls > 0 AND dry = 0,
         longest_win_streak = sixes > 0 OR sevens > 0;
+", "
+    -- Without this, SQLite leaves the deleted rows readable in the file.
+    PRAGMA secure_delete = ON;
+    DROP TABLE guild_experience;
+    DROP TABLE guild_data_read;
+", "
+    -- Without this, SQLite leaves the deleted rows readable in the file.
+    PRAGMA secure_delete = ON;
+    DELETE FROM settings WHERE key = 'discord.auto_link';
+    DROP TABLE link_refusals;
+", "
+    CREATE TABLE guild_ranks (place INTEGER PRIMARY KEY, guild TEXT NOT NULL, rank TEXT NOT NULL) STRICT;
+", "
+    CREATE TABLE file_rewrite_due (id INTEGER) STRICT;
 "];
 
 #[derive(Clone)]
@@ -336,7 +349,6 @@ impl Store {
         Ok(Kept {
             links: self.links()?,
             link_notices: self.link_notices()?,
-            link_refusals: self.link_refusals()?,
             mutes: self.mutes(now)?,
             last_seen: self.last_seen()?,
             downtimes: self.downtimes()?,
@@ -355,14 +367,13 @@ impl Store {
             given_join_roles: self.given_join_roles()?,
             waiting_role_removals: self.waiting_role_removals()?,
             rank_rules: self.rank_rules()?,
+            guild_ranks: self.guild_ranks()?,
             last_rank_run: self.last_rank_run()?,
-            skyblock_levels: self.skyblock_levels()?,
             rank_holds: self.rank_holds()?,
             ranks_adopted: self.ranks_adopted()?,
             given_ranks: self.given_ranks()?,
             grace_periods: self.grace_periods()?,
             pending_demotions: self.pending_demotions()?,
-            last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
             announced_version: self.announced_version()?,
@@ -383,7 +394,6 @@ impl Store {
         match part {
             Part::Links(links) => self.save_links(links),
             Part::LinkNotices(notices) => self.save_link_notices(notices),
-            Part::LinkRefusals(refusals) => self.save_link_refusals(refusals),
             Part::Mutes(mutes) => self.save_mutes(mutes, now),
             Part::LastSeen(changes) => self.save_last_seen(changes),
             Part::Downtimes(downtimes) => self.save_downtimes(downtimes),
@@ -402,15 +412,13 @@ impl Store {
             Part::GivenJoinRoles(given) => self.save_given_join_roles(given),
             Part::WaitingRoleRemovals(waiting) => self.save_waiting_role_removals(waiting),
             Part::RankRules(rules) => self.save_rank_rules(rules),
+            Part::GuildRanks(named) => self.save_guild_ranks(named),
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
-            Part::SkyBlockLevels(changes) => self.save_skyblock_levels(changes),
             Part::RankHolds(changes) => self.save_rank_holds(changes),
             Part::RanksAdopted(adopted) => self.save_ranks_adopted(*adopted),
             Part::GivenRanks(changes) => self.save_given_ranks(changes),
             Part::GracePeriods(changes) => self.save_grace_periods(changes),
             Part::PendingDemotions(changes) => self.save_pending_demotions(changes),
-            Part::GuildExperience(changes) => self.save_guild_experience(changes, now),
-            Part::LastGuildDataRead(at) => self.save_last_guild_data_read(*at),
             Part::Invites(invites) => self.save_invites(invites, now),
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
             Part::AnnouncedVersion(version) => self.save_announced_version(version.as_deref()),
@@ -506,7 +514,11 @@ mod competition_tests;
 #[cfg(test)]
 mod database_tests;
 #[cfg(test)]
+mod deleting_migration_tests;
+#[cfg(test)]
 mod dice_stats_tests;
+#[cfg(test)]
+mod guild_rank_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

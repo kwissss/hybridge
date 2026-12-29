@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
-use super::auto_links::directory_knows;
 use super::live_answers::told;
 use super::members_page::{list_of, listed};
 use super::panel::member_press;
+use super::player_links::directory_knows;
 use super::*;
 
 const PLAYERS: [(&str, PlayerUuid); 2] = [("Steve", STEVE), ("Alex", ALEX)];

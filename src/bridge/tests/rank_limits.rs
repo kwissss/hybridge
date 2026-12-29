@@ -1,8 +1,8 @@
-use super::auto_links::uuid_for;
 use super::invite_ranks::{linked_officer, listed_core, ranked_guild};
 use super::member_list::read_list;
 use super::members_page::{list_of, listed};
 use super::moderation::{refused, slash_interaction};
+use super::player_links::uuid_for;
 use super::*;
 
 // The guild's members besides Steve, whom the directory already knows.

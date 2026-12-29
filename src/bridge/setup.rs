@@ -53,11 +53,11 @@ impl Recommended {
             Recommended::OfficerChannel => "Officer channel",
             Recommended::OfficerRoles => "Officer roles",
             Recommended::AdminRoles => "Admin roles",
-            Recommended::ApiKey => "Hypixel API key",
+            Recommended::ApiKey => "Hypixel key",
         }
     }
 
-    // The API key is no setting of the panel.
+    // The Hypixel keys are no settings of the panel.
     fn key(self) -> Option<Key> {
         match self {
             Recommended::LogChannel => Some(Key::LogChannel),

@@ -83,7 +83,7 @@ fn the_commands_and_the_buttons_on_discord_need_a_link_and_the_guild() {
     world.core = core_from((
         world.settings.clone(),
         Kept {
-            links: vec![super::auto_links::link(8, "Steve")],
+            links: vec![super::player_links::link(8, "Steve")],
             competitions: world.stored(),
             ..Kept::default()
         },

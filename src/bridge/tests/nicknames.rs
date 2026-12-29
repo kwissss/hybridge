@@ -1,4 +1,4 @@
-use super::auto_links::{directory_knows, link};
+use super::player_links::{directory_knows, link};
 use super::*;
 
 const STEVE_MEMBER: u64 = 7;

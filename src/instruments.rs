@@ -312,6 +312,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ReactionLineDone(_) => "reaction_line_done",
         Action::LogUnhandled { .. } => "log_unhandled",
         Action::LogCutList(_) => "log_cut_list",
+        Action::LogRefusedFetch { .. } => "log_refused_fetch",
         Action::LogPlayer(_) => "log_player",
         Action::Respond { .. } => "respond",
         Action::EditResponse { .. } => "edit_response",
@@ -325,7 +326,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::StartMinecraft => "start_minecraft",
         Action::Stop(_) => "stop",
         Action::Logout => "logout",
-        Action::Fetch(_) => "fetch",
+        Action::Fetch(_) | Action::FetchWithGuildKey(_) => "fetch",
         Action::CalculateNetworth { .. } => "calculate_networth",
     }
 }

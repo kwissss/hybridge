@@ -124,7 +124,7 @@ fn game_level_without_a_name_looks_up_the_caller() {
 fn lookups_without_an_api_key_reply_not_configured() {
     let (mut core, now) = connected_core_with((settings().with_lookups(false), knows_steve()));
     core.handle(Event::Connected(Side::Discord), now);
-    let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
+    let text = "Lookups need a Hypixel key. Ask an admin to set one.";
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !level"), now)),
         [gc(text)]
@@ -320,8 +320,8 @@ fn lookup_replies_censor_filtered_words() {
 // Links member 7 to PolarBlunk.
 fn linked_to_polarblunk() -> Kept {
     Kept {
-        links: vec![auto_links::link(7, "PolarBlunk")],
-        player_names: auto_links::directory_knows(&["PolarBlunk", "Steve"]),
+        links: vec![player_links::link(7, "PolarBlunk")],
+        player_names: player_links::directory_knows(&["PolarBlunk", "Steve"]),
         ..Kept::default()
     }
 }

@@ -1,3 +1,4 @@
+use super::daily_run_requests::ASKED;
 use super::joining_page::private_text;
 use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed};
 use super::panel::{linked_pages, member_press, panel_of, panel_press, text};
@@ -21,10 +22,21 @@ pub(super) fn ranked_list() -> Vec<Event> {
     ])
 }
 
+// The stored join dates of members who joined this many days before the tests' wall clock.
+pub(super) fn joined_days_ago(rows: &[(PlayerUuid, u64)]) -> Vec<JoinDate> {
+    (rows.iter())
+        .map(|&(uuid, days)| JoinDate {
+            uuid,
+            joined: wall(0) - Duration::from_secs(days * 86_400),
+            celebrated: None,
+        })
+        .collect()
+}
+
 pub(super) fn members(rank_rules: Vec<RankRule>) -> Kept {
     Kept {
         rank_rules,
-        last_guild_data_read: guild_data_read().last_guild_data_read,
+        join_dates: joined_days_ago(&[(ALEX, 231), (BOB, 231), (CARL, 231), (STEVE, 231)]),
         ..seen_members(&[
             (ALEX, "Alex", LONG_AGO),
             (BOB, "Bob", LONG_AGO),
@@ -175,11 +187,7 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
         "Write a whole number above 0, such as 30, or off."
     );
     let changed = core.handle(
-        panel_press(
-            "auto_ranks:conditions:Elite",
-            &["50000", "OFF", "off"],
-            "b5",
-        ),
+        panel_press("auto_ranks:conditions:Elite", &["OFF", "200", "off"], "b5"),
         now,
     );
     let shown = text(panel_of(&changed));
@@ -187,7 +195,7 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
         shown.ends_with(
             "### Ladder\nPress a rank to add it. Each rank above the start needs a condition.\n\
              **Member** · Start\n\
-             **Elite** · 50,000 guild experience in 7 days\n\
+             **Elite** · 200 days in the guild\n\
              -# Save and confirm to apply the changes."
         ),
         "{shown}"
@@ -203,8 +211,9 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
     assert!(
         text(panel).ends_with(
             "### Preview\n\
-             **1 member would move up now.** Check the list, then confirm.\n\
-             Alex · Member → Elite"
+             **2 members would move up now.** Check the list, then confirm.\n\
+             Alex · Member → Elite\n\
+             Bob · Member → Elite"
         ),
         "{}",
         text(panel)
@@ -219,13 +228,13 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
     let confirmed = core.handle(panel_press("auto_ranks:confirm", &[], "b7"), now);
     let rules = vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(50_000), None, None),
+        rule("Elite", None, Some(200), None),
     ];
     assert!(confirmed.contains(&Action::Save(Part::RankRules(rules))));
     assert_eq!(
         audits(&confirmed),
         [
-            "Rank rules · Members › Automatic ranks\n**Before:** none\n**After:** Member; Elite with 50,000 guild experience in 7 days"
+            "Rank rules · Members › Automatic ranks\n**Before:** none\n**After:** Member; Elite with 200 days in the guild"
         ]
     );
     // Automatic ranks are off, so nothing runs.
@@ -244,11 +253,12 @@ fn a_rank_above_the_start_without_a_condition_shows_and_keeps_save_refused() {
     let page = core.handle(panel_press("area:auto_ranks", &[], "b1"), now);
     let shown = text(panel_of(&page));
     assert!(
-        shown.ends_with(
+        shown.ends_with(&format!(
             "**Member** · Start\n\
              **Elite** · needs a condition\n\
-             **Officer** · 1 guild experience in 7 days"
-        ),
+             **Officer** · 1 guild experience in 7 days\n\
+             {ASKED}"
+        )),
         "{shown}"
     );
     let refused = core.handle(panel_press("auto_ranks:save", &[], "b2"), now);
@@ -322,8 +332,8 @@ fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
     let saved = preview(&mut core, now);
     assert!(
         saved.starts_with(
-            "## Automatic ranks\n**Automatic ranks**\nOnce a day, moves members up to the highest \
-             rank whose conditions they meet.\n"
+            "## Automatic ranks\n**Automatic ranks**\nOnce a day, moves members up by their \
+             days in the guild and their coleweight place.\n"
         ),
         "{saved}"
     );
@@ -350,11 +360,7 @@ fn a_second_panel_on_the_page_leaves_the_first_panels_draft_alone() {
     core.handle(panel_press("auto_ranks:choose:Member", &[], "b1"), now);
     core.handle(panel_press("auto_ranks:choose:Elite", &[], "b2"), now);
     core.handle(
-        panel_press(
-            "auto_ranks:conditions:Elite",
-            &["50000", "off", "off"],
-            "b3",
-        ),
+        panel_press("auto_ranks:conditions:Elite", &["off", "200", "off"], "b3"),
         now,
     );
     let other_page = text(panel_of(&core.handle(other("open:auto_ranks", "c1"), now)));
@@ -364,11 +370,14 @@ fn a_second_panel_on_the_page_leaves_the_first_panels_draft_alone() {
         "{other_page}"
     );
     let saved = preview(&mut core, now);
-    assert!(saved.ends_with("Alex · Member → Elite"), "{saved}");
+    assert!(
+        saved.ends_with("Alex · Member → Elite\nBob · Member → Elite"),
+        "{saved}"
+    );
     let confirmed = core.handle(panel_press("auto_ranks:confirm", &[], "b4"), now);
     let rules = vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(50_000), None, None),
+        rule("Elite", None, Some(200), None),
     ];
     assert!(
         confirmed.contains(&Action::Save(Part::RankRules(rules))),
@@ -383,11 +392,7 @@ fn confirm_refuses_once_another_panel_changed_the_rules_since_the_draft_started(
     core.handle(panel_press("auto_ranks:choose:Member", &[], "b1"), now);
     core.handle(panel_press("auto_ranks:choose:Elite", &[], "b2"), now);
     core.handle(
-        panel_press(
-            "auto_ranks:conditions:Elite",
-            &["50000", "off", "off"],
-            "b3",
-        ),
+        panel_press("auto_ranks:conditions:Elite", &["off", "200", "off"], "b3"),
         now,
     );
     preview(&mut core, now);

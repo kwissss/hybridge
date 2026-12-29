@@ -2,6 +2,8 @@ use super::guild::Reply;
 use crate::bridge::rejections;
 use crate::bridge::runner::ReplyLine;
 
+const NO_SUCH_RANK: &str = "I couldn't find a rank by the name of";
+
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
 const COMMAND_REJECTIONS: [&str; 35] = [
     "You must be the Guild Master to use that command",
@@ -37,7 +39,7 @@ const COMMAND_REJECTIONS: [&str; 35] = [
     "They already have that rank!",
     "There is no line #",
     "The Guild MOTD can only be 9 lines!",
-    "I couldn't find a rank by the name of",
+    NO_SUCH_RANK,
     "I'm sorry, but you do not have permission to perform this command.",
 ];
 
@@ -53,6 +55,10 @@ pub(in crate::bridge) fn lacks_permission(line: &str) -> bool {
     PERMISSION_REFUSALS
         .iter()
         .any(|refusal| line.contains(refusal))
+}
+
+pub(in crate::bridge) fn no_such_rank(line: &str) -> bool {
+    line.contains(NO_SUCH_RANK)
 }
 
 // A line that rejects any send, such as one sent too fast, also rejects a guild command.

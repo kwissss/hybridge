@@ -1,27 +1,35 @@
 use super::auto_rank_runs::{logged_in, on};
 use super::auto_ranks::{MOJANG_DAVE, guild, profile, rule};
 use super::interaction_answers::slash_with;
-use super::members_page::{BRIDGE_ACCOUNT, feed, fetches, list_of, listed};
+use super::members_page::{BRIDGE_ACCOUNT, card_reads_guild, feed, fetches, list_of, listed};
 use super::player_directory::guild_with;
 use super::purge::LONG_AGO;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
 
-// No run of automatic ranks is due, and the first read of the guild data is.
+// No run of automatic ranks is due.
 pub(super) fn start(rules: Vec<RankRule>) -> (Settings, Kept) {
     let (settings, kept) = on(rules);
     let kept = Kept {
         last_rank_run: Some(wall(0)),
-        last_guild_data_read: None,
         ..kept
     };
     (settings, kept)
 }
 
+pub(super) fn without_join_dates((settings, kept): (Settings, Kept)) -> (Settings, Kept) {
+    let join_dates = Vec::new();
+    (settings, Kept { join_dates, ..kept })
+}
+
 pub(super) fn with_guild_data(start: (Settings, Kept)) -> (Core, Instant) {
     let (mut core, now, _) = logged_in(start);
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
+    card_reads_guild(
+        &mut core,
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()),
+        now,
+    );
     (core, now)
 }
 
@@ -81,7 +89,7 @@ pub(super) fn open_and_met_card() -> Card {
 }
 
 #[test]
-fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() {
+fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_gets() {
     let cases = [
         (
             "open and met",
@@ -95,11 +103,11 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() 
         (
             "all met",
             vec![rule("Elite", None, Some(231), Some(188))],
-            "Alex's next rank is Elite, with SkyBlock level 188 of 188 and 231 of 231 days in the guild. They get Elite with the next daily run.",
+            "Alex's next rank is Elite, with SkyBlock level 188 of 188 and 231 of 231 days in the guild. They get Elite now.",
             "Alex's next rank is Elite.\n\
              ✅ SkyBlock level 188 of 188\n\
              ✅ 231 of 231 days in the guild\n\
-             They get Elite with the next daily run.",
+             They get Elite now.",
         ),
         (
             "a higher rank met too",
@@ -107,10 +115,10 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() 
                 rule("Elite", None, Some(200), None),
                 rule("Officer", Some(60_000), None, None),
             ],
-            "Alex's next rank is Elite, with 231 of 200 days in the guild. They get Officer with the next daily run.",
+            "Alex's next rank is Elite, with 231 of 200 days in the guild. They get Officer now.",
             "Alex's next rank is Elite.\n\
              ✅ 231 of 200 days in the guild\n\
-             They get Officer with the next daily run.",
+             They get Officer now.",
         ),
         (
             "only a higher rank met, by a level that the next rank does not ask for",
@@ -118,10 +126,10 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() 
                 rule("Elite", None, Some(300), None),
                 rule("Officer", None, None, Some(188)),
             ],
-            "Alex's next rank is Elite, with 231 of 300 days in the guild. They get Officer with the next daily run.",
+            "Alex's next rank is Elite, with 231 of 300 days in the guild. They get Officer now.",
             "Alex's next rank is Elite.\n\
              231 of 300 days in the guild\n\
-             They get Officer with the next daily run.",
+             They get Officer now.",
         ),
         (
             "a rank that the bridge account can't give",
@@ -137,7 +145,8 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() 
         let rules: Vec<RankRule> = [member_start()].into_iter().chain(higher).collect();
         let (mut core, now) = with_guild_data(start(rules.clone()));
         let actions = answered(&mut core, typed("!nextrank Alex"), 18_850, now);
-        let sent = sends_over_time(&mut core, actions, now);
+        let mut sent = sends_over_time(&mut core, actions, now);
+        sent.retain(|action| !matches!(action, Action::SendInGame(line) if line.starts_with("g ")));
         assert_eq!(sent, [gc(game)], "{name}");
         let (mut core, now) = with_guild_data(start(rules));
         let card = answer_card(answered(&mut core, asked("Alex"), 18_850, now));
@@ -153,7 +162,7 @@ fn nextrank_without_a_name_looks_up_the_caller() {
         let (settings, kept) = start(vec![member_start(), rule("Elite", None, Some(300), None)]);
         let links = vec![Link {
             uuid: ALEX,
-            ..auto_links::link(7, "Steve")
+            ..player_links::link(7, "Steve")
         }];
         (settings, Kept { links, ..kept })
     };
@@ -182,10 +191,12 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
         rule("Elite", Some(50_000), Some(200), Some(200)),
     ];
     // Neither the guild data nor the profile comes, and the join date comes from the guild data.
-    let (mut core, now, _) = logged_in(start(rules.clone()));
+    let (mut core, now, _) = logged_in(without_join_dates(start(rules.clone())));
     let mut actions = core.handle(typed("!nextrank Alex"), now);
-    let failed = fetched_with_limit(Fetch::Profiles(ALEX), 500, "", None);
-    actions.extend(core.handle(failed, now));
+    for fetch in [Fetch::Profiles(ALEX), Fetch::Guild(BRIDGE_ACCOUNT)] {
+        let failed = fetched_with_limit(fetch, 500, "", None);
+        actions.extend(core.handle(failed, now));
+    }
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [gc(
@@ -206,26 +217,29 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
     );
     // Without a key, nothing asks Hypixel.
     let (settings, kept) = start(rules);
-    let (mut core, now) = with_guild_data((settings.with_lookups(false), kept));
+    let (mut core, now, _) = logged_in((settings.with_lookups(false), kept));
     let actions = core.handle(asked("Alex"), now);
     assert_eq!(profile_reads(&actions), 0);
     assert!(card_text(&answer_card(actions)).contains("SkyBlock level unknown of 200"));
 }
 
-// The daily run refuses guild data that is a day old, so the command does not count it either.
+// The read of another member's question failed a moment ago, so this one sends no other.
 #[test]
-fn guild_experience_from_guild_data_that_the_run_refuses_is_unknown() {
+fn guild_experience_is_unknown_during_the_pause_after_a_failed_read() {
     let rules = vec![member_start(), rule("Elite", Some(50_000), None, None)];
     let (mut core, now) = with_guild_data(start(rules));
     let later = now + DAY + Duration::from_secs(60);
-    core.handle(Event::Tick, later);
-    for wait in [0, 30, 150, 450] {
-        let at = later + Duration::from_secs(wait);
-        core.handle(Event::Tick, at);
-        let failed = fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 500, "", None);
-        core.handle(failed, at);
+    let mut other = asked("Alex");
+    if let Event::SlashCommand(slash) = &mut other {
+        slash.user = NonZeroU64::new(8).unwrap();
     }
-    let card = answer_card(core.handle(asked("Alex"), later + Duration::from_secs(451)));
+    let read = core.handle(other, later);
+    assert!(fetches(&read).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
+    let failed = fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 500, "", None);
+    core.handle(failed, later);
+    let actions = core.handle(asked("Alex"), later + Duration::from_secs(299));
+    assert!(!fetches(&actions).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
+    let card = answer_card(actions);
     assert_eq!(
         card_text(&card),
         "Alex's next rank is Elite.\nunknown of 50,000 guild experience in 7 days"
@@ -336,7 +350,7 @@ fn nextrank_before_the_member_list_or_for_no_player_says_so() {
 }
 
 #[test]
-fn nextrank_reads_at_most_one_profile_and_saves_its_level_once() {
+fn nextrank_reads_at_most_one_profile() {
     let rules = vec![
         member_start(),
         rule("Elite", None, None, Some(200)),
@@ -345,13 +359,8 @@ fn nextrank_reads_at_most_one_profile_and_saves_its_level_once() {
     let (mut core, now) = with_guild_data(start(rules));
     let first = answered(&mut core, asked("Alex"), 18_850, now);
     let again = core.handle(asked("Alex"), now + Duration::from_secs(60));
-    let saves = |actions: &[Action]| {
-        (actions.iter())
-            .filter(|action| matches!(action, Action::Save(Part::SkyBlockLevels(_))))
-            .count()
-    };
-    assert_eq!((profile_reads(&first), saves(&first)), (1, 1));
-    assert_eq!((profile_reads(&again), saves(&again)), (0, 0));
+    assert_eq!(profile_reads(&first), 1);
+    assert_eq!(profile_reads(&again), 0);
     assert_eq!(answer_card(first), answer_card(again));
     let rules = vec![member_start(), rule("Elite", None, Some(300), None)];
     let (mut core, now) = with_guild_data(start(rules));
@@ -359,15 +368,13 @@ fn nextrank_reads_at_most_one_profile_and_saves_its_level_once() {
 }
 
 #[test]
-fn a_member_who_leaves_during_the_lookup_gets_no_next_rank_and_no_kept_level() {
+fn a_member_who_leaves_during_the_lookup_gets_no_next_rank() {
     let rules = vec![member_start(), rule("Elite", None, None, Some(200))];
     let (mut core, now) = with_guild_data(start(rules));
     core.handle(asked("Alex"), now);
     core.handle(line("[MVP+] Alex left the guild!"), now);
     let profile = profile(ALEX, 18_850);
     let actions = core.handle(fetched(Fetch::Profiles(ALEX), &profile), now);
-    let kept = |action: &Action| matches!(action, Action::Save(Part::SkyBlockLevels(_)));
-    assert!(!actions.iter().any(kept), "{actions:?}");
     assert_eq!(card_text(&answer_card(actions)), "Alex isn't in the guild.");
 }
 
@@ -441,12 +448,12 @@ fn the_longest_answer_fits_into_one_game_line() {
     all_permissions(&mut core, now);
     let now = guild_info_answered(&mut core, now);
     let data = guild_with(&[(BRIDGE_ACCOUNT, 0), (ALEX, 9_999_999)]);
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &data), now);
+    card_reads_guild(&mut core, fetched(Fetch::Guild(BRIDGE_ACCOUNT), &data), now);
     let typed = format!("Guild > [MVP+] {name} [Member]: !nextrank");
     let mut actions = core.handle(line(&typed), now);
     let failed = fetched_with_limit(Fetch::Profiles(ALEX), 500, "", None);
     actions.extend(core.handle(failed, now));
-    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level unknown of 4,294,967,295, 231 of 4,294,967,295 days in the guild and 9,999,999 of 4,294,967,295 guild experience in 7 days. They get Cdefghijklmnopqr with the next daily run.";
+    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level unknown of 4,294,967,295, 231 of 4,294,967,295 days in the guild and 9,999,999 of 4,294,967,295 guild experience in 7 days. They get Cdefghijklmnopqr now.";
     assert!(whole.len() <= 255);
     let sent = sends_over_time(&mut core, actions, now);
     assert!(sent.contains(&Action::SendInGame(whole.into())), "{sent:?}");

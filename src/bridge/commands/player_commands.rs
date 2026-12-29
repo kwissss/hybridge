@@ -3,13 +3,15 @@ use std::time::Instant;
 use super::Definition;
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::lookup_answers::{AskedPlayer, Lookup};
+use crate::bridge::requester::Caller;
 use crate::bridge::{Action, Core, Requester};
 
 // What a command about a player does once the player is known.
 pub(in crate::bridge) enum PlayerCommand {
     Lookup(Lookup),
     Coleweight,
-    NextRank,
+    // With whoever asked, as the audit entry of a promotion names them.
+    NextRank(Caller),
     DiceStats,
     Seen,
     Networth,
@@ -84,7 +86,7 @@ impl Core {
         match command {
             PlayerCommand::Lookup(lookup) => self.look_up(requester, lookup, player, now),
             PlayerCommand::Coleweight => self.coleweight_of(requester, player, now),
-            PlayerCommand::NextRank => self.next_rank_of(requester, player, now),
+            PlayerCommand::NextRank(by) => self.next_rank_of(requester, player, by, now),
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
             PlayerCommand::Seen => self.seen_of(requester, player, now),
             PlayerCommand::Networth => self.networth_of(requester, player, now),

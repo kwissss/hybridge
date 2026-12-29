@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
@@ -18,10 +18,13 @@ use super::commands::skyblock::{
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, OtherMember, Profile, Question};
+use super::lookups::{Asking, OtherMember, Profile, Question, Read};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
-pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel API key. Ask an admin to set one.";
+pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
+
+// An answer shows the time of its data from this age on.
+const OLD_READ: Duration = Duration::from_secs(5 * 60);
 
 // A player's data on their selected profile, for a lookup.
 pub struct MemberProfile {
@@ -49,10 +52,10 @@ pub(super) enum AskedPlayer {
 
 // Only automatic ranks count a player without a profile, as SkyBlock level 0.
 pub(super) fn needed<'a, T>(
-    profile: &'a Result<Option<T>, String>,
+    read: &'a Result<Read<Option<T>>, String>,
     player: &str,
 ) -> Result<&'a T, String> {
-    match profile {
+    match read.as_ref().map(|read| &read.found) {
         Ok(Some(profile)) => Ok(profile),
         Ok(None) => Err(format!("{player} has no SkyBlock profile.")),
         Err(text) => Err(text.clone()),
@@ -123,6 +126,13 @@ impl Lookup {
     }
 }
 
+// The text comes plain, and the card escapes the names in it.
+pub(super) fn failure(definition: &Definition, text: String) -> CommandAnswer {
+    let shown = OutsideText::from(&text).to_string();
+    let card = commands::failure_card(definition.title, &shown);
+    CommandAnswer::new(text, card)
+}
+
 impl Core {
     // Without a name, the player is the caller. Err for a member without a link.
     pub(super) fn asked_player(
@@ -190,47 +200,42 @@ impl Core {
         self.ask_hypixel(Question::Profile(uuid), now)
     }
 
-    // The text comes plain, and the card escapes the names in it.
     pub(super) fn lookup_failure(
         &mut self,
         definition: &Definition,
         requester: Requester,
         text: String,
     ) -> Vec<Action> {
-        let shown = OutsideText::from(&text).to_string();
-        let card = commands::failure_card(definition.title, &shown);
-        self.answer(requester, CommandAnswer::new(text, card))
+        self.answer(requester, failure(definition, text))
+    }
+
+    // When Hypixel gave the data of an answer, or None while it is fresh, because the time of the
+    // message says it then.
+    pub(super) fn old_read(&self, read_at: Instant, now: Instant) -> Option<SystemTime> {
+        (now - read_at >= OLD_READ).then(|| self.wall_time(read_at))
     }
 
     pub(super) fn lookup_answered(
         &mut self,
         uuid: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
+        read: &Result<Read<Option<Profile>>, String>,
+        now: Instant,
     ) -> Vec<Action> {
+        let at = (read.as_ref().ok()).and_then(|read| self.old_read(read.at, now));
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
-            let profile = needed(profile, &player).map(|found| MemberProfile {
+            let profile = needed(read, &player).map(|found| MemberProfile {
                 player,
                 profile: found.name.clone(),
                 member: found.member.clone(),
                 bank: found.bank,
                 others: found.others.clone(),
             });
-            actions.extend(self.lookup_answer(requester, lookup, profile));
+            let words = self.settings.filtered_words();
+            let answer = (profile.and_then(|profile| lookup.answer(&profile, words)))
+                .unwrap_or_else(|text| failure(lookup.definition(), text));
+            actions.extend(self.answer(requester, answer.read_at(at)));
         }
         actions
-    }
-
-    fn lookup_answer(
-        &mut self,
-        requester: Requester,
-        lookup: Lookup,
-        profile: Result<MemberProfile, String>,
-    ) -> Vec<Action> {
-        let words = self.settings.filtered_words();
-        match profile.and_then(|profile| lookup.answer(&profile, words)) {
-            Ok(answer) => self.answer(requester, answer),
-            Err(text) => self.lookup_failure(lookup.definition(), requester, text),
-        }
     }
 }
