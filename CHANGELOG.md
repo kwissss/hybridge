@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.2.1](https://github.com/kwissss/hybridge/compare/0.2.0...0.2.1) (2026-12-29)
+
+
+### Features
+
+* **commands:** add !powder, !hotm, !nucleus, !corpses, !forge, and !fetchur ([45e015c](https://github.com/kwissss/hybridge/commit/45e015cfcd3cd4e59f9edeb132a013e3b376862b))
+* **commands:** add pages to !help and to the areas of !be ([45e015c](https://github.com/kwissss/hybridge/commit/45e015cfcd3cd4e59f9edeb132a013e3b376862b))
+* **commands:** let a guild add its own 8ball answers ([#551](https://github.com/kwissss/hybridge/issues/551)) ([7c63933](https://github.com/kwissss/hybridge/commit/7c63933342ced0f1bd96f4e67cf10020c09371d9))
+* **commands:** show which guild a player is in with !guildof ([45e015c](https://github.com/kwissss/hybridge/commit/45e015cfcd3cd4e59f9edeb132a013e3b376862b))
+* **config:** offer the guild ranks that no member holds on Rank roles and Command permissions ([4086e8e](https://github.com/kwissss/hybridge/commit/4086e8e7e5f88d0b7acc34b6728f85718c808d58))
+* **discord:** show a transfer of the Guild Master rank and read the member list after it ([d77b2bc](https://github.com/kwissss/hybridge/commit/d77b2bccbc8a42c772a29fb2c2f9396e727328b5))
+* **links:** add a message with buttons to link an account and check a rank ([9ea14cd](https://github.com/kwissss/hybridge/commit/9ea14cd9fdb20cb2b8a0abb79f7d74e8ec0d1931))
+* **lookups:** say when the Guild key is for another guild than the bridge account's ([4086e8e](https://github.com/kwissss/hybridge/commit/4086e8e7e5f88d0b7acc34b6728f85718c808d58))
+* **minecraft:** take the chat author's UUID from the click event on the name ([#552](https://github.com/kwissss/hybridge/issues/552)) ([490d83f](https://github.com/kwissss/hybridge/commit/490d83f342bb96fa598fb3a13c1e09202a8e2e23))
+* **relay:** show a voice message from Discord as one in the game ([#545](https://github.com/kwissss/hybridge/issues/545)) ([4d0a379](https://github.com/kwissss/hybridge/commit/4d0a37913e258c776814b1b7925060c0212c30c9))
+* **telemetry:** log what caused each request to the Hypixel API, and who asked ([#546](https://github.com/kwissss/hybridge/issues/546)) ([7f84dca](https://github.com/kwissss/hybridge/commit/7f84dca6b7ce17518cf45bcfa57a94e1c4b69801))
+
+
+### Bug Fixes
+
+* **bridge-account:** do not take a member list from before a kick for a return to the guild ([d77b2bc](https://github.com/kwissss/hybridge/commit/d77b2bccbc8a42c772a29fb2c2f9396e727328b5))
+* **competitions:** keep the result line whole in the game with a long competition name ([#532](https://github.com/kwissss/hybridge/issues/532)) ([2bb435d](https://github.com/kwissss/hybridge/commit/2bb435d52915f1a1c449d325aefdd99323b4a1f3))
+* **discord:** wait after a 429 for the whole bot ([#535](https://github.com/kwissss/hybridge/issues/535)) ([8418ac4](https://github.com/kwissss/hybridge/commit/8418ac4e456329b1dec692802d73bfdb3f86fbb4))
+* **links:** hold auto-link while the bridge account is outside its guild ([#533](https://github.com/kwissss/hybridge/issues/533)) ([ffaa3e2](https://github.com/kwissss/hybridge/commit/ffaa3e2afafafd8e34bbde83c96dc00e0b197364))
+* **links:** limit how often a member can use /link with a player name ([9ea14cd](https://github.com/kwissss/hybridge/commit/9ea14cd9fdb20cb2b8a0abb79f7d74e8ec0d1931))
+* **lookups:** pause a Hypixel key for 5 minutes after Hypixel rejects it ([4086e8e](https://github.com/kwissss/hybridge/commit/4086e8e7e5f88d0b7acc34b6728f85718c808d58))
+* **relay:** show a player name with 12 or more digits without commas in the game ([#554](https://github.com/kwissss/hybridge/issues/554)) ([3bd891f](https://github.com/kwissss/hybridge/commit/3bd891fa2c5b2bc7b5aca6dabe0da9ba356cda7f))
+
 ## [0.2.0](https://github.com/kwissss/hybridge/compare/0.1.10...0.2.0) (2026-12-29)
 
 
