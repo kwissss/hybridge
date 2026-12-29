@@ -93,7 +93,7 @@ impl Core {
     }
 
     // The key that reads the guild and its members.
-    pub(super) fn member_key(&self) -> HypixelKey {
+    fn member_key(&self) -> HypixelKey {
         if self.settings.has_key(HypixelKey::Guild) {
             HypixelKey::Guild
         } else {

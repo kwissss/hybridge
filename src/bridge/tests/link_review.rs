@@ -299,10 +299,6 @@ fn link_links_the_member_that_the_card_shows() {
         },
         now,
     );
-    let none = super::auto_links::named(None);
-    for player in ["Fern_Glade", "Lanternmoth"] {
-        core.handle(fetched(Fetch::Player(uuid_for(player)), &none), now);
-    }
     let mossy = uuid_for("Mossy");
     let shown = press(&mut core, "pick", &[mossy.as_str()], now);
     assert!(

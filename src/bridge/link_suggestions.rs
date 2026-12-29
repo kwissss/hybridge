@@ -1,10 +1,10 @@
 use std::cell::{Ref, RefCell};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::link_members_page::LinkMembersView;
-use super::lookups::{KeyState, PLAYER_TTL, Question, Read};
+use super::link_members_page::{LinkMembersView, Shows};
+use super::lookups::{Asking, PLAYER_TTL, Question, Read};
 use super::member_searches::Searched;
 use super::{Action, Core, PlayerUuid};
 
@@ -103,15 +103,22 @@ impl Suggestion {
 pub struct ProfileNames {
     // By UUID, with the time of the read.
     read: HashMap<PlayerUuid, (Instant, Option<String>)>,
-    // One read at a time, so the page never floods the API or holds up
-    // lookups.
-    queue: VecDeque<PlayerUuid>,
-    current: Option<PlayerUuid>,
+    // The players whom staff picked on Link members, until the answer.
+    picked: Asking<()>,
 }
 
 impl ProfileNames {
     pub(super) fn named(&self, uuid: &PlayerUuid) -> Option<&str> {
         self.read.get(uuid)?.1.as_deref()
+    }
+
+    pub(super) fn reading(&self, uuid: PlayerUuid) -> bool {
+        self.picked.has(uuid)
+    }
+
+    // The player can have another Discord account by now.
+    pub(super) fn forget_old(&mut self, now: Instant) {
+        self.read.retain(|_, (at, _)| now - *at < PLAYER_TTL);
     }
 }
 
@@ -254,62 +261,25 @@ impl Core {
         })
     }
 
-    // Reads the profiles of these players whose last read is too old or missing.
-    pub(super) fn read_profile_names(
-        &mut self,
-        players: Vec<PlayerUuid>,
-        now: Instant,
-    ) -> Vec<Action> {
-        if !self.settings.lookups() {
-            return vec![];
-        }
+    // Hypixel's API policy forbids reading a list of players, so only a pick of staff comes here.
+    pub(super) fn read_profile_name(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         let names = &mut self.profile_names;
-        for uuid in players {
-            let fresh = (names.read.get(&uuid)).is_some_and(|(at, _)| now - *at < PLAYER_TTL);
-            if !fresh && !names.queue.contains(&uuid) && names.current != Some(uuid) {
-                names.queue.push_back(uuid);
-            }
-        }
-        if self.profile_names.current.is_some() {
+        let fresh = (names.read.get(&uuid)).is_some_and(|(at, _)| now - *at < PLAYER_TTL);
+        if !self.settings.lookups() || fresh || names.picked.has(uuid) {
             return vec![];
         }
-        self.profile_name_next(now)
+        names.picked.push(uuid, ());
+        self.ask_hypixel(Question::DiscordName(uuid), now)
     }
 
-    // A full list shows every member, so the reads of players who left or got a link go. While a
-    // Link members page is open, the reads of the unlinked members start.
+    // A full list shows every member, so the reads of players who left or got a link go.
     pub(super) fn link_members_listed(&mut self, now: Instant) -> Vec<Action> {
         let unlinked = self.unlinked_members();
         (self.profile_names.read).retain(|uuid, _| unlinked.contains(uuid));
         let named = self.profile_names.read.values();
         (self.member_searches).keep(named.filter_map(|(_, named)| named.as_deref()));
-        self.read_while_open(unlinked, now)
-    }
-
-    // A member whose UUID became known, such as a pending name that the directory named.
-    pub(super) fn link_members_named(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        if !self.unlinked_members().contains(&uuid) {
-            return vec![];
-        }
-        self.read_while_open(vec![uuid], now)
-    }
-
-    fn read_while_open(&mut self, players: Vec<PlayerUuid>, now: Instant) -> Vec<Action> {
-        if self.panels.views::<LinkMembersView>().next().is_none() {
-            return vec![];
-        }
-        let mut actions = self.read_profile_names(players, now);
-        // /link can have read the profile before.
-        actions.extend(self.next_member_search(now));
-        actions
-    }
-
-    fn profile_name_next(&mut self, now: Instant) -> Vec<Action> {
-        self.profile_names.current = self.profile_names.queue.pop_front();
-        match self.profile_names.current {
-            Some(uuid) => self.ask_hypixel(Question::DiscordName(uuid), now),
-            None => vec![],
-        }
+        // /link can have read the profile of a new member before.
+        self.next_member_search(now)
     }
 
     // Each answer counts, also one that /link asked for.
@@ -322,26 +292,15 @@ impl Core {
         if let Ok(Read { found, at }) = read {
             (self.profile_names.read).insert(uuid, (*at, found.clone()));
         }
-        let mut actions = self.next_member_search(now);
-        if self.profile_names.current != Some(uuid) {
-            return actions;
+        let picked = !self.profile_names.picked.collect(uuid).is_empty();
+        if picked && read.is_err() {
+            for view in self.panels.views_mut::<LinkMembersView>() {
+                if let Shows::Review(review) = &mut view.shows {
+                    review.read_failed(uuid);
+                }
+            }
         }
-        // With a refused key, each read would fail at Hypixel.
-        let state = *self.lookups.keys.of(self.member_key());
-        if read.is_err() && state == KeyState::Rejected {
-            self.profile_names.queue.clear();
-        }
-        actions.extend(self.profile_name_next(now));
-        actions
-    }
-
-    // How many of the unlinked members' profiles are read, while reads are running.
-    pub(super) fn profile_reads(&self, unlinked: &[PlayerUuid]) -> Option<usize> {
-        self.profile_names.current.map(|_| {
-            (unlinked.iter())
-                .filter(|uuid| self.profile_names.read.contains_key(uuid))
-                .count()
-        })
+        self.next_member_search(now)
     }
 }
 

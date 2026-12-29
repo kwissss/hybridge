@@ -1,8 +1,8 @@
 use super::auto_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
 use super::invite_ranks::ranked_guild;
 use super::join_requests::{
-    HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, REQUEST, polarblunk_request,
-    request_post,
+    HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, READ, REQUEST,
+    polarblunk_request, request_post,
 };
 use super::lookups::POLARBLUNK_LEVEL;
 use super::members_page::fetches;
@@ -130,6 +130,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
                         NOT_BANNED,
                         "📈 SkyBlock level 539.",
                         NO_STATS,
+                        READ,
                     ],
                     "Auto-accept didn't take this player, because their SkyBlock level is 539, below the minimum of 540.",
                     true,

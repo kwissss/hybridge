@@ -119,7 +119,7 @@ fn a_promotion_or_a_leave_ends_the_hold() {
 }
 
 // Alex and Carl move up in the first run, and only the line of Alex is out when a demotion comes.
-fn run_with_two_promotions() -> (Core, Instant) {
+pub(super) fn run_with_two_promotions() -> (Core, Instant) {
     let (settings, kept) = started();
     let mut rules = kept.rank_rules.clone();
     rules[1].experience = Some(50_000);

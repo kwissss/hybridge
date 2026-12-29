@@ -24,6 +24,16 @@ pub(super) struct LinkReview {
     skipped: usize,
     // Why the last Link or pick made no link, such as a player who left the guild.
     refused: Option<String>,
+    // Hypixel gave no answer to the read of the player on the card.
+    read_failed: bool,
+}
+
+impl LinkReview {
+    pub(super) fn read_failed(&mut self, uuid: PlayerUuid) {
+        if self.players.get(self.at) == Some(&uuid) {
+            self.read_failed = true;
+        }
+    }
 }
 
 fn reason(source: Source) -> &'static str {
@@ -112,12 +122,14 @@ impl Core {
         let suggestions = self.link_suggestions(view);
         let suggestion = suggestions.iter().find(|s| s.uuid == uuid);
         let candidates: &[Candidate] = suggestion.map_or(&[], |s| s.candidates.as_slice());
+        let reading = self.profile_names.reading(uuid);
         match candidates {
             [] if suggestion.is_some_and(|s| s.search_failed) => blocks.push(Block::Text(
                 "Discord didn't answer the search for their account. Pick their Discord member, \
                  or skip."
                     .into(),
             )),
+            [] if reading => {}
             [] => blocks.push(Block::Text(
                 "No suggestion. Pick their Discord member, or skip.".into(),
             )),
@@ -150,6 +162,14 @@ impl Core {
                 );
                 blocks.push(Block::Text(lines.join("\n")));
             }
+        }
+        if reading {
+            blocks.push(Block::Text("-# Reading their Hypixel profile…".into()));
+        } else if review.read_failed {
+            blocks.push(Block::Text(
+                "The Hypixel API didn't answer. Go back and pick this member again to retry."
+                    .into(),
+            ));
         }
         blocks.push(Block::Select(Select::Member {
             id: Control::Page(Area::LinkMembers, "member".into()).id(panel),
@@ -273,6 +293,7 @@ impl Core {
             return;
         };
         review.refused = None;
+        review.read_failed = false;
         review.at += 1;
         while review
             .players

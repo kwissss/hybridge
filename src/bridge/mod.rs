@@ -6,6 +6,7 @@ mod anniversaries;
 mod answer_style;
 mod art;
 mod audit_entries;
+mod auto_rank_checks;
 mod auto_rank_levels;
 mod auto_rank_moves;
 mod auto_rank_places;
@@ -103,7 +104,6 @@ mod lost_messages;
 mod lost_ranks;
 mod market_prices;
 mod marks;
-mod member_answers;
 mod member_card;
 mod member_card_control;
 mod member_facts;
@@ -172,7 +172,6 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
-mod shared_searches;
 mod shown_guild;
 mod shown_name;
 mod silence_watch;
@@ -345,7 +344,6 @@ use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
-use shared_searches::SharedSearches;
 use shown_guild::ShownGuild;
 use soopy::Soopy;
 pub use stops::StopReason;
@@ -403,7 +401,6 @@ pub struct Core {
     link_notices: LinkNotices,
     profile_names: ProfileNames,
     member_searches: MemberSearches,
-    shared_searches: SharedSearches,
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
@@ -500,7 +497,6 @@ impl Core {
             link_notices: LinkNotices::new(link_notices),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
-            shared_searches: SharedSearches::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::default(),

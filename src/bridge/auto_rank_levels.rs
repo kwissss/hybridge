@@ -18,7 +18,7 @@ pub struct SkyBlockLevel {
 
 // A player without a SkyBlock profile has level 0. When Hypixel did not answer, the level stays as
 // it was.
-fn level_of(profile: &Result<Option<Profile>, String>) -> Option<u64> {
+pub(super) fn level_of(profile: &Result<Option<Profile>, String>) -> Option<u64> {
     match profile {
         Ok(Some(profile)) => Some(profile.best_level),
         Ok(None) => Some(0),

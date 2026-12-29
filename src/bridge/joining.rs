@@ -268,6 +268,7 @@ impl Core {
             titles: (KICK.title, "Member kicked"),
             player: player.into(),
             uuid: Some(ban.uuid),
+            by: None,
             reason: format!("Banned: {}", OutsideText::from(&ban.reason)),
         };
         let mut actions = self.run_or_fail(line, BannedKick(kick), now);
@@ -345,6 +346,7 @@ impl Core {
             titles: ("Auto-accept", "Join request accepted"),
             player: player.into(),
             uuid: Some(uuid),
+            by: None,
             reason,
         };
         self.run_or_fail(line, accept, now)

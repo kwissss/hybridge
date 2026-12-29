@@ -185,7 +185,7 @@ fn a_member_who_meets_the_place_needs_no_leaderboard() {
         card_text(&answer_card(answered)),
         "Alex's next rank is Elite.\n\
          ✅ coleweight place 5,000 (needs the top 5,000)\n\
-         They get Elite with the next daily run."
+         They get Elite now."
     );
 }
 
@@ -252,7 +252,8 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
     let level = || fetched(profiles(ALEX), &profile(ALEX, 18_850));
     let expected = "Alex's next rank is Elite.\n\
          SkyBlock level 188 of 200\n\
-         coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)";
+         coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)\n\
+         -# Read from Hypixel <t:1700000004:R>.";
     for level_first in [true, false] {
         let (mut core, now) = with_guild_data(with_coleweight(start(rules.clone())));
         let first = core.handle(asked("Alex"), now);
@@ -396,6 +397,6 @@ fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
     actions.extend(core.handle(alex(&one_profile()), now));
     actions.extend(core.handle(leaderboard(), now));
     let sent = sends_over_time(&mut core, actions, now);
-    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and coleweight place 17,745 (needs the top 5). They get Officer with the next daily run.";
+    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and coleweight place 17,745 (needs the top 5). They get Officer now.";
     assert!(sent.contains(&Action::SendInGame(whole.into())), "{sent:?}");
 }

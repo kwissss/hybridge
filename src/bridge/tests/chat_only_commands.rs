@@ -215,7 +215,7 @@ fn chat_lines(actions: &[Action]) -> Vec<&str> {
 
 #[test]
 fn while_the_account_cannot_speak_a_command_from_discord_answers_only_there() {
-    let bold = "SkyBlock level for **PolarBlunk** (Apple): **552** \\| Total XP: 55,299 \\| XP for level 553: 1";
+    let bold = "SkyBlock level for **PolarBlunk** (Apple): **552** \\| Total XP: 55,299 \\| XP for level 553: 1\n-# Read from Hypixel <t:1700000003:R>.";
     let hint = "Name a player, for example !boop PolarBlunk.";
     let online = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Bridge is online.";
     for (label, silence, ends) in [

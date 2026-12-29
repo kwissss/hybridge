@@ -1,6 +1,6 @@
 use super::accounts::link_slash;
 use super::auto_links::{directory_knows, link};
-use super::link_members::{Guild, admin_opens, guild_core};
+use super::link_members::{Guild, admin_opens, guild_core, press};
 use super::members_page::fetches;
 use super::*;
 
@@ -190,7 +190,7 @@ fn seen_reads_the_player_again_after_a_link_and_after_another_seen() {
     assert_eq!(fetches(&link), [&PLAYER]);
 }
 
-// The time counts from the read, not from the page that took the kept answer.
+// The time counts from the read, not from the pick that took the kept answer.
 #[test]
 fn link_members_takes_the_answer_of_a_link_until_it_is_three_hours_old() {
     let (mut core, now) = guild_core(&Guild {
@@ -203,7 +203,8 @@ fn link_members_takes_the_answer_of_a_link_until_it_is_three_hours_old() {
     link_asks(&mut core, now);
     core.handle(fetched(PLAYER, r#"{"success":true,"player":{}}"#), now);
     for (seconds, reads) in [(7200, 0), (10_799, 0), (10_800, 1)] {
-        let opened = admin_opens(&mut core, at(seconds));
-        assert_eq!(fetches(&opened), vec![&PLAYER; reads], "{seconds}");
+        admin_opens(&mut core, at(seconds));
+        let picked = press(&mut core, "pick", &[POLARBLUNK.as_str()], at(seconds));
+        assert_eq!(fetches(&picked), vec![&PLAYER; reads], "{seconds}");
     }
 }
