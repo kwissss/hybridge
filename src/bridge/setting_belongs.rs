@@ -16,6 +16,7 @@ impl Key {
         let (switch, applies): (Key, fn(&Settings, Key) -> bool) = match self {
             Key::MinLevel | Key::MaxColeweightPlace => (Key::AutoAccept, |_, _| true),
             Key::WelcomeTemplate => (Key::Welcome, |s, _| s.welcome()),
+            Key::EightBallAnswers => (Key::FunCommands, |s, _| s.fun_commands()),
             Key::ColeweightLeaderboards => (Key::Coleweight, |s, _| s.coleweight()),
             Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
             Key::DemoteLostPlace => (Key::AutoRanks, |s, _| s.auto_ranks()),

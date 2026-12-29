@@ -8,7 +8,8 @@ use super::components::Parts;
 use super::disabled::notice;
 use super::panel::Change;
 use super::panel_pages::{Area, Blocks, Control, Page};
-use super::setting::{Key, SettingValue, describe};
+use super::setting::{Key, describe};
+use super::setting_value::SettingKind;
 use super::{Chat, Core, Mark};
 
 pub(super) const BLURPLE: u32 = 0x5865F2;
@@ -398,8 +399,8 @@ fn question(
 fn history_line(change: &Change) -> String {
     let when = unix(change.at);
     let what = match Key::from_name(&change.setting) {
-        // The words stay out of the history.
-        Some(key) if matches!(key.default_value(), SettingValue::Words(_)) => {
+        // The words and the answers stay out of the history.
+        Some(key) if matches!(key.kind(), SettingKind::Words | SettingKind::Answers) => {
             format!("changed the {}", key.label())
         }
         Some(key) => format!(

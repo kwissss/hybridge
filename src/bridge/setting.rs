@@ -110,6 +110,15 @@ settings! {
     FunCommands fun_commands with_fun_commands: Flag(bool) = true,
         "commands.fun", "fun commands", Commands, None,
         on_button("Fun commands", "The commands 8ball, coinflip, dice, and pick.");
+    EightBallAnswers eight_ball_answers with_eight_ball_answers: Answers(Vec<String>) -> &[String] = Vec::new(),
+        "commands.8ball_answers", "8ball answers", Commands,
+        Some(Form {
+            title: "8ball answers",
+            label: "One answer per line, such as: not today",
+            long: true,
+            max_length: 4000,
+        }),
+        on_button("8ball answers", "they join the 12 standard ones.");
     AuctionPrices auction_prices with_auction_prices: Flag(bool) = true,
         "commands.auction_prices", "auction prices", Commands, None,
         on_button("Auction prices", "The command ah. Its prices come from lowestbins.");
