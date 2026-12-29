@@ -29,7 +29,7 @@ pub const TOP: Definition = Definition {
 
 fn top(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     if invocation.argument().as_deref() == Some(WEEK) {
-        return core.start_top_week(invocation.requester, now);
+        return core.start_top_week(invocation.requester, &invocation.caller, now);
     }
     core.start_query(&TOP_TODAY, None, invocation.requester)
 }

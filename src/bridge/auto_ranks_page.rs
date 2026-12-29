@@ -15,7 +15,7 @@ use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};
 use super::rank_reach::RANK_UNKNOWN;
 use super::rank_rule::{RankRule, has_conditions};
 use super::setting::Key;
-use super::{Action, Core, FormField, Mark, PanelResponse};
+use super::{Cause, Core, FormField, Mark, PanelResponse};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -27,7 +27,7 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
-    opened: |core, _, now| core.auto_ranks_opened(now),
+    opened: |core, opened| core.read_guild_data(Cause::AutomaticRanks(opened.by), opened.now),
     needs_member_list: true,
     control: |core, pressed| {
         core.auto_ranks_control(pressed.panel, pressed.action, pressed.press, pressed.now)
@@ -123,10 +123,6 @@ pub(super) struct AutoRanksView {
 }
 
 impl Core {
-    fn auto_ranks_opened(&mut self, now: Instant) -> Vec<Action> {
-        self.read_guild_data(now)
-    }
-
     // The ranks that a member gets only with !nextrank. None when the daily run gives them all.
     fn asked_ranks_line(&self, rules: &[RankRule]) -> Option<String> {
         if !some_only_asked(rules) {

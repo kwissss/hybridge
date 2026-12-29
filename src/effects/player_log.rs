@@ -38,7 +38,7 @@ pub(super) fn write(log: &PlayerLog) {
     }
 }
 
-fn parts(player: &NamedPlayer) -> (Option<&str>, Option<&str>) {
+pub(super) fn parts(player: &NamedPlayer) -> (Option<&str>, Option<&str>) {
     let uuid = player.uuid.as_ref().map(|uuid| uuid.as_str());
     (uuid, player.name.as_deref())
 }

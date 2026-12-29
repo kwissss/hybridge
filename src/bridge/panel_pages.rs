@@ -21,7 +21,7 @@ pub(super) struct Page {
     pub(super) mark: Mark,
     pub(super) summary: Option<Summary>,
     pub(super) blocks: Blocks,
-    pub(super) opened: fn(&mut Core, NonZeroU64, Instant) -> Vec<Action>,
+    pub(super) opened: fn(&mut Core, &PageOpened) -> Vec<Action>,
     pub(super) control: fn(&mut Core, &PagePress) -> Answer,
     // Each page's hook runs when a panel closes, whichever page it shows.
     pub(super) closed: fn(&mut Core, NonZeroU64),
@@ -46,7 +46,7 @@ impl Page {
             mark,
             summary: None,
             blocks,
-            opened: |_, _, _| Vec::new(),
+            opened: |_, _| Vec::new(),
             control: |_, _| Answer::Redraw(Vec::new()),
             closed: |_, _| {},
             back: |_, _| None,
@@ -70,6 +70,12 @@ pub(super) enum Blocks {
 pub(super) struct Summary {
     pub(super) text: fn(&Core, Level) -> String,
     pub(super) button: &'static str,
+}
+
+pub(super) struct PageOpened {
+    // The panel is open to all staff, so another member can have opened it.
+    pub(super) by: NonZeroU64,
+    pub(super) now: Instant,
 }
 
 // A press or a form on one of the page's own controls.

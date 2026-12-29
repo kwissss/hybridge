@@ -14,7 +14,7 @@ use crate::bridge::lookups::{Question, Read};
 use crate::bridge::member_list::Membership;
 use crate::bridge::player_api::Profile;
 use crate::bridge::requester::Caller;
-use crate::bridge::{Action, Card, CommandAnswer, Core, PlayerUuid, Requester};
+use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
     category: Some(Category::Guild),
@@ -87,8 +87,9 @@ impl Core {
             && self.unplaced(rules).next().is_some()
             && self.may_ask_guild_data(now)
         {
+            let cause = Cause::command(&NEXT_RANK, &by);
             self.next_ranks.unplaced.push((requester, player, by));
-            return self.ask_guild_data(Asked::BySomebody, now);
+            return self.ask_guild_data(Asked::BySomebody, cause, now);
         }
         self.next_rank_reads(requester, player, by, now)
     }
@@ -110,6 +111,7 @@ impl Core {
             ),
             _ => (false, false, false),
         };
+        let cause = Cause::command(&NEXT_RANK, &by);
         self.next_ranks.asking.push(PendingAnswer {
             requester,
             player,
@@ -124,10 +126,10 @@ impl Core {
         });
         let mut actions = Vec::new();
         if level {
-            actions.extend(self.ask_hypixel(Question::Profile(uuid), now));
+            actions.extend(self.ask_hypixel(Question::Profile(uuid), cause.clone(), now));
         }
         if guild {
-            actions.extend(self.ask_guild_data(Asked::BySomebody, now));
+            actions.extend(self.ask_guild_data(Asked::BySomebody, cause, now));
         }
         if place {
             actions.extend(self.ask_coleweight(uuid, now));

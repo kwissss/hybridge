@@ -7,7 +7,7 @@ use super::commands;
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
 use super::lookups::{ONLY_MEMBERS, Question, Read};
-use super::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Requester};
+use super::{Action, Caller, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
 // A player who sets the Discord name on Hypixel after a failed /link can try again this long after
 // the last request.
@@ -27,6 +27,12 @@ pub(super) struct ProfileLink {
 pub(super) enum Fallback {
     Reason,
     ReasonAndCode,
+}
+
+impl ProfileLink {
+    fn cause(&self) -> Cause {
+        Cause::command(&commands::link::LINK, &Caller::Discord(self.member))
+    }
 }
 
 impl Core {
@@ -72,10 +78,11 @@ impl Core {
     ) -> Vec<Action> {
         match found {
             Ok(Player { uuid, name }) => {
+                let cause = link.cause();
                 self.links
                     .asking
                     .push(uuid, (link, name.plain().to_string()));
-                self.ask_hypixel(Question::DiscordName(uuid), now)
+                self.ask_hypixel(Question::DiscordName(uuid), cause, now)
             }
             Err(unknown) => {
                 let text = unknown.text().to_string();
@@ -133,8 +140,9 @@ impl Core {
                 // Older times limit nothing.
                 (self.links.asked_again).retain(|_, asked| now - *asked < LINK_RETRY);
                 self.links.asked_again.insert(uuid, now);
+                let cause = link.cause();
                 self.links.asking.push(uuid, (link, player));
-                actions.extend(self.ask_hypixel_again(question, now));
+                actions.extend(self.ask_hypixel_again(question, cause, now));
                 continue;
             }
             // The code needs no read.

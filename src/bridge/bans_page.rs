@@ -25,7 +25,7 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
-    opened: |core, _, _| {
+    opened: |core, _| {
         core.name_banned();
         Vec::new()
     },

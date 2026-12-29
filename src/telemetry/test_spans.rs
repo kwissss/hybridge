@@ -1,13 +1,16 @@
+use std::io::PipeWriter;
 use std::num::NonZeroU64;
+use std::sync::Arc;
 use std::time::Instant;
 
 use opentelemetry::trace::{SpanContext, Status, TracerProvider};
 use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider, SpanData};
 use tracing::subscriber::DefaultGuard;
 use tracing::{Instrument, Span};
+use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt;
 
-use super::{traces, with_action_span};
+use super::{subscriber, traces, with_action_span};
 use crate::bridge::{Action, TraceNote};
 use crate::spans::{ActionSpan, Traces};
 
@@ -25,6 +28,14 @@ pub(crate) fn exporting() -> (InMemorySpanExporter, DefaultGuard) {
     let (exporter, provider) = exporter(Sampler::AlwaysOn);
     let subscriber = tracing_subscriber::registry().with(traces(provider.tracer("test")));
     (exporter, tracing::subscriber::set_default(subscriber))
+}
+
+// The JSON lines go to this writer as they go to stdout, with the export of the traces on.
+pub(crate) fn logging_to(stdout: PipeWriter) -> DefaultGuard {
+    let (_, provider) = exporter(Sampler::AlwaysOn);
+    let tracer = Some(provider.tracer("test"));
+    let subscriber = subscriber(EnvFilter::new("info"), Arc::new(stdout), tracer, None);
+    tracing::subscriber::set_default(subscriber)
 }
 
 fn event_and_its_action() -> (Span, ActionSpan) {

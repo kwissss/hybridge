@@ -17,7 +17,7 @@ pub(super) static PAGE: Page = Page {
         text: |_, _| "Link members\nLink guild members to their Discord accounts".into(),
         button: "Open",
     }),
-    opened: |core, _, now| core.link_members_opened(now),
+    opened: |core, opened| core.link_members_opened(opened.now),
     control: |core, pressed| core.link_members_control(pressed),
     back: |core, panel| {
         let inside = !matches!(core.link_view(panel)?.shows, Shows::List);
@@ -335,7 +335,7 @@ impl Core {
             "list" => self.link_show(panel, Shows::List),
             "prev" | "next" => self.link_turn(panel, pressed.action),
             "review" | "again" => self.start_review(panel, None),
-            "pick" => actions = self.link_picked(panel, value, pressed.now),
+            "pick" => actions = self.link_picked(value, pressed),
             "suggested" => {
                 let links = match self.link_view(panel) {
                     Some(view) => self.link_suggestions(view),
@@ -362,12 +362,13 @@ impl Core {
     }
 
     // The menu can be older than the list, so the player can have left or got a link since.
-    fn link_picked(&mut self, panel: NonZeroU64, value: &str, now: Instant) -> Vec<Action> {
+    fn link_picked(&mut self, value: &str, pressed: &PagePress) -> Vec<Action> {
+        let panel = pressed.panel;
         let unlinked = self.unlinked_members();
         match PlayerUuid::parse(value).filter(|uuid| unlinked.contains(uuid)) {
             Some(uuid) => {
                 self.start_review(panel, Some(uuid));
-                self.read_profile_name(uuid, now)
+                self.read_profile_name(uuid, pressed.press.user, pressed.now)
             }
             None => {
                 self.link_show(panel, Shows::List);

@@ -8,7 +8,7 @@ use super::directory::Player;
 use super::discord_text::OutsideText;
 use super::lookups::{Asking, Question, Read};
 use super::player_api::{OtherMember, Profile};
-use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
+use super::{Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
 
@@ -140,11 +140,12 @@ impl Core {
         requester: Requester,
         lookup: Lookup,
         Player { uuid, name }: Player,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
         let entry = (requester, lookup, name.plain().to_string());
         self.lookup_commands.asking.push(uuid, entry);
-        self.ask_hypixel(Question::Profile(uuid), now)
+        self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
 
     pub(super) fn lookup_failure(

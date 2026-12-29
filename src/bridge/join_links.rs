@@ -6,7 +6,7 @@ use super::cards::GREEN;
 use super::lookups::{Asking, Question, Read};
 use super::member_list::Membership;
 use super::member_searches::discord_username;
-use super::{Action, Card, CardHead, Core, Link, MemberSearch, Part, PlayerUuid};
+use super::{Action, Card, CardHead, Cause, Core, Link, MemberSearch, Part, PlayerUuid};
 
 const NAME_KEPT: Duration = Duration::from_secs(7 * 24 * 3600);
 
@@ -120,7 +120,8 @@ impl Core {
             && self.can_auto_link(uuid)
         {
             self.join_links.reading.push(uuid, joined + NAME_KEPT);
-            actions.extend(self.ask_hypixel(Question::DiscordName(uuid), now));
+            let cause = Cause::GuildJoin(self.named_player(uuid));
+            actions.extend(self.ask_hypixel(Question::DiscordName(uuid), cause, now));
         }
         actions
     }

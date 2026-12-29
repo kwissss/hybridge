@@ -2,7 +2,8 @@ use super::accounts::forcelink;
 use super::auto_ranks::profile;
 use super::lookups::{HYPIXEL_NO_PROFILES, answered, profiles};
 use super::panel::{member_press, panel_of, panel_press, text};
-use super::player_links::press;
+use super::player_links::{id, press};
+use super::request_causes::logged;
 use super::waitlist::{ONE, edited, open_waitlist, private, refused, saved, sign_up_ref};
 use super::*;
 
@@ -56,7 +57,11 @@ pub(super) fn steve_joins(token: &str) -> [Action; 4] {
 fn steve_waits(core: &mut Core, now: Instant) {
     assert_eq!(
         core.handle(pressed(8, "b1"), now),
-        [deferred("b1"), Action::Fetch(profiles(STEVE))]
+        [
+            deferred("b1"),
+            logged("profiles", HypixelKey::Application, Cause::Waitlist(id(8))),
+            Action::Fetch(profiles(STEVE)),
+        ]
     );
 }
 
