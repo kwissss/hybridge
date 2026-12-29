@@ -65,6 +65,18 @@ impl Core {
         }
     }
 
+    // For the join date, which no later list brings back. Without a key, `sure_membership` gives
+    // Outside for a member whom the list shows by an old name. Guild data newer than the list can
+    // name a member whose rejoin the bridge missed.
+    pub(in crate::bridge) fn surely_left(&self, uuid: PlayerUuid) -> bool {
+        let list = &self.member_list;
+        let newer = (self.guild_data.last())
+            .is_some_and(|read| list.read_at.is_none_or(|listed| read.at >= listed));
+        self.sure_membership(uuid) == Membership::Outside
+            && (list.left.contains(&uuid) || !list.has_old_names() || self.settings.lookups())
+            && !(newer && self.guild_data.member(uuid).is_some())
+    }
+
     // For the choice of the Hypixel key. `membership` gives Outside for a player whom the directory
     // named since the list, also while the list shows a name that can be their old one.
     pub(in crate::bridge) fn may_be_member(&self, uuid: PlayerUuid) -> bool {

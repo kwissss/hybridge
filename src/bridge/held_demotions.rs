@@ -66,12 +66,12 @@ impl Core {
     }
 
     // For the page, whose opening reads the guild. While that read runs, nothing is wrong yet.
-    pub(super) fn held_ranks_line(&self) -> Option<String> {
-        self.held_demotion_line().or_else(|| {
+    pub(super) fn held_ranks_line(&self, rules: &[RankRule]) -> Option<String> {
+        self.held_demotion_line(rules).or_else(|| {
             if !self.settings.auto_ranks() || self.guild_data.asking() {
                 return None;
             }
-            self.never_given(&self.auto_ranks.rules)?;
+            self.never_given(rules)?;
             Some(notice(
                 &self.mark(Mark::Warning),
                 "Promotions wait",
@@ -80,11 +80,9 @@ impl Core {
         })
     }
 
-    fn held_demotion_line(&self) -> Option<String> {
+    fn held_demotion_line(&self, rules: &[RankRule]) -> Option<String> {
         let rank = self.auto_ranks.held.waits_for.as_ref()?;
-        if !self.demotes_for_places()
-            || !self.is_unplaced(&self.auto_ranks.rules, rank)
-            || self.guild_data.asking()
+        if !self.demotes_for_places() || !self.is_unplaced(rules, rank) || self.guild_data.asking()
         {
             return None;
         }

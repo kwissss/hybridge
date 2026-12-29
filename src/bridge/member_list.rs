@@ -363,6 +363,7 @@ impl Core {
             return vec![];
         };
         self.member_list.members.remove(&player.uuid);
+        self.guild_data.member_left(player.uuid);
         self.member_list.left.push(player.uuid);
         self.list_announced(ListAnnouncement::Changed(player.uuid), now)
     }

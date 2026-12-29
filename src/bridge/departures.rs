@@ -82,7 +82,6 @@ impl Core {
             }
             _ => return vec![],
         };
-        self.guild_data.member_left(player.uuid);
         let mut actions = self.left_found(player.uuid);
         actions.extend(self.departed(player.uuid, at, kick, kicker, now));
         actions

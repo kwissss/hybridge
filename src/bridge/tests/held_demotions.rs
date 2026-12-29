@@ -166,6 +166,9 @@ fn staff_get_one_alert_while_a_promotion_waits_for_the_ranks() {
     guild.core.handle(failed(&GUILD), guild.now);
     let page = page_now(&mut guild);
     assert!(page.contains(line), "{page}");
+    let removed = panel_press("auto_ranks:choose:Elite", &[], "b2");
+    let page = text(panel_of(&guild.core.handle(removed, guild.now)));
+    assert!(!page.contains("Promotions wait"), "{page}");
     open_page(&mut guild);
     guild.core.handle(guild_with_ranks(), guild.now);
     let page = page_now(&mut guild);

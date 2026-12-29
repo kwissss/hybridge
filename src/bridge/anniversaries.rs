@@ -123,7 +123,7 @@ impl Core {
     // after it. So the date goes, until the join line or the guild data brings a new one.
     pub(super) fn join_dates_outside(&mut self) -> Option<Action> {
         let outside: Vec<PlayerUuid> = (self.join_dates.by_uuid.keys().copied())
-            .filter(|uuid| self.sure_membership(*uuid) == Membership::Outside)
+            .filter(|uuid| self.surely_left(*uuid))
             .collect();
         if outside.is_empty() {
             return None;

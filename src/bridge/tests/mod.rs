@@ -122,6 +122,7 @@ mod invite_rank_limits;
 mod invite_ranks;
 mod invites;
 mod item_search;
+mod join_dates;
 mod join_request_stats;
 mod join_requests;
 mod join_roles;
