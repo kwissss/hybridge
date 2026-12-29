@@ -220,7 +220,7 @@ impl Core {
 
     // The rank button comes and goes with automatic ranks. An edit without access to the channel
     // would fail, so it waits. The bot sees no delete then either, so the post always gets an edit
-    // once the access is back, and a failed one brings a new post.
+    // once the access is back, and an edit that finds no message brings a new post.
     pub(super) fn link_message_tick(&mut self) -> Option<Action> {
         let channel = self.link_message.channel()?;
         let reached = self.access().can_post_known(channel);
