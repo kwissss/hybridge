@@ -97,6 +97,13 @@ Hybridge stores the player's UUID and the Discord username from the profile for 
 
 The name goes sooner when the player gets a link or leaves the guild, when the account already has a link, or when you turn the setting off. If two stored players name the same account, Hybridge links neither.
 
+With `discord.link_channel`, Hybridge posts the link message in that channel. It has two buttons, and only the member who presses one sees the answer:
+
+- Link my account asks for the Minecraft name and links as [`/link <player>`](commands.md#commands) does. If the Hypixel profile can't link the member, the answer has a code for guild chat. Without a Hypixel key, the press gives a code at once.
+- Check my rank does the same as [`nextrank`](commands.md#commands) for the member. The button is there only while automatic ranks can run.
+
+If you clear the setting or pick another channel, Hybridge closes the old message. If someone deletes the message, Hybridge posts it again.
+
 With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod/pridge) mod joins the parts of a long Discord message in the game again.
 
 With `relay.reactions`, a member's reaction on Discord to a player's line shows in the same chat in the game.
@@ -139,7 +146,7 @@ The server where `/config` first opens becomes the bridge's server. Hybridge ref
 1. On the Bridge page of `/config`, press Move to another server, and then press Move.
 2. Run `/config` in the new server.
 
-Hybridge forgets the old server as soon as you press Move. It also clears what belongs to that server: the channels and roles that `/config` set, the role permissions, and the sign-up message of the waitlist. The old sign-up message then shows that the waitlist is closed. A competition goes on, and its card comes again in the new guild channel.
+Hybridge forgets the old server as soon as you press Move. It also clears what belongs to that server: the channels and roles that `/config` set, the role permissions, the sign-up message of the waitlist, and the link message. The old messages then show that they are closed. A competition goes on, and its card comes again in the new guild channel.
 
 The button is missing if a variable decides the server:
 
