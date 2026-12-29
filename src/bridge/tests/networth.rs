@@ -86,7 +86,7 @@ impl World {
                 "cute_name": "Apple",
                 "selected": true,
                 "banking": self.bank.map(|balance| json!({ "balance": balance })),
-                "members": { POLARBLUNK.as_str(): self.member },
+                "members": { POLARBLUNK.as_str(): self.member, STEVE.as_str(): self.member },
             }],
         })
         .to_string()
@@ -186,8 +186,63 @@ fn a_bridge_channel_shows_the_player_and_the_total_in_bold() {
     let shown = shown_over_time(&mut world.core, actions, now);
     assert_eq!(
         last_post(&shown),
-        "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M"
+        "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M\n\
+         -# Read from Hypixel <t:1700000003:R>."
     );
+}
+
+// PolarBlunk and Steve share the profile and its museum. The world starts at 1700000003.
+#[test]
+fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
+    // The museum status of the first read, who asks when, and the time of the read that shows.
+    for (museum, first, then, seconds, read) in [
+        // The profile is from the first read, and the museum from the second.
+        (500, "PolarBlunk", "PolarBlunk", 60, 1_700_000_003),
+        // The museum is from the first read, and the profile of the other player from the second.
+        (200, "Steve", "PolarBlunk", 60, 1_700_000_003),
+        // The museum does not come, so only the profile counts.
+        (500, "Steve", "PolarBlunk", 30, 1_700_000_033),
+    ] {
+        let mut world = World::new();
+        world.museum.0 = museum;
+        let start = world.start;
+        world.run(prefix_from(7, &format!("!nw {first}")), start);
+        world.museum.0 = 200;
+        let now = world.at(seconds);
+        let (actions, _) = world.run(prefix_from(8, &format!("!nw {then}")), now);
+        let shown = shown_over_time(&mut world.core, actions, now);
+        let age = last_post(&shown).lines().last().unwrap();
+        let expected = format!("-# Read from Hypixel <t:{read}:R>.");
+        assert_eq!(age, expected, "{first} {then} {seconds}");
+    }
+}
+
+#[test]
+fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
+    type Change = fn(&mut World);
+    let cases: [(Change, &str); 4] = [
+        (
+            |world| world.member["inventory"] = json!({}),
+            "PolarBlunk turned off the Inventory API on Apple.\n-# Read from Hypixel <t:1700000003:R>.",
+        ),
+        (
+            |world| world.total = Err(NetworthFailure::Undecodable),
+            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.\n-# Read from Hypixel <t:1700000003:R>.",
+        ),
+        (
+            |world| world.total = Err(NetworthFailure::Other),
+            "The networth of PolarBlunk could not be calculated. Try again later.",
+        ),
+        (|world| world.prices = 503, NO_PRICES),
+    ];
+    for (change, expected) in cases {
+        let mut world = World::new();
+        change(&mut world);
+        let now = world.start;
+        let (actions, _) = world.run(steve_types("!nw PolarBlunk"), now);
+        let shown = shown_over_time(&mut world.core, actions, now);
+        assert_eq!(last_post(&shown), expected);
+    }
 }
 
 #[test]

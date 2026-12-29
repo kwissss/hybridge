@@ -13,6 +13,8 @@ use crate::api::price_tables;
 // collections and without what each tier unlocks.
 const COLLECTIONS: &str = include_str!("fixtures/collections.json");
 
+// These tests use settled_core_with.
+const READ: &str = "Read from Hypixel <t:1700000003:R>.";
 // The pattern from formats_default.json of shrimple-guild/pridge at commit 480d447.
 const PRIDGE_NEXT_TIER: &str = r"^(.+) data for (.+) \((.+)\): (.+)\/(.+) \((.+)\/(.+)\)$";
 
@@ -81,7 +83,8 @@ fn a_collection_with_a_next_tier_takes_the_shape_of_pridge_and_a_full_one_shows_
         for name in ["collection", "coll"] {
             let command = format!("!{name} PolarBlunk {item}");
             let (line, post) = shown(&command, &profile(json!({ id: amount })));
-            assert_eq!((line.as_str(), post.as_str()), (game, discord));
+            let discord = format!("{discord}\n-# {READ}");
+            assert_eq!((line.as_str(), post.as_str()), (game, discord.as_str()));
             assert_eq!(matches(PRIDGE_NEXT_TIER, &line), has_next_tier, "{line}");
             assert_eq!(line.contains(": "), has_next_tier, "{line}");
         }
@@ -155,7 +158,8 @@ fn without_a_player_and_an_item_the_answer_says_what_to_name() {
 fn a_hidden_collections_api_gets_a_reply_that_says_so() {
     let hidden = "PolarBlunk turned off the Collections API on Apple.";
     let (line, post) = shown("!coll PolarBlunk mithril", HYPIXEL_MEMBER_PROFILES);
-    assert_eq!([line.as_str(), post.as_str()], [hidden, hidden]);
+    let with_age = format!("{hidden}\n-# {READ}");
+    assert_eq!([line.as_str(), post.as_str()], [hidden, &with_age]);
 }
 
 // PolarBlunk's Apple profile with 120,000 Lotus, and these other members.
@@ -197,7 +201,8 @@ fn a_co_op_has_a_shared_tier_and_shows_the_players_own_amount_and_the_total() {
         ),
     ] {
         let (line, post) = shown(&format!("!coll PolarBlunk {item}"), &profiles);
-        assert_eq!([line.as_str(), post.as_str()], [game, discord]);
+        let discord = format!("{discord}. {READ}");
+        assert_eq!([line.as_str(), post.as_str()], [game, &discord]);
     }
 }
 
@@ -238,6 +243,7 @@ fn a_co_op_with_a_member_without_collections_takes_the_unlocked_tier_and_shows_n
         ),
     ] {
         let (line, post) = shown(&format!("!coll PolarBlunk {item}"), &profiles);
-        assert_eq!([line.as_str(), post.as_str()], [game, discord]);
+        let discord = format!("{discord}\n-# {READ}");
+        assert_eq!([line.as_str(), post.as_str()], [game, &discord]);
     }
 }
