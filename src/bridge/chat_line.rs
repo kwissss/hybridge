@@ -157,6 +157,8 @@ pub enum Notification {
     Kicked,
     Promoted,
     Demoted,
+    // The Guild Master gave the guild to the player.
+    Transferred,
     GuildChatMuted,
     GuildChatUnmuted,
     // A player mute in guild chat.

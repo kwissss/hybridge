@@ -35,6 +35,7 @@ fn notification_kind(kind: Notification) -> &'static str {
         Notification::Kicked => "kicked",
         Notification::Promoted => "promoted",
         Notification::Demoted => "demoted",
+        Notification::Transferred => "transferred",
         Notification::GuildChatMuted => "guild_chat_muted",
         Notification::GuildChatUnmuted => "guild_chat_unmuted",
         Notification::Muted => "muted",
