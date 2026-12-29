@@ -75,8 +75,13 @@ def update() -> None:
         lock = json.loads(pathlib.Path(folder, "package-lock.json").read_text())
         replaced = {file: digest(package / file) for file in sorted(REPLACED)}
         before = json.loads((FOLDER / MANIFEST).read_text())["replaced"]
-        shutil.rmtree(FOLDER)
+        for file, value in replaced.items():
+            if value != before.get(file):
+                print(
+                    f"{file} has changed: compare it with its version in src/networth/host.js"
+                )
         files = ["LICENSE", *needed(package)]
+        shutil.rmtree(FOLDER)
         for file in files:
             (FOLDER / file).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(package / file, FOLDER / file)
@@ -92,11 +97,6 @@ def update() -> None:
         subprocess.run(
             ["node", ROOT / "scripts/networth-totals.cjs", modules], check=True
         )
-    for file, value in replaced.items():
-        if value != before.get(file):
-            print(
-                f"{file} has changed: compare it with its version in src/networth/host.js"
-            )
 
 
 def problems() -> list[str]:
