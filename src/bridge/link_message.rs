@@ -2,11 +2,15 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::cards::{GREEN, RED, YELLOW, alert};
+use super::commands::Invocation;
+use super::commands::next_rank::NEXT_RANK;
+use super::disabled::Feature;
 use super::editable_post::EditablePost;
 use super::posts::Owner;
+use super::requester::Caller;
 use super::{
-    Action, AlertKind, Button, Card, Core, MessageRef, Part, Post, PostOutcome, Press, Requester,
-    Response,
+    Action, AlertKind, Button, Card, Core, MentionNames, MessageRef, Part, Post, PostOutcome,
+    Press, Requester, Response,
 };
 
 const LINK_MESSAGE: &str = "link-message:";
@@ -26,6 +30,9 @@ pub(super) struct LinkMessage {
 struct LinkPost {
     channel: NonZeroU64,
     post: EditablePost,
+    // Whether the post shows the rank button. None for a post from the store, which holds no
+    // buttons.
+    rank_button: Option<bool>,
 }
 
 impl LinkMessage {
@@ -34,6 +41,7 @@ impl LinkMessage {
             post: stored.map(|message| LinkPost {
                 channel: message.channel,
                 post: EditablePost::from_store(message),
+                rank_button: None,
             }),
             waits: false,
         }
@@ -44,19 +52,28 @@ impl LinkMessage {
     }
 }
 
-fn link_button() -> Button {
+fn button(action: &str, label: &'static str) -> Button {
     Button {
-        id: format!("{LINK_MESSAGE}link"),
-        label: "Link my account",
+        id: format!("{LINK_MESSAGE}{action}"),
+        label,
         danger: false,
         emoji: None,
         disabled: false,
     }
 }
 
-fn open_card() -> Card {
-    let text = "## 🔗 Link your account\nPress **Link my account** to connect your Minecraft account to Discord.";
-    Card::new(GREEN, None, vec![text.into()], vec![link_button()])
+fn link_button() -> Button {
+    button("link", "Link my account")
+}
+
+fn open_card(rank_button: bool) -> Card {
+    let mut text = "## 🔗 Link your account\nPress **Link my account** to connect your Minecraft account to Discord.".to_string();
+    let mut buttons = vec![link_button()];
+    if rank_button {
+        text.push_str(" Press **Check my rank** to see what you need for the next guild rank, and to get it when you have it.");
+        buttons.push(button("rank", "Check my rank"));
+    }
+    Card::new(GREEN, None, vec![text], buttons)
 }
 
 fn closed_card() -> Card {
@@ -81,12 +98,14 @@ impl Core {
             return actions;
         }
         if let Some(channel) = self.access().link_channel() {
-            let card = open_card();
+            let rank_button = self.shows_rank_button();
+            let card = open_card(rank_button);
             let post = Post::Card { channel, card };
             let (tag, post) = self.posts.post(Owner::LinkMessage(channel), post);
             self.link_message.post = Some(LinkPost {
                 channel,
                 post: EditablePost::new(tag),
+                rank_button: Some(rank_button),
             });
             actions.push(post);
         }
@@ -168,8 +187,50 @@ impl Core {
                 let name = press.values.concat().trim().to_string();
                 self.start_profile_link(press.user, &press.username, name, requester, true, now)
             }
+            "rank" => self.rank_pressed(press, now),
             _ => vec![],
         }
+    }
+
+    fn rank_pressed(&mut self, press: Press, now: Instant) -> Vec<Action> {
+        if self.links.of_discord(press.user).is_none() {
+            return vec![Action::Respond {
+                interaction: press.interaction,
+                response: Response::PrivateCard(self.link_hint(press.user)),
+            }];
+        }
+        let invocation = Invocation {
+            definition: &NEXT_RANK,
+            arguments: Vec::new(),
+            caller: Caller::Discord(press.user),
+            requester: Requester::private_press(press.interaction),
+            level: self.level_of(press.user, &press.roles),
+            username: press.username,
+            display_name: press.name,
+            names: MentionNames::default(),
+        };
+        self.run_command(invocation, now)
+    }
+
+    fn shows_rank_button(&self) -> bool {
+        self.settings.auto_ranks() && self.can_run(Feature::AutoRanks)
+    }
+
+    // The rank button comes and goes with automatic ranks. An edit without access to the channel
+    // would fail, so it waits.
+    pub(super) fn link_message_tick(&mut self) -> Option<Action> {
+        let channel = self.link_message.channel()?;
+        if !self.access().can_post_known(channel) {
+            return None;
+        }
+        let shows = self.shows_rank_button();
+        let post = self.link_message.post.as_mut()?;
+        // A post on its way gets its edit after Discord names it.
+        if post.rank_button == Some(shows) || post.post.message().is_none() {
+            return None;
+        }
+        post.rank_button = Some(shows);
+        post.post.edit(open_card(shows))
     }
 
     pub(super) fn link_message_access(&mut self) -> Vec<Action> {
