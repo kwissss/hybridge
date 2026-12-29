@@ -254,6 +254,7 @@ mod reaction_lines;
 mod reactions;
 mod recommended;
 mod refused_requests;
+mod rejected_keys;
 mod rejoins;
 mod relay_counts;
 pub(crate) mod render_samples;

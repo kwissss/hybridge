@@ -263,10 +263,10 @@ impl Lookups {
         if let Some(kept) = self.kept(question, now) {
             return vec![kept];
         }
-        self.request(question, key, cause)
+        self.request(question, key, cause, now)
     }
 
-    // Sends a request. A kept answer counts until a good read replaces it.
+    // Sends a request, unless the key pauses. A kept answer counts until a good read replaces it.
     pub fn ask_again(
         &mut self,
         question: Question,
@@ -277,7 +277,7 @@ impl Lookups {
         if key.is_none() {
             return self.ask(question, key, cause, now);
         }
-        self.request(question, key, cause)
+        self.request(question, key, cause, now)
     }
 
     fn kept(&self, question: Question, now: Instant) -> Option<Outcome> {
@@ -290,20 +290,32 @@ impl Lookups {
         Some(Outcome::Answer(Box::new(answer)))
     }
 
+    // The kept answers that still count, and a failure with the text for the other questions.
+    fn failed(&self, questions: &[Question], text: &str, now: Instant) -> Vec<Outcome> {
+        (questions.iter())
+            .map(|&asked| {
+                let failed = || Outcome::Answer(Box::new(asked.failed(text.into())));
+                self.kept(asked, now).unwrap_or_else(failed)
+            })
+            .collect()
+    }
+
     fn request(
         &mut self,
         question: Question,
         key: Option<HypixelKey>,
         cause: Cause,
+        now: Instant,
     ) -> Vec<Outcome> {
         let fetch = question.fetch();
+        let waits = self.waiting.contains_key(&fetch);
         let key = match key {
-            Some(key) => key,
-            None if self.waiting.contains_key(&fetch) => HypixelKey::Guild,
-            None => {
-                let failed = question.failed(ONLY_MEMBERS.into());
-                return vec![Outcome::Answer(Box::new(failed))];
+            Some(key) if !waits && self.keys.of(key).paused(now) => {
+                return self.failed(&[question], &key.rejected_text(), now);
             }
+            Some(key) => key,
+            None if waits => HypixelKey::Guild,
+            None => return self.failed(&[question], ONLY_MEMBERS, now),
         };
         let questions = &mut self.wait_for(fetch.clone(), cause).questions;
         if !questions.contains(&question) {
@@ -347,15 +359,10 @@ impl Lookups {
         let questions: Vec<Question> = (waiting.iter())
             .flat_map(|waiting| waiting.questions.clone())
             .collect();
-        let failed: Vec<Outcome> = (questions.iter())
-            .map(|&asked| {
-                let failed = || Outcome::Answer(Box::new(asked.failed(unavailable(&fetch))));
-                self.kept(asked, now).unwrap_or_else(failed)
-            })
-            .collect();
+        let not_available = unavailable(&fetch);
         let response = match result {
             Ok(response) => response,
-            Err(_) => return failed,
+            Err(_) => return self.failed(&questions, &not_available, now),
         };
         match response.status {
             200 => {
@@ -395,23 +402,23 @@ impl Lookups {
                         return waiting.into_iter().flat_map(outside).collect();
                     }
                     let mut outcomes = vec![Outcome::Refused(fetch, reason)];
-                    outcomes.extend(failed);
+                    outcomes.extend(self.failed(&questions, &not_available, now));
                     return outcomes;
                 }
                 // One alert for each time the key stops working, not one for each lookup.
                 let state = self.keys.of_mut(key);
                 let mut outcomes = Vec::new();
-                if *state != KeyState::Rejected {
+                if !matches!(state, KeyState::Rejected { .. }) {
                     outcomes.push(Outcome::Alert(format!(
                         "The Hypixel API refuses the {}, so lookups fail. Hypixel says: {reason}",
                         key.label()
                     )));
                 }
-                *state = KeyState::Rejected;
-                outcomes.extend(failed);
+                *state = KeyState::rejected(now);
+                outcomes.extend(self.failed(&questions, &key.rejected_text(), now));
                 outcomes
             }
-            _ => failed,
+            _ => self.failed(&questions, &not_available, now),
         }
     }
 

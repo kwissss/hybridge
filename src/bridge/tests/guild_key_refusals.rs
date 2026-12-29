@@ -7,12 +7,13 @@ use super::lookups::{answers, prefix_from, profiles};
 use super::members_page::{BRIDGE_ACCOUNT, feed, four_members};
 use super::panel::{open, panel_of, panel_press, text};
 use super::player_directory::guild_with;
+use super::rejected_keys::API_KEY_REFUSED;
 use super::request_causes::logged as logged_request;
 use super::*;
 
 pub(super) const OUTSIDE: &str = "Target is outside this key's guild";
-const CLOSED: &str = "This endpoint is not available to guild keys";
-const INVALID: &str = "Invalid API key";
+pub(super) const CLOSED: &str = "This endpoint is not available to guild keys";
+pub(super) const INVALID: &str = "Invalid API key";
 const NOT_AVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 
 pub(super) fn refused(fetch: Fetch, cause: &str) -> Event {
@@ -20,7 +21,7 @@ pub(super) fn refused(fetch: Fetch, cause: &str) -> Event {
     fetched_with_limit(fetch, 403, &body, None)
 }
 
-fn alerts(actions: &[Action]) -> Vec<&Action> {
+pub(super) fn alerts(actions: &[Action]) -> Vec<&Action> {
     (actions.iter())
         .filter(|action| matches!(action, Action::Alert { .. }))
         .collect()
@@ -63,7 +64,7 @@ fn a_player_refused_as_outside_the_guild_is_asked_once_with_the_application_key(
     let ended = core.handle(refused(profiles(STEVE), OUTSIDE), now);
     assert_eq!(sent(&ended), []);
     asked.extend(ended);
-    assert_eq!(answers(&mut core, asked, now), [gc(NOT_AVAILABLE)]);
+    assert_eq!(answers(&mut core, asked, now), [gc(API_KEY_REFUSED)]);
 }
 
 #[test]
@@ -262,7 +263,8 @@ fn a_refused_key_alerts_once_and_the_alert_names_the_key() {
         ("PolarBlunk", POLARBLUNK, APPLICATION, "API key", [3, 4]),
     ] {
         for (user, expected) in users.into_iter().zip([1, 0]) {
-            let at = now + Duration::from_secs(user * 60);
+            // The pause of the key ends between two lookups.
+            let at = now + Duration::from_secs(user * 300);
             let ask = prefix_from(user, &format!("!level {player}"));
             assert_eq!(sent(&core.handle(ask, at)), [(profiles(uuid), key)]);
             let ended = core.handle(refused(profiles(uuid), INVALID), at);

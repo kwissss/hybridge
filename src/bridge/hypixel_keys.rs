@@ -1,11 +1,15 @@
 // The two keys for the Hypixel API, and which of them reads what.
 use std::num::NonZeroU64;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::cards::{RED, alert};
 use super::fetches::Fetch;
 use super::lookups::Question;
 use super::{Action, AlertKind, Block, Cause, Core, Mark, Settings};
+
+// A failed answer is not kept, so without a pause each command would send another request that
+// Hypixel refuses.
+const REJECTED_PAUSE: Duration = Duration::from_secs(300);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HypixelKey {
@@ -34,6 +38,14 @@ impl HypixelKey {
         }
     }
 
+    // The answer to a lookup that fails because Hypixel rejected the key.
+    pub(super) fn rejected_text(self) -> String {
+        format!(
+            "Hypixel refuses the bridge's {}. Ask an admin to replace it.",
+            self.label()
+        )
+    }
+
     // A small request that only shows whether Hypixel accepts the key.
     pub(super) fn check(self) -> Fetch {
         match self {
@@ -56,7 +68,23 @@ pub enum KeyState {
     #[default]
     Unknown,
     Working,
-    Rejected,
+    // It stays after the pause, until Hypixel accepts the key.
+    Rejected {
+        paused_until: Instant,
+    },
+}
+
+impl KeyState {
+    pub(super) fn rejected(now: Instant) -> Self {
+        KeyState::Rejected {
+            paused_until: now + REJECTED_PAUSE,
+        }
+    }
+
+    // No new fetch goes out with the key.
+    pub(super) fn paused(self, now: Instant) -> bool {
+        matches!(self, KeyState::Rejected { paused_until } if now < paused_until)
+    }
 }
 
 // One of something for each key.
@@ -186,7 +214,7 @@ impl Core {
             return "not set";
         }
         match self.lookups.keys.of(key) {
-            KeyState::Rejected => "rejected by Hypixel",
+            KeyState::Rejected { .. } => "rejected by Hypixel",
             _ if key == HypixelKey::Guild && self.lookups.guild_key_elsewhere => {
                 "for another guild than the bridge account's"
             }

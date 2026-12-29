@@ -441,18 +441,25 @@ fn a_question_that_cannot_be_asked_says_why() {
 
 #[test]
 fn a_failed_request_gets_the_answer_of_other_lookups() {
-    for (label, status, body) in [
-        ("an outage", 502, "<html>Bad Gateway</html>"),
+    for (label, status, body, text) in [
+        ("an outage", 502, "<html>Bad Gateway</html>", UNAVAILABLE),
         (
             "a refused key",
             403,
             r#"{"success":false,"cause":"Invalid API key"}"#,
+            super::rejected_keys::API_KEY_REFUSED,
         ),
-        ("a failure with status 200", 200, r#"{"success":false}"#),
+        (
+            "a failure with status 200",
+            200,
+            r#"{"success":false}"#,
+            UNAVAILABLE,
+        ),
         (
             "a status without its answer",
             200,
             r#"{"success":true,"session":null}"#,
+            UNAVAILABLE,
         ),
     ] {
         let (mut core, now) = settled_core_with(directory());
@@ -460,11 +467,7 @@ fn a_failed_request_gets_the_answer_of_other_lookups() {
         let actions = core.handle(answered(STATUS, status, body), now);
         let alerts = (actions.iter()).filter(|action| matches!(action, Action::Alert { .. }));
         assert_eq!(alerts.count(), usize::from(status == 403), "{label}");
-        assert_eq!(
-            answers(&mut core, actions, now),
-            [gc(UNAVAILABLE)],
-            "{label}"
-        );
+        assert_eq!(answers(&mut core, actions, now), [gc(text)], "{label}");
     }
 }
 
