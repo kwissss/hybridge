@@ -422,7 +422,7 @@ fn a_name_that_arrives_after_coleweight_is_off_never_goes_to_the_service() {
 #[test]
 fn help_lists_coleweight_only_while_it_is_on() {
     for (settings, listed) in [(coleweight_on(), true), (settings(), false)] {
-        let (mut core, now) = settled_core_with((settings, knows_both()));
+        let (mut core, now) = settled_core_with((settings.clone(), knows_both()));
         let actions = core.handle(slash("help", 7, "t1"), now);
         let [
             Action::Respond {
@@ -436,9 +436,7 @@ fn help_lists_coleweight_only_while_it_is_on() {
         let text = card_text(card);
         assert_eq!(text.contains("`/coleweight`"), listed, "{text}");
         assert_eq!(text.contains("oleweight"), listed, "{text}");
-        let help = core.handle(steve_types("!help skyblock"), now);
-        let sent = sends_over_time(&mut core, help, now);
-        let shown = format!("{sent:?}");
+        let shown = super::help_pages::listed(&settings, "!", "skyblock");
         assert_eq!(shown.contains("!coleweight"), listed, "{shown}");
     }
 }

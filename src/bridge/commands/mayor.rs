@@ -37,6 +37,17 @@ enum Question {
     NextMayor,
 }
 
+impl Mayors {
+    pub(super) fn is_missing(&self, now: Instant) -> bool {
+        self.election.state(FRESH, now) == State::Missing
+    }
+
+    // None while no answer counts.
+    pub(super) fn election(&self, now: Instant) -> Option<&Election> {
+        (self.election.value()).filter(|_| self.election.state(FRESH, now) == State::Ready)
+    }
+}
+
 fn mayor(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     asks(core, Question::Mayor, invocation, now)
 }
@@ -46,7 +57,7 @@ pub(super) fn next_mayor(core: &mut Core, invocation: Invocation, now: Instant) 
 }
 
 fn asks(core: &mut Core, question: Question, invocation: Invocation, now: Instant) -> Vec<Action> {
-    if core.mayors.election.state(FRESH, now) != State::Missing {
+    if !core.mayors.is_missing(now) {
         return core.election_answer(question, invocation.requester, now);
     }
     let (wait, requester) = invocation.requester.waits(false);
@@ -76,9 +87,7 @@ impl Core {
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let read = &self.mayors.election;
-        let election = (read.value()).filter(|_| read.state(FRESH, now) == State::Ready);
-        let Some(election) = election else {
+        let Some(election) = self.mayors.election(now) else {
             let definition = match question {
                 Question::Mayor => &MAYOR,
                 Question::NextMayor => &NEXT_MAYOR,

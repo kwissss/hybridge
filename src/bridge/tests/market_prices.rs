@@ -408,7 +408,7 @@ fn help_lists_ah_only_while_auction_prices_are_on() {
         (settings(), true),
         (settings().with_auction_prices(false), false),
     ] {
-        let (mut core, now) = prices_core(settings);
+        let (mut core, now) = prices_core(settings.clone());
         let actions = core.handle(slash("help", 7, "t1"), now);
         let [
             Action::Respond {
@@ -422,9 +422,8 @@ fn help_lists_ah_only_while_auction_prices_are_on() {
         let text = card_text(card);
         assert!(text.contains("`!bz`"), "{text}");
         assert_eq!(text.contains("!ah"), listed, "{text}");
-        let help = core.handle(steve_types("!help skyblock"), now);
-        let sent = sends_over_time(&mut core, help, now);
-        assert_eq!(format!("{sent:?}").contains("!ah"), listed, "{sent:?}");
+        let lists = super::help_pages::listed(&settings, "!", "skyblock");
+        assert_eq!(lists.contains("!ah"), listed, "{lists}");
     }
 }
 

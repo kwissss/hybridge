@@ -17,9 +17,9 @@ fn long_lists() -> Settings {
     all_on().with_filtered_words(words)
 }
 
-// The first page has 237 of the 252 characters that fit after "gc ", and another name makes 253.
-const FIRST: &str = "SkyBlock commands [censored] !level, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, [censored] !coleweight. For more, use !help skyblock 2.";
-const LAST: &str = "SkyBlock commands [censored] !coleweighttop, !mayor, !nextmayor, !events, !bz, [censored] !ah.";
+// The first page has 250 of the 252 characters that fit after "gc ", and another name makes 260.
+const FIRST: &str = "SkyBlock commands [censored] !level, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !powder, !hotm, [censored] !nucleus. For more, use !help skyblock 2.";
+const LAST: &str = "SkyBlock commands [censored] !corpses, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bz, [censored] !ah.";
 
 #[test]
 fn a_long_list_of_help_goes_on_at_the_next_page() {
@@ -50,27 +50,32 @@ fn a_list_of_help_that_fits_has_one_page() {
     }
 }
 
+// The pages of a category as one text, without the hints for the next page. Each page must fit in the
+// game.
+pub(super) fn listed(settings: &Settings, prefix: &str, category: &str) -> String {
+    let mut pages = Vec::new();
+    for page in 1.. {
+        let line = answer_in_game(settings.clone(), &format!("{prefix}help {category} {page}"));
+        // The game gets "gc " in front of the line, and a cut one ends with this sign.
+        assert!(line.len() <= 252 && !line.ends_with('…'), "{line}");
+        let next = format!(" For more, use {prefix}help {category} {}.", page + 1);
+        let Some(list) = line.strip_suffix(&next) else {
+            pages.push(line);
+            break;
+        };
+        pages.push(list.into());
+    }
+    pages.join(" ")
+}
+
 #[test]
 fn the_pages_of_help_name_each_command_once_and_fit_in_the_game() {
     for settings in [all_on(), long_lists()] {
-        let mut named = Vec::new();
-        for category in ["skyblock", "guild", "fun"] {
-            for page in 1.. {
-                let line = answer_in_game(settings.clone(), &format!("!help {category} {page}"));
-                // The game gets "gc " in front of the line, and a cut one ends with this sign.
-                assert!(line.len() <= 252 && !line.ends_with('…'), "{line}");
-                let next = format!(" For more, use !help {category} {}.", page + 1);
-                let list = line.strip_suffix(&next).unwrap_or(&line);
-                named.extend(
-                    (list.split([' ', ',', '.']))
-                        .filter_map(|word| word.strip_prefix('!'))
-                        .map(String::from),
-                );
-                if list == line {
-                    break;
-                }
-            }
-        }
+        let lists = ["skyblock", "guild", "fun"].map(|category| listed(&settings, "!", category));
+        let lists = lists.join(" ");
+        let mut named: Vec<&str> = (lists.split([' ', ',', '.']))
+            .filter_map(|word| word.strip_prefix('!'))
+            .collect();
         named.sort_unstable();
         let mut expected: Vec<&str> = IN_THE_GAME.split_whitespace().collect();
         expected.sort_unstable();
