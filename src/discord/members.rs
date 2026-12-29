@@ -20,8 +20,7 @@ const SEARCH_LIMIT: u16 = 1000;
 // Discord's largest page of server members.
 pub(super) const PAGE: u16 = 1000;
 
-// Finds Discord members by username, for auto-links and Link members, and lists them for Link
-// members.
+// Finds Discord members by username and lists them, both for Link members.
 pub struct MemberFinder {
     client: Arc<Client>,
 }

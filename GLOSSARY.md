@@ -455,7 +455,7 @@ A member on the purge list whom the admin leaves out of the kicks of this review
 _Avoid_: Excluded member, protected member
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day, and demotions for a lost place. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
+The bridge's own promotions of guild members by the rank rules, once a day and when somebody runs `!nextrank`, and demotions for a lost place. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
@@ -493,10 +493,6 @@ _Avoid_: Invite (the guild invite is only one part of an offer), reservation
 **Link**:
 The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile, or which an admin sets with /forcelink.
 _Avoid_: Connection
-
-**Auto-link**:
-A link that the bridge makes without the member, because the player is in the guild and their Hypixel profile names the member's Discord username.
-_Avoid_: Auto-verify
 
 **Link members**:
 The page under Members where admins, and roles with /forcelink, link unlinked guild members to their Discord accounts.

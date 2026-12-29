@@ -381,6 +381,10 @@ fn the_items_count_for_a_day_and_the_old_ones_stay_after_a_failed_read() {
         (DAY + 110, 200, LINE, false),
         (DAY + 120, 200, LINE, true),
     ] {
+        if seconds == DAY {
+            let before = world.at(DAY - 60);
+            member_list_came(&mut world.core, before);
+        }
         world.items = status;
         let (line, requests) = world.asks(seconds);
         assert_eq!(

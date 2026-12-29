@@ -54,6 +54,6 @@ The bot also runs with fewer permissions. Without Manage Webhooks, it cannot pos
 
 ## Hypixel API key
 
-SkyBlock lookups, `!seen`, automatic links, and guild data, such as guild experience and join dates, need an API key. Register a Personal application in the [Hypixel Developer Dashboard](https://developer.hypixel.net/), and set its key in `HYBRIDGE__HYPIXEL__API_KEY`. For guild data, the guild owner must register the key.
+SkyBlock lookups, `!seen`, `/link` with a player name, and guild data, such as guild experience and join dates, need an API key. Register a Personal application in the [Hypixel Developer Dashboard](https://developer.hypixel.net/), and set its key in `HYBRIDGE__HYPIXEL__API_KEY`. For guild data, the guild owner must register the key.
 
 When a member changes their Minecraft name, Hypixel's member list can show the old name for a while. Without an API key, Hybridge can then take the guild member role and the rank roles from that member. They come back once the list has the new name.

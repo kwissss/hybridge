@@ -9,7 +9,7 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 52] = [
+const SCHEMA: [&str; 51] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
@@ -40,7 +40,6 @@ const SCHEMA: [&str; 52] = [
     "CREATE TABLE left_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
     "CREATE TABLE limit_uses ( officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT",
-    "CREATE TABLE link_refusals ( uuid TEXT NOT NULL PRIMARY KEY, discord INTEGER NOT NULL, named TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT",
     "CREATE TABLE mark_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL) STRICT",
     "CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL) STRICT",
@@ -290,7 +289,6 @@ fn the_stored_words_stay_as_released() {
             "discord.rank_roles",
             "discord.sync_nicknames",
             "discord.nickname_exempt_roles",
-            "discord.auto_link",
             "commands.prefix",
             "commands.in_game",
             "commands.fun",

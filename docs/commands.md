@@ -24,7 +24,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `online [rank] [count]`                                                                | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `!seen <player>`                                                                       | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
 | `/list`                                                                                | lists every guild member by rank                                                                                                        |
-| `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks                                                                  |
+| `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                           | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
 | `!events`                                                                              | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
@@ -50,6 +50,8 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `/forcelink <member> <player>`                                                         | links a member without proof, for admins                                                                                                |
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
+
+`nextrank` promotes the member at once, to the highest rank whose conditions they meet. Any member can check another one. After a failed read, the value counts as unknown and gives no rank.
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 

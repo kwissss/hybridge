@@ -22,13 +22,15 @@ pub(super) fn moderation_entry(
 }
 
 // A guild command that the bridge runs on its own and only audits, such as an auto-accept, for
-// a valid player. Its entry names no officer.
+// a valid player.
 pub(super) struct OwnAudited {
     pub(super) definition: &'static Definition,
     // The titles of the entry, and of a success.
     pub(super) titles: (&'static str, &'static str),
     pub(super) player: String,
     pub(super) uuid: Option<PlayerUuid>,
+    // Whoever asked for it, as Discord text, if anyone did.
+    pub(super) by: Option<String>,
     pub(super) reason: String,
 }
 
@@ -48,10 +50,9 @@ impl EntryCommand for OwnAudited {
             _ => failed,
         };
         let (reply, color) = outcome.reply();
-        let facts = [
-            ("Player", OutsideText::from(&self.player).to_string()),
-            ("Reason", self.reason),
-        ];
+        let mut facts = vec![("Player", OutsideText::from(&self.player).to_string())];
+        facts.extend(self.by.map(|by| ("By", by)));
+        facts.push(("Reason", self.reason));
         vec![moderation_entry(
             title,
             &reply.to_string(),

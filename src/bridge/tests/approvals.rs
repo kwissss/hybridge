@@ -306,6 +306,7 @@ fn a_request_ends_unanswered_after_24_hours() {
     read_ranks(&mut core, now);
     core.handle(officer_slash("demote", &["Steve"], "t1"), now);
     sends_over_time(&mut core, Vec::new(), now);
+    member_list_came(&mut core, now + Duration::from_secs(86_340));
     assert_eq!(
         without_saves(core.handle(Event::Tick, now + Duration::from_secs(86_399))),
         []

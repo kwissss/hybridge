@@ -368,6 +368,11 @@ impl Runner {
         (self.entries.iter()).filter_map(|entry| Some((entry.queued, entry.sent_at()?)))
     }
 
+    // Whether the command's line waits to go out or has no answer yet.
+    pub(super) fn in_flight(&self, queued: LineId) -> bool {
+        (self.entries.iter()).any(|entry| entry.queued == queued)
+    }
+
     pub(super) fn waits_to_go_out(&self, queued: LineId) -> bool {
         (self.entries.iter()).any(|entry| entry.queued == queued && entry.sent.is_none())
     }

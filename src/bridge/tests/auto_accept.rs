@@ -389,6 +389,7 @@ fn auto_accept_tries_again_a_day_after_the_refusal_and_after_a_rank_change() {
     let (mut core, now) = settled_core_with(auto_accept(0));
     steve_requests(&mut core, now);
     core.handle(line(NO_INVITES), now);
+    member_list_came(&mut core, now + Duration::from_secs(86_340));
     let almost = now + Duration::from_secs(86_399);
     assert!(joining_page(&mut core, almost).contains(DISABLED));
     let day = now + Duration::from_secs(86_400);

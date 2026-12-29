@@ -3,7 +3,7 @@ use super::database_tests::backups;
 use super::migration_tests::{TOKEN, database_at};
 use super::tests::{Folder, kept, member};
 use super::*;
-use crate::bridge::tests::STEVE;
+use crate::bridge::tests::{ALEX, STEVE};
 use crate::bridge::{JoinDate, Link};
 
 // SQLite writes a number of this size as 4 bytes, the highest first.
@@ -61,4 +61,45 @@ fn a_database_of_version_14_loses_its_guild_experience_and_keeps_join_dates_and_
     assert!(!file_holds(&folder, b"2026-12-"));
     assert!(!file_holds(&folder, &read_at));
     assert_eq!(backups(&folder), ["hybridge.db.v14.bak"]);
+}
+
+#[test]
+fn a_database_of_version_15_loses_the_refused_links_and_the_setting_also_from_the_file() {
+    let folder = Folder::new("migrate-link-refusals");
+    let connection = database_at(&folder, 15);
+    connection
+        .execute_batch(&format!(
+            "INSERT INTO settings (key, value) VALUES
+             ('commands.prefix', '?'), ('discord.auto_link', 'false'), ('soopy.prefix', '.');
+             INSERT INTO links (discord, uuid) VALUES (7, '{STEVE}');
+             INSERT INTO link_notices (discord, uuid) VALUES (7, '{STEVE}');
+             INSERT INTO link_refusals (uuid, discord, named, place)
+             VALUES ('{ALEX}', 8, 'harbor.moth', 0), ('{STEVE}', 9, 'quill.moth', 1);"
+        ))
+        .unwrap();
+    drop(connection);
+    let deleted = [
+        "discord.auto_link",
+        ALEX.as_str(),
+        "harbor.moth",
+        "quill.moth",
+    ];
+    let in_file = || deleted.map(|text| file_holds(&folder, text.as_bytes()));
+    assert_eq!(in_file(), [true; 4]);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(in_file(), [false; 4]);
+    let mut settings = store.settings().unwrap();
+    settings.sort();
+    assert_eq!(
+        settings,
+        [("commands.prefix", "?"), ("soopy.prefix", ".")]
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+    );
+    let steve = Link {
+        discord: member(7),
+        uuid: STEVE,
+    };
+    assert_eq!(kept(&store).links, std::slice::from_ref(&steve));
+    assert_eq!(kept(&store).link_notices, [steve]);
+    assert_eq!(backups(&folder), ["hybridge.db.v15.bak"]);
 }

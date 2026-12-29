@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use super::{Action, Core, MemberSearch};
 
 // The searches on their way for a member of the bridge's server, by Discord username. An answer
-// goes to every feature in `src/bridge/member_answers.rs`, so one search for a name is enough.
+// goes on in `src/bridge/member_answers.rs`, so one search for a name is enough.
 #[derive(Default)]
 pub struct SharedSearches(HashSet<String>);
 

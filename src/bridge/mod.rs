@@ -6,7 +6,7 @@ mod anniversaries;
 mod answer_style;
 mod art;
 mod audit_entries;
-mod auto_link;
+mod auto_rank_checks;
 mod auto_rank_levels;
 mod auto_rank_moves;
 mod auto_rank_places;
@@ -205,8 +205,6 @@ pub use alert_kinds::{AlertKind, AlertLevel};
 pub use anniversaries::JoinDate;
 use anniversaries::JoinDates;
 pub use art::Art;
-use auto_link::AutoLinks;
-pub use auto_link::Refusal;
 pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
 use backups::Backups;
@@ -294,6 +292,7 @@ pub use last_seen::{Downtime, Seen};
 use limbo::Limbo;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
+use link_notice::LinkNotices;
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
 use list_lookups::ListLookups;
@@ -400,7 +399,7 @@ pub struct Core {
     competitions: Competitions,
     full_standings: FullStandings,
     links: Links,
-    auto_links: AutoLinks,
+    link_notices: LinkNotices,
     profile_names: ProfileNames,
     member_searches: MemberSearches,
     shared_searches: SharedSearches,
@@ -456,7 +455,6 @@ impl Core {
         let Kept {
             links,
             link_notices,
-            link_refusals,
             mutes,
             last_seen,
             downtimes,
@@ -498,7 +496,7 @@ impl Core {
         } = kept;
         Self {
             links: Links::new(links),
-            auto_links: AutoLinks::new(link_notices, link_refusals),
+            link_notices: LinkNotices::new(link_notices),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
             shared_searches: SharedSearches::default(),

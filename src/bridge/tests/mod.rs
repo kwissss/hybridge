@@ -12,8 +12,6 @@ mod any_game_line;
 mod approvals;
 mod auto_accept;
 mod auto_accept_waits;
-mod auto_link_notices;
-mod auto_link_refusals;
 mod auto_links;
 mod auto_rank_ladders;
 mod auto_rank_previews;
@@ -140,6 +138,7 @@ mod line_kinds;
 mod link_members;
 mod link_members_without_intent;
 mod link_notice_buttons;
+mod link_notices;
 mod link_review;
 mod links;
 mod listed_requests;
@@ -177,6 +176,7 @@ pub(crate) mod named_players;
 mod networth;
 mod new_member_ranks;
 mod next_mayor;
+mod next_rank_promotions;
 mod next_rank_runs;
 mod next_ranks;
 mod nickname_previews;
@@ -313,8 +313,8 @@ use role_sync_jobs::{confirmed, in_run, keeping_name, renamed, role_answer, with
 use starting_cores::{
     Start, account_login, bot_has_role_sync_permissions, connected_core, connected_core_with,
     core_from, core_with_bot_access, guild_info_answered, guild_info_sent, knows_steve,
-    ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with, settled_core,
-    settled_core_with,
+    member_list_came, ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with,
+    settled_core, settled_core_with,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -411,7 +411,6 @@ fn settings() -> Settings {
         .with_officer_roles(vec![NonZeroU64::new(OFFICER_ROLE).unwrap()])
         .with_admin_roles(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()])
         .with_lookups(true)
-        .with_auto_link(false)
         // coleweight.rs and the files beside it turn it on.
         .with_coleweight(false)
         .with_hypixel_status(false)
