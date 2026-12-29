@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::fun::{AfterName, MAX_TEXT, answer, fun, refused};
+use super::fun::{AfterName, MAX_TEXT, answer, fun, refused, sentence};
 use super::{Argument, Definition, Invocation, Kind};
 use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
@@ -61,14 +61,4 @@ fn pick(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
         has_result: true,
     };
     answer(core, invocation, rest, GREEN)
-}
-
-// A period after a link would become a part of it.
-fn sentence(text: &str) -> String {
-    let link = (text.rsplit(' ').next()).is_some_and(|word| word.contains("://"));
-    if text.is_empty() || link || text.ends_with(['.', '!', '?']) {
-        text.into()
-    } else {
-        format!("{text}.")
-    }
 }

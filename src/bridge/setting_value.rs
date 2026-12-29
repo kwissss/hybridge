@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use super::answer_style::{duration, plural, thousands};
 use super::setting_choices::{Choice, Choices};
-use super::{Rank, durations, joining};
+use super::{Rank, durations, eight_ball_answers, joining};
 
 // A setting's value by its kind. Each kind reads and writes its text in one way, for the
 // variables, the store, and the forms alike.
@@ -19,6 +19,8 @@ pub enum SettingValue {
     Pick(Choice, &'static Choices),
     // Shown only as a count.
     Words(Vec<String>),
+    // The 8ball answers of the guild. Shown only as a count.
+    Answers(Vec<String>),
     RankList(Vec<Rank>),
     Level(u16),
     // A line for the game, with a placeholder such as {player}.
@@ -43,6 +45,7 @@ pub enum SettingKind {
     Prefix,
     Pick(&'static Choices),
     Words,
+    Answers,
     RankList,
     Level,
     Template,
@@ -122,6 +125,9 @@ impl SettingKind {
                 .find(text)
                 .map(|choice| SettingValue::Pick(choice, choices)),
             SettingKind::Words => Some(SettingValue::Words(list(text))),
+            SettingKind::Answers => {
+                return eight_ball_answers::parse(text).map(SettingValue::Answers);
+            }
             SettingKind::RankList => Some(SettingValue::RankList(
                 list(text).into_iter().map(Rank::from).collect(),
             )),
@@ -163,6 +169,7 @@ impl SettingKind {
             SettingKind::Prefix => "one of these signs: ! ? . - + $ % & = * _ ~ >",
             SettingKind::Pick(choices) => choices.words,
             SettingKind::Words | SettingKind::RankList => "a list of words",
+            SettingKind::Answers => eight_ball_answers::EXPECTED,
             SettingKind::Level => "a SkyBlock level, such as 100, or 0 for none",
             SettingKind::Template => "a welcome message that fits one line of guild chat",
             SettingKind::Duration => "a duration, such as 30d or 2 weeks",
@@ -193,6 +200,7 @@ impl SettingValue {
             SettingValue::Prefix(text) | SettingValue::Template(text) => text.clone(),
             SettingValue::Pick(choice, _) => choice.word.into(),
             SettingValue::Words(words) => words.join(","),
+            SettingValue::Answers(answers) => answers.join("|"),
             SettingValue::RankList(ranks) => joined(ranks, ","),
             SettingValue::Level(level) => level.to_string(),
             SettingValue::Duration(length) => durations::hypixel(*length),
@@ -209,7 +217,7 @@ impl SettingValue {
     // The text in a form, which parse reads back.
     pub(super) fn form_text(&self) -> String {
         match self {
-            SettingValue::Words(words) => words.join("\n"),
+            SettingValue::Words(lines) | SettingValue::Answers(lines) => lines.join("\n"),
             SettingValue::RankList(ranks) => joined(ranks, "\n"),
             _ => self.encode(),
         }
@@ -234,9 +242,12 @@ impl SettingValue {
     pub(super) fn on_button(&self) -> Option<String> {
         match self {
             SettingValue::Prefix(text) => Some(text.clone()),
-            SettingValue::Words(words) if words.is_empty() => Some("none".into()),
-            SettingValue::Words(words) => Some(plural(words.len() as u64, "word")),
-            SettingValue::Flag(_)
+            SettingValue::Words(texts) | SettingValue::Answers(texts) if texts.is_empty() => {
+                Some("none".into())
+            }
+            SettingValue::Words(_)
+            | SettingValue::Answers(_)
+            | SettingValue::Flag(_)
             | SettingValue::Level(_)
             | SettingValue::Duration(_)
             | SettingValue::Limit(_)
@@ -270,6 +281,7 @@ impl SettingValue {
             SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
             SettingValue::Pick(choice, _) => choice.name.into(),
             SettingValue::Words(words) => plural(words.len() as u64, "word"),
+            SettingValue::Answers(answers) => plural(answers.len() as u64, "answer"),
             SettingValue::RankList(ranks) => list(ranks.iter().map(ToString::to_string).collect()),
             SettingValue::Level(0) => "none".into(),
             SettingValue::Level(level) => level.to_string(),

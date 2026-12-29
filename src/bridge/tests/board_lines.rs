@@ -5,12 +5,12 @@ use super::dice_rolls::{answers, count, dice_core, dice_kept};
 use super::repeat_endings::tries_of;
 use super::*;
 
-const DAY: Duration = Duration::from_secs(86_400);
+pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // wall(0) is 2023-11-14 at 22:13:20 UTC.
-const SINCE_MIDNIGHT: Duration = Duration::from_secs(22 * 3_600 + 13 * 60 + 20);
+pub(super) const SINCE_MIDNIGHT: Duration = Duration::from_secs(22 * 3_600 + 13 * 60 + 20);
 const NAME: &str = "The Great Winter Coleweight Rush of 2023";
 
-fn longest_name(index: u32) -> String {
+pub(super) fn longest_name(index: u32) -> String {
     format!("WWWWWWWWWWWWW_{index:02}")
 }
 
@@ -24,7 +24,7 @@ pub(super) fn high(times: u32) -> f64 {
     10_000.25 * f64::from(times)
 }
 
-fn gains(members: &[PlayerUuid], first: SystemTime) -> Vec<ColeweightGain> {
+pub(super) fn gains(members: &[PlayerUuid], first: SystemTime) -> Vec<ColeweightGain> {
     let rows = members.iter().zip(1..).flat_map(|(uuid, times)| {
         let row = |at, since, gain| ColeweightGain {
             uuid: *uuid,
@@ -40,7 +40,7 @@ fn gains(members: &[PlayerUuid], first: SystemTime) -> Vec<ColeweightGain> {
     rows.collect()
 }
 
-fn competition(members: &[PlayerUuid], first: SystemTime, days: u32) -> Competition {
+pub(super) fn competition(members: &[PlayerUuid], first: SystemTime, days: u32) -> Competition {
     Competition {
         id: 1,
         name: NAME.into(),

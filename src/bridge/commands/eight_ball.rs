@@ -1,8 +1,9 @@
 use std::time::Instant;
 
-use super::fun::{AfterName, MAX_TEXT, answer, fun, refused};
+use super::fun::{AfterName, MAX_TEXT, answer, fun, refused, sentence};
 use super::{Argument, Definition, Invocation, Kind};
 use crate::bridge::cards::GREEN;
+use crate::bridge::eight_ball_answers::said;
 use crate::bridge::{Action, Core};
 
 pub const EIGHT_BALL: Definition = fun(
@@ -45,11 +46,16 @@ fn eight_ball(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action
         };
         return refused(core, invocation, hint);
     }
-    let answer = ANSWERS[(core.random)(ANSWERS.len() as u32) as usize];
-    let line = format!(", {answer}.");
+    let own = core.settings.eight_ball_answers();
+    let picked = (core.random)((ANSWERS.len() + own.len()) as u32) as usize;
+    let answer = match ANSWERS.get(picked) {
+        Some(standard) => standard,
+        None => own[picked - ANSWERS.len()].as_str(),
+    };
+    let answer = said(answer, core.settings.filtered_words());
     let rest = AfterName {
-        card: line.clone(),
-        line,
+        line: format!(", {}", sentence(&answer.words)),
+        card: format!(", {}", sentence(&answer.shown)),
         has_result: false,
     };
     self::answer(core, invocation, rest, GREEN)

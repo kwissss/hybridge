@@ -68,6 +68,7 @@ Where a row lists several values, the first one is the default.
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, one of `! ? . - + $ % & = * _ ~ >`                                                  |
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                   |
 | `commands.fun`                  | `HYBRIDGE__COMMANDS__FUN`                  | `true`                                                                                   |
+| `commands.8ball_answers`        | `HYBRIDGE__COMMANDS__8BALL_ANSWERS`        | none, as `not today\|ask Bob, he knows`                                                  |
 | `commands.auction_prices`       | `HYBRIDGE__COMMANDS__AUCTION_PRICES`       | `true`                                                                                   |
 | `commands.networth`             | `HYBRIDGE__COMMANDS__NETWORTH`             | `true`                                                                                   |
 | `coleweight.enabled`            | `HYBRIDGE__COLEWEIGHT__ENABLED`            | `true`                                                                                   |
@@ -130,6 +131,8 @@ With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight
   After you move a rank in the game, open the Automatic ranks page an hour later, because Hybridge can't notice the new order by itself and keeps each answer about the guild for an hour.
 
 While `coleweight.enabled` is `false`, auto-accept with a minimum coleweight place leaves every request to the officers, and the waitlist takes sign-ups unchecked. Nobody moves up to a rank that asks for a coleweight place, and nobody loses one. The Joining page and the Automatic ranks page say so.
+
+With `commands.8ball_answers`, a guild adds its own answers to the 12 of [`8ball`](commands.md#fun-commands). The variable has a `|` between the answers. There can be 25, each without a link and with at most 90 letters, where letters such as é, and emojis, count as more than one. Each must show something in the game, so Hybridge refuses a `§` alone.
 
 With `commands.auction_prices`, players can use [`ah`](commands.md#prices), whose prices come from the service at `lowest_bins.url`. An address of your own has to answer like [lowestbins](https://github.com/Tricked-dev/lowestbins): a JSON object with the price of each item ID.
 

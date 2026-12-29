@@ -50,6 +50,7 @@ mod discord_access;
 mod discord_text;
 mod durations;
 mod editable_post;
+mod eight_ball_answers;
 mod emoji_names;
 mod emoji_slots;
 mod event_routes;

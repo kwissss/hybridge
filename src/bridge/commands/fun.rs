@@ -84,6 +84,16 @@ pub(super) fn answer(
     core.answer(invocation.requester, answer)
 }
 
+// A period after a link would become a part of it.
+pub(super) fn sentence(text: &str) -> String {
+    let link = (text.rsplit(' ').next()).is_some_and(|word| word.contains("://"));
+    if text.is_empty() || link || text.ends_with(['.', '!', '?']) {
+        text.into()
+    } else {
+        format!("{text}.")
+    }
+}
+
 // The member who asked, by the name that guild chat shows for them.
 fn asker(core: &Core, invocation: &Invocation) -> String {
     match &invocation.caller {

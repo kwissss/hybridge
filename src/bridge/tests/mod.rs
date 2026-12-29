@@ -81,6 +81,7 @@ mod discord_inputs;
 mod discord_servers;
 mod docs;
 mod durations;
+mod eight_ball_answers;
 mod escaped_link_names;
 mod escaped_names;
 mod escaped_officer_names;
@@ -308,6 +309,9 @@ mod waitlist;
 mod waitlist_guild_info;
 mod waitlist_level;
 mod welcome;
+mod worst_name_profiles;
+mod worst_name_rows;
+mod worst_names;
 mod writes;
 
 use super::*;
