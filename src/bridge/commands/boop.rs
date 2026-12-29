@@ -93,8 +93,19 @@ const REFUSALS: [(&str, &str); 4] = [
     ),
 ];
 
+// The first line of a Hypixel mute names its reason, so a later line shows the mute. That a guild
+// mute does not refuse a boop is inferred.
+const HYPIXEL_MUTE: &str = "Your mute will expire in ";
+const ACCOUNT_MUTED: &str = "The bridge account is muted, so it can't boop anyone right now.";
+
 // Hypixel shows a boop that went out as a private message from the bridge account.
 fn read(player: &str, line: &str) -> Option<Outcome> {
+    if line
+        .lines()
+        .any(|part| part.trim().starts_with(HYPIXEL_MUTE))
+    {
+        return Some(Outcome::Failed(ACCOUNT_MUTED.into()));
+    }
     let line = line.trim();
     if let Some(named) = line
         .strip_prefix("To ")
