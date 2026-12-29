@@ -19,6 +19,14 @@ struct Condition {
     met: bool,
 }
 
+// What a running grace period takes from the member.
+struct Loss {
+    game: String,
+    // For a line of the game that is too long with the short conditions too.
+    short: String,
+    discord: String,
+}
+
 // The number that a member has of the number that a rule asks for.
 fn condition(
     least: Option<u32>,
@@ -86,7 +94,10 @@ impl Core {
         let both = |text: &dyn Fn(&str) -> String| (text(name.plain()), text(&name.to_string()));
         let loss = self.rank_loss_forms(uuid, now);
         let with_loss = |(line, card): (String, String)| match &loss {
-            Some((game, discord)) => (format!("{line} {game}"), format!("{card}\n{discord}")),
+            Some(loss) => (
+                format!("{line} {}", loss.game),
+                format!("{card}\n{}", loss.discord),
+            ),
             None => (line, card),
         };
         let prospects = match self.checked_climb(uuid, read, now) {
@@ -118,7 +129,7 @@ impl Core {
             ));
         };
         let gets = |rank: &str| format!("They get {rank} now.");
-        let game_line = |short| {
+        let game_line = |short, short_loss| {
             let mut line = format!(
                 "{}'s next rank is {}, with {}.",
                 bold(name.plain()),
@@ -127,15 +138,22 @@ impl Core {
             );
             if let Some(rank) = &given {
                 line.push_str(&format!(" {}", gets(rank.as_str())));
-            } else if let Some((loss, _)) = &loss {
-                line.push_str(&format!(" {loss}"));
+            } else if let Some(loss) = &loss {
+                let text = if short_loss { &loss.short } else { &loss.game };
+                line.push_str(&format!(" {text}"));
             }
             line
         };
-        let mut line = game_line(false);
         let room = GameLine::room(Chat::Guild.chat_prefix());
-        if GameLine::chat_text_length(&without_bold(&line), self.settings.filtered_words()) > room {
-            line = game_line(true);
+        let too_long = |line: &str| {
+            GameLine::chat_text_length(&without_bold(line), self.settings.filtered_words()) > room
+        };
+        let mut line = game_line(false, false);
+        if too_long(&line) {
+            line = game_line(true, false);
+        }
+        if too_long(&line) {
+            line = game_line(true, true);
         }
         let mut lines = vec![format!("{name}'s next rank is {next}.")];
         lines.extend(conditions.iter().map(|condition| {
@@ -148,7 +166,7 @@ impl Core {
         }));
         lines.extend(match given {
             Some(rank) => Some(gets(&rank.to_string())),
-            None => loss.map(|(_, loss)| loss),
+            None => loss.map(|loss| loss.discord),
         });
         (line, lines.join("\n"))
     }
@@ -174,8 +192,7 @@ impl Core {
         )
     }
 
-    // What a running grace period takes from the member, for the game and for Discord.
-    fn rank_loss_forms(&self, uuid: PlayerUuid, now: Instant) -> Option<(String, String)> {
+    fn rank_loss_forms(&self, uuid: PlayerUuid, now: Instant) -> Option<Loss> {
         let grace = self.rank_records.grace(uuid)?;
         let (rank, place) = (&grace.rank, top(grace.place));
         let left = grace.until.duration_since(self.wall_time(now)).ok();
@@ -195,9 +212,10 @@ impl Core {
         let text = |rank: &str, when: &str| {
             format!("Without a coleweight place in {place}, they lose {rank} {when}.")
         };
-        Some((
-            text(rank.as_str(), &game),
-            text(&rank.to_string(), &discord),
-        ))
+        Some(Loss {
+            game: text(rank.as_str(), &game),
+            short: format!("They lose {} {game}.", rank.as_str()),
+            discord: text(&rank.to_string(), &discord),
+        })
     }
 }
