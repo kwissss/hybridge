@@ -41,7 +41,7 @@ fn hotm_answer(profile: &MemberProfile) -> Answer {
     let core = if mining_tree::is_old(&profile.member) {
         &old["nodes"]["special_0"]
     } else {
-        &tree["nodes"][&slot]["core_of_the_mountain"]
+        &mining_tree::perks(&profile.member)["core_of_the_mountain"]
     };
     let core = experience(core);
     if core > 0 {

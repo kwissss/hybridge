@@ -4,6 +4,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 
 use super::PlayerUuid;
+use super::discord_text::OutsideText;
 use super::guild_ranks::Rank;
 
 // A guild member as the Hypixel API shows them.
@@ -28,7 +29,7 @@ pub struct ApiGuild {
 // The guild of any player, with the player's place in it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerGuild {
-    pub name: String,
+    pub name: OutsideText,
     pub members: usize,
     // None when Hypixel does not say.
     pub rank: Option<Rank>,
@@ -62,7 +63,9 @@ pub fn player_guild_of(body: &str, player: PlayerUuid) -> Result<Option<PlayerGu
     let members = guild["members"].as_array().ok_or(())?;
     let member = (members.iter()).find(|member| uuid_of(member) == Some(player));
     Ok(Some(PlayerGuild {
-        name: on_one_line(guild["name"].as_str().ok_or(())?),
+        name: on_one_line(guild["name"].as_str().ok_or(())?)
+            .as_str()
+            .into(),
         members: members.len(),
         rank: member.and_then(|member| Some(on_one_line(member["rank"].as_str()?).into())),
         joined: member.and_then(joined_at),

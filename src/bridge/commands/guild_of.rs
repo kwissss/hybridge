@@ -88,7 +88,7 @@ impl Core {
             return None;
         }
         Some(PlayerGuild {
-            name: self.current_guild()?.plain().into(),
+            name: self.current_guild()?.clone(),
             members: self.listed_members().len(),
             rank: self.listed_rank(uuid).cloned(),
             joined: self.join_dates.of(uuid).map(|date| date.joined),
@@ -129,16 +129,17 @@ impl Core {
     }
 
     fn guild_answer(&self, name: &ShownName, guild: &PlayerGuild, now: Instant) -> CommandAnswer {
-        let mut line = format!("{} is in {}", bold(name.plain()), bold(&guild.name));
+        let mut line = format!("{} is in {}", bold(name.plain()), bold(guild.name.plain()));
         if let Some(rank) = &guild.rank {
             line.push_str(&format!(" as {}", rank.as_str()));
         }
         line.push_str(&format!(", {}", plural(guild.members as u64, "member")));
         let Some(joined) = guild.joined else {
-            return CommandAnswer::in_game(line);
+            return CommandAnswer::in_game(line).outside();
         };
         let ago = (self.wall_time(now).duration_since(joined)).unwrap_or_default();
         let post = format!("{}, joined <t:{}:R>", on_discord(&line), unix(joined));
-        CommandAnswer::in_game(format!("{line}, joined {} ago", duration(ago))).posted_as(post)
+        let line = format!("{line}, joined {} ago", duration(ago));
+        CommandAnswer::in_game(line).posted_as(post).outside()
     }
 }

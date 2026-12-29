@@ -338,6 +338,12 @@ fn a_guild_name_and_a_rank_cannot_do_more_than_other_text() {
             "PolarBlunk is in Two # Lines as Big -# Boss, 1 member",
             "**PolarBlunk** is in **Two # Lines** as Big -# Boss, 1 member",
         ),
+        (
+            "https://example.com",
+            "Officer",
+            "PolarBlunk is in as Officer, 1 member [LINK](bõъфs#юÌãá5GćáU]Aяжzs&CJQ[+9vщἱ)",
+            "**PolarBlunk** is in **https://example.com** as Officer, 1 member",
+        ),
     ] {
         let rank = serde_json::to_string(rank).unwrap();
         let body = guild(name, 1, &polarblunk(&format!(r#","rank":{rank}"#)));
