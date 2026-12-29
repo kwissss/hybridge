@@ -160,8 +160,8 @@ pub struct Definition {
     // An admin command that the Permissions page can turn on for any role.
     pub grantable: bool,
     // The names that the prefix takes in place of the command's own name, which is then only chat.
-    // The name is also the first argument, so !f7 looks up F7. Help shows each group by its
-    // first and last name.
+    // The name is also the first argument, so !f7 looks up the floor F7. Help shows each
+    // group by its first and last name.
     pub prefix_names: &'static [&'static [&'static str]],
     // The commands that run instead when the prefix finds one of these words after the name, as
     // !dice stats runs /dicestats.
@@ -282,6 +282,8 @@ pub struct Argument {
     pub kind: Kind,
 }
 
+// What an argument holds, and how the prefix splits it from the rest of the message: it is one word,
+// unless the variant or `works_with_prefix` says otherwise.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
     Text,
