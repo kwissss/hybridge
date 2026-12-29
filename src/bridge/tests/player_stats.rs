@@ -1,0 +1,280 @@
+// The lookups of deaths, fishing, minions, and the Critter Safari. The profiles are written by hand.
+use serde_json::{Value, json};
+
+use super::answer_ages::polarblunk_profiles;
+use super::bold_lines::last_post;
+use super::profiles::{body, profile, selected};
+use super::skyblock_lookups::{MOJANG_POLARBLUNK, game_answer};
+use super::*;
+
+fn answer(command: &str, member: Value) -> String {
+    game_answer(command, &polarblunk_profiles(member))
+}
+
+#[test]
+fn deaths_shows_the_total_and_the_five_highest_causes() {
+    let none = "No deaths found for PolarBlunk (Apple).";
+    for (deaths, expected) in [
+        (
+            json!({
+                "total": 1_204, "enderman": 44, "gaia_construct": 1_211, "spider": 43, "thunder": 96,
+                "void": 58, "zombie": 140,
+            }),
+            "PolarBlunk (Apple) died 1,204 times, Gaia Construct 1,211, Zombie 140, Thunder 96, Void 58, Enderman 44",
+        ),
+        (
+            json!({
+                "total": 500, "unknown": 200, "void": 100, "zombie": 80, "fire": 50, "wolf": 40,
+                "drowning": 20, "spider": 10,
+            }),
+            "PolarBlunk (Apple) died 500 times, Void 100, Zombie 80, Fire 50, Wolf 40, Drowning 20",
+        ),
+        (
+            json!({"total": 9, "void": 5, "fire": 4, "wolf": 0}),
+            "PolarBlunk (Apple) died 9 times, Void 5, Fire 4",
+        ),
+        (
+            json!({"total": 1, "void": 1}),
+            "PolarBlunk (Apple) died 1 time, Void 1",
+        ),
+        (
+            json!({"total": 3, "unknown": 3}),
+            "PolarBlunk (Apple) died 3 times",
+        ),
+        (json!({"total": 0}), none),
+        (json!(null), none),
+    ] {
+        let member = json!({
+            "player_stats": {"deaths": deaths},
+            "player_data": {"death_count": 7},
+        });
+        assert_eq!(answer("!deaths PolarBlunk", member), expected);
+    }
+    assert_eq!(answer("!deaths PolarBlunk", json!({})), none);
+}
+
+// Hypixel sets no limit for the ID of a cause.
+#[test]
+fn deaths_shows_only_the_causes_that_fit_in_the_game() {
+    let member = json!({"player_stats": {"deaths": {
+        "total": 1_500,
+        "the_first_cause_with_a_very_long_name": 500,
+        "the_second_cause_with_a_very_long_name": 400,
+        "the_third_cause_with_a_very_long_name": 300,
+        "the_fourth_cause_with_a_very_long_name": 200,
+        "the_fifth_cause_with_a_very_long_name": 100,
+    }}});
+    assert_eq!(
+        answer("!deaths PolarBlunk", member),
+        "PolarBlunk (Apple) died 1,500 times, The First Cause With a Very Long Name 500, The Second Cause With a Very Long Name 400, The Third Cause With a Very Long Name 300, The Fourth Cause With a Very Long Name 200"
+    );
+}
+
+#[test]
+fn fishing_leaves_out_each_part_that_is_missing_or_zero() {
+    let none = "No catches found for PolarBlunk (Apple).";
+    for (fished, sea_creatures, expected) in [
+        (
+            json!({"total": 48_210, "treasure": 5_120, "large_treasure": 610, "trophy_frog": 214}),
+            json!(9_120),
+            "PolarBlunk (Apple) 48,210 catches, 9,120 sea creatures, 5,120 treasures, 610 large treasures, 214 trophy frogs",
+        ),
+        (
+            json!({"total": 48_210, "treasure": 5_120, "large_treasure": 610}),
+            json!(9_120),
+            "PolarBlunk (Apple) 48,210 catches, 9,120 sea creatures, 5,120 treasures, 610 large treasures",
+        ),
+        (
+            json!({"total": 48_210, "treasure": 5_120, "large_treasure": 0, "trophy_frog": 214}),
+            json!(null),
+            "PolarBlunk (Apple) 48,210 catches, 5,120 treasures, 214 trophy frogs",
+        ),
+        (
+            json!({"total": 1, "treasure": 1, "large_treasure": 1, "trophy_frog": 1}),
+            json!(1),
+            "PolarBlunk (Apple) 1 catch, 1 sea creature, 1 treasure, 1 large treasure, 1 trophy frog",
+        ),
+        (
+            json!(null),
+            json!(12),
+            "PolarBlunk (Apple) 12 sea creatures",
+        ),
+        (json!({"total": 0}), json!(0), none),
+        (json!(null), json!(null), none),
+    ] {
+        let member = json!({"player_stats": {
+            "items_fished": fished,
+            "pets": {"milestone": {"sea_creatures_killed": sea_creatures}},
+            "sea_creature_kills": 77,
+        }});
+        assert_eq!(answer("!fishing PolarBlunk", member), expected);
+    }
+    assert_eq!(answer("!fishing PolarBlunk", json!({})), none);
+}
+
+// A profile where PolarBlunk and each other member crafted these.
+fn with_minions(mut profile: Value, own: Value, others: &[Value], upgrades: Value) -> Value {
+    profile["members"][POLARBLUNK.as_str()]["player_data"] = json!({"crafted_generators": own});
+    for (index, crafted) in others.iter().enumerate() {
+        profile["members"][format!("{index:032}")] =
+            json!({"player_data": {"crafted_generators": crafted}});
+    }
+    profile["community_upgrades"] = json!({"upgrade_states": upgrades});
+    profile
+}
+
+#[test]
+fn minions_counts_the_different_ones_of_the_co_op_and_the_bought_slots() {
+    let none = "No minions found for PolarBlunk (Apple).";
+    let slots = |tier: u64| json!({"upgrade": "minion_slots", "tier": tier});
+    for (label, own, others, upgrades, expected) in [
+        (
+            "two members who crafted the same ones, and a member without the list",
+            json!(["SLIME_9", "SLIME_10", "COAL_1"]),
+            vec![json!(["SLIME_9", "SLIME_10", "WHEAT_1"]), json!(null)],
+            json!([slots(1), slots(3), {"upgrade": "island_size", "tier": 7}, slots(2)]),
+            "PolarBlunk (Apple) 4 unique minions, 3 bought slots",
+        ),
+        (
+            "no bought slots",
+            json!(["SLIME_9", "SLIME_10"]),
+            vec![],
+            json!([{"upgrade": "island_size", "tier": 7}]),
+            "PolarBlunk (Apple) 2 unique minions",
+        ),
+        (
+            "one of each",
+            json!(["SLIME_1", "SLIME_1"]),
+            vec![],
+            json!([slots(1)]),
+            "PolarBlunk (Apple) 1 unique minion, 1 bought slot",
+        ),
+        (
+            "only the others crafted some",
+            json!(null),
+            vec![json!(["SLIME_1"]), json!(["SLIME_2"])],
+            json!(null),
+            "PolarBlunk (Apple) 2 unique minions",
+        ),
+        (
+            "nobody crafted one",
+            json!(null),
+            vec![json!(null)],
+            json!([slots(3)]),
+            none,
+        ),
+    ] {
+        let apple = with_minions(selected(profile("Apple", 3)), own, &others, upgrades);
+        let line = game_answer("!minions PolarBlunk", &body(&[apple]));
+        assert_eq!(line, expected, "{label}");
+    }
+    assert_eq!(answer("!minions PolarBlunk", json!({})), none);
+}
+
+#[test]
+fn minions_are_those_of_the_profile_that_the_lookup_names() {
+    let slots = |tier: u64| json!([{"upgrade": "minion_slots", "tier": tier}]);
+    let profiles = body(&[
+        with_minions(
+            selected(profile("Apple", 3)),
+            json!(["SLIME_1"]),
+            &[json!(["SLIME_2"])],
+            slots(1),
+        ),
+        with_minions(
+            profile("Pear", 4),
+            json!(["COAL_1", "COAL_2"]),
+            &[json!(["COAL_3"])],
+            slots(4),
+        ),
+    ]);
+    for (command, expected) in [
+        (
+            "!minions PolarBlunk",
+            "PolarBlunk (Apple) 2 unique minions, 1 bought slot",
+        ),
+        (
+            "!minions PolarBlunk pear",
+            "PolarBlunk (Pear) 3 unique minions, 4 bought slots",
+        ),
+    ] {
+        assert_eq!(game_answer(command, &profiles), expected, "{command}");
+    }
+}
+
+#[test]
+fn safari_shows_the_biomes_with_the_highest_first_and_the_sparkling_critters() {
+    let none = "No critters found for PolarBlunk (Apple).";
+    for (safari, expected) in [
+        (
+            json!({
+                "biome_captures": {"haunted": 84, "icy": 98, "forest": 110, "cavern": 1_120},
+                "total_captured_sparkling_critters": 7,
+            }),
+            "PolarBlunk (Apple) 1,412 critters, Cavern 1,120, Forest 110, Icy 98, Haunted 84, 7 sparkling",
+        ),
+        (
+            json!({
+                "biome_captures": {"cavern": 1, "forest": 2, "icy": 3, "haunted": 4},
+                "total_captured_sparkling_critters": 0,
+            }),
+            "PolarBlunk (Apple) 10 critters, Haunted 4, Icy 3, Forest 2, Cavern 1",
+        ),
+        (
+            json!({"biome_captures": {"icy": 1}}),
+            "PolarBlunk (Apple) 1 critter, Icy 1, Cavern 0, Forest 0, Haunted 0",
+        ),
+        (
+            json!({"biome_captures": {}, "total_captured_sparkling_critters": 0}),
+            none,
+        ),
+        (json!(null), none),
+    ] {
+        let line = answer("!safari PolarBlunk", json!({ "safari": safari }));
+        assert_eq!(line, expected);
+    }
+    assert_eq!(answer("!safari PolarBlunk", json!({})), none);
+}
+
+#[test]
+fn the_bridge_channel_shows_the_player_and_the_results_in_bold() {
+    let member = json!({
+        "player_stats": {
+            "deaths": {"total": 1_204, "gaia_construct": 211},
+            "items_fished": {"total": 48_210, "treasure": 5_120},
+        },
+        "player_data": {"crafted_generators": ["SLIME_9", "SLIME_10"]},
+        "safari": {"biome_captures": {"icy": 98}, "total_captured_sparkling_critters": 7},
+    });
+    for (command, expected) in [
+        (
+            "!deaths PolarBlunk",
+            "**PolarBlunk** (Apple) died **1,204** times, Gaia Construct 211",
+        ),
+        (
+            "!fishing PolarBlunk",
+            "**PolarBlunk** (Apple) **48,210** catches, **5,120** treasures",
+        ),
+        (
+            "!minions PolarBlunk",
+            "**PolarBlunk** (Apple) **2** unique minions, **3** bought slots",
+        ),
+        (
+            "!safari PolarBlunk",
+            "**PolarBlunk** (Apple) **98** critters, Icy 98, Cavern 0, Forest 0, Haunted 0, 7 sparkling",
+        ),
+    ] {
+        let (mut core, now) = ready_core_with(knows_steve());
+        let mut actions = core.handle(discord("Alice", command), now);
+        let name = Fetch::UuidOfName("polarblunk".into());
+        actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
+        let mut profiles: Value =
+            serde_json::from_str(&polarblunk_profiles(member.clone())).unwrap();
+        profiles["profiles"][0]["community_upgrades"]["upgrade_states"] =
+            json!([{"upgrade": "minion_slots", "tier": 3}]);
+        let answer = fetched(Fetch::Profiles(POLARBLUNK), &profiles.to_string());
+        actions.extend(core.handle(answer, now));
+        let actions = shown_over_time(&mut core, actions, now);
+        assert_eq!(last_post(&actions), expected);
+    }
+}

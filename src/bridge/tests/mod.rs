@@ -234,6 +234,7 @@ mod player_directory;
 mod player_links;
 mod player_logs;
 mod player_post_webhooks;
+mod player_stats;
 mod posts_without_id;
 mod prefixes;
 mod profile_lookups;

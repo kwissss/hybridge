@@ -25,6 +25,7 @@ pub struct MemberProfile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
+    pub bought_minion_slots: u64,
     pub others: Vec<OtherMember>,
     // All the player's profiles, in the order in which a list shows them.
     pub listed: Vec<ListedProfile>,
@@ -206,6 +207,7 @@ impl Core {
                     profile: found.name.clone(),
                     member: found.member.clone(),
                     bank: found.bank,
+                    bought_minion_slots: found.bought_minion_slots,
                     others: found.others.clone(),
                     listed: active.listed(),
                 })

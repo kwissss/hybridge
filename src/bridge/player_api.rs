@@ -11,6 +11,7 @@ pub struct OtherMember {
     // Null where Hypixel gives none, such as for a member who left.
     pub collection: Value,
     pub unlocked_collection_tiers: Value,
+    pub crafted_minions: Value,
 }
 
 // A player's data on one of their SkyBlock profiles.
@@ -24,6 +25,8 @@ pub(super) struct Profile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
+    // 0 also for a profile that never bought one.
+    pub bought_minion_slots: u64,
     pub others: Vec<OtherMember>,
     selected: bool,
     // None for a classic profile, and for a mode that is not known.
@@ -143,6 +146,17 @@ pub(super) fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     }
 }
 
+// Hypixel lists each tier that a member of the profile bought as an entry of its own.
+fn bought_minion_slots(profile: &Value) -> u64 {
+    (profile["community_upgrades"]["upgrade_states"].as_array())
+        .into_iter()
+        .flatten()
+        .filter(|state| state["upgrade"] == "minion_slots")
+        .filter_map(|state| state["tier"].as_u64())
+        .max()
+        .unwrap_or(0)
+}
+
 // The parts move out of the profile, because a player's profiles have several MB.
 fn active_profile(mut profile: Value, uuid: PlayerUuid) -> Option<Profile> {
     let mut members = match profile.get_mut("members")?.take() {
@@ -169,10 +183,12 @@ fn active_profile(mut profile: Value, uuid: PlayerUuid) -> Option<Profile> {
         bank: profile["banking"]["balance"]
             .as_f64()
             .map(|balance| balance as u64),
+        bought_minion_slots: bought_minion_slots(&profile),
         others: (members.into_iter())
             .map(|(_, mut member)| OtherMember {
                 collection: taken(&mut member, "/collection"),
                 unlocked_collection_tiers: taken(&mut member, "/player_data/unlocked_coll_tiers"),
+                crafted_minions: taken(&mut member, "/player_data/crafted_generators"),
             })
             .collect(),
         selected: profile["selected"] == Value::Bool(true),

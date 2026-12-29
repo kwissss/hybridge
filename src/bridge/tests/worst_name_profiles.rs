@@ -89,6 +89,26 @@ fn set_longest_values(member: &mut Value) {
         member["forge"]["forge_processes"]["forge_1"][slot] =
             json!({"id": "CRYSTAL_HOLLOWS_TRAVEL_SCROLL", "startTime": 1_699_999_000_000_u64});
     }
+    member["player_stats"]["deaths"] = json!({
+        "total": 1_234_567,
+        "charging_mushroom_cow": 123_456,
+        "voidling_extremist": 123_456,
+        "gaia_construct": 123_456,
+        "zealot_bruiser": 123_456,
+        "wither_skeleton": 123_456,
+    });
+    member["player_stats"]["items_fished"] = json!({
+        "total": 1_234_567, "treasure": 1_234_567, "large_treasure": 1_234_567, "trophy_frog": 1_234_567,
+    });
+    member["player_stats"]["pets"]["milestone"]["sea_creatures_killed"] = 1_234_567.into();
+    let minions: Vec<String> = (0..1_234).map(|tier| format!("SLIME_{tier}")).collect();
+    member["player_data"]["crafted_generators"] = minions.into();
+    member["safari"] = json!({
+        "biome_captures": {
+            "cavern": 1_234_567, "forest": 1_234_567, "icy": 1_234_567, "haunted": 1_234_567,
+        },
+        "total_captured_sparkling_critters": 1_234_567,
+    });
     member["collection"] = json!({"LOTUS": 249_999, "MITHRIL_ORE": EXPERIENCE});
 }
 
@@ -98,6 +118,7 @@ fn profiles() -> Event {
     apple["cute_name"] = PROFILE.into();
     apple["profile_id"] = PROFILE_ID.into();
     apple["banking"]["balance"] = 999_900_000_000_u64.into();
+    apple["community_upgrades"]["upgrade_states"] = json!([{"upgrade": "minion_slots", "tier": 5}]);
     fetched(Fetch::Profiles(POLARBLUNK), &body.to_string())
 }
 
@@ -317,6 +338,32 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
             )
         },
         &["{player} (Pomegranate) has 9,999,999,999 Mithril."],
+    ),
+    (
+        "deaths",
+        |player| lookup(player, "!deaths"),
+        &[
+            "{player} (Pomegranate) died 1,234,567 times, Charging Mushroom Cow 123,456, Voidling Extremist 123,456, Gaia Construct 123,456, Zealot Bruiser 123,456, Wither Skeleton 123,456",
+        ],
+    ),
+    (
+        "fishing",
+        |player| lookup(player, "!fishing"),
+        &[
+            "{player} (Pomegranate) 1,234,567 catches, 1,234,567 sea creatures, 1,234,567 treasures, 1,234,567 large treasures, 1,234,567 trophy frogs",
+        ],
+    ),
+    (
+        "minions",
+        |player| lookup(player, "!minions"),
+        &["{player} (Pomegranate) 1,234 unique minions, 5 bought slots"],
+    ),
+    (
+        "safari",
+        |player| lookup(player, "!safari"),
+        &[
+            "{player} (Pomegranate) 4,938,268 critters, Cavern 1,234,567, Forest 1,234,567, Icy 1,234,567, Haunted 1,234,567, 1,234,567 sparkling",
+        ],
     ),
     (
         "powder",

@@ -15,6 +15,7 @@ pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
 mod corpses;
+mod deaths;
 mod definition;
 pub(super) mod demote;
 mod dice;
@@ -25,6 +26,7 @@ mod eight_ball;
 pub(super) mod essence;
 mod events;
 mod fetchur;
+mod fishing;
 pub(super) mod floor;
 pub(super) mod force_link;
 pub(super) mod forge;
@@ -50,6 +52,7 @@ mod log;
 pub(super) mod logout;
 pub(super) mod mayor;
 mod member;
+mod minions;
 pub(super) mod moderation;
 pub(super) mod mute;
 pub(super) mod networth;
@@ -72,6 +75,7 @@ pub(super) mod raw;
 mod reconnect;
 pub(super) mod replies;
 pub(super) mod run;
+mod safari;
 pub(super) mod seen;
 pub(super) mod set_rank;
 pub(super) mod skills;
@@ -115,6 +119,10 @@ const COMMANDS: &[Definition] = &[
     purse::PURSE,
     networth::NETWORTH,
     collection::COLLECTION,
+    deaths::DEATHS,
+    fishing::FISHING,
+    minions::MINIONS,
+    safari::SAFARI,
     powder::POWDER,
     hotm::HOTM,
     nucleus::NUCLEUS,
