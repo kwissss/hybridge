@@ -67,6 +67,7 @@ impl Action {
             | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
+            | Action::LogRefusedFetch { .. }
             | Action::LogPlayer(_)
             | Action::PanelRespond { .. }
             | Action::EditPanel { .. }
@@ -79,6 +80,7 @@ impl Action {
             | Action::Stop(_)
             | Action::Logout
             | Action::Fetch(_)
+            | Action::FetchWithGuildKey(_)
             | Action::CalculateNetworth { .. } => None,
         }
     }
@@ -126,6 +128,7 @@ impl Action {
             | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
+            | Action::LogRefusedFetch { .. }
             | Action::LogPlayer(_)
             | Action::Respond { .. }
             | Action::EditResponse { .. }
@@ -139,6 +142,7 @@ impl Action {
             | Action::Stop(_)
             | Action::Logout
             | Action::Fetch(_)
+            | Action::FetchWithGuildKey(_)
             | Action::CalculateNetworth { .. } => false,
         }
     }

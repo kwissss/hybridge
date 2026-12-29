@@ -70,6 +70,7 @@ mod head_emojis;
 mod head_names;
 mod held_posts;
 mod hypixel_answers;
+mod hypixel_keys;
 mod hypixel_news;
 mod in_game;
 mod inactivity;
@@ -102,7 +103,6 @@ mod lost_messages;
 mod lost_ranks;
 mod market_prices;
 mod marks;
-mod member_answers;
 mod member_card;
 mod member_card_control;
 mod member_facts;
@@ -171,7 +171,6 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
-mod shared_searches;
 mod shown_guild;
 mod shown_name;
 mod silence_watch;
@@ -277,6 +276,7 @@ pub use guild_ranks::Rank;
 use head_emojis::HeadEmojis;
 pub use head_emojis::{HeadArt, HeadEmoji, HeadUpload};
 use held_posts::HeldPosts;
+pub use hypixel_keys::{ByKey, HypixelKey};
 use hypixel_news::HypixelNews;
 use inactivity::InactivityNotices;
 pub use inactivity::{InactivityGrace, InactivityNotice};
@@ -342,7 +342,6 @@ use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
-use shared_searches::SharedSearches;
 use shown_guild::ShownGuild;
 use soopy::Soopy;
 pub use stops::StopReason;
@@ -400,7 +399,6 @@ pub struct Core {
     link_notices: LinkNotices,
     profile_names: ProfileNames,
     member_searches: MemberSearches,
-    shared_searches: SharedSearches,
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
@@ -496,7 +494,6 @@ impl Core {
             link_notices: LinkNotices::new(link_notices),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
-            shared_searches: SharedSearches::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::default(),

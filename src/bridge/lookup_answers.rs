@@ -18,7 +18,7 @@ use super::commands::skyblock::{
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, OtherMember, Profile, Question};
+use super::lookups::{Asking, OtherMember, Profile, Question, Read};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel API key. Ask an admin to set one.";
@@ -49,10 +49,10 @@ pub(super) enum AskedPlayer {
 
 // Only automatic ranks count a player without a profile, as SkyBlock level 0.
 pub(super) fn needed<'a, T>(
-    profile: &'a Result<Option<T>, String>,
+    read: &'a Result<Read<Option<T>>, String>,
     player: &str,
 ) -> Result<&'a T, String> {
-    match profile {
+    match read.as_ref().map(|read| &read.found) {
         Ok(Some(profile)) => Ok(profile),
         Ok(None) => Err(format!("{player} has no SkyBlock profile.")),
         Err(text) => Err(text.clone()),
@@ -123,6 +123,13 @@ impl Lookup {
     }
 }
 
+// The text comes plain, and the card escapes the names in it.
+pub(super) fn failure(definition: &Definition, text: String) -> CommandAnswer {
+    let shown = OutsideText::from(&text).to_string();
+    let card = commands::failure_card(definition.title, &shown);
+    CommandAnswer::new(text, card)
+}
+
 impl Core {
     // Without a name, the player is the caller. Err for a member without a link.
     pub(super) fn asked_player(
@@ -190,47 +197,35 @@ impl Core {
         self.ask_hypixel(Question::Profile(uuid), now)
     }
 
-    // The text comes plain, and the card escapes the names in it.
     pub(super) fn lookup_failure(
         &mut self,
         definition: &Definition,
         requester: Requester,
         text: String,
     ) -> Vec<Action> {
-        let shown = OutsideText::from(&text).to_string();
-        let card = commands::failure_card(definition.title, &shown);
-        self.answer(requester, CommandAnswer::new(text, card))
+        self.answer(requester, failure(definition, text))
     }
 
     pub(super) fn lookup_answered(
         &mut self,
         uuid: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
+        read: &Result<Read<Option<Profile>>, String>,
     ) -> Vec<Action> {
+        let at = read.as_ref().ok().map(|read| self.wall_time(read.at));
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
-            let profile = needed(profile, &player).map(|found| MemberProfile {
+            let profile = needed(read, &player).map(|found| MemberProfile {
                 player,
                 profile: found.name.clone(),
                 member: found.member.clone(),
                 bank: found.bank,
                 others: found.others.clone(),
             });
-            actions.extend(self.lookup_answer(requester, lookup, profile));
+            let words = self.settings.filtered_words();
+            let answer = (profile.and_then(|profile| lookup.answer(&profile, words)))
+                .unwrap_or_else(|text| failure(lookup.definition(), text));
+            actions.extend(self.answer(requester, answer.read_at(at)));
         }
         actions
-    }
-
-    fn lookup_answer(
-        &mut self,
-        requester: Requester,
-        lookup: Lookup,
-        profile: Result<MemberProfile, String>,
-    ) -> Vec<Action> {
-        let words = self.settings.filtered_words();
-        match profile.and_then(|profile| lookup.answer(&profile, words)) {
-            Ok(answer) => self.answer(requester, answer),
-            Err(text) => self.lookup_failure(lookup.definition(), requester, text),
-        }
     }
 }

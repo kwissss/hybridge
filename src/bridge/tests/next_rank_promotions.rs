@@ -215,7 +215,7 @@ fn two_checks_that_wait_for_one_read_send_one_promotion() {
     let promised = (actions.iter())
         .filter(|action| {
             matches!(action, Action::EditResponse { card, .. }
-                if card_text(card).ends_with(GETS_ELITE))
+                if card_text(card).lines().any(|line| line == GETS_ELITE))
         })
         .count();
     assert_eq!(promised, 2);
@@ -230,7 +230,7 @@ fn a_check_sends_no_second_promotion_until_hypixel_answers_the_first() {
     let refusal = line("Alex is not in your guild!");
     let later = now + Duration::from_secs(6);
     let checked = check(&mut core, asked("Alex"), &alexs, later);
-    assert_eq!(answered(&checked).lines().last(), Some(GETS_ELITE));
+    assert!(answered(&checked).lines().any(|line| line == GETS_ELITE));
     assert_eq!(promotions(&checked), Vec::<&str>::new());
     core.handle(refusal, later);
     let later = later + Duration::from_secs(3);

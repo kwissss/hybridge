@@ -93,13 +93,13 @@ fn paging_buttons(paging: &Paging, panel: NonZeroU64) -> Vec<PanelButton> {
 impl Core {
     fn link_members_opened(&mut self, now: Instant) -> Vec<Action> {
         self.want_member_list(ListWanted::Recent, now);
+        self.profile_names.forget_old(now);
         let mut actions = Vec::new();
         if self.server_left() {
             actions.extend(self.server_members_read(ServerMemberRead::Failed, now));
         } else {
             actions.push(Action::ReadServerMembers { server: None });
         }
-        actions.extend(self.read_profile_names(self.unlinked_members(), now));
         actions
     }
 
@@ -176,14 +176,15 @@ impl Core {
     }
 
     fn link_list(&self, panel: NonZeroU64, view: &LinkMembersView) -> Parts<'_> {
-        let mut parts = Parts::from(vec![
-            Block::Text(format!(
-                "{TITLE}\nLink guild members to their Discord accounts. A suggestion comes from the \
-                 Discord name on the player's Hypixel profile, or from a server member with the \
-                 same name."
-            )),
-            Block::Divider { big: false },
-        ]);
+        let mut intro = format!(
+            "{TITLE}\nLink guild members to their Discord accounts. A suggestion comes from the \
+             Discord name on the player's Hypixel profile, or from a server member with the same \
+             name."
+        );
+        if self.settings.lookups() {
+            intro.push_str(" Picking a player reads their Hypixel profile.");
+        }
+        let mut parts = Parts::from(vec![Block::Text(intro), Block::Divider { big: false }]);
         match &view.server {
             None => parts.push(Block::Text(
                 "-# Reading the server members from Discord…".into(),
@@ -223,17 +224,8 @@ impl Core {
             plural(suggested as u64, "suggestion")
         )];
         lines.extend(paging.shown(&rows).iter().cloned());
-        let unlinked: Vec<PlayerUuid> = suggestions.iter().map(|s| s.uuid).collect();
-        if let Some(done) = self.profile_reads(&unlinked) {
-            lines.push(format!(
-                "-# Reading Hypixel profiles… {done} of {}",
-                unlinked.len()
-            ));
-        }
         if view.lacks_intent() {
-            let named = unlinked
-                .iter()
-                .filter_map(|uuid| self.profile_names.named(uuid));
+            let named = (suggestions.iter()).filter_map(|s| self.profile_names.named(&s.uuid));
             if let Some((done, all)) = self.member_searches.progress(named) {
                 lines.push(format!(
                     "-# Looking for their Discord accounts… {done} of {all}"
@@ -343,7 +335,7 @@ impl Core {
             "list" => self.link_show(panel, Shows::List),
             "prev" | "next" => self.link_turn(panel, pressed.action),
             "review" | "again" => self.start_review(panel, None),
-            "pick" => self.start_review(panel, PlayerUuid::parse(value)),
+            "pick" => actions = self.link_picked(panel, value, pressed.now),
             "suggested" => {
                 let links = match self.link_view(panel) {
                     Some(view) => self.link_suggestions(view),
@@ -367,6 +359,21 @@ impl Core {
             _ => {}
         }
         Answer::Redraw(actions)
+    }
+
+    // The menu can be older than the list, so the player can have left or got a link since.
+    fn link_picked(&mut self, panel: NonZeroU64, value: &str, now: Instant) -> Vec<Action> {
+        let unlinked = self.unlinked_members();
+        match PlayerUuid::parse(value).filter(|uuid| unlinked.contains(uuid)) {
+            Some(uuid) => {
+                self.start_review(panel, Some(uuid));
+                self.read_profile_name(uuid, now)
+            }
+            None => {
+                self.link_show(panel, Shows::List);
+                Vec::new()
+            }
+        }
     }
 
     pub(super) fn link_show(&mut self, panel: NonZeroU64, shows: Shows) {

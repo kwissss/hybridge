@@ -68,6 +68,28 @@ fn the_hypixel_api_key_is_optional_and_hidden() {
 }
 
 #[test]
+fn the_guild_key_is_optional_and_the_start_log_hides_both_keys() {
+    let row = |rows: Vec<(String, String, String)>| {
+        rows.into_iter().find(|row| row.0 == "hypixel.guild_key")
+    };
+    let none = run(&[TOKEN, CHANNEL], &[]).unwrap().rows();
+    let expected = ["hypixel.guild_key", "none", "default"].map(String::from);
+    assert_eq!(row(none), Some(expected.into()));
+    let keys = [
+        ("HYBRIDGE__HYPIXEL__API_KEY", "k3y-value"),
+        ("HYBRIDGE__HYPIXEL__GUILD_KEY", "gu1ld-value"),
+    ];
+    let config = run(&[TOKEN, CHANNEL, keys[0], keys[1]], &[]).unwrap();
+    let shown = format!("{:?} {config:?}", config.rows());
+    assert!(
+        !shown.contains("k3y-value") && !shown.contains("gu1ld-value"),
+        "{shown}"
+    );
+    let expected = ["hypixel.guild_key", "[hidden]", keys[1].0].map(String::from);
+    assert_eq!(row(config.rows()), Some(expected.into()));
+}
+
+#[test]
 fn rows_show_values_as_they_are_written() {
     let env = [
         TOKEN,

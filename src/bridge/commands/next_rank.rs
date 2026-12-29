@@ -7,7 +7,7 @@ use crate::bridge::answer_style::{decimals, duration, thousands};
 use crate::bridge::auto_rank_checks::ReadValues;
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::bold::{bold, without_bold};
-use crate::bridge::cards::{GREEN, unix};
+use crate::bridge::cards::{GREEN, hypixel_read, unix};
 use crate::bridge::coleweight::{OwnWeight, Reading, meets_place, top};
 use crate::bridge::directory::Player;
 use crate::bridge::hypixel_answers::Asked;
@@ -59,6 +59,8 @@ struct PendingAnswer {
     player: Player,
     by: String,
     level_waits: bool,
+    // When Hypixel gave the profile. None without a read, or after a failed one.
+    profile_at: Option<Instant>,
     guild_waits: bool,
     place_waits: bool,
     leaderboard_waits: bool,
@@ -176,6 +178,7 @@ impl Core {
             player,
             by,
             level_waits: level,
+            profile_at: None,
             guild_waits: guild,
             place_waits: place,
             leaderboard_waits: false,
@@ -200,11 +203,13 @@ impl Core {
         &mut self,
         uuid: PlayerUuid,
         profile: &Result<Option<Profile>, String>,
+        read_at: Instant,
         now: Instant,
     ) -> Vec<Action> {
         for asked in &mut self.next_ranks.asking {
             if asked.player.uuid == uuid && std::mem::take(&mut asked.level_waits) {
                 asked.read.level = level_of(profile);
+                asked.profile_at = profile.is_ok().then_some(read_at);
             }
         }
         self.next_ranks_ready(now)
@@ -310,6 +315,7 @@ impl Core {
             player: Player { uuid, name },
             by,
             read,
+            profile_at,
             ..
         } = asked;
         if !self.settings.auto_ranks() {
@@ -329,7 +335,10 @@ impl Core {
         }
         let (given, mut actions) = self.promote_checked(uuid, &read, by, now);
         let (line, text) = self.next_rank_forms(uuid, &name, &read, given, place_detail, now);
-        let text = format!("**{}**\n{text}", NEXT_RANK.title);
+        let mut text = format!("**{}**\n{text}", NEXT_RANK.title);
+        if let Some(at) = profile_at {
+            text.push_str(&format!("\n-# {}", hypixel_read(self.wall_time(at))));
+        }
         let card = Card::in_depth(GREEN, Some(uuid), vec![text], Vec::new());
         actions.extend(self.answer(requester, CommandAnswer::new(line, card)));
         actions

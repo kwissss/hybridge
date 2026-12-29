@@ -5,6 +5,7 @@ use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::guild_data::guild_data_note;
 use crate::bridge::guild_info::INFO_LINE;
 use crate::bridge::guild_reads::{Answer, GuildRead};
 use crate::bridge::in_game::GameLine;
@@ -170,8 +171,10 @@ impl GuildRead for MemberQuery {
                 if lines.len() > 1
                     && let Some(uuid) = self.player.as_ref().and_then(|player| core.uuid_of(player))
                     && let Some(week) = core.member_facts(uuid).week_experience()
+                    && let Some(read) = core.guild_data.last()
                 {
-                    text.push_str(&format!("\n{week}"));
+                    let note = guild_data_note(core.wall_time(read.at));
+                    text.push_str(&format!("\n{week}\n{note}"));
                 }
                 Card::titled(self.definition.title, &text, GREEN)
             }

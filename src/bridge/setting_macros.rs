@@ -18,8 +18,8 @@ macro_rules! settings {
             $($member: $type,)*
             // Where each panel setting came from. A variable locks its setting in the panel.
             sources: Vec<(Key, Source)>,
-            // Lookups need the admin's Hypixel API key.
-            lookups: bool,
+            // Which keys for the Hypixel API the admin set.
+            hypixel_keys: ByKey<bool>,
             // The wall clock at the start, for the times in the change history.
             wall_start: SystemTime,
             // The bridge's Discord server from a variable.
@@ -42,7 +42,7 @@ macro_rules! settings {
                 Settings {
                     $($member: $default,)*
                     sources: Vec::new(),
-                    lookups: false,
+                    hypixel_keys: ByKey::default(),
                     wall_start: UNIX_EPOCH,
                     server: None,
                     version: VERSION,

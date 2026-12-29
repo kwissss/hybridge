@@ -19,8 +19,10 @@ pub enum Fetch {
     OnlineStatus(PlayerUuid),
     // The museum of a SkyBlock profile, with what each of its members donated.
     Museum(ProfileId),
-    // A small request that only shows whether Hypixel accepts the API key.
+    // A small request that only shows whether Hypixel accepts the application key.
     KeyCheck,
+    // The same for the Guild key.
+    GuildKeyCheck,
     // The bridge account's UUID, for its guild.
     Guild(PlayerUuid),
     // The incidents on Hypixel's status page.
@@ -59,7 +61,7 @@ pub enum Fetch {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Source {
     Mojang,
-    // The Hypixel API with the API key.
+    // The Hypixel API with one of the two keys.
     Hypixel,
     // Hypixel news needs no API key, so no rate policy holds it.
     News,
@@ -88,6 +90,7 @@ impl Fetch {
             | Fetch::OnlineStatus(_)
             | Fetch::Museum(_)
             | Fetch::KeyCheck
+            | Fetch::GuildKeyCheck
             | Fetch::Guild(_) => Source::Hypixel,
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames

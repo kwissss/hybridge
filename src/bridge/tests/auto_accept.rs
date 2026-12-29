@@ -1,8 +1,8 @@
 use super::auto_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
 use super::invite_ranks::ranked_guild;
 use super::join_requests::{
-    HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, REQUEST, polarblunk_request,
-    request_post,
+    HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, READ, REQUEST,
+    polarblunk_request, request_post,
 };
 use super::lookups::POLARBLUNK_LEVEL;
 use super::members_page::fetches;
@@ -130,6 +130,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
                         NOT_BANNED,
                         "📈 SkyBlock level 539.",
                         NO_STATS,
+                        READ,
                     ],
                     "Auto-accept didn't take this player, because their SkyBlock level is 539, below the minimum of 540.",
                     true,
@@ -177,6 +178,30 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
             GREEN,
             2
         )
+    );
+}
+
+#[test]
+fn with_only_a_guild_key_the_officers_read_why_the_level_is_missing() {
+    let (settings, mut kept) = auto_accept(100);
+    kept.player_names = auto_links::directory_knows(&["Steve"]);
+    let settings = settings.with_lookups(false).with_guild_key(true);
+    let (mut core, now) = settled_core_with((settings, kept));
+    assert_eq!(
+        untagged(without_saves(core.handle(line(REQUEST), now))),
+        [known(
+            request_post(
+                "Steve",
+                &[
+                    "🔗 Linked to <@8>.",
+                    NOT_BANNED,
+                    "📈 Couldn't check the SkyBlock level. The bridge's Guild key reads only guild members. Ask an admin to set an API key too.",
+                ],
+                "Auto-accept didn't take this player, because the Guild key reads only guild members and the API key is missing.",
+                true
+            ),
+            STEVE
+        )]
     );
 }
 

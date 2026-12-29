@@ -12,7 +12,7 @@ use super::fetches::{Fetch, Fetched, unavailable};
 use super::guild_api::guild_of;
 use super::guild_data::GuildRead;
 use super::online_status::{LastLogout, Session};
-use super::{PlayerUuid, ProfileId};
+use super::{ByKey, HypixelKey, PlayerUuid, ProfileId};
 
 // Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level,
 // another profile, or a new Discord name shows after this long.
@@ -25,6 +25,13 @@ const KEPT_BYTES: usize = 16 << 20;
 // Hypixel's API policy allows guild activity tracking with no more than one request
 // for the same player an hour.
 pub(super) const GUILD_TTL: Duration = Duration::from_secs(3600);
+
+// The causes that Hypixel gives with a 403.
+const INVALID_KEY: &str = "Invalid API key";
+const OUTSIDE_GUILD: &str = "Target is outside this key's guild";
+
+const ONLY_MEMBERS: &str =
+    "The bridge's Guild key reads only guild members. Ask an admin to set an API key too.";
 
 // What a feature asks the Hypixel API about a player.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,6 +50,7 @@ pub(super) enum Question {
 }
 
 // What the API said about a player.
+#[derive(Clone)]
 pub(super) struct Read<T> {
     pub found: T,
     // When the API gave it, also for an answer from the cache.
@@ -89,6 +97,18 @@ pub(super) struct Profile {
 }
 
 impl Question {
+    // Whose data the answer holds. None for the guild.
+    pub fn player(self) -> Option<PlayerUuid> {
+        match self {
+            Question::Guild(_) => None,
+            Question::Profile(uuid)
+            | Question::DiscordName(uuid)
+            | Question::Session(uuid)
+            | Question::LastLogout(uuid)
+            | Question::Museum(uuid, _) => Some(uuid),
+        }
+    }
+
     fn fetch(self) -> Fetch {
         match self {
             Question::Profile(uuid) => Fetch::Profiles(uuid),
@@ -169,12 +189,16 @@ impl Question {
 
 pub(super) enum Outcome {
     // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
-    Fetch(Fetch),
+    Fetch(Fetch, HypixelKey),
     Answer(Box<Answer>),
     Alert(String),
+    // Hypixel refused the fetch with the Guild key for this cause, but not the key itself.
+    Refused(Fetch, String),
+    // The Guild key does not read the player of this question.
+    Outside(Question),
 }
 
-// Whether Hypixel accepts the API key, as the last lookup showed.
+// Whether Hypixel accepts a key, as the last lookup with it showed.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum KeyState {
     #[default]
@@ -222,7 +246,7 @@ impl<T> Asking<T> {
 
 #[derive(Default)]
 pub struct Lookups {
-    pub key: KeyState,
+    pub keys: ByKey<KeyState>,
     cache: HashMap<Fetch, Cached>,
     // The fetches on their way, each with the questions that it answers. A key check answers none.
     waiting: HashMap<Fetch, Vec<Question>>,
@@ -242,7 +266,14 @@ enum Profiles {
 }
 
 impl Lookups {
-    pub fn ask(&mut self, question: Question, now: Instant) -> Vec<Outcome> {
+    // The key is None when none of those that are set reads the player. A kept answer and a fetch
+    // that is on its way count whatever their key is.
+    pub fn ask(
+        &mut self,
+        question: Question,
+        key: Option<HypixelKey>,
+        now: Instant,
+    ) -> Vec<Outcome> {
         let fetch = question.fetch();
         // The kept answer of a Discord name holds a logout too, which can be hours old.
         if !matches!(question, Question::LastLogout(_))
@@ -252,22 +283,31 @@ impl Lookups {
             let body = decompressed(&cached.body);
             return vec![Outcome::Answer(Box::new(question.answer(&body, cached.at)))];
         }
+        let key = match key {
+            Some(key) => key,
+            None if self.waiting.contains_key(&fetch) => HypixelKey::Guild,
+            None => {
+                let failed = question.failed(ONLY_MEMBERS.into());
+                return vec![Outcome::Answer(Box::new(failed))];
+            }
+        };
         let questions = self.waiting.entry(fetch.clone()).or_default();
         if !questions.contains(&question) {
             questions.push(question);
         }
-        vec![Outcome::Fetch(fetch)]
+        vec![Outcome::Fetch(fetch, key)]
     }
 
     // A check while one waits for its answer changes nothing.
-    pub fn check_key(&mut self) -> Vec<Outcome> {
-        if self.waiting.insert(Fetch::KeyCheck, vec![]).is_some() {
+    pub fn check_key(&mut self, key: HypixelKey) -> Vec<Outcome> {
+        if self.waiting.insert(key.check(), vec![]).is_some() {
             return vec![];
         }
-        vec![Outcome::Fetch(Fetch::KeyCheck)]
+        vec![Outcome::Fetch(key.check(), key)]
     }
 
-    pub fn fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Outcome> {
+    // The key is the one that the request carried.
+    pub fn fetched(&mut self, fetched: Fetched, key: HypixelKey, now: Instant) -> Vec<Outcome> {
         let Fetched { fetch, result } = fetched;
         let questions = self.waiting.remove(&fetch).unwrap_or_default();
         let failed: Vec<Outcome> = (questions.iter())
@@ -279,7 +319,7 @@ impl Lookups {
         };
         match response.status {
             200 => {
-                self.key = KeyState::Working;
+                *self.keys.of_mut(key) = KeyState::Working;
                 self.cache.retain(|_, cached| now < cached.expires);
                 // Two members of a co-op can ask for the same museum, which is kept once.
                 let ttl = (questions.iter()).find_map(|asked| asked.counts_for(&response.body));
@@ -290,16 +330,29 @@ impl Lookups {
                     .map(|question| Outcome::Answer(Box::new(question.answer(&response.body, now))))
                     .collect()
             }
-            // One alert for each time the key stops working, not one for each lookup.
             403 => {
+                let cause = cause(&response.body);
+                if key == HypixelKey::Guild && cause != INVALID_KEY {
+                    self.keys.guild = KeyState::Working;
+                    if cause == OUTSIDE_GUILD
+                        && !matches!(fetch, Fetch::Guild(_) | Fetch::GuildKeyCheck)
+                    {
+                        return questions.into_iter().map(Outcome::Outside).collect();
+                    }
+                    let mut outcomes = vec![Outcome::Refused(fetch, cause)];
+                    outcomes.extend(failed);
+                    return outcomes;
+                }
+                // One alert for each time the key stops working, not one for each lookup.
+                let state = self.keys.of_mut(key);
                 let mut outcomes = Vec::new();
-                if self.key != KeyState::Rejected {
+                if *state != KeyState::Rejected {
                     outcomes.push(Outcome::Alert(format!(
-                        "The Hypixel API refuses the API key, so lookups fail. Hypixel says: {}",
-                        cause(&response.body)
+                        "The Hypixel API refuses the {}, so lookups fail. Hypixel says: {cause}",
+                        key.label()
                     )));
                 }
-                self.key = KeyState::Rejected;
+                *state = KeyState::Rejected;
                 outcomes.extend(failed);
                 outcomes
             }

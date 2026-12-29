@@ -9,7 +9,7 @@ use super::lookups::{answers, prefix_from, uuid};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
 use super::*;
 
-const NO_PRICES: &str = "The networth prices are not available. Try again later.";
+pub(super) const NO_PRICES: &str = "The networth prices are not available. Try again later.";
 const HIDDEN: &str = "PolarBlunk turned off the Inventory API on Apple.";
 const LINE: &str = "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M";
 const NO_MUSEUM: &str = "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M, museum not available";
@@ -41,21 +41,21 @@ fn museums(members: Value) -> Value {
     json!({ "success": true, "members": members })
 }
 
-struct World {
-    core: Core,
-    start: Instant,
-    member: Value,
+pub(super) struct World {
+    pub(super) core: Core,
+    pub(super) start: Instant,
+    pub(super) member: Value,
     bank: Option<f64>,
-    museum: (u16, Value),
-    prices: u16,
+    pub(super) museum: (u16, Value),
+    pub(super) prices: u16,
     items: u16,
-    total: Result<f64, NetworthFailure>,
+    pub(super) total: Result<f64, NetworthFailure>,
     // The questions that the engine got.
     calculated: Vec<NetworthQuestion>,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with(settings())
     }
 
@@ -74,7 +74,7 @@ impl World {
         }
     }
 
-    fn at(&self, seconds: u64) -> Instant {
+    pub(super) fn at(&self, seconds: u64) -> Instant {
         self.start + Duration::from_secs(seconds)
     }
 
@@ -86,7 +86,7 @@ impl World {
                 "cute_name": "Apple",
                 "selected": true,
                 "banking": self.bank.map(|balance| json!({ "balance": balance })),
-                "members": { POLARBLUNK.as_str(): self.member },
+                "members": { POLARBLUNK.as_str(): self.member, STEVE.as_str(): self.member },
             }],
         })
         .to_string()
@@ -108,7 +108,7 @@ impl World {
     }
 
     // Handles the event, and then answers each request and each question to the engine that follows.
-    fn run(&mut self, event: Event, now: Instant) -> (Vec<Action>, Vec<Fetch>) {
+    pub(super) fn run(&mut self, event: Event, now: Instant) -> (Vec<Action>, Vec<Fetch>) {
         let mut actions = self.core.handle(event, now);
         let mut requests = Vec::new();
         let mut at = 0;
@@ -186,7 +186,8 @@ fn a_bridge_channel_shows_the_player_and_the_total_in_bold() {
     let shown = shown_over_time(&mut world.core, actions, now);
     assert_eq!(
         last_post(&shown),
-        "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M"
+        "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M\n\
+         -# Read from Hypixel <t:1700000003:R>."
     );
 }
 

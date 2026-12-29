@@ -154,8 +154,7 @@ impl Core {
             return vec![];
         };
         self.guild_data.asking = true;
-        let outcomes = self.lookups.ask(Question::Guild(uuid), now);
-        self.asked_outcomes(outcomes, asked, now)
+        self.ask_hypixel_as(Question::Guild(uuid), asked, now)
     }
 
     // The guild data names no member, so the player directory names the members whom the

@@ -1,0 +1,171 @@
+// The two keys for the Hypixel API, and which of them reads what.
+use std::time::Instant;
+
+use super::fetches::Fetch;
+use super::lookups::{KeyState, Question};
+use super::{Action, Block, Core, Mark};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HypixelKey {
+    // The key of a Personal or Production application, which reads every player.
+    Application,
+    // The key of the guild owner's Guild application, which reads only the guild and its members.
+    Guild,
+}
+
+impl HypixelKey {
+    pub const ALL: [HypixelKey; 2] = [HypixelKey::Application, HypixelKey::Guild];
+
+    // In the metrics.
+    pub fn name(self) -> &'static str {
+        match self {
+            HypixelKey::Application => "application",
+            HypixelKey::Guild => "guild",
+        }
+    }
+
+    // On Discord.
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            HypixelKey::Application => "API key",
+            HypixelKey::Guild => "Guild key",
+        }
+    }
+
+    // A small request that only shows whether Hypixel accepts the key.
+    pub(super) fn check(self) -> Fetch {
+        match self {
+            HypixelKey::Application => Fetch::KeyCheck,
+            HypixelKey::Guild => Fetch::GuildKeyCheck,
+        }
+    }
+
+    pub(super) fn sends(self, fetch: Fetch) -> Action {
+        match self {
+            HypixelKey::Application => Action::Fetch(fetch),
+            HypixelKey::Guild => Action::FetchWithGuildKey(fetch),
+        }
+    }
+}
+
+// One of something for each key.
+#[derive(Clone, Copy, Default)]
+pub struct ByKey<T> {
+    pub application: T,
+    pub guild: T,
+}
+
+impl<T> ByKey<T> {
+    pub fn map<U>(self, of: impl Fn(T) -> U) -> ByKey<U> {
+        ByKey {
+            application: of(self.application),
+            guild: of(self.guild),
+        }
+    }
+
+    pub fn of(&self, key: HypixelKey) -> &T {
+        match key {
+            HypixelKey::Application => &self.application,
+            HypixelKey::Guild => &self.guild,
+        }
+    }
+
+    pub fn of_mut(&mut self, key: HypixelKey) -> &mut T {
+        match key {
+            HypixelKey::Application => &mut self.application,
+            HypixelKey::Guild => &mut self.guild,
+        }
+    }
+}
+
+impl Core {
+    // None when no key reads the answer, because the player is outside the guild and only the Guild
+    // key is set.
+    pub(super) fn key_for(&self, question: Question) -> Option<HypixelKey> {
+        match question.player() {
+            Some(uuid) if !self.may_be_member(uuid) => self.outside_key(),
+            _ => Some(self.member_key()),
+        }
+    }
+
+    fn outside_key(&self) -> Option<HypixelKey> {
+        (self.settings.reads_outside_guild()).then_some(HypixelKey::Application)
+    }
+
+    // The key that reads the guild and its members.
+    fn member_key(&self) -> HypixelKey {
+        if self.settings.has_key(HypixelKey::Guild) {
+            HypixelKey::Guild
+        } else {
+            HypixelKey::Application
+        }
+    }
+
+    // Hypixel refused the player of the question as outside the guild, which the member list did
+    // not show yet.
+    pub(super) fn ask_as_outside(&mut self, question: Question, now: Instant) -> Vec<Action> {
+        let outcomes = self.lookups.ask(question, self.outside_key(), now);
+        self.hypixel_outcomes(outcomes, now)
+    }
+
+    // The state of each key that is set, for the overview.
+    pub(super) fn key_states(&self) -> String {
+        let states: Vec<String> = (HypixelKey::ALL.into_iter())
+            .filter(|key| self.settings.has_key(*key))
+            .map(|key| format!("{}: {}", key.label(), self.key_status(key)))
+            .collect();
+        if states.is_empty() {
+            let key = HypixelKey::Application;
+            return format!("{}: {}", key.label(), self.key_status(key));
+        }
+        states.join(" · ")
+    }
+
+    pub(super) fn key_block(&self) -> Block {
+        let mark = self.mark(Mark::PageHypixel);
+        let mut text = String::new();
+        for key in HypixelKey::ALL {
+            text.push_str(&format!(
+                "{mark}\u{2002}{}: **{}**\n",
+                key.label(),
+                self.key_status(key)
+            ));
+        }
+        text.push_str("-# Set them with `HYBRIDGE__HYPIXEL__API_KEY` and `HYBRIDGE__HYPIXEL__GUILD_KEY` on the host, then restart. They never go through Discord.");
+        if self.settings.lookups() && !self.settings.has_key(HypixelKey::Guild) {
+            text.push_str("\n-# Hypixel asks the guild owner to make a Guild key for the guild.");
+        }
+        Block::Text(text)
+    }
+
+    fn key_status(&self, key: HypixelKey) -> &'static str {
+        if !self.settings.has_key(key) {
+            return "not set";
+        }
+        match self.lookups.keys.of(key) {
+            KeyState::Unknown => "set, checking it with Hypixel",
+            KeyState::Working => "working",
+            KeyState::Rejected => "rejected by Hypixel",
+        }
+    }
+
+    pub(super) fn check_keys(&mut self, now: Instant) -> Vec<Action> {
+        self.check_keys_where(|_| true, now)
+    }
+
+    // A key that failed to answer before gets another check when someone looks.
+    pub(super) fn check_unknown_keys(&mut self, now: Instant) -> Vec<Action> {
+        self.check_keys_where(|state| state == KeyState::Unknown, now)
+    }
+
+    fn check_keys_where(&mut self, wanted: impl Fn(KeyState) -> bool, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for key in HypixelKey::ALL {
+            if self.settings.has_key(key) && wanted(*self.lookups.keys.of(key)) {
+                let outcomes = self.lookups.check_key(key);
+                actions.extend(self.hypixel_outcomes(outcomes, now));
+            }
+        }
+        actions
+    }
+}

@@ -252,7 +252,8 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
     let level = || fetched(profiles(ALEX), &profile(ALEX, 18_850));
     let expected = "Alex's next rank is Elite.\n\
          SkyBlock level 188 of 200\n\
-         coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)";
+         coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)\n\
+         -# Read from Hypixel <t:1700000004:R>.";
     for level_first in [true, false] {
         let (mut core, now) = with_guild_data(with_coleweight(start(rules.clone())));
         let first = core.handle(asked("Alex"), now);

@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::answer_style::{decimals, thousands};
-use super::cards::{GREEN, RED, YELLOW};
+use super::cards::{GREEN, RED, YELLOW, hypixel_read};
 use super::commands;
 use super::commands::skyblock::levels_line;
 use super::commands::{ModerationCommand, guild};
@@ -364,13 +364,18 @@ impl Core {
 
     fn level_lines(&self, player: &str, level: &FoundLevel) -> String {
         let mark = self.mark(Mark::SkyBlockLevel);
-        match needed(level, player) {
+        let mut lines = match needed(level, player) {
             Ok(Progress { level, levels }) => format!("{mark} SkyBlock level {level}.\n{levels}"),
             Err(text) => format!(
                 "{mark} Couldn't check the SkyBlock level. {}",
                 OutsideText::from(&text)
             ),
+        };
+        if let Ok(read) = level {
+            let age = hypixel_read(self.wall_time(read.at));
+            lines.push_str(&format!("\n-# {age}"));
         }
+        lines
     }
 
     pub(super) fn late_join_level(&mut self, uuid: PlayerUuid, level: &FoundLevel) -> Vec<Action> {

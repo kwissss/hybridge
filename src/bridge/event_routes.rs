@@ -99,11 +99,7 @@ impl Core {
             }
             Event::JoinedServer { server, member } => self.joined_server(server, member),
             Event::Fetched(fetched) => self.fetched(fetched, now),
-            Event::CheckKey if self.settings.lookups() => {
-                let outcomes = self.lookups.check_key();
-                self.hypixel_outcomes(outcomes, now)
-            }
-            Event::CheckKey => vec![],
+            Event::CheckKey => self.check_keys(now),
             Event::Closed(reason) => self.closed(&reason),
             Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
             Event::LoginFailed(problem) => {

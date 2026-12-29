@@ -1,6 +1,6 @@
 use super::auto_accept::auto_accept;
 use super::auto_links::MOJANG_POLARBLUNK;
-use super::join_requests::{NO_STATS, NOT_BANNED, polarblunk_request, request_post};
+use super::join_requests::{NO_STATS, NOT_BANNED, READ, polarblunk_request, request_post};
 use super::lookups::{answers, prefix_from};
 use super::*;
 
@@ -40,6 +40,7 @@ fn the_join_request_card_shows_the_level_of_the_best_profile() {
         NOT_BANNED,
         "📈 SkyBlock level 539.",
         NO_STATS,
+        READ,
     ];
     let card = request_post("PolarBlunk", &facts, "", true);
     let (settings, kept) = auto_accept(0);
@@ -64,6 +65,7 @@ fn a_deleted_profile_with_a_higher_level_does_not_count() {
         NOT_BANNED,
         "📈 SkyBlock level 285.",
         NO_STATS,
+        READ,
     ];
     let note = "Auto-accept didn't take this player, because their SkyBlock level is 285, below the minimum of 286.";
     let card = request_post("PolarBlunk", &facts, note, true);

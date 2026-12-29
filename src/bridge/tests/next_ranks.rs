@@ -98,7 +98,8 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
             "Alex's next rank is Elite.\n\
              SkyBlock level 188 of 200\n\
              231 of 300 days in the guild\n\
-             ✅ 60,000 of 50,000 guild experience in 7 days",
+             ✅ 60,000 of 50,000 guild experience in 7 days\n\
+             -# Read from Hypixel <t:1700000004:R>.",
         ),
         (
             "all met",
@@ -107,7 +108,8 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
             "Alex's next rank is Elite.\n\
              ✅ SkyBlock level 188 of 188\n\
              ✅ 231 of 231 days in the guild\n\
-             They get Elite now.",
+             They get Elite now.\n\
+             -# Read from Hypixel <t:1700000004:R>.",
         ),
         (
             "a higher rank met too",
@@ -129,7 +131,8 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
             "Alex's next rank is Elite, with 231 of 300 days in the guild. They get Officer now.",
             "Alex's next rank is Elite.\n\
              231 of 300 days in the guild\n\
-             They get Officer now.",
+             They get Officer now.\n\
+             -# Read from Hypixel <t:1700000004:R>.",
         ),
         (
             "a rank that the bridge account can't give",

@@ -263,6 +263,31 @@ fn a_join_without_an_api_key_needs_no_level() {
     assert_eq!(core.handle(pressed(8, "b1"), now), expected);
 }
 
+// The Guild key does not read Steve, who is outside the guild.
+#[test]
+fn a_join_with_only_a_guild_key_needs_no_level() {
+    let (settings, kept) = level_200();
+    let settings = settings.with_lookups(false).with_guild_key(true);
+    let (mut core, now) = connected_core_with((settings, kept));
+    let mut expected = steve_joins("b1");
+    expected[0] = private(JOINED);
+    assert_eq!(core.handle(pressed(8, "b1"), now), expected);
+}
+
+#[test]
+fn with_only_a_guild_key_the_panel_says_why_the_waitlist_cannot_check_the_level() {
+    let (settings, kept) = level_200();
+    let settings = settings.with_lookups(false).with_guild_key(true);
+    let (mut core, now) = ready_core_with((settings, kept));
+    let opened = core.handle(
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let shown = text(panel_of(&opened));
+    let note = "> ⚠️ **The waitlist doesn't check SkyBlock levels** because the Guild key reads only guild members and the API key is missing.";
+    assert!(shown.contains(note), "{shown}");
+}
+
 #[test]
 fn the_waitlist_can_close_during_the_level_check() {
     let (mut core, now) = ready_core_with(level_200());

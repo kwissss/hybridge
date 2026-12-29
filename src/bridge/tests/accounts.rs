@@ -306,6 +306,21 @@ fn a_linked_member_hears_about_their_link() {
 }
 
 #[test]
+fn with_only_a_guild_key_the_hint_names_only_guild_chat() {
+    let settings = settings().with_lookups(false).with_guild_key(true);
+    let (mut core, now) = connected_core_with(settings);
+    let reply = core.handle(link_slash(7, "t1", &[""]), now);
+    assert!(
+        matches!(
+            reply.as_slice(),
+            [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }]
+                if card_text(card).ends_with("to link your Minecraft account.")
+        ),
+        "{reply:?}"
+    );
+}
+
+#[test]
 fn without_an_api_key_the_hint_names_only_guild_chat() {
     let (mut core, now) = connected_core_with(settings().with_lookups(false));
     let reply = core.handle(link_slash(7, "t1", &[""]), now);

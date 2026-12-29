@@ -70,7 +70,7 @@ pub enum Event {
         member: NonZeroU64,
     },
     Fetched(Fetched),
-    // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
+    // Sent once at start, so the config panel knows whether Hypixel accepts each key that is set.
     CheckKey,
     // Discord did not take the DM of the notice about this link. `refused` says that Discord
     // refused it, so the member takes no DMs from the bot, and `reply` is what came of the
@@ -510,6 +510,11 @@ pub enum Action {
     },
     // The lines of a member list whose names do not add up to its counts.
     LogCutList(Vec<String>),
+    // Hypixel refused the fetch with the Guild key, but not the key itself.
+    LogRefusedFetch {
+        fetch: Fetch,
+        cause: String,
+    },
     // Logged, with the player in fields of the line.
     LogPlayer(PlayerLog),
     Respond {
@@ -548,7 +553,9 @@ pub enum Action {
     Stop(StopReason),
     // Log the bridge account out and start a new Microsoft login.
     Logout,
+    // Without a key, or with the application key where Hypixel asks for one.
     Fetch(Fetch),
+    FetchWithGuildKey(Fetch),
     CalculateNetworth {
         player: PlayerUuid,
         question: Box<NetworthQuestion>,
