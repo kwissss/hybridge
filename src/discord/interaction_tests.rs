@@ -137,6 +137,7 @@ fn a_button_press_names_its_control_and_the_members_avatar() {
             values: Vec::new(),
             bots: Vec::new(),
             user: id(7),
+            username: "alice".into(),
             name: "Ali".into(),
             avatar: "https://cdn.discordapp.com/avatars/7/a_1269e74af4df7417b13759eae50c83dc.png?size=128".into(),
             roles: vec![id(ROLE)],

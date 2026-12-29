@@ -218,6 +218,7 @@ pub struct Press {
     // The picked users of a member menu who are bots.
     pub bots: Vec<NonZeroU64>,
     pub user: NonZeroU64,
+    pub username: String,
     // The member's name as the server shows it.
     pub name: String,
     // The URL of the member's avatar, for the picture of an audit entry.

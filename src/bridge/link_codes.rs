@@ -51,32 +51,56 @@ impl Core {
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
+        let after = match self.links.of_discord(member) {
+            Some(_) => "",
+            None => self.outside_guild_way(),
+        };
+        self.link_code_after(member, "", after, requester, now)
+    }
+
+    // A code, with a line before it that says why the member gets one, and a sentence after it.
+    pub(super) fn link_code_after(
+        &mut self,
+        member: NonZeroU64,
+        why: &str,
+        after: &str,
+        requester: Requester,
+        now: Instant,
+    ) -> Vec<Action> {
         self.links.codes.retain(|_, code| now < code.expires);
         let line = self.code_hint();
         self.answer_secret(requester, line, |core, token, requester| {
-            core.give_link_code(member, code_from(token), requester, now)
+            let code = code_from(token);
+            let mut text = core.code_text(member, &code) + after;
+            if !why.is_empty() {
+                text = format!("{why}\n{text}");
+            }
+            core.give_link_code(member, code, text, requester, now)
         })
+    }
+
+    fn code_text(&self, member: NonZeroU64, code: &str) -> String {
+        let prefix = self.settings.command_prefix();
+        // A code from a linked member switches their link to another account.
+        match self.links.of_discord(member) {
+            Some(link) => format!(
+                "You're linked to {}. To link another account instead, type `{prefix}link {code}` in guild chat within 10 minutes.",
+                self.link_name(link)
+            ),
+            None => format!(
+                "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account."
+            ),
+        }
     }
 
     fn give_link_code(
         &mut self,
         member: NonZeroU64,
         code: String,
+        text: String,
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let prefix = self.settings.command_prefix();
-        // A code from a linked member switches their link to another account.
-        let text = match self.links.of_discord(member) {
-            Some(link) => format!(
-                "You're linked to {}. To link another account instead, type `{prefix}link {code}` in guild chat within 10 minutes.",
-                self.link_name(link)
-            ),
-            None => format!(
-                "Type `{prefix}link {code}` in guild chat within 10 minutes to link your Minecraft account.{}",
-                self.outside_guild_way()
-            ),
-        };
         let card = Card::titled(commands::link::LINK.title, &text, YELLOW);
         let answer = CommandAnswer::on_discord(card).private();
         let (actions, requester) = self.answer_kept(requester, answer);

@@ -6,11 +6,12 @@ use super::editable_post::EditablePost;
 use super::posts::Owner;
 use super::{
     Action, AlertKind, Button, Card, Core, MessageRef, Part, Post, PostOutcome, Press, Requester,
+    Response,
 };
 
 const LINK_MESSAGE: &str = "link-message:";
 
-// What a button of the link message does.
+// What a button of the link message does, or the form that one opens.
 pub(super) fn link_message_button(id: &str) -> Option<&str> {
     id.strip_prefix(LINK_MESSAGE)
 }
@@ -151,7 +152,22 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         match action {
+            "link" if self.settings.lookups() => vec![Action::Respond {
+                interaction: press.interaction,
+                response: Response::Modal {
+                    id: format!("{LINK_MESSAGE}name"),
+                    title: "Link your account".into(),
+                    label: "Minecraft name".into(),
+                    description: "Hybridge checks your Hypixel profile for your Discord name."
+                        .into(),
+                },
+            }],
             "link" => self.start_link(press.user, Requester::press(press.interaction), now),
+            "name" => {
+                let requester = Requester::press(press.interaction);
+                let name = press.values.concat().trim().to_string();
+                self.start_profile_link(press.user, &press.username, name, requester, true, now)
+            }
             _ => vec![],
         }
     }

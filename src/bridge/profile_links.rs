@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 use super::accounts::{Link, LinkFinding};
 use super::cards::{GREEN, unix};
 use super::commands;
-use super::directory::{Player, Unknown};
+use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
-use super::lookups::{Question, Read};
+use super::lookups::{ONLY_MEMBERS, Question, Read};
 use super::{Action, Card, CommandAnswer, Core, PlayerUuid, Requester};
 
 // A player who sets the Discord name on Hypixel after a failed /link can try again this long after
@@ -19,6 +19,8 @@ pub(super) struct ProfileLink {
     // The profile must name this Discord username.
     username: String,
     requester: Requester,
+    // The form of the link message gives a code when the profile cannot link the member.
+    gives_code: bool,
 }
 
 impl Core {
@@ -29,6 +31,7 @@ impl Core {
         username: &str,
         player: String,
         requester: Requester,
+        gives_code: bool,
         now: Instant,
     ) -> Vec<Action> {
         if !self.settings.lookups() {
@@ -41,6 +44,7 @@ impl Core {
             member,
             username: username.to_string(),
             requester,
+            gives_code,
         };
         self.links.finding.push(&player, LinkFinding::Profile(link));
         actions.extend(self.find_uuid(&player, now));
@@ -60,7 +64,16 @@ impl Core {
                     .push(uuid, (link, name.plain().to_string()));
                 self.ask_hypixel(Question::DiscordName(uuid), now)
             }
-            Err(unknown) => self.profile_link_failed(link.requester, &unknown.text().to_string()),
+            Err(unknown) => {
+                let text = unknown.text().to_string();
+                match unknown.missing {
+                    Missing::Unavailable => self.profile_link_unread(link, &text, now),
+                    // Another try with the right name can still link.
+                    Missing::Invalid | Missing::NoPlayer => {
+                        self.profile_link_failed(link.requester, &text)
+                    }
+                }
+            }
         }
     }
 
@@ -81,7 +94,7 @@ impl Core {
             let read = match read {
                 Ok(read) => read,
                 Err(text) => {
-                    actions.extend(self.profile_link_failed(link.requester, text));
+                    actions.extend(self.profile_link_unread(link, text, now));
                     continue;
                 }
             };
@@ -113,10 +126,17 @@ impl Core {
             }
             // The code needs no read.
             let text = format!(
-                "{text} Hybridge can read the profile again <t:{}:R>. Guild members can run /link without a name to link with a code now.",
+                "{text} Hybridge can read the profile again <t:{}:R>.",
                 unix(self.wall_time(next))
             );
-            actions.extend(self.profile_link_failed(link.requester, &text));
+            actions.extend(if link.gives_code {
+                self.link_code_after(link.member, &text, "", link.requester, now)
+            } else {
+                let text = format!(
+                    "{text} Guild members can run /link without a name to link with a code now."
+                );
+                self.profile_link_failed(link.requester, &text)
+            });
         }
         actions
     }
@@ -147,6 +167,20 @@ impl Core {
         let mut actions = self.answer(requester, CommandAnswer::on_discord(card).private());
         actions.extend(linked);
         actions
+    }
+
+    // Hypixel or Mojang gave no answer, or no key reads the player.
+    fn profile_link_unread(&mut self, link: ProfileLink, text: &str, now: Instant) -> Vec<Action> {
+        if !link.gives_code {
+            return self.profile_link_failed(link.requester, text);
+        }
+        // The member list can miss a member who joined a moment ago.
+        let after = if text == ONLY_MEMBERS {
+            " The code works only for guild members."
+        } else {
+            ""
+        };
+        self.link_code_after(link.member, text, after, link.requester, now)
     }
 
     fn profile_link_failed(&mut self, requester: Requester, text: &str) -> Vec<Action> {
