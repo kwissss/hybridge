@@ -132,7 +132,7 @@ With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight
 
 While `coleweight.enabled` is `false`, auto-accept with a minimum coleweight place leaves every request to the officers, and the waitlist takes sign-ups unchecked. Nobody moves up to a rank that asks for a coleweight place, and nobody loses one. The Joining page and the Automatic ranks page say so.
 
-With `commands.8ball_answers`, a guild adds its own answers to the 12 of [`8ball`](commands.md#fun-commands). The variable has a `|` between the answers. There can be 25, each without a link and with at most 90 letters, where é and emojis count as more than one. Each must show something in the game, so Hybridge refuses a `§` alone.
+With `commands.8ball_answers`, a guild adds its own answers to the 12 of [`8ball`](commands.md#fun-commands). The variable has a `|` between the answers. There can be 25, each without a link and with at most 90 letters, where letters such as é, and emojis, count as more than one. Each must show something in the game, so Hybridge refuses a `§` alone.
 
 With `commands.auction_prices`, players can use [`ah`](commands.md#prices), whose prices come from the service at `lowest_bins.url`. An address of your own has to answer like [lowestbins](https://github.com/Tricked-dev/lowestbins): a JSON object with the price of each item ID.
 

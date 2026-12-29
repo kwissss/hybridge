@@ -58,7 +58,7 @@ fn an_answer_that_the_game_cannot_take_stops_the_start_only_from_the_variable() 
                 source: env_source(VARIABLE),
                 expected: "at most 25 answers with | between them, each without a link, with \
                            something that shows in the game, and with at most 90 letters, where \
-                           é and emojis count as more than one",
+                           letters such as é, and emojis, count as more than one",
             }],
             "{text}"
         );
