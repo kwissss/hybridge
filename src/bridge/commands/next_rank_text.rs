@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use crate::bridge::answer_style::{duration, thousands};
+use crate::bridge::answer_style::{and_list, duration, thousands};
 use crate::bridge::auto_rank_checks::ReadValues;
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::bold::{bold, without_bold};
@@ -69,12 +69,7 @@ fn game_list(conditions: &[Condition], short: bool) -> String {
     let texts: Vec<&str> = (conditions.iter())
         .map(|one| one.short.as_deref().filter(|_| short).unwrap_or(&one.text))
         .collect();
-    match texts.split_last() {
-        Some((last, others)) if !others.is_empty() => {
-            format!("{} and {last}", others.join(", "))
-        }
-        _ => texts.concat(),
-    }
+    and_list(&texts)
 }
 
 impl Core {

@@ -2,10 +2,10 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
+use crate::bridge::answer_style::and_list;
 use crate::bridge::auto_ranks::DAY;
 use crate::bridge::calendar::midnight_of;
 use crate::bridge::cards::{RED, unix};
-use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::panel_pages::Area;
 use crate::bridge::{Action, Core, HISTORY_KEPT, Key, Part, Press, SettingValue};

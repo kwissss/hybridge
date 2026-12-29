@@ -45,7 +45,7 @@ pub(super) enum Missing {
 impl Missing {
     pub fn text(self, asked: &str) -> String {
         match self {
-            Missing::Invalid => "That is not a valid player name.".into(),
+            Missing::Invalid => INVALID_NAME.into(),
             Missing::NoPlayer => format!("No player is named {asked}."),
             Missing::Unavailable => unavailable(&Fetch::UuidOfName(asked.into())),
         }
@@ -168,6 +168,8 @@ impl Directory {
         self.fresh_since.is_none_or(|since| answer.at >= since)
     }
 }
+
+pub const INVALID_NAME: &str = "That is not a valid player name.";
 
 // Only such a name goes into a URL or a guild command.
 pub fn valid_player_name(name: &str) -> bool {

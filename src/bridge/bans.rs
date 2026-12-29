@@ -9,7 +9,7 @@ use super::commands::ban::BAN;
 use super::commands::guild::{LineError, RankChange};
 use super::commands::kick::KICK;
 use super::commands::{self, Level, failure_card};
-use super::directory::{Player, Unknown, Waiting};
+use super::directory::{INVALID_NAME, Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
 use super::member_list::Membership;
@@ -105,7 +105,7 @@ impl Core {
         let argument = |index: usize| arguments.get(index).map_or("", |text| text.trim());
         let (player, reason, duration) = (argument(0), argument(1), argument(2));
         if !commands::valid_player_name(player) {
-            return Err("That is not a valid player name.".into());
+            return Err(INVALID_NAME.into());
         }
         if reason.is_empty() {
             return Err("Write why the player is banned.".into());

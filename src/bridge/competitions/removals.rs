@@ -1,8 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use crate::bridge::answer_style::plural;
-use crate::bridge::commands::skyblock::and_list;
+use crate::bridge::answer_style::{and_list, plural};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::member_list::Membership;
 use crate::bridge::panel_pages::Area;

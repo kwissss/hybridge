@@ -147,7 +147,7 @@ fn without_votes_the_candidates_show_in_the_order_of_hypixel() {
             let (line, _) = asked(settings(), YEAR_534_ENDS - 309_600, &election, asks);
             assert!(
                 line.starts_with(
-                    "The candidates are Aatrox, Marina and Paul, voting ends in 3d 14h."
+                    "The candidates are Aatrox, Marina, and Paul, voting ends in 3d 14h."
                 ),
                 "{line}"
             );
@@ -358,5 +358,28 @@ fn pridge_shows_each_line_as_it_is() {
                 assert!(!rule.is_match(&line), "{rule}: {line}");
             }
         }
+    }
+}
+
+// A line of 211 characters and its ending against a repeat take 251 of the 252 bytes after "gc ", and
+// one of 212 takes 253.
+#[test]
+fn without_votes_the_longest_line_that_fits_shows_every_candidate() {
+    let end = "voting ends in 3d 14h. Derpy is up for election in 10d 1h.";
+    let fits = "B".repeat(114);
+    let too_long = "B".repeat(115);
+    for (name, expected) in [
+        (
+            &fits,
+            format!("The candidates are Aatrox, {fits}, and Paul, {end}"),
+        ),
+        (
+            &too_long,
+            format!("The candidates are Aatrox and {too_long}, {end}"),
+        ),
+    ] {
+        let names = ["Aatrox", name, "Paul"];
+        let election = candidates(&names.map(|name| (name, 0.into())));
+        assert_eq!(line_at(YEAR_534_ENDS - 309_600, &election), expected);
     }
 }
