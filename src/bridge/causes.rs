@@ -21,6 +21,8 @@ pub enum Cause {
     LinkMembers(NonZeroU64),
     Purge(NonZeroU64),
     AutomaticRanks(NonZeroU64),
+    RankRoles(NonZeroU64),
+    CommandPermissions(NonZeroU64),
     RoleSync,
     KeyCheckAtStart,
     // Staff opened the panel.
@@ -65,6 +67,8 @@ impl Cause {
             Cause::LinkMembers(_) => "link members",
             Cause::Purge(_) => "purge",
             Cause::AutomaticRanks(_) => "automatic ranks",
+            Cause::RankRoles(_) => "rank roles",
+            Cause::CommandPermissions(_) => "command permissions",
             Cause::RoleSync => "role sync",
             Cause::KeyCheckAtStart | Cause::KeyCheck(_) => "key check",
             Cause::Missing(_) => "missing",
@@ -83,6 +87,8 @@ impl Cause {
             | Cause::LinkMembers(member)
             | Cause::Purge(member)
             | Cause::AutomaticRanks(member)
+            | Cause::RankRoles(member)
+            | Cause::CommandPermissions(member)
             | Cause::KeyCheck(member) => Some(Person::Discord(*member)),
             Cause::RoleSync | Cause::KeyCheckAtStart | Cause::Missing(_) => None,
         }

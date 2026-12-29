@@ -6,7 +6,7 @@ use super::panel_pages::{Area, Blocks, Control, Page, PageOpened, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
 use super::settings_pages::EDIT;
-use super::{Action, Core, Mark};
+use super::{Action, Cause, Core, Mark};
 
 pub(super) static ROLES: Page = Page {
     summary: Some(Summary {
@@ -63,7 +63,10 @@ fn rank_roles_section(core: &Core, panel: NonZeroU64) -> Block {
 
 pub(super) static RANK_ROLES: Page = Page {
     needs_member_list: true,
-    opened: sync_page_opened,
+    opened: |core, opened| {
+        core.forget_ended_sync_run();
+        core.read_guild_ranks(Cause::RankRoles(opened.by), opened.now)
+    },
     control: |core, pressed| core.sync_run_control(pressed.action),
     ..Page::new(
         "rank_roles",

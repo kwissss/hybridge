@@ -5,7 +5,7 @@ use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
-use super::{Core, Mark, Rank};
+use super::{Cause, Core, Mark, Rank};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -18,6 +18,7 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
+    opened: |core, opened| core.read_guild_ranks(Cause::CommandPermissions(opened.by), opened.now),
     control: |core, pressed| core.permissions_control(pressed),
     ..Page::new(
         "permissions",

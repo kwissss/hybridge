@@ -1,5 +1,6 @@
 use super::coleweight::{GOOD, coleweight, coleweight_on};
 use super::members_page::fetches;
+use super::rejected_keys::API_KEY_REFUSED;
 use super::*;
 
 // Recorded from the Mojang and Hypixel APIs on 2026-11-29. The Hypixel profiles keep
@@ -223,10 +224,7 @@ fn an_invalid_api_key_alerts_admins() {
             RED
         )]
     );
-    assert_eq!(
-        answers(&mut core, actions, now),
-        [gc("The Hypixel API is not available. Try again later.")]
-    );
+    assert_eq!(answers(&mut core, actions, now), [gc(API_KEY_REFUSED)]);
 }
 
 #[test]

@@ -282,6 +282,22 @@ fn a_page_of_the_panel_names_who_pressed_and_not_who_opened_the_panel() {
             "automatic ranks",
         ),
         (
+            "roles",
+            settings(),
+            "area:rank_roles",
+            vec![],
+            "guild",
+            "rank roles",
+        ),
+        (
+            "overview",
+            settings(),
+            "area:permissions",
+            vec![],
+            "guild",
+            "command permissions",
+        ),
+        (
             "members",
             settings(),
             "members:card",
@@ -313,8 +329,13 @@ fn a_page_of_the_panel_names_who_pressed_and_not_who_opened_the_panel() {
 
 #[test]
 fn a_page_that_a_command_opens_names_who_ran_it() {
-    for (area, cause) in [("purge", "purge"), ("auto_ranks", "automatic ranks")] {
-        let (mut core, now) = ready_core();
+    for (area, cause) in [
+        ("purge", "purge"),
+        ("auto_ranks", "automatic ranks"),
+        ("rank_roles", "rank roles"),
+        ("permissions", "command permissions"),
+    ] {
+        let (mut core, now) = steve_in_the_guild(settings());
         let opened = core.handle(admin_opens(8, area), now);
         let expected = [
             ("key_check", APPLICATION, "key check", member(8)),
