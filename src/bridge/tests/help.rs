@@ -8,7 +8,7 @@ use super::*;
 pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online, or !link. For more, use !help skyblock, !help guild, or !help fun.";
 
 // Each command that works in the game, with the first and the last floor of each kind.
-const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
+pub(super) const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
     essence purse networth collection coleweight coleweighttop competition online seen nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 

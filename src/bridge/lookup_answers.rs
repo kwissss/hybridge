@@ -8,7 +8,7 @@ use super::directory::Player;
 use super::discord_text::OutsideText;
 use super::lookups::{Asking, Question, Read};
 use super::player_api::{OtherMember, Profile};
-use super::{Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, Requester};
+use super::{Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, Requester, Settings};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
 
@@ -51,7 +51,7 @@ pub(super) fn needed<'a, T>(
     }
 }
 
-type AnswerOf = dyn Fn(&MemberProfile, &[String]) -> Result<CommandAnswer, String> + Send;
+type AnswerOf = dyn Fn(&MemberProfile, &Settings) -> Result<CommandAnswer, String> + Send;
 
 // A command's question about a player's selected profile. The command's module gives the answer.
 pub struct Lookup {
@@ -60,10 +60,10 @@ pub struct Lookup {
 }
 
 impl Lookup {
-    // The answer also gets the filtered words.
+    // The answer also gets the settings, such as the filtered words.
     pub(super) fn new(
         definition: &'static Definition,
-        answer: impl Fn(&MemberProfile, &[String]) -> Result<CommandAnswer, String> + Send + 'static,
+        answer: impl Fn(&MemberProfile, &Settings) -> Result<CommandAnswer, String> + Send + 'static,
     ) -> Self {
         Self {
             definition,
@@ -179,8 +179,7 @@ impl Core {
                 bank: found.bank,
                 others: found.others.clone(),
             });
-            let words = self.settings.filtered_words();
-            let answer = (profile.and_then(|profile| (lookup.answer)(&profile, words)))
+            let answer = (profile.and_then(|profile| (lookup.answer)(&profile, &self.settings)))
                 .unwrap_or_else(|text| failure(lookup.definition, text));
             actions.extend(self.answer(requester, answer.read_at(at)));
         }
