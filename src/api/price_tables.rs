@@ -29,6 +29,7 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         | Fetch::KeyCheck
         | Fetch::GuildKeyCheck
         | Fetch::Guild(_)
+        | Fetch::GuildOf(_)
         | Fetch::HypixelStatus
         | Fetch::HypixelMaintenance
         | Fetch::SkyBlockVersion

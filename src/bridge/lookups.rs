@@ -8,7 +8,7 @@ use flate2::write::ZlibEncoder;
 use serde_json::Value;
 
 use super::fetches::{Fetch, Fetched, unavailable};
-use super::guild_api::guild_of;
+use super::guild_api::{PlayerGuild, guild_of, player_guild_of};
 use super::guild_data::GuildRead;
 use super::hypixel_keys::KeyState;
 use super::online_status::{LastLogout, Session};
@@ -43,8 +43,10 @@ pub(super) enum Question {
     Profile(PlayerUuid),
     // The Discord username that the player's Hypixel profile names.
     DiscordName(PlayerUuid),
-    // The player's guild.
+    // The guild of the bridge account, with its UUID.
     Guild(PlayerUuid),
+    // The guild of any player. The answer changes nothing that the bridge knows of its own guild.
+    GuildOf(PlayerUuid),
     // Whether the player is online, and where.
     Session(PlayerUuid),
     LastLogout(PlayerUuid),
@@ -67,6 +69,8 @@ pub(super) enum Answer {
     // None when the Hypixel profile names no Discord account.
     DiscordName(PlayerUuid, Result<Read<Option<String>>, String>),
     Guild(Result<GuildRead, String>),
+    // None when the player is in no guild.
+    GuildOf(PlayerUuid, Result<Option<PlayerGuild>, String>),
     Session(PlayerUuid, Result<Session, String>),
     LastLogout(PlayerUuid, Result<LastLogout, String>),
     // None when the player hides the museum or never used it, which Hypixel does not tell apart.
@@ -74,7 +78,7 @@ pub(super) enum Answer {
 }
 
 impl Question {
-    // Whose data the answer holds. None for the guild.
+    // Whose data the answer holds. None for the bridge's guild.
     pub fn player(self) -> Option<PlayerUuid> {
         match self {
             Question::Guild(_) => None,
@@ -82,6 +86,7 @@ impl Question {
             | Question::DiscordName(uuid)
             | Question::Session(uuid)
             | Question::LastLogout(uuid)
+            | Question::GuildOf(uuid)
             | Question::Museum(uuid, _) => Some(uuid),
         }
     }
@@ -91,6 +96,7 @@ impl Question {
             Question::Profile(uuid) => Fetch::Profiles(uuid),
             Question::DiscordName(uuid) | Question::LastLogout(uuid) => Fetch::Player(uuid),
             Question::Guild(uuid) => Fetch::Guild(uuid),
+            Question::GuildOf(uuid) => Fetch::GuildOf(uuid),
             Question::Session(uuid) => Fetch::OnlineStatus(uuid),
             Question::Museum(_, profile) => Fetch::Museum(profile),
         }
@@ -101,6 +107,7 @@ impl Question {
             Question::Profile(uuid) => Answer::Profile(uuid, Err(text)),
             Question::DiscordName(uuid) => Answer::DiscordName(uuid, Err(text)),
             Question::Guild(_) => Answer::Guild(Err(text)),
+            Question::GuildOf(uuid) => Answer::GuildOf(uuid, Err(text)),
             Question::Session(uuid) => Answer::Session(uuid, Err(text)),
             Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
             Question::Museum(uuid, _) => Answer::Museum(uuid, Err(text)),
@@ -130,6 +137,9 @@ impl Question {
                     .map(|guild| GuildRead { guild, at })
                     .map_err(|()| text),
             ),
+            Question::GuildOf(uuid) => {
+                Answer::GuildOf(uuid, player_guild_of(body, uuid).map_err(|()| text))
+            }
             Question::Session(uuid) => Answer::Session(uuid, Session::read(body).ok_or(text)),
             Question::LastLogout(uuid) => {
                 Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
@@ -158,7 +168,7 @@ impl Question {
             Question::Museum(..) => (PLAYER_TTL, museums_of(body).is_some()),
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
             // The command keeps its own answer for 15 minutes, and a failed one for 60 seconds.
-            Question::Session(_) | Question::LastLogout(_) => return None,
+            Question::Session(_) | Question::LastLogout(_) | Question::GuildOf(_) => return None,
         };
         usable.then_some(ttl)
     }

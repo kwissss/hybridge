@@ -371,8 +371,8 @@ fn hybridges_own_command_wins_while_both_prefixes_are_the_same() {
         own.iter()
             .any(|action| matches!(action, Action::Fetch(Fetch::Profiles(_))))
     );
-    let soopys = core.handle(steve_types("-guildof"), now);
-    assert_eq!(asked(&soopys), ["Steve: guildof"]);
+    let soopys = core.handle(steve_types("-lbpos"), now);
+    assert_eq!(asked(&soopys), ["Steve: lbpos"]);
 }
 
 // Soopy has a command of the same name, which a switch of Hybridge does not turn off.

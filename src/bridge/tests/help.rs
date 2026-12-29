@@ -9,7 +9,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online, or !lin
 
 // Each command that works in the game, with the first and the last floor of each kind.
 pub(super) const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse networth collection coleweight coleweighttop competition online seen nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse networth collection coleweight coleweighttop competition online seen guildof nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -119,7 +119,7 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
          `!kuudra`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!collection`, `!mayor`, `!nextmayor`, \
          `!events`, `!bz`, `!ah`\n\
          **Guild**\n\
-         `/online`, `!seen`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
+         `/online`, `!seen`, `!guildof`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
          `/top`, `/member`, `/link`, `/unlink`, `/inactivity`, `/back`\n\
          **Fun**\n\
          `/8ball`, `/coinflip`, `/dice`, `/pick`, `/dicestats`, `/dicetop`\n\

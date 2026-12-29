@@ -87,7 +87,7 @@ fn a_player_who_may_be_a_member_is_read_with_the_guild_key() {
 }
 
 // The list shows two names that Mojang has not answered, one of them an old name of Steve.
-fn listed_with_old_names() -> (Core, Instant) {
+pub(super) fn listed_with_old_names() -> (Core, Instant) {
     let (mut core, now) = ready_core_with(keys(true, true));
     let list = list_of(vec![
         line("                             -- Guild Master --"),

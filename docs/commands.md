@@ -25,6 +25,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `competition [action]`                                                                 | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
 | `online [rank] [count]`                                                                | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `!seen <player>`                                                                       | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
+| `!guildof <player>`                                                                    | shows which guild a player is in, with their rank there, the number of members, and when they joined                                    |
 | `/list`                                                                                | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
@@ -59,13 +60,15 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
 
-Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen` and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
+Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen`, `!guildof`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 
 `!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be 15 minutes old, and an "online" answer shows its age once it is 5 minutes old.
 
 For an account that was last used in the first years of Hypixel, `!seen` gives the last login, because Hypixel stored no logouts then.
+
+`!guildof` works for any player on Hypixel too, and an answer can be 15 minutes old. For a member of the bridge account's guild, Hybridge answers from what it knows. The answer leaves out a rank or a join date that Hybridge doesn't know yet.
 
 ## Pings from the game
 

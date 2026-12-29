@@ -249,6 +249,7 @@ pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 use commands::coleweight::ColeweightCommands;
 pub use commands::fun::Random;
+use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
 use commands::next_rank::NextRanks;
@@ -396,6 +397,7 @@ pub struct Core {
     player_commands: PlayerCommands,
     lookup_commands: LookupCommands,
     seen_commands: SeenCommands,
+    guild_of_commands: GuildOfCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
     soopy: Soopy,
@@ -567,6 +569,7 @@ impl Core {
             player_commands: PlayerCommands::default(),
             lookup_commands: LookupCommands::default(),
             seen_commands: SeenCommands::default(),
+            guild_of_commands: GuildOfCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             soopy: Soopy::default(),
