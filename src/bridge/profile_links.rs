@@ -19,8 +19,14 @@ pub(super) struct ProfileLink {
     // The profile must name this Discord username.
     username: String,
     requester: Requester,
-    // The form of the link message gives a code when the profile cannot link the member.
-    gives_code: bool,
+    fallback: Fallback,
+}
+
+// What the member gets when the profile cannot link them. A name without a player gives only the
+// reason in each case.
+pub(super) enum Fallback {
+    Reason,
+    ReasonAndCode,
 }
 
 impl Core {
@@ -31,7 +37,7 @@ impl Core {
         username: &str,
         player: String,
         requester: Requester,
-        gives_code: bool,
+        fallback: Fallback,
         now: Instant,
     ) -> Vec<Action> {
         if !self.settings.lookups() {
@@ -51,7 +57,7 @@ impl Core {
             member,
             username: username.to_string(),
             requester,
-            gives_code,
+            fallback,
         };
         self.links.finding.push(&player, LinkFinding::Profile(link));
         actions.extend(self.find_uuid(&player, now));
@@ -136,13 +142,16 @@ impl Core {
                 "{text} Hybridge can read the profile again <t:{}:R>.",
                 unix(self.wall_time(next))
             );
-            actions.extend(if link.gives_code {
-                self.link_code_after(link.member, &text, "", link.requester, now)
-            } else {
-                let text = format!(
-                    "{text} Guild members can run /link without a name to link with a code now."
-                );
-                self.profile_link_failed(link.requester, &text)
+            actions.extend(match link.fallback {
+                Fallback::ReasonAndCode => {
+                    self.link_code_after(link.member, &text, "", link.requester, now)
+                }
+                Fallback::Reason => {
+                    let text = format!(
+                        "{text} Guild members can run /link without a name to link with a code now."
+                    );
+                    self.profile_link_failed(link.requester, &text)
+                }
             });
         }
         actions
@@ -178,7 +187,7 @@ impl Core {
 
     // Hypixel or Mojang gave no answer, or no key reads the player.
     fn profile_link_unread(&mut self, link: ProfileLink, text: &str, now: Instant) -> Vec<Action> {
-        if !link.gives_code {
+        if matches!(link.fallback, Fallback::Reason) {
             return self.profile_link_failed(link.requester, text);
         }
         // The member list can miss a member who joined a moment ago.

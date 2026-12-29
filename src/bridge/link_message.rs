@@ -7,6 +7,7 @@ use super::commands::next_rank::NEXT_RANK;
 use super::disabled::Feature;
 use super::editable_post::EditablePost;
 use super::posts::Owner;
+use super::profile_links::Fallback;
 use super::requester::Caller;
 use super::{
     Action, AlertKind, Button, Card, Core, MentionNames, MessageRef, Part, Post, PostOutcome,
@@ -185,7 +186,8 @@ impl Core {
             "name" => {
                 let requester = Requester::press(press.interaction);
                 let name = press.values.concat().trim().to_string();
-                self.start_profile_link(press.user, &press.username, name, requester, true, now)
+                let fallback = Fallback::ReasonAndCode;
+                self.start_profile_link(press.user, &press.username, name, requester, fallback, now)
             }
             "rank" => self.rank_pressed(press, now),
             _ => vec![],
