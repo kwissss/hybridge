@@ -61,7 +61,7 @@ Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or a
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 
-`!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be a minute old.
+`!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be 15 minutes old, and an "online" answer shows its age once it is 5 minutes old.
 
 For an account that was last used in the first years of Hypixel, `!seen` gives the last login, because Hypixel stored no logouts then.
 

@@ -1,13 +1,13 @@
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, PLAYER, Run};
 use crate::bridge::answer_style::duration;
-use crate::bridge::bold::bold;
+use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::calendar::date_and_time;
 use crate::bridge::directory::Player;
-use crate::bridge::lookup_answers::{AskedPlayer, NO_API_KEY};
+use crate::bridge::lookup_answers::{AskedPlayer, NO_API_KEY, OLD_READ};
 use crate::bridge::lookups::{Asking, Question};
 use crate::bridge::online_status::{LastLogout, Place, Session};
 use crate::bridge::shown_name::ShownName;
@@ -26,8 +26,11 @@ pub const SEEN: Definition = Definition {
     )
 };
 
-// Any member can cause a read, so every answer, also a failed one, counts for this long.
-const COUNTS: Duration = Duration::from_secs(60);
+// Any member can cause a read, so every answer counts for a while. An online status is old sooner
+// than other data about a player.
+const COUNTS: Duration = Duration::from_secs(15 * 60);
+// Short, so that a short outage of the API does not block a player's answer for long.
+const FAILURE_COUNTS: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub(in crate::bridge) struct SeenCommands {
@@ -40,6 +43,21 @@ pub(in crate::bridge) struct SeenCommands {
 enum OnlineStatus {
     Online(Option<Place>),
     Offline(LastLogout),
+}
+
+fn counts(at: Instant, status: &Result<OnlineStatus, String>, now: Instant) -> bool {
+    let lasts = if status.is_ok() {
+        COUNTS
+    } else {
+        FAILURE_COUNTS
+    };
+    now.duration_since(at) < lasts
+}
+
+// " in SkyBlock (Hub)", with bold parts.
+fn in_place(Place { game, island }: &Place) -> String {
+    let island = island.map_or(String::new(), |island| format!(" ({})", bold(island)));
+    format!(" in {}{island}", bold(game))
 }
 
 fn seen(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -65,10 +83,10 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if let Some((at, status)) = self.seen_commands.answers.get(&uuid)
-            && now.duration_since(*at) < COUNTS
+            && counts(*at, status, now)
         {
-            let status = status.clone();
-            return self.show_online_status(requester, uuid, &name, &status, now);
+            let kept = (*at, status.clone());
+            return self.show_online_status(requester, uuid, &name, &kept, now);
         }
         let on_its_way = self.seen_commands.asking.has(uuid);
         self.seen_commands.asking.push(uuid, (requester, name));
@@ -106,6 +124,24 @@ impl Core {
         self.online_status_found(uuid, logout.map(OnlineStatus::Offline), now)
     }
 
+    // A logout that the bridge saw is newer than the kept answer about the player. The answer keeps
+    // its end, and one that says that the player hides their online status stays.
+    pub(in crate::bridge) fn logout_after_answer(&mut self, uuid: PlayerUuid, logout: SystemTime) {
+        let Some((at, Ok(status))) = self.seen_commands.answers.get(&uuid) else {
+            return;
+        };
+        let shows_a_time = !matches!(
+            status,
+            OnlineStatus::Offline(LastLogout::Hidden | LastLogout::NeverPlayed)
+        );
+        // The bridge can learn late whose logout a line shows.
+        if shows_a_time && logout >= self.wall_time(*at) {
+            let status = OnlineStatus::Offline(LastLogout::At(logout));
+            let kept = (*at, Ok(status));
+            self.seen_commands.answers.insert(uuid, kept);
+        }
+    }
+
     fn online_status_found(
         &mut self,
         uuid: PlayerUuid,
@@ -113,11 +149,12 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let answers = &mut self.seen_commands.answers;
-        answers.retain(|_, (at, _)| now.duration_since(*at) < COUNTS);
-        answers.insert(uuid, (now, status.clone()));
+        answers.retain(|_, (at, status)| counts(*at, status, now));
+        let kept = (now, status);
+        answers.insert(uuid, kept.clone());
         let mut actions = Vec::new();
         for (requester, name) in self.seen_commands.asking.collect(uuid) {
-            actions.extend(self.show_online_status(requester, uuid, &name, &status, now));
+            actions.extend(self.show_online_status(requester, uuid, &name, &kept, now));
         }
         actions
     }
@@ -127,21 +164,34 @@ impl Core {
         requester: Requester,
         uuid: PlayerUuid,
         name: &ShownName,
-        status: &Result<OnlineStatus, String>,
+        (read, status): &(Instant, Result<OnlineStatus, String>),
         now: Instant,
     ) -> Vec<Action> {
+        let age = now.duration_since(*read);
+        let sees_online = self.sees_online(uuid);
         let status = match status {
             // A login that came after Hypixel's answer.
-            Ok(OnlineStatus::Offline(_)) if self.sees_online(uuid) => &OnlineStatus::Online(None),
+            Ok(OnlineStatus::Offline(_)) if sees_online => &OnlineStatus::Online(None),
+            // The game is as old as the answer.
+            Ok(OnlineStatus::Online(_)) if sees_online && age >= OLD_READ => {
+                &OnlineStatus::Online(None)
+            }
             Ok(status) => status,
             Err(text) => return self.lookup_failure(&SEEN, requester, text.clone()),
         };
         let player = bold(name.plain());
         let answer = match status {
-            OnlineStatus::Online(Some(Place { game, island })) => {
-                let island = island.map_or(String::new(), |island| format!(" ({})", bold(island)));
-                let game = bold(game);
-                CommandAnswer::in_game(format!("{player} is currently online in {game}{island}"))
+            OnlineStatus::Online(place) if age >= OLD_READ && !sees_online => {
+                let end = place.as_ref().map_or(".".into(), in_place);
+                let minutes = bold(format!("{} minutes", age.as_secs() / 60));
+                let line = format!("{player} was online {minutes} ago{end}");
+                let at = unix(self.wall_time(*read));
+                let post = format!("**{name}** was online <t:{at}:R>{}", on_discord(&end));
+                CommandAnswer::in_game(line).posted_as(post)
+            }
+            OnlineStatus::Online(Some(place)) => {
+                let place = in_place(place);
+                CommandAnswer::in_game(format!("{player} is currently online{place}"))
             }
             OnlineStatus::Online(None) => {
                 CommandAnswer::in_game(format!("{player} is {}.", bold("online")))
