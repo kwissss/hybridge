@@ -43,7 +43,7 @@ pub(super) fn pick<'a, T>(
     (entries.iter()).find(|entry| name(entry).eq_ignore_ascii_case(wanted))
 }
 
-pub(super) fn level_of(experience: u64, totals: &[u64]) -> usize {
+pub(in crate::bridge) fn level_of(experience: u64, totals: &[u64]) -> usize {
     totals.iter().filter(|&&total| total <= experience).count()
 }
 

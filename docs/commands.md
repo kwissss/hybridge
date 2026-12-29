@@ -27,6 +27,8 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!powder [player] [profile]`, `!powder <player> <type> [profile]`                                                    | shows how much [powder](#mining) a player has in all, or one type                                                                       |
 | `!hotm [player] [profile]`                                                                                           | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
 | `!nucleus [player] [profile]`, `!corpses [player] [profile]`                                                         | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
+| `!ores [player] [profile]`, `!fossils [player] [profile]`                                                            | shows the [mined ores](#mining), or the donated fossils, the missing ones, and the fossil dust                                          |
+| `!hotf [player] [profile]`                                                                                           | shows the Heart of the Forest level and Center of the Forest                                                                            |
 | `!forge [player] [profile]`                                                                                          | shows what a player has in the [Forge](#mining), and when each item is ready                                                            |
 | `!fetchur`                                                                                                           | shows which item Fetchur wants today, and when the next one comes                                                                       |
 | `coleweight [player]`                                                                                                | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
@@ -120,11 +122,17 @@ The names and the tiers come from Hypixel. Hybridge reads them at most once a da
 
 `!nucleus` counts a run once all five crystals are placed.
 
+In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count can still be the one of the day before.
+
 `!forge` starts with the items that are ready. When not all of them fit in the line of the game, it ends with how many are left, and a bridge channel shows them all. Quick Forge counts, and so does Molten Forge, the perk of Cole, for each item that started while the mayor or the minister had it.
 
 `in at most` means that the item can be ready sooner. Hybridge knows the perks of the current mayor only, so an item from before their term shows this way. So does an item while Hypixel gives no mayor, while Jerry is the mayor, and on a profile from before the skill tree slots.
 
 The times come from the item list of [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO), as Hybridge's version has them. For an item that is newer, the answer says when it started.
+
+## Foraging
+
+`!hotf` shows Center of the Forest of the skill tree slot that the player uses.
 
 ## Weather
 

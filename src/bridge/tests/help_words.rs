@@ -34,7 +34,7 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
 }
 
 const SKYBLOCK: &str = "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !networth, and !collection. For more, use !help skyblock 2.";
-const SKYBLOCK_2: &str = "SkyBlock commands are !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
+const SKYBLOCK_2: &str = "SkyBlock commands are !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
 const GUILD: &str = "Guild commands are !online, !seen, !guildof, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
 const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
@@ -193,7 +193,7 @@ fn help_in_the_game_says_what_is_off() {
         ),
         (
             "!help skyblock 2",
-            "SkyBlock commands are !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, and !bz.",
+            "SkyBlock commands are !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, and !bz.",
         ),
     ] {
         assert_eq!(answer_in_game(off.clone(), typed), expected, "{typed}");
@@ -262,8 +262,13 @@ fn the_longest_list_of_help_fits_in_the_game() {
     let all_on = settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true);
-    let last = "SkyBlock commands are !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
-    for (typed, expected) in [("!help skyblock", SKYBLOCK), ("!help skyblock 2", last)] {
+    let second = "SkyBlock commands are !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, !coleweight, !coleweighttop, and !mayor. For more, use !help skyblock 3.";
+    let last = "SkyBlock commands are !nextmayor, !events, !weather, !bz, and !ah.";
+    for (typed, expected) in [
+        ("!help skyblock", SKYBLOCK),
+        ("!help skyblock 2", second),
+        ("!help skyblock 3", last),
+    ] {
         // The game gets "gc " in front of the line.
         assert!(expected.len() <= 252);
         assert_eq!(answer_in_game(all_on.clone(), typed), expected);
