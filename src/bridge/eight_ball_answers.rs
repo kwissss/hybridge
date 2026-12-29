@@ -13,8 +13,9 @@ const ROOM: usize = 90;
 const QUOTED: usize = 90;
 
 // What a variable with the answers must hold, for the error at start.
-pub(super) const EXPECTED: &str =
-    "at most 25 answers with | between them, each at most 90 letters and without a link";
+pub(super) const EXPECTED: &str = "at most 25 answers with | between them, each without a link, \
+     with something that shows in the game, and with at most 90 letters, where é and emojis count \
+     as more than one";
 
 // The guild's own answers of the 8ball from the text of a variable, the store, or the form, or why
 // the 8ball cannot give one of them. No answer in the game holds a |, so it can end one.
@@ -53,7 +54,7 @@ fn fits(answer: &str) -> Result<(), String> {
     let length = GameLine::chat_text_length(&repeated.words, &[]);
     if length > ROOM {
         return Err(format!(
-            "{quote} is too long for the game. An answer can have {ROOM} letters, and this one has {length}. Letters such as é and emojis count as more than one."
+            "{quote} has {length} letters in the game, but only {ROOM} fit. Shorten it: é and emojis count as more than one letter."
         ));
     }
     Ok(())

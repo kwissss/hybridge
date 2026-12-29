@@ -22,7 +22,7 @@ fn fun(player: &str, command: &str, script: &[(u32, u32)]) -> Asked {
     (core, now, vec![types(player, command)])
 }
 
-// The player has a six after many rolls, or the first Archfiend Dye with this side.
+// The player rolls this side: a six after many rolls, the first Archfiend Dye, or no win.
 fn roll(player: &str, rolled: u32) -> Asked {
     let row = DiceCount {
         dry: 12_345,
@@ -46,6 +46,16 @@ fn dice(player: &str, command: &str) -> Asked {
     (core, now, vec![types(player, command)])
 }
 
+// The last day has ended, and the result waits for the last reads.
+fn result_to_come(player: &str) -> Asked {
+    let (core, now, events) = competes(player, "!comp", |_, one, _| {
+        one.first -= DAY * 29;
+        one.last -= DAY * 29;
+    });
+    let midnight = now + (DAY - SINCE_MIDNIGHT);
+    (core, midnight + Duration::from_secs(60), events)
+}
+
 fn status_of(player: &str) -> Fetch {
     Fetch::OnlineStatus(uuid_for(player))
 }
@@ -62,6 +72,12 @@ fn seen(player: &str, answers: Vec<Event>) -> Asked {
     };
     let (core, now) = settled_core_with(kept);
     let events = std::iter::once(asks_for(player)).chain(answers).collect();
+    (core, now, events)
+}
+
+fn seen_in_guild(player: &str) -> Asked {
+    let (core, now, mut events) = seen(player, vec![fetched(status_of(player), OFFLINE)]);
+    events.insert(0, line(&format!("Guild > {player} joined.")));
     (core, now, events)
 }
 
@@ -172,7 +188,16 @@ pub(super) const ROWS: &[Row] = &[
                 kept.coleweight.gains = gains(members, one.first);
             })
         },
-        &["{competition}, #1 {player} +130,003.25", ", ends in 29d 1h"],
+        &[
+            "{competition}, #1 {player} +130,003.25",
+            ", ends in 29d 1h",
+            "{short}, #2 {12} +120,003, ends in 29d 1h",
+        ],
+    ),
+    (
+        "competition",
+        result_to_come,
+        &["{competition} is over. The result comes within an hour."],
     ),
     (
         "competition",
@@ -185,7 +210,10 @@ pub(super) const ROWS: &[Row] = &[
                 one.standings = members.iter().copied().zip((1..).map(high)).collect();
             })
         },
-        &["{competition} is over, #1 {player} +130,003.25"],
+        &[
+            "{competition} is over, #1 {player} +130,003.25",
+            "{short}, #2 {12} +120,003",
+        ],
     ),
     (
         "competition",
@@ -265,6 +293,7 @@ pub(super) const ROWS: &[Row] = &[
         },
         &["{player} was last logged out 3472d 5h ago on 2014-05-13 16:53 UTC"],
     ),
+    ("seen", seen_in_guild, &["{player} is online."]),
     ("boop", boop, &["Booped {player}."]),
     (
         "8ball",
@@ -275,6 +304,11 @@ pub(super) const ROWS: &[Row] = &[
         "coinflip",
         |player| fun(player, "!coinflip", &[(2, 0)]),
         &["{player} flipped heads."],
+    ),
+    (
+        "dice",
+        |player| roll(player, 1),
+        &["{player} rolled a 1 on the High Class Archfiend Dice, -300 health."],
     ),
     (
         "dice",
