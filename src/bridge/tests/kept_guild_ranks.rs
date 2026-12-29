@@ -446,3 +446,21 @@ fn nextrank_still_names_the_rank_that_it_gives_while_another_one_is_unknown() {
     );
     assert_eq!(outcome(&mut core, checked, now), gives);
 }
+
+// No member rises to the starting rank, so it is no next rank wherever it is.
+#[test]
+fn nextrank_names_the_next_rank_while_nobody_holds_the_starting_rank() {
+    let rules = vec![
+        rule("Elite", None, None, None),
+        rule("Member", None, Some(1), None),
+        rule("Officer", None, Some(9_000), None),
+    ];
+    for lookups in [false, true] {
+        let (settings, kept) = start(rules.clone());
+        let begin = (settings.with_lookups(lookups), kept);
+        let (mut core, now, _) = logged_in_with(begin, &GUILD_MASTER, nobody_is_elite());
+        let checked = check(&mut core, asked("Alex"), &failed, now);
+        let text = answered(&checked);
+        assert!(text.starts_with("Alex's next rank is Officer."), "{text}");
+    }
+}

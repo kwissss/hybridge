@@ -35,7 +35,7 @@ impl Core {
         } else {
             format!(
                 "Automatic ranks hold back a demotion, because nobody holds {rank}, so Hybridge \
-                 can't tell which ranks are below it. Give {rank} to a member."
+                 can't tell which ranks are below it. Give {rank} to a member, or take it off the ladder."
             )
         };
         Some(Action::alert(
@@ -58,7 +58,7 @@ impl Core {
         } else {
             format!(
                 "because nobody holds {rank}, so Hybridge can't tell which ranks are below it. \
-                 Give {rank} to a member."
+                 Give {rank} to a member, or take it off the ladder."
             )
         };
         Some(notice(&self.mark(Mark::Warning), "A demotion waits", &why))

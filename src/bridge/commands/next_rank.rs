@@ -14,6 +14,7 @@ use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::lookups::{Profile, Question, Read};
 use crate::bridge::member_list::Membership;
+use crate::bridge::rank_rule::has_conditions;
 use crate::bridge::requester::Caller;
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Mark, PlayerUuid, Rank, Requester};
@@ -399,7 +400,8 @@ impl Core {
         };
         // An unknown rank can lie below the next one that the bridge knows.
         if (given.is_none() || prospects.next().is_none())
-            && let Some(rule) = self.unplaced(&self.auto_ranks.rules).next()
+            && let Some(rule) =
+                (self.unplaced(&self.auto_ranks.rules)).find(|rule| has_conditions(rule))
         {
             return with_loss(self.unknown_next_rank(name, &rule.rank));
         }

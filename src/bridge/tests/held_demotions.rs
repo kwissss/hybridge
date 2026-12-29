@@ -42,7 +42,7 @@ fn held(text: &str) -> Action {
 const WITH_KEY: &str = "Automatic ranks hold back a demotion, because Hybridge doesn't know the \
                         guild's ranks. Open the Automatic ranks page in `/config` to read them.";
 const WITHOUT_KEY: &str = "Automatic ranks hold back a demotion, because nobody holds Elite, so \
-                           Hybridge can't tell which ranks are below it. Give Elite to a member.";
+                           Hybridge can't tell which ranks are below it. Give Elite to a member, or take it off the ladder.";
 
 #[test]
 fn staff_get_one_alert_while_a_demotion_waits_for_the_ranks() {
@@ -104,7 +104,7 @@ fn the_page_says_that_a_demotion_waits_until_the_ranks_are_known() {
     assert_eq!(promotions(&guild.run(8, &READS)), ["Steve Elite"]);
 
     let line = "> ⚠️ **A demotion waits** because nobody holds Elite, so Hybridge can't tell which \
-                ranks are below it. Give Elite to a member.";
+                ranks are below it. Give Elite to a member, or take it off the ladder.";
     let mut guild = steve_falls(false, NamedRanks::default());
     let (page, _) = open_page(&mut guild);
     assert!(!page.contains("A demotion waits"), "{page}");
