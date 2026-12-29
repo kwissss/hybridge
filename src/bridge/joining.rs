@@ -93,7 +93,6 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = self.end_offer_and_request(uuid, now);
         actions.extend(self.joined_on(uuid, joined));
-        actions.extend(self.auto_ranks_joined(uuid, now));
         actions
     }
 

@@ -65,9 +65,7 @@ impl Core {
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
                     actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, at, now));
                 }
-                actions.extend(self.rank_level_found(uuid, &profile, at));
-                // After the run took the same answer, so its level is not saved twice.
-                actions.extend(self.next_rank_profile(uuid, &profile, at, now));
+                actions.extend(self.next_rank_profile(uuid, &profile, now));
                 actions
             }
             Answer::DiscordName(uuid, read) => {

@@ -1,10 +1,17 @@
-use super::auto_ranks::{MOJANG_DAVE, guild, list_with_dave, members, profile, ranked_list, rule};
+use super::auto_ranks::{MOJANG_DAVE, joined_days_ago, list_with_dave, members, ranked_list, rule};
 use super::game_lines::GUILD_MASTER;
-use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
+use super::members_page::feed;
 use super::panel::member_press;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
+
+// Only Alex is 200 days in the guild.
+fn only_alex_has_the_days(rules: Vec<RankRule>) -> (Settings, Kept) {
+    let (settings, kept) = on(rules);
+    let join_dates = joined_days_ago(&[(ALEX, 231), (BOB, 100), (CARL, 100), (STEVE, 100)]);
+    (settings, Kept { join_dates, ..kept })
+}
 
 pub(super) fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
     (settings().with_auto_ranks(true), members(rules))
@@ -33,7 +40,7 @@ pub(super) fn logged_in_with(
     (core, later, actions)
 }
 
-// The run read the guild from the API and the member list in the game.
+// The run read the member list in the game.
 pub(super) fn read(core: &mut Core, started: Vec<Action>, now: Instant) -> (Instant, Vec<Action>) {
     read_list(core, started, now, ranked_list())
 }
@@ -45,7 +52,7 @@ pub(super) fn read_list(
     list: Vec<Event>,
 ) -> (Instant, Vec<Action>) {
     let mut actions = started;
-    actions.extend(core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now));
+    actions.extend(core.handle(Event::Tick, now));
     let sent = sends_over_time(core, actions, now);
     assert!(
         sent.contains(&Action::SendInGame("g members".into())),
@@ -59,11 +66,10 @@ pub(super) fn read_list(
 fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
     let rules = vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(50_000), Some(200), None),
+        rule("Elite", None, Some(200), None),
     ];
-    let (mut core, now, started) = logged_in(on(rules));
+    let (mut core, now, started) = logged_in(only_alex_has_the_days(rules));
     assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(2))))));
-    assert_eq!(fetches(&started), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
     let (later, listed) = read(&mut core, started, now);
     assert_eq!(
         sends_over_time(&mut core, listed, later),
@@ -75,7 +81,7 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
         .iter()
         .filter(|action| matches!(action, Action::Audit { .. }))
         .collect();
-    let reason = "From Member to Elite, whose rule asks for 50,000 guild experience in 7 days and 200 days in the guild.";
+    let reason = "From Member to Elite, whose rule asks for 200 days in the guild.";
     let facts = [("Player", "Alex"), ("Reason", reason)];
     assert_eq!(
         audits,
@@ -102,7 +108,7 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
 fn a_promotion_to_a_rank_that_no_game_line_can_name_fails_at_once_and_sends_nothing() {
     let rules = vec![
         rule("Member", None, None, None),
-        rule("Co-Leader", Some(50_000), None, None),
+        rule("Co-Leader", None, Some(200), None),
     ];
     let list = members_page::list_of(vec![
         line("                             -- Guild Master --"),
@@ -127,10 +133,15 @@ fn automatic_ranks_that_are_off_or_only_a_start_never_run() {
         rule("Member", None, None, None),
         rule("Elite", Some(1), None, None),
     ];
-    let (_, _, started) = logged_in((settings(), members(rules)));
-    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+    let ran = |started: &[Action]| {
+        (started.iter()).any(|action| matches!(action, Action::Save(Part::LastRankRun(_))))
+    };
+    let (_, _, started) = logged_in((settings(), members(rules.clone())));
+    assert!(!ran(&started), "{started:?}");
     let (_, _, started) = logged_in(on(vec![rule("Member", None, None, None)]));
-    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+    assert!(!ran(&started), "{started:?}");
+    let (_, _, started) = logged_in(on(rules));
+    assert!(ran(&started), "{started:?}");
 }
 
 // Hypixel refuses the guild's commands while the account is in no guild, so the run waits
@@ -177,72 +188,10 @@ fn the_run_skips_the_day_while_a_rank_above_the_start_has_no_condition() {
 }
 
 #[test]
-fn the_run_refreshes_levels_and_skips_when_hypixel_does_not_answer_for_one() {
-    let rules = vec![
-        rule("Member", None, None, None),
-        rule("Elite", None, None, Some(200)),
-    ];
-    let (mut core, now, started) = logged_in(on(rules));
-    let (later, listed) = read(&mut core, started, now);
-    let mut asked = fetches(&listed);
-    asked.sort_by_key(|fetch| format!("{fetch:?}"));
-    assert_eq!(asked, [&Fetch::Profiles(ALEX), &Fetch::Profiles(BOB)]);
-    core.handle(
-        fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)),
-        later,
-    );
-    // The first answer and each of the 3 tries after it fail.
-    let mut at = later;
-    let mut failed = vec![];
-    for wait in [0, 30, 120, 300] {
-        at += Duration::from_secs(wait);
-        core.handle(Event::Tick, at);
-        failed = core.handle(fetched_with_limit(Fetch::Profiles(BOB), 500, "", None), at);
-    }
-    assert!(
-        failed.contains(&alert(
-            AlertKind::AutoRanksSkipped,
-            "Automatic ranks skipped this run. Hypixel didn't send every SkyBlock level. It tries \
-             again in an hour.",
-            YELLOW
-        )),
-        "{failed:?}"
-    );
-    assert_eq!(sends_over_time(&mut core, failed, at), []);
-}
-
-#[test]
-fn a_new_member_gets_a_level_only_while_a_level_rule_runs() {
-    let joins = |settings: Settings, rules: Vec<RankRule>| {
-        let (mut core, now) = ready_core_with((
-            settings,
-            Kept {
-                last_rank_run: Some(wall(0)),
-                ..members(rules)
-            },
-        ));
-        core.handle(line("Dave joined the guild!"), now);
-        let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), MOJANG_DAVE), now);
-        found.contains(&Action::Fetch(Fetch::Profiles(DAVE)))
-    };
-    let level = vec![
-        rule("Member", None, None, None),
-        rule("Elite", None, None, Some(200)),
-    ];
-    let experience = vec![
-        rule("Member", None, None, None),
-        rule("Elite", Some(1), None, None),
-    ];
-    assert!(joins(settings().with_auto_ranks(true), level.clone()));
-    assert!(!joins(settings().with_auto_ranks(true), experience));
-    assert!(!joins(settings(), level));
-}
-
-#[test]
 fn the_run_waits_for_the_uuid_of_each_member_and_skips_without_one() {
     let rules = vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(50_000), None, None),
+        rule("Elite", None, Some(200), None),
     ];
     let dave = Fetch::UuidOfName("dave".into());
     let found = fetched(dave.clone(), MOJANG_DAVE);
@@ -254,7 +203,7 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_without_one() {
         YELLOW,
     );
     for (answer, promoted) in [(found, true), (no_player, false)] {
-        let (mut core, now, started) = logged_in(on(rules.clone()));
+        let (mut core, now, started) = logged_in(only_alex_has_the_days(rules.clone()));
         let (later, listed) = read_list(&mut core, started, now, list_with_dave());
         assert_eq!(sends_over_time(&mut core, listed, later), []);
         let answered = core.handle(answer, later + Duration::from_secs(6));
@@ -268,40 +217,12 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_without_one() {
 }
 
 #[test]
-fn the_run_uses_guild_data_from_the_last_hour_without_a_new_read() {
-    let rules = vec![
-        rule("Member", None, None, None),
-        rule("Elite", Some(50_000), None, None),
-    ];
-    let (settings, kept) = on(rules);
-    // The run is due 10 minutes after the start.
-    let kept = Kept {
-        last_rank_run: Some(wall(602) - DAY),
-        ..kept
-    };
-    let (mut core, now, started) = logged_in((settings, kept));
-    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
-    let opened = core.handle(
-        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
-        now,
-    );
-    let (later, _) = read(&mut core, opened, now);
-    let due = later + Duration::from_secs(600);
-    let run = core.handle(Event::Tick, due);
-    assert_eq!(fetches(&run), Vec::<&Fetch>::new());
-    assert_eq!(
-        sends_over_time(&mut core, run, due),
-        [Action::SendInGame("g setrank Alex Elite".into())]
-    );
-}
-
-#[test]
 fn a_run_refused_for_change_ranks_stops_until_checked_again() {
     let rules = vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(50_000), Some(200), None),
+        rule("Elite", None, Some(200), None),
     ];
-    let (mut core, now, started) = logged_in(on(rules));
+    let (mut core, now, started) = logged_in(only_alex_has_the_days(rules));
     let (later, listed) = read(&mut core, started, now);
     sends_over_time(&mut core, listed, later);
     // From Hypixel's rejections of a guild command, not captured for /g setrank.
@@ -345,7 +266,8 @@ fn confirmed_rules_start_a_run_at_once_while_automatic_ranks_are_on() {
         ..kept
     };
     let (mut core, now, started) = logged_in((settings, kept));
-    assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+    let ran = |action: &Action| matches!(action, Action::Save(Part::LastRankRun(_)));
+    assert!(!started.iter().any(ran), "{started:?}");
     let opened = core.handle(
         member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         now,
@@ -371,142 +293,4 @@ fn confirmed_rules_start_a_run_at_once_while_automatic_ranks_are_on() {
         confirmed.contains(&Action::Save(Part::LastRankRun(Some(wall(10))))),
         "{confirmed:?}"
     );
-}
-
-// A level counts for a day from Hypixel's answer, also across a restart.
-#[test]
-fn levels_kept_across_a_restart_spare_the_run_their_fetches_for_a_day() {
-    let rules = vec![
-        rule("Member", None, None, None),
-        rule("Elite", None, None, Some(200)),
-    ];
-    let kept_from = |at: SystemTime| {
-        let (settings, kept) = on(rules.clone());
-        let level = |uuid, level| SkyBlockLevel { uuid, level, at };
-        let skyblock_levels = vec![level(ALEX, 234), level(BOB, 12)];
-        (
-            settings,
-            Kept {
-                skyblock_levels,
-                ..kept
-            },
-        )
-    };
-    let (mut core, now, started) = logged_in(kept_from(wall(2) - DAY + Duration::from_secs(60)));
-    let (later, listed) = read(&mut core, started, now);
-    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
-    assert_eq!(
-        sends_over_time(&mut core, listed, later),
-        [Action::SendInGame("g setrank Alex Elite".into())]
-    );
-    let (mut core, now, started) = logged_in(kept_from(wall(2) - DAY));
-    let (_, listed) = read(&mut core, started, now);
-    let mut asked = fetches(&listed);
-    asked.sort_by_key(|fetch| format!("{fetch:?}"));
-    assert_eq!(asked, [&Fetch::Profiles(ALEX), &Fetch::Profiles(BOB)]);
-}
-
-#[test]
-fn each_level_from_hypixel_saves_its_row_and_a_failed_answer_saves_none() {
-    let rules = vec![
-        rule("Member", None, None, None),
-        rule("Elite", None, None, Some(200)),
-    ];
-    let (mut core, now, started) = logged_in(on(rules));
-    let (later, _) = read(&mut core, started, now);
-    let answered = core.handle(
-        fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)),
-        later,
-    );
-    let saved = |uuid, level| {
-        Action::Save(Part::SkyBlockLevels(RowChanges {
-            written: vec![SkyBlockLevel {
-                uuid,
-                level,
-                at: wall(10),
-            }],
-            removed: vec![],
-        }))
-    };
-    assert!(answered.contains(&saved(ALEX, 234)), "{answered:?}");
-    let failed = core.handle(
-        fetched_with_limit(Fetch::Profiles(BOB), 500, "", None),
-        later,
-    );
-    let saves = |actions: &[Action]| {
-        actions
-            .iter()
-            .filter(|action| matches!(action, Action::Save(Part::SkyBlockLevels(_))))
-            .count()
-    };
-    assert_eq!(saves(&failed), 0, "{failed:?}");
-}
-
-fn forgotten(actions: &[Action]) -> Vec<&Action> {
-    actions
-        .iter()
-        .filter(|action| matches!(action, Action::Save(Part::SkyBlockLevels(_))))
-        .collect()
-}
-
-fn removed(uuid: PlayerUuid) -> Action {
-    Action::Save(Part::SkyBlockLevels(RowChanges {
-        written: vec![],
-        removed: vec![uuid],
-    }))
-}
-
-#[test]
-fn a_member_who_leaves_the_guild_loses_their_level() {
-    let cases = [
-        ("left", "[MVP+] Alex left the guild!"),
-        (
-            "kicked",
-            "[MVP+] Alex was kicked from the guild by [VIP] Steve!",
-        ),
-    ];
-    for (name, text) in cases {
-        let level = |uuid| SkyBlockLevel {
-            uuid,
-            level: 234,
-            at: wall(0),
-        };
-        let kept = Kept {
-            skyblock_levels: vec![level(ALEX), level(BOB)],
-            ..members(vec![])
-        };
-        let (mut core, now) = connected_core_with((settings(), kept));
-        let left = core.handle(line(text), now);
-        assert_eq!(forgotten(&left), [&removed(ALEX)], "{name}");
-    }
-}
-
-#[test]
-fn a_member_list_without_a_member_forgets_their_level() {
-    let gone = player_uuid("0123456789abcdef0123456789abcdef");
-    let start = || {
-        let (settings, kept) = on(vec![]);
-        let level = |uuid| SkyBlockLevel {
-            uuid,
-            level: 234,
-            at: wall(0),
-        };
-        let skyblock_levels = vec![level(ALEX), level(gone)];
-        (
-            settings,
-            Kept {
-                skyblock_levels,
-                ..kept
-            },
-        )
-    };
-    let (_, _, listed) = logged_in(start());
-    assert_eq!(forgotten(&listed), [&removed(gone)]);
-    // A pending name may be the member's new name, so the level stays until its lookup.
-    let (mut core, now) = connected_core_with(start());
-    core.handle(account_login("TIDEWATERRRRRRRR"), now);
-    let listed = feed(&mut core, list_with_dave(), now);
-    assert_eq!(forgotten(&listed), Vec::<&Action>::new());
-    let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), MOJANG_DAVE), now);
-    assert_eq!(forgotten(&found), [&removed(gone)]);
 }

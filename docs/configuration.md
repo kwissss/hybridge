@@ -94,10 +94,15 @@ With `relay.reactions`, a member's reaction on Discord to a player's line shows 
 
 With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soopy-commands).
 
+With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. How a member gets a rank depends on its conditions:
+
+- The daily run gives a rank that asks only for days in the guild, a coleweight place, or both. It reads nothing from the Hypixel API, so the days count from the join dates that Hybridge already has.
+- A rank that asks for a SkyBlock level or guild experience, also next to other conditions, comes only from [`nextrank`](commands.md#commands). The daily run still promotes the members of such a rank to a higher rank that it gives.
+
 With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight), the card of a join request shows the player's coleweight and its place on ninjune.dev, and the settings below work.
 
 - `joining.max_coleweight_place` is the lowest coleweight place that auto-accept and the waitlist take, so `5000` takes the top 5,000. Auto-accept leaves a player to the officers when they are not in that top, their SkyBlock API is hidden, or no answer comes within 3 seconds.
-- On the Automatic ranks page, a rank can ask for a coleweight place in the top 5,000, or in a smaller top such as the top 100. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read stays at their rank until the next daily run.
+- On the Automatic ranks page, a rank can ask for a coleweight place in the top 5,000, or in a smaller top such as the top 100. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read gets no promotion from that daily run.
 - `coleweight.leaderboards` turns on the [leaderboards of the guild](commands.md#coleweight). Hybridge then reads every member once a day. It works only while `coleweight.enabled` is `true`. [Competitions](commands.md#competitions) need both, so turning one of them off cancels the running and the planned ones, and only `/config` asks before that.
 - With `auto_ranks.demote_lost_place`, automatic ranks also demote a member who no longer meets the coleweight place of their rank, or who hides their SkyBlock API. The member keeps the rank for 7 days, and two daily runs in a row with the place met end this grace period. After it, they move to the next lower rank whose place they meet, or down one rank while their API is hidden. A linked member gets a DM about it, and the officers get a notice.
 

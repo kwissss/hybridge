@@ -65,13 +65,6 @@ pub(super) fn kept(names: &[Named], last_seen: &[PlayerUuid]) -> Kept {
             })
             .collect(),
         rank_holds: both.to_vec(),
-        skyblock_levels: both
-            .map(|uuid| SkyBlockLevel {
-                uuid,
-                level: 200,
-                at: wall(0),
-            })
-            .into(),
         given_ranks: both
             .map(|uuid| GivenRank {
                 uuid,
@@ -232,7 +225,6 @@ impl Bridge {
             let removed = match part {
                 Part::LastSeen(changes) => &changes.removed,
                 Part::RankHolds(changes) => &changes.removed,
-                Part::SkyBlockLevels(changes) => &changes.removed,
                 Part::GivenRanks(changes) => &changes.removed,
                 Part::GracePeriods(changes) => &changes.removed,
                 Part::PendingDemotions(changes) => &changes.removed,

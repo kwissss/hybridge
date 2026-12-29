@@ -3,7 +3,6 @@ use std::time::Instant;
 
 use super::auto_ranks::Judgement;
 use super::components::Paging;
-use super::guild_data::old_guild_data_note;
 use super::guild_ranks::Rank;
 use super::panel_pages::Area;
 use super::panel_view::{Block, Style, page_button};
@@ -29,6 +28,8 @@ pub(super) fn preview_blocks(
     panel: NonZeroU64,
     judgement: &Judgement,
     preview: &Preview,
+    asked_ranks: Option<String>,
+    no_key: Option<&str>,
 ) -> Vec<Block> {
     let count = judgement.promotions.len();
     let mut lines = vec!["### Preview".to_string()];
@@ -46,11 +47,9 @@ pub(super) fn preview_blocks(
     let paging = Paging::of_rows(&rows, preview.page);
     lines.extend(paging.shown(&rows).iter().cloned());
     lines.extend(paging.line());
-    if let Some(waiting) = judgement.waiting {
-        lines.push(format!("-# {waiting}"));
-    }
-    if let Some(at) = judgement.old_guild_data {
-        lines.push(old_guild_data_note(at));
+    lines.extend(asked_ranks);
+    for missing in no_key.into_iter().chain(judgement.waiting) {
+        lines.push(format!("-# {missing}"));
     }
     lines.extend(unknown_line(judgement));
     match judgement.no_join_date {
@@ -63,17 +62,10 @@ pub(super) fn preview_blocks(
              them."
         )),
     }
-    if judgement.known < judgement.wanted.len() {
-        lines.push(format!(
-            "-# SkyBlock levels known for {} of {}. The list fills in as they come.",
-            judgement.known,
-            judgement.wanted.len()
-        ));
-    }
     lines.extend(place_lines(judgement));
     let mut blocks = vec![Block::Text(lines.join("\n"))];
     blocks.extend(paging.buttons(panel, Area::AutoRanks));
-    blocks.push(confirm_row(panel, judgement.complete()));
+    blocks.push(confirm_row(panel, judgement.complete() && no_key.is_none()));
     blocks
 }
 

@@ -1,6 +1,5 @@
 use std::time::{Duration, Instant, SystemTime};
 
-use super::auto_ranks::DAY;
 use super::cards::unix;
 use super::guild_api::{ApiGuild, ApiMember};
 use super::hypixel_answers::Asked;
@@ -20,12 +19,10 @@ const READING: &str = "Still reading the guild data from the Hypixel API.";
 const FAILED: &str = "The Hypixel API didn't answer, so the guild data is missing.";
 const NO_GUILD: &str =
     "Hypixel shows the bridge account in no guild, so the guild data is missing.";
-// The daily run of automatic ranks takes guild data up to this old when the reads since failed.
-const RUN_MAX_AGE: Duration = DAY;
 // Every member can run /top week and !nextrank, so they send no new read for this long after a failed one.
 const FAILED_PAUSE: Duration = Duration::from_secs(300);
 
-// How far the guild data is, for a page or a run that reads it.
+// How far the guild data is, for a page or a command that reads it.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum GuildDataState {
     Ready,
@@ -46,13 +43,6 @@ impl GuildDataState {
             Self::Reading | Self::Unread => Some(READING),
             Self::Failed => Some(FAILED),
             Self::NoGuild => Some(NO_GUILD),
-        }
-    }
-
-    pub(super) fn waiting_for_run(self, now: Instant) -> Option<&'static str> {
-        match self {
-            Self::Old(at) if now.duration_since(at) >= RUN_MAX_AGE => Some(FAILED),
-            _ => self.waiting(),
         }
     }
 }
@@ -112,21 +102,12 @@ impl GuildData {
         self.asking
     }
 
-    pub(super) fn good_for_run(&self, now: Instant) -> bool {
-        (self.last.as_ref())
-            .is_some_and(|read| read.guild.is_some() && now.duration_since(read.at) < RUN_MAX_AGE)
-    }
-
     pub(super) fn member(&self, uuid: PlayerUuid) -> Option<&ApiMember> {
         self.last.as_ref()?.guild.as_ref()?.members.get(&uuid)
     }
 
     pub(super) fn listing(&self) -> bool {
         self.listing
-    }
-
-    pub(super) fn reading(&self) -> bool {
-        self.asking || self.listing
     }
 
     // The guild data stays until the next read, so a leave or kick since then removes the member.
@@ -155,14 +136,14 @@ impl Core {
     }
 
     // A read asks for a fresh member list too.
-    pub(super) fn read_guild_data(&mut self, asked: Asked, now: Instant) -> Vec<Action> {
+    pub(super) fn read_guild_data(&mut self, now: Instant) -> Vec<Action> {
         self.guild_data.listing = true;
         self.want_member_list(ListWanted::Fresh, now);
-        self.ask_guild_data(asked, now)
+        self.ask_guild_data(Asked::BySomebody, now)
     }
 
     // Hypixel's API policy allows a read of the guild that nobody asked for only to sync the Discord
-    // roles, so no timer sends one, except for the daily run of automatic ranks.
+    // roles, so no timer sends one.
     // A member card and /top week show the member list that the bridge keeps, so they read only
     // the guild data.
     pub(super) fn ask_guild_data(&mut self, asked: Asked, now: Instant) -> Vec<Action> {

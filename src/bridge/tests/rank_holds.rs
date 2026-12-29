@@ -1,5 +1,5 @@
 use super::auto_rank_runs::{logged_in, on, read_list};
-use super::auto_ranks::{MOJANG_DAVE, list_with_dave, rule};
+use super::auto_ranks::{MOJANG_DAVE, joined_days_ago, list_with_dave, rule};
 use super::members_page::{feed, list_of, listed};
 use super::moderation::officer_slash;
 use super::panel::{member_press, panel_of, panel_press, text};
@@ -10,16 +10,18 @@ use crate::store::Store;
 const DAY: Duration = Duration::from_secs(86_400);
 const DEMOTED: &str = "[MVP] Carl was demoted from Elite to Member";
 
-// Of the members below Officer, only Carl has the experience for a rule, the one of Officer.
+// Nobody has the days for Elite. Carl has them for Officer, also a day after he comes back, and
+// Alex and Bob joined today.
 fn started() -> (Settings, Kept) {
     let (settings, kept) = on(vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(1_000_000), None, None),
-        rule("Officer", Some(80_000), None, None),
+        rule("Elite", None, Some(1_000), None),
+        rule("Officer", None, Some(1), None),
     ]);
     let kept = Kept {
         last_rank_run: Some(wall(0)),
         role_permissions: ranked_kept().role_permissions,
+        join_dates: joined_days_ago(&[(CARL, 231), (ALEX, 0), (BOB, 0)]),
         ..kept
     };
     (settings, kept)
@@ -45,12 +47,14 @@ fn list_with_carl_as(rank: &str) -> Vec<Event> {
     list_of(lines)
 }
 
-// What the run of the next day sends to the game.
+// What the run of the next day sends to the game about Carl.
 fn next_run(core: &mut Core, now: Instant, carl: &str) -> Vec<Action> {
     let due = now + DAY;
     let started = core.handle(Event::Tick, due);
     let (later, ended) = read_list(core, started, due, list_with_carl_as(carl));
-    sends_over_time(core, ended, later)
+    (sends_over_time(core, ended, later).into_iter())
+        .filter(|sent| matches!(sent, Action::SendInGame(line) if line.contains(" Carl ")))
+        .collect()
 }
 
 fn promotes_carl() -> [Action; 1] {
@@ -122,10 +126,12 @@ fn a_promotion_or_a_leave_ends_the_hold() {
 pub(super) fn run_with_two_promotions() -> (Core, Instant) {
     let (settings, kept) = started();
     let mut rules = kept.rank_rules.clone();
-    rules[1].experience = Some(50_000);
+    rules[1].days = Some(100);
+    rules[2].days = Some(200);
     let start = Kept {
         last_rank_run: None,
         rank_rules: rules,
+        join_dates: joined_days_ago(&[(CARL, 231), (ALEX, 150), (BOB, 10)]),
         ..kept
     };
     let (mut core, now, started) = logged_in((settings, start));

@@ -7,7 +7,6 @@ use super::coleweight::LEADERBOARD_PLACES;
 use super::commands::Level;
 use super::components::{Paging, Parts, missing_list_line};
 use super::guild_ranks::Rank;
-use super::hypixel_answers::Asked;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_demotion_preview::DemotionPreview;
@@ -51,6 +50,7 @@ const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nob
 const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridge account's rank.";
 
 pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
+const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
 const PLACE_OFF: &str = "Write a coleweight place from 1 to 5,000, such as 1000, or off.";
 
@@ -120,8 +120,25 @@ pub(super) struct AutoRanksView {
 
 impl Core {
     fn auto_ranks_opened(&mut self, now: Instant) -> Vec<Action> {
-        self.auto_ranks.retry_levels();
-        self.read_guild_data(Asked::BySomebody, now)
+        self.read_guild_data(now)
+    }
+
+    // The ranks that a member gets only with !nextrank. None when the daily run gives them all.
+    fn asked_ranks_line(&self, rules: &[RankRule]) -> Option<String> {
+        if rules.iter().all(RankRule::given_daily) {
+            return None;
+        }
+        let prefix = self.settings.command_prefix();
+        Some(format!(
+            "-# The daily run doesn't give ranks with a SkyBlock level or guild experience. \
+             Members get them with `{prefix}nextrank`."
+        ))
+    }
+
+    // Why nobody can get some ranks of the rules, while no key is set.
+    fn missing_key(&self, rules: &[RankRule]) -> Option<&'static str> {
+        let needs_key = !rules.iter().all(RankRule::given_daily);
+        (needs_key && !self.settings.lookups()).then_some(NO_KEY)
     }
 
     fn draft(&self, panel: NonZeroU64) -> &[RankRule] {
@@ -137,14 +154,6 @@ impl Core {
             from: rules.clone(),
         });
         Some(&mut draft.rules)
-    }
-
-    // The rules of each panel that shows the page.
-    pub(super) fn drafts(&self) -> Vec<Vec<RankRule>> {
-        self.panels
-            .views::<AutoRanksView>()
-            .map(|view| self.view_rules(view).to_vec())
-            .collect()
     }
 
     // The rules of each panel that shows a preview, whose places it needs.
@@ -186,8 +195,14 @@ impl Core {
         }
         match self.rank_preview(panel) {
             Some(preview) => {
-                let judgement = self.judge(self.draft(panel), preview.at);
-                parts.extend(preview_blocks(panel, &judgement, preview));
+                let rules = self.draft(panel);
+                parts.extend(preview_blocks(
+                    panel,
+                    &self.judge(rules, preview.at),
+                    preview,
+                    self.asked_ranks_line(rules),
+                    self.missing_key(rules),
+                ));
             }
             None => {
                 self.draft_parts(panel, &mut parts);
@@ -223,6 +238,7 @@ impl Core {
                 .into_iter()
                 .map(|line| parts.mark_problem_and_quote(&line)),
         );
+        lines.extend(self.asked_ranks_line(draft));
         if closed.is_some() {
             parts.push(Block::Text(lines.join("\n")));
             return;
@@ -380,7 +396,6 @@ impl Core {
                         new_start,
                     });
                 }
-                self.auto_ranks.retry_levels();
                 self.retry_places();
                 Answer::Redraw(vec![])
             }
@@ -394,7 +409,10 @@ impl Core {
                 "The rules changed since you opened this page. Open it again.".into(),
             ),
             "confirm" if let Some(refusal) = self.ladder_refusal(panel) => refusal,
-            "confirm" if !self.judge(self.draft(panel), now).complete() => {
+            "confirm"
+                if self.missing_key(self.draft(panel)).is_some()
+                    || !self.judge(self.draft(panel), now).complete() =>
+            {
                 Answer::Refusal(NOT_DONE.into())
             }
             "confirm" => {
