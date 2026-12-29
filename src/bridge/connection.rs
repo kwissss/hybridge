@@ -233,6 +233,9 @@ impl Core {
         else {
             return vec![];
         };
+        if side == Side::Minecraft {
+            self.join_links.connection_changed();
+        }
         if side == Side::Minecraft && up {
             self.last_seen_connected(now);
             self.send_queue.logged_in(now);
