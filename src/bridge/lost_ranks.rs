@@ -122,16 +122,17 @@ impl Core {
             .collect()
     }
 
-    // What a run does with the places of the members whom nothing promotes.
+    // What a run does with the places of the members whom nothing promotes, and the unknown rank that
+    // holds back a demotion.
     pub(super) fn check_lost_places(
         &mut self,
         rules: &[RankRule],
         promoted: &HashSet<PlayerUuid>,
         at: SystemTime,
         now: Instant,
-    ) -> Vec<Action> {
+    ) -> (Vec<Action>, Option<Rank>) {
         if !self.demotes_for_places() || !self.rank_records.adopted() {
-            return vec![];
+            return (vec![], None);
         }
         let mut members: Vec<(PlayerUuid, Rank)> = (self.listed_members().into_iter())
             .filter_map(|member| Some((member.uuid?, member.rank?.clone())))
@@ -216,7 +217,6 @@ impl Core {
         for demotion in demotions {
             actions.extend(self.demote(demotion, now));
         }
-        actions.extend(self.demotions_held(rules, waits_for));
-        actions
+        (actions, waits_for)
     }
 }

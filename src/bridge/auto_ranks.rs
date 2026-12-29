@@ -396,7 +396,9 @@ impl Core {
             .collect();
         actions.extend(self.promote(judgement.promotions, now));
         if let Some(at) = self.auto_ranks.last_run {
-            actions.extend(self.check_lost_places(&rules, &promoted, at, now));
+            let (checked, waits_for) = self.check_lost_places(&rules, &promoted, at, now);
+            actions.extend(checked);
+            actions.extend(self.ranks_held(&rules, waits_for));
         }
         actions
     }

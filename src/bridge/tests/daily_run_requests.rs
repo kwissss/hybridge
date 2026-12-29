@@ -24,7 +24,7 @@ fn hypixel_requests(actions: &[Action]) -> Vec<&Fetch> {
     requests
 }
 
-fn level_and_place(rank: &str, place: u32) -> RankRule {
+pub(super) fn level_and_place(rank: &str, place: u32) -> RankRule {
     RankRule {
         level: Some(1),
         ..placed(rank, place)

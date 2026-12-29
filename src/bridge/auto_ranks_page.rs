@@ -243,7 +243,7 @@ impl Core {
                 .map(|line| parts.mark_problem_and_quote(&line)),
         );
         lines.extend(
-            self.held_demotion_line()
+            self.held_ranks_line()
                 .map(|line| parts.mark_problem_and_quote(&line)),
         );
         lines.extend(self.asked_ranks_line(draft));

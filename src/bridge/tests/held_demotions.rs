@@ -1,5 +1,7 @@
-// A demotion that waits, because a rank whose place in the guild is not known could be the right one.
+// Promotions and demotions that wait, because the place of a rank in the guild is not known.
+use super::auto_ranks::rule;
 use super::coleweight_ranks::{placed, promotions};
+use super::daily_run_requests::level_and_place;
 use super::kept_guild_ranks::{all_three, guild_with_ranks, with_ranks};
 use super::members_page::fetches;
 use super::next_rank_promotions::{answered, check, failed};
@@ -22,11 +24,15 @@ fn ladder() -> Vec<RankRule> {
 
 // Steve is an officer below his place, and nobody holds Elite.
 fn steve_falls(lookups: bool, known: NamedRanks) -> Guild {
-    let (settings, kept) = with_ranks(demoting(ladder()), known);
-    let start = (settings.with_lookups(lookups), kept);
-    let mut guild = Guild::with(start, "Officer", "Member");
+    let mut guild = nobody_is_elite(ladder(), lookups, known);
     guild.run(0, &READS);
     guild
+}
+
+fn nobody_is_elite(rules: Vec<RankRule>, lookups: bool, known: NamedRanks) -> Guild {
+    let (settings, kept) = with_ranks(demoting(rules), known);
+    let start = (settings.with_lookups(lookups), kept);
+    Guild::with(start, "Officer", "Member")
 }
 
 fn alerts(actions: &[Action]) -> Vec<&Action> {
@@ -36,19 +42,25 @@ fn alerts(actions: &[Action]) -> Vec<&Action> {
 }
 
 fn held(text: &str) -> Action {
-    alert(AlertKind::AutoDemotionHeld, text, YELLOW)
+    alert(AlertKind::AutoRankUnknown, text, YELLOW)
 }
 
-const WITH_KEY: &str = "Automatic ranks hold back a demotion, because Hybridge doesn't know the \
-                        guild's ranks. Open the Automatic ranks page in `/config` to read them.";
+const WITH_KEY: &str = "Automatic ranks can hold back promotions and demotions, because Hybridge \
+                        doesn't know the guild's ranks. Open the Automatic ranks page in \
+                        `/config` to read them.";
 const WITHOUT_KEY: &str = "Automatic ranks hold back a demotion, because nobody holds Elite, so \
                            Hybridge can't tell which ranks are below it. Give Elite to a member, or take it off the ladder.";
 
 #[test]
 fn staff_get_one_alert_while_a_demotion_waits_for_the_ranks() {
     for (lookups, expected) in [(true, WITH_KEY), (false, WITHOUT_KEY)] {
-        let mut guild = steve_falls(lookups, NamedRanks::default());
-        assert_eq!(alerts(&guild.run(6, &READS)), Vec::<&Action>::new());
+        // The daily run does not give Elite here, so only the demotion waits for its place.
+        let mut rules = ladder();
+        rules[1] = level_and_place("Elite", 5_000);
+        let mut guild = nobody_is_elite(rules, lookups, NamedRanks::default());
+        for day in [0, 6] {
+            assert_eq!(alerts(&guild.run(day, &READS)), Vec::<&Action>::new());
+        }
         let ran = guild.run(7, &READS);
         assert_eq!(promotions(&ran), NOBODY);
         assert_eq!(alerts(&ran), [&held(expected)]);
@@ -134,5 +146,38 @@ fn nextrank_names_no_day_for_a_demotion_that_waits_for_the_ranks() {
         let checked = check(&mut guild.core, asked("Steve"), &failed, now);
         let card = answered(&checked);
         assert_eq!(card.lines().last(), Some(expected), "{lookups} {reads:?}");
+    }
+}
+
+// All members are in the guild for 231 days, and Carl is a member here.
+#[test]
+fn staff_get_one_alert_while_a_promotion_waits_for_the_ranks() {
+    let days = || vec![member_start(), rule("Elite", None, Some(200), None)];
+    let mut guild = nobody_is_elite(days(), true, NamedRanks::default());
+    let ran = guild.run(0, &[]);
+    assert_eq!(promotions(&ran), NOBODY);
+    assert_eq!(alerts(&ran), [&held(WITH_KEY)]);
+    assert_eq!(alerts(&guild.run(1, &[])), Vec::<&Action>::new());
+
+    let line = "> ⚠️ **Promotions wait** until Hybridge can read the guild's ranks. Open this \
+                page again in 5 minutes.";
+    let (page, _) = open_page(&mut guild);
+    assert!(!page.contains("Promotions wait"), "{page}");
+    guild.core.handle(failed(&GUILD), guild.now);
+    let page = page_now(&mut guild);
+    assert!(page.contains(line), "{page}");
+    open_page(&mut guild);
+    guild.core.handle(guild_with_ranks(), guild.now);
+    let page = page_now(&mut guild);
+    assert!(!page.contains("Promotions wait"), "{page}");
+    let ran = guild.run(2, &[]);
+    assert_eq!(promotions(&ran), ["Alex Elite", "Bob Elite", "Carl Elite"]);
+    assert_eq!(alerts(&ran), Vec::<&Action>::new());
+
+    // Only !nextrank gives a rank with a level, and without a key no read can name the ranks.
+    let level = vec![member_start(), rule("Elite", None, None, Some(200))];
+    for (rules, lookups) in [(level, true), (days(), false)] {
+        let mut guild = nobody_is_elite(rules, lookups, NamedRanks::default());
+        assert_eq!(alerts(&guild.run(0, &[])), Vec::<&Action>::new());
     }
 }
