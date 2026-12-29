@@ -1,10 +1,11 @@
 use std::time::{Duration, UNIX_EPOCH};
 
+use super::answer_style::duration;
 use super::bold::without_bold;
 use super::chat_line::Chat;
 use super::chat_posts::{carded_player, webhook_player};
 use super::emoji_names::emoji_names;
-use super::{DiscordMessage, LinkEncoder, MentionNames, calendar, links};
+use super::{DiscordMessage, LinkEncoder, MentionNames, VoiceMessage, calendar, links};
 
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8. ADR 0003 has
 // the live tests.
@@ -171,6 +172,9 @@ pub fn render(
     for name in &message.sticker_names {
         content.push_str(&format!(" [sticker: {name}]"));
     }
+    if let Some(voice) = &message.voice_message {
+        content.push_str(&format!(" {}", voice_label(voice)));
+    }
     let (text, links) = links::extract(&emoji_names(&content), &message.attachments);
     let text = censor(&text);
     if text.is_empty() && links.is_empty() {
@@ -244,6 +248,17 @@ pub fn render(
         censored,
         cut,
     }
+}
+
+fn voice_label(voice: &VoiceMessage) -> String {
+    voice.length.map_or_else(
+        || "[voice message]".into(),
+        |length| {
+            let part = u64::from(length.subsec_nanos() > 0);
+            let seconds = Duration::from_secs(length.as_secs() + part);
+            format!("[voice message {}]", duration(seconds))
+        },
+    )
 }
 
 // Hypixel rewrites "ez" and mutes for a number that looks like an IP address, so such text

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
+use std::time::Duration;
 
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
@@ -264,11 +265,12 @@ pub struct DiscordMessage {
     pub author: DiscordUser,
     pub roles: Vec<NonZeroU64>,
     pub content: String,
-    // The text, stickers, attachments, and names are those of a message from elsewhere.
+    // The text, stickers, attachments, voice message, and names are those of a message from elsewhere.
     pub forwarded: bool,
     pub reply_to: Option<Reply>,
     pub sticker_names: Vec<String>,
     pub attachments: Vec<Attachment>,
+    pub voice_message: Option<VoiceMessage>,
     pub names: MentionNames,
     // The Discord server, for a link to the message.
     pub server: Option<NonZeroU64>,
@@ -278,6 +280,12 @@ pub struct DiscordMessage {
 pub struct Attachment {
     pub url: String,
     pub content_type: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct VoiceMessage {
+    // None when Discord gives no length that can be one.
+    pub length: Option<Duration>,
 }
 
 #[derive(Debug, PartialEq)]

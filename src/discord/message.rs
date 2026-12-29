@@ -1,13 +1,15 @@
 use std::num::NonZeroU64;
+use std::time::Duration;
 
 use twilight_cache_inmemory::DefaultInMemoryCache;
-use twilight_model::channel::Message;
+use twilight_model::channel::message::MessageFlags;
 use twilight_model::channel::message::component::Component;
+use twilight_model::channel::{Attachment as File, Message};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, UserMarker};
 
 use super::{discord_user, guild_member_roles};
-use crate::bridge::{Attachment, DiscordMessage, DiscordUser, MentionNames, Reply};
+use crate::bridge::{Attachment, DiscordMessage, DiscordUser, MentionNames, Reply, VoiceMessage};
 
 pub(super) fn discord_message(
     mut message: Message,
@@ -24,10 +26,16 @@ pub(super) fn discord_message(
         let original = snapshot.message;
         message.content = original.content;
         message.attachments = original.attachments;
+        message.flags = original.flags;
         message.sticker_items = original.sticker_items;
         message.mentions = original.mentions;
         message.mention_roles = original.mention_roles;
     }
+    // Any audio or video file can have a length, so only the flag marks a voice message.
+    let voice_message = message
+        .flags
+        .is_some_and(|flags| flags.contains(MessageFlags::IS_VOICE_MESSAGE))
+        .then(|| voice_message(&std::mem::take(&mut message.attachments)));
     let webhook = message.webhook_id.map(Id::into_nonzero);
     let from_test_webhook = webhook.is_some() && webhook == test_webhook;
     let users = message.mentions.iter().map(|mention| {
@@ -98,8 +106,16 @@ pub(super) fn discord_message(
                 content_type: attachment.content_type,
             })
             .collect(),
+        voice_message,
         names,
         server: message.guild_id.map(Id::into_nonzero),
+    }
+}
+
+fn voice_message(files: &[File]) -> VoiceMessage {
+    let seconds = files.first().and_then(|file| file.duration_secs);
+    VoiceMessage {
+        length: seconds.and_then(|seconds| Duration::try_from_secs_f64(seconds).ok()),
     }
 }
 

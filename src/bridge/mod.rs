@@ -268,7 +268,7 @@ pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, Interaction,
     LinkEncoder, MemberSearch, MentionNames, NamedMember, NicknameRead, Press, PressKind, Reply,
-    Side, SlashCommand,
+    Side, SlashCommand, VoiceMessage,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]

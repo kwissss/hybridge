@@ -511,3 +511,55 @@ fn discord_messages_that_stay_on_discord() {
         assert_eq!(core.handle(event, now), [], "{name}");
     }
 }
+
+#[test]
+fn a_voice_message_shows_its_length_and_no_link() {
+    let voice = |length| DiscordMessage {
+        voice_message: Some(VoiceMessage { length }),
+        ..message("")
+    };
+    let seconds = |seconds| Some(Duration::from_secs(seconds));
+    for encoder in [LinkEncoder::Pridge, LinkEncoder::Placeholder] {
+        let cases = [
+            (
+                "12 seconds",
+                voice(seconds(12)),
+                "Alice: [voice message 12s]",
+            ),
+            (
+                "a part of a second rounds up",
+                voice(Some(Duration::from_millis(11_040))),
+                "Alice: [voice message 12s]",
+            ),
+            (
+                "forwarded",
+                DiscordMessage {
+                    forwarded: true,
+                    ..voice(seconds(65))
+                },
+                "Alice: [forwarded] [voice message 1m 5s]",
+            ),
+            (
+                "as a reply",
+                DiscordMessage {
+                    reply_to: Some(Reply {
+                        author: user("Bob"),
+                        bridge_post: None,
+                        message: MESSAGE_ID,
+                    }),
+                    ..voice(seconds(12))
+                },
+                "Alice [to] Bob: [voice message 12s]",
+            ),
+            ("without a length", voice(None), "Alice: [voice message]"),
+        ];
+        for (name, message, expected) in cases {
+            let (mut core, now) = connected_core_with(settings().with_link_encoder(encoder));
+            assert_eq!(
+                core.handle(Event::DiscordMessage(Box::new(message)), now),
+                [gc(expected)],
+                "{name}, {encoder:?}"
+            );
+        }
+    }
+}
