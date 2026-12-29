@@ -157,7 +157,7 @@ impl Question {
             Question::DiscordName(_) => (PLAYER_TTL, discord_name_of(body).is_ok()),
             Question::Museum(..) => (PLAYER_TTL, museums_of(body).is_some()),
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
-            // The command keeps its own answer for a minute, also a failed one.
+            // The command keeps its own answer for 15 minutes, and a failed one for 60 seconds.
             Question::Session(_) | Question::LastLogout(_) => return None,
         };
         usable.then_some(ttl)
