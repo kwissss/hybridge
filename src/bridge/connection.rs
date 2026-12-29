@@ -234,7 +234,7 @@ impl Core {
             return vec![];
         };
         if side == Side::Minecraft {
-            self.join_links.connection_changed();
+            self.join_links.wait_for_list();
         }
         if side == Side::Minecraft && up {
             self.last_seen_connected(now);

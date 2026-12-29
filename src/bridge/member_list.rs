@@ -6,7 +6,7 @@ use super::chat_line::Notification;
 use super::directory::{Missing, Player, Waiting};
 use super::discord_text::OutsideText;
 use super::guild_ranks::{GuildRanks, NamedRanks, Place, Rank};
-use super::guild_reads::{Answer, GuildRead};
+use super::guild_reads::Answer;
 use super::new_members::{Joined, NewMembers};
 use super::rejections::{self, Rejection};
 use super::shown_name::ShownName;
@@ -14,6 +14,9 @@ use super::{Action, Core, Part, PlayerUuid};
 
 mod old_names;
 mod pending;
+mod read;
+
+use read::MemberListRead;
 
 // A full look at the member list catches changes that guild notifications missed.
 const REFRESH: Duration = Duration::from_secs(6 * 3600);
@@ -52,6 +55,8 @@ pub(super) enum ListAnnouncement {
     Listed {
         online: Vec<String>,
         account_rank_changed: bool,
+        // The bridge account left its guild after the bridge asked for the list.
+        before_leave: bool,
     },
     // Hypixel did not show the list, so the old one stays.
     Failed,
@@ -135,27 +140,6 @@ impl MemberList {
     }
 }
 
-// The read of the member list, which comes as Hypixel's online list format, rank by rank.
-struct MemberListRead;
-
-impl GuildRead for MemberListRead {
-    fn kind(&self) -> &'static str {
-        "g members"
-    }
-
-    fn answered(
-        self: Box<Self>,
-        core: &mut Core,
-        answer: Option<Answer>,
-        now: Instant,
-    ) -> Vec<Action> {
-        match answer {
-            Some(answer) => core.member_list_read(&answer, now),
-            None => core.member_list_failed(now),
-        }
-    }
-}
-
 impl Core {
     // Only the member list shows whether the bridge account is in a guild, so a login reads it
     // ahead of the lines that wait.
@@ -195,14 +179,16 @@ impl Core {
 
     fn read_member_list(&mut self) {
         self.member_list.read_sent();
-        self.read_in_game(MemberListRead);
+        let leaves = self.bridge_account.leaves();
+        self.read_in_game(MemberListRead { leaves });
     }
 
     // After a login or the bridge account's join, the list goes ahead of the lines that wait.
     // A read that went out before shows the account as it stood then, so this one goes too.
     pub(super) fn member_list_joined(&mut self) {
         self.member_list.read_sent();
-        self.read_first(MemberListRead);
+        let leaves = self.bridge_account.leaves();
+        self.read_first(MemberListRead { leaves });
     }
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
@@ -213,7 +199,12 @@ impl Core {
         self.list_announced(ListAnnouncement::Failed, now)
     }
 
-    fn member_list_read(&mut self, answer: &Answer, now: Instant) -> Vec<Action> {
+    fn member_list_read(
+        &mut self,
+        answer: &Answer,
+        before_leave: bool,
+        now: Instant,
+    ) -> Vec<Action> {
         let shown = answer.list();
         if shown.total.is_none() {
             let mut actions = Vec::new();
@@ -296,6 +287,7 @@ impl Core {
         let listed = ListAnnouncement::Listed {
             online: answer.online().to_vec(),
             account_rank_changed,
+            before_leave,
         };
         actions.extend(self.list_announced(listed, now));
         // After the list's guild name, which the join alert shows.

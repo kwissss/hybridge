@@ -127,6 +127,7 @@ mod join_dates;
 mod join_link_endings;
 mod join_link_reconnects;
 mod join_links;
+mod join_links_outside_guild;
 mod join_reads;
 mod join_request_stats;
 mod join_requests;

@@ -17,11 +17,17 @@ impl Core {
 
     fn announced(&mut self, announcement: ListAnnouncement, now: Instant) -> Vec<Action> {
         match announcement {
-            ListAnnouncement::Listed { online, .. } => {
+            ListAnnouncement::Listed {
+                online,
+                before_leave,
+                ..
+            } => {
                 let mut actions = self.sync_all_links();
                 actions.extend(self.seen_in_list(online, now));
                 self.guild_data_listed();
-                self.join_links.list_came();
+                if !before_leave {
+                    self.join_links.list_came();
+                }
                 let mut players: Vec<(String, PlayerUuid)> = self
                     .listed_members()
                     .into_iter()
