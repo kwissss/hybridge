@@ -97,8 +97,8 @@ pub struct Progress {
 impl Progress {
     pub(super) fn of(profile: &Profile) -> Self {
         Self {
-            level: profile.best_level,
-            levels: levels_line(&profile.best_member),
+            level: profile.level,
+            levels: levels_line(&profile.member),
         }
     }
 }

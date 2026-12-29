@@ -229,14 +229,23 @@ fn a_networth_counts_the_age_of_its_data_when_the_calculation_ends() {
         let (start, asked, ends) = (world.start, world.at(299), world.at(ends));
         world.run(steve_types("!nw PolarBlunk"), start);
         let mut actions = world.core.handle(steve_types("!nw PolarBlunk"), asked);
-        let player = (actions.iter())
+        let (player, profile) = (actions.iter())
             .find_map(|action| match action {
-                Action::CalculateNetworth { player, .. } => Some(*player),
+                Action::CalculateNetworth {
+                    player, profile, ..
+                } => Some((*player, profile.clone())),
                 _ => None,
             })
             .expect("a calculation");
         let total = Ok(1.0);
-        actions.extend((world.core).handle(Event::NetworthCalculated { player, total }, ends));
+        actions.extend((world.core).handle(
+            Event::NetworthCalculated {
+                player,
+                profile,
+                total,
+            },
+            ends,
+        ));
         let shown = shown_over_time(&mut world.core, actions, ends);
         assert_eq!(last_post(&shown).lines().nth(1), age);
     }

@@ -1,3 +1,5 @@
+use std::cmp::Reverse;
+
 use serde_json::{Map, Value};
 
 use super::commands::level::skyblock_level;
@@ -11,28 +13,91 @@ pub struct OtherMember {
     pub unlocked_collection_tiers: Value,
 }
 
-// A player's data on their selected SkyBlock profile, and their best level.
+// A player's data on one of their SkyBlock profiles.
 pub(super) struct Profile {
     // The profile's name, such as Apple.
     pub name: String,
     // None for an answer without a valid one.
     pub id: Option<ProfileId>,
+    pub level: u64,
     // The member's object in Hypixel's profile, which each reader takes its fields from.
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
     pub others: Vec<OtherMember>,
-    // The highest SkyBlock level among the player's active profiles, for each check of a level.
-    // The selected profile can be a new or a Bingo one.
-    pub best_level: u64,
-    // The member's object in the profile that has the best level.
-    pub best_member: Value,
+    selected: bool,
+    // None for a classic profile, and for a mode that is not known.
+    mode: Option<&'static str>,
+}
+
+// What the list of a player's profiles shows of one.
+pub struct ListedProfile {
+    pub name: String,
+    pub level: u64,
+    pub selected: bool,
+    pub mode: Option<&'static str>,
+}
+
+// The profiles that a player did not leave. There is always one.
+pub(super) struct ActiveProfiles {
+    profiles: Vec<Profile>,
+    current: usize,
+    best: usize,
+}
+
+impl ActiveProfiles {
+    fn of(profiles: Vec<Profile>) -> Option<Self> {
+        // The player can have left the selected profile.
+        let current = (profiles.iter())
+            .position(|profile| profile.selected)
+            .unwrap_or(0);
+        // Of two profiles with the same level, the one that the lookup commands read counts.
+        let (best, _) = (profiles.iter().enumerate())
+            .max_by_key(|(at, profile)| (profile.level, *at == current))?;
+        Some(Self {
+            profiles,
+            current,
+            best,
+        })
+    }
+
+    // The one that a lookup without a profile name reads.
+    pub fn current(&self) -> &Profile {
+        &self.profiles[self.current]
+    }
+
+    // The current one first, in case two profiles have one name.
+    pub fn named(&self, name: &str) -> Option<&Profile> {
+        std::iter::once(self.current())
+            .chain(&self.profiles)
+            .find(|profile| profile.name == name)
+    }
+
+    // The one with the highest SkyBlock level, for each check of a level. The selected profile can
+    // be a new or a Bingo one.
+    pub fn best(&self) -> &Profile {
+        &self.profiles[self.best]
+    }
+
+    // The selected one first, and then the highest level.
+    pub fn listed(&self) -> Vec<ListedProfile> {
+        let mut listed: Vec<ListedProfile> = (self.profiles.iter())
+            .map(|profile| ListedProfile {
+                name: profile.name.clone(),
+                level: profile.level,
+                selected: profile.selected,
+                mode: profile.mode,
+            })
+            .collect();
+        listed.sort_by_key(|profile| Reverse((profile.selected, profile.level)));
+        listed
+    }
 }
 
 pub(super) enum Profiles {
     NotAList,
     NoProfile,
-    Found(Box<Profile>),
+    Found(Box<ActiveProfiles>),
 }
 
 // The Discord name on a Hypixel profile, or Err for a body that is no answer.
@@ -58,54 +123,64 @@ pub(super) fn museums_of(body: &str) -> Option<Map<String, Value>> {
 }
 
 pub(super) fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
-    let Ok(json) = serde_json::from_str::<Value>(body) else {
+    let Ok(mut json) = serde_json::from_str::<Value>(body) else {
         return Profiles::NotAList;
     };
-    let profiles = match &json["profiles"] {
-        _ if json["success"] != Value::Bool(true) => return Profiles::NotAList,
+    if json["success"] != Value::Bool(true) {
+        return Profiles::NotAList;
+    }
+    let profiles = match json["profiles"].take() {
         Value::Null => return Profiles::NoProfile,
         Value::Array(profiles) => profiles,
         _ => return Profiles::NotAList,
     };
-    // A member who left a co-op keeps a deleted member profile.
-    let active = profiles.iter().filter(|profile| {
-        let member = &profile["members"][uuid.as_str()];
-        member.is_object() && member["profile"]["deletion_notice"].is_null()
-    });
-    let profile = active
-        .clone()
-        .find(|profile| profile["selected"] == Value::Bool(true))
-        .or_else(|| active.clone().next());
-    let Some(profile) = profile else {
-        return Profiles::NoProfile;
+    let active = (profiles.into_iter())
+        .filter_map(|profile| active_profile(profile, uuid))
+        .collect();
+    match ActiveProfiles::of(active) {
+        Some(active) => Profiles::Found(Box::new(active)),
+        None => Profiles::NoProfile,
+    }
+}
+
+// The parts move out of the profile, because a player's profiles have several MB.
+fn active_profile(mut profile: Value, uuid: PlayerUuid) -> Option<Profile> {
+    let mut members = match profile.get_mut("members")?.take() {
+        Value::Object(members) => members,
+        _ => return None,
     };
-    let member_of = |profile: &Value| profile["members"][uuid.as_str()].clone();
-    // Of two profiles with the same level, the one that the lookup commands read counts.
-    let best = active
-        .map(|other| {
-            let level = skyblock_level(&other["members"][uuid.as_str()]);
-            (level, std::ptr::eq(other, profile), other)
-        })
-        .max_by_key(|(level, looked_up, _)| (*level, *looked_up));
-    let (best_level, _, best) = best.unwrap_or((0, true, profile));
-    let name = profile["cute_name"]
-        .as_str()
-        .unwrap_or("an unnamed profile");
-    Profiles::Found(Box::new(Profile {
-        name: name.to_string(),
+    let member = members.remove(uuid.as_str())?;
+    // A member who left a co-op keeps a deleted member profile.
+    if !member.is_object() || !member["profile"]["deletion_notice"].is_null() {
+        return None;
+    }
+    let taken = |member: &mut Value, path: &str| {
+        (member.pointer_mut(path))
+            .map(Value::take)
+            .unwrap_or_default()
+    };
+    Some(Profile {
+        name: (profile["cute_name"].as_str())
+            .unwrap_or("an unnamed profile")
+            .to_string(),
         id: profile["profile_id"].as_str().and_then(ProfileId::parse),
-        member: member_of(profile),
+        level: skyblock_level(&member),
+        member,
         bank: profile["banking"]["balance"]
             .as_f64()
             .map(|balance| balance as u64),
-        others: (profile["members"].as_object().into_iter().flatten())
-            .filter(|(member, _)| *member != uuid.as_str())
-            .map(|(_, member)| OtherMember {
-                collection: member["collection"].clone(),
-                unlocked_collection_tiers: member["player_data"]["unlocked_coll_tiers"].clone(),
+        others: (members.into_iter())
+            .map(|(_, mut member)| OtherMember {
+                collection: taken(&mut member, "/collection"),
+                unlocked_collection_tiers: taken(&mut member, "/player_data/unlocked_coll_tiers"),
             })
             .collect(),
-        best_level,
-        best_member: member_of(best),
-    }))
+        selected: profile["selected"] == Value::Bool(true),
+        mode: match profile["game_mode"].as_str() {
+            Some("ironman") => Some("Ironman"),
+            Some("island") => Some("Stranded"),
+            Some("bingo") => Some("Bingo"),
+            _ => None,
+        },
+    })
 }

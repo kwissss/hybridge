@@ -63,6 +63,7 @@ pub(super) mod player_commands;
 mod powder;
 pub(super) mod prices;
 mod profile_lookups;
+mod profiles;
 pub(super) mod promote;
 pub(super) mod purse;
 mod queries;
@@ -102,6 +103,7 @@ use definition::{GUILD_MEMBER, OPTIONAL_PLAYER, PLAYER, PLAYER_OR_EVERYONE};
 // Every command but /raw, in the order in which help shows them.
 const COMMANDS: &[Definition] = &[
     level::LEVEL,
+    profiles::PROFILES,
     skills::SKILLS,
     catacombs::CATACOMBS,
     slayer::SLAYER,

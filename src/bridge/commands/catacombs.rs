@@ -1,28 +1,26 @@
 use std::time::Instant;
 
+use super::profile_lookups::lookup;
 use super::skyblock::{
     Answer, Levels, average_level, choice, experience, level_answer, level_list, level_of, pick,
 };
-use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
+use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const CATACOMBS: Definition = Definition {
-    aliases: &["cata", "dungeons"],
-    category: Some(Category::SkyBlock),
     arguments: &[
         OPTIONAL_PLAYER,
         choice("class", "One class, such as mage", &CLASSES),
     ],
-    ..Definition::new(
+    ..lookup(
         "catacombs",
+        &["cata", "dungeons"],
         "Catacombs",
         "Show a player's Catacombs level, or one class level",
-        Level::Everyone,
-        CORRECTION_COOLDOWN,
-        Run::Chat(catacombs),
+        catacombs,
     )
 };
 

@@ -6,7 +6,7 @@ use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::{GREEN, RED, unix};
 use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
 use crate::bridge::lookups::{Asking, PLAYER_TTL, Question, Read};
-use crate::bridge::player_api::Profile;
+use crate::bridge::player_api::ActiveProfiles;
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Cause, Core, PlayerUuid, Press};
 
@@ -83,7 +83,7 @@ impl Core {
         &mut self,
         sign_up: Option<SignUp>,
         asked: PlayerUuid,
-        read: &Result<Read<Option<Profile>>, String>,
+        read: &Result<Read<Option<ActiveProfiles>>, String>,
         now: Instant,
     ) -> Vec<Action> {
         self.waitlist.level_checks.failed_at = read.is_err().then_some(now);
@@ -116,10 +116,10 @@ impl Core {
                     found: Some(found),
                     at,
                 }),
-            ) if found.best_level < u64::from(min) => Some((
+            ) if found.best().level < u64::from(min) => Some((
                 format!(
                     "You're level {}, and the guild asks for {min}. {ONCE_REACHED} {}",
-                    found.best_level,
+                    found.best().level,
                     next_read(*at)
                 ),
                 RED,

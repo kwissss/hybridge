@@ -1,28 +1,26 @@
 use std::time::Instant;
 
+use super::profile_lookups::lookup;
 use super::skyblock::{
     Answer, Levels, api_off, average_level, choice, experience, level_answer, level_list, level_of,
     names, pick,
 };
-use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
+use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const SKILLS: Definition = Definition {
-    aliases: &["skill", "sa"],
-    category: Some(Category::SkyBlock),
     arguments: &[
         OPTIONAL_PLAYER,
         choice("skill", "One skill, such as farming", &SKILL_NAMES),
     ],
-    ..Definition::new(
+    ..lookup(
         "skills",
+        &["skill", "sa"],
         "Skills",
         "Show a player's skill average, or one skill",
-        Level::Everyone,
-        CORRECTION_COOLDOWN,
-        Run::Chat(skills),
+        skills,
     )
 };
 

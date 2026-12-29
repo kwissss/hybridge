@@ -53,6 +53,8 @@ pub struct Invocation {
     pub(in crate::bridge) display_name: String,
     // The names of the mentions in a Discord message with the prefix.
     pub(in crate::bridge) names: MentionNames,
+    // The profile that a lookup reads, or None for the selected one.
+    pub(in crate::bridge) profile: Option<&'static str>,
 }
 
 impl Invocation {
@@ -72,6 +74,7 @@ impl Invocation {
             username: String::new(),
             display_name: String::new(),
             names: MentionNames::default(),
+            profile: None,
         }
     }
 
@@ -93,6 +96,7 @@ impl Invocation {
             username: author.username.clone(),
             display_name: author.display_name.clone(),
             names: MentionNames::default(),
+            profile: None,
         }
     }
 
@@ -146,6 +150,9 @@ pub struct Definition {
     pub cooldown: Duration,
     // A slash command requires all its arguments.
     pub arguments: &'static [Argument],
+    // With the prefix, the command also takes the name of a profile, anywhere after the player. The
+    // name is not in the arguments, and help shows it as the last one.
+    pub takes_profile: bool,
     pub run: Run,
     // The daily limit that an officer's use counts against.
     pub limit: Option<DailyLimit>,
@@ -231,6 +238,7 @@ impl Definition {
             level,
             cooldown,
             arguments: &[],
+            takes_profile: false,
             run,
             limit: None,
             approval: None,

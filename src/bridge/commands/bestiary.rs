@@ -20,6 +20,7 @@ pub const BESTIARY: Definition = Definition {
             kind: Kind::Rest,
         },
     ],
+    takes_profile: false,
     ..lookup(
         "bestiary",
         &["be"],

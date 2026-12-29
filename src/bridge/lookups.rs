@@ -12,7 +12,7 @@ use super::guild_api::{PlayerGuild, guild_of, player_guild_of};
 use super::guild_data::GuildRead;
 use super::hypixel_keys::KeyState;
 use super::online_status::{LastLogout, Session};
-use super::player_api::{Profile, Profiles, discord_name_of, museums_of, profiles_of};
+use super::player_api::{ActiveProfiles, Profiles, discord_name_of, museums_of, profiles_of};
 use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
 
 // Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level
@@ -39,7 +39,7 @@ pub(super) const ONLY_MEMBERS: &str =
 // What a feature asks the Hypixel API about a player.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Question {
-    // The player's selected SkyBlock profile, and their best level.
+    // The player's SkyBlock profiles.
     Profile(PlayerUuid),
     // The Discord username that the player's Hypixel profile names.
     DiscordName(PlayerUuid),
@@ -65,7 +65,7 @@ pub(super) struct Read<T> {
 // The Hypixel API's answer to a question, Err when it did not answer.
 pub(super) enum Answer {
     // None when the player has no SkyBlock profile.
-    Profile(PlayerUuid, Result<Read<Option<Profile>>, String>),
+    Profile(PlayerUuid, Result<Read<Option<ActiveProfiles>>, String>),
     // None when the Hypixel profile names no Discord account.
     DiscordName(PlayerUuid, Result<Read<Option<String>>, String>),
     Guild(Result<GuildRead, String>),
@@ -74,7 +74,7 @@ pub(super) enum Answer {
     Session(PlayerUuid, Result<Session, String>),
     LastLogout(PlayerUuid, Result<LastLogout, String>),
     // None when the player hides the museum or never used it, which Hypixel does not tell apart.
-    Museum(PlayerUuid, Result<Read<Option<Value>>, String>),
+    Museum(PlayerUuid, ProfileId, Result<Read<Option<Value>>, String>),
 }
 
 impl Question {
@@ -110,7 +110,7 @@ impl Question {
             Question::GuildOf(uuid) => Answer::GuildOf(uuid, Err(text)),
             Question::Session(uuid) => Answer::Session(uuid, Err(text)),
             Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
-            Question::Museum(uuid, _) => Answer::Museum(uuid, Err(text)),
+            Question::Museum(uuid, profile) => Answer::Museum(uuid, profile, Err(text)),
         }
     }
 
@@ -144,8 +144,9 @@ impl Question {
             Question::LastLogout(uuid) => {
                 Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
             }
-            Question::Museum(uuid, _) => Answer::Museum(
+            Question::Museum(uuid, profile) => Answer::Museum(
                 uuid,
+                profile,
                 museums_of(body)
                     .map(|mut museums| Read {
                         found: museums.remove(uuid.as_str()),

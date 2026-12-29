@@ -22,6 +22,7 @@ pub const COLLECTION: Definition = Definition {
             kind: Kind::Rest,
         },
     ],
+    takes_profile: false,
     ..lookup(
         "collection",
         &["coll"],
