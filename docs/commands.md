@@ -6,7 +6,9 @@ Each other command is a slash command on Discord. One without a `/` in the table
 
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only. A Soopy command gets none then.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary`, the item of `collection`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+
+`help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page.
 
 | Command                                                                                | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -77,7 +79,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one. The first word is always the player, also when you ask about yourself.
 
-An area works in place of a family, such as `!be PolarBlunk lotus atoll`, and shows its families with the most kills first. The line in the game holds only as many as fit, and a bridge channel says how many are left out.
+An area works in place of a family, such as `!be PolarBlunk lotus atoll`, and shows its families with the most kills first. The line in the game holds only as many as fit, and a page after the name shows the next ones: `!be PolarBlunk catacombs 2`. A bridge channel shows the command for the next page and how many families are left. A family has one page, so a number after its name is ignored.
 
 The search is the one of [`bz`](#prices), and a family comes before an area: `end` finds the Enderman, and `the end` the area. Bat and Enderman are each the name of two families, so the answer shows the one with the most kills and its place.
 

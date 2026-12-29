@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::time::Instant;
 
 use super::catacombs::CATACOMBS;
@@ -9,10 +10,15 @@ use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, all,
     failure_card, find, has_slash, officer_prefix, typed, works_in_game,
 };
+use crate::bridge::answer_pages::page_number;
 use crate::bridge::answer_style::{and_list, or_list};
 use crate::bridge::cards::GREEN;
+use crate::bridge::chat_line::Chat;
 use crate::bridge::commands::run::without_signs;
-use crate::bridge::{Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, soopy};
+use crate::bridge::in_game::GameLine;
+use crate::bridge::{
+    Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, answer_pages, soopy,
+};
 
 pub const HELP: Definition = Definition {
     arguments: &[Argument {
@@ -43,7 +49,8 @@ const FROM_SOOPY: &str = "From Soopy";
 
 enum Topic {
     Everything,
-    Category(Category),
+    // With the page that the game shows.
+    Category(Category, usize),
     Command(&'static Definition),
     Config,
     Soopy,
@@ -69,7 +76,8 @@ fn topic(text: &str, settings: &Settings) -> Topic {
         return Topic::Everything;
     }
     if let Some(category) = (CATEGORIES.into_iter()).find(|category| is_word(category.name())) {
-        return Topic::Category(category);
+        let page = (words.next()).and_then(|word| page_number(without_signs(word)));
+        return Topic::Category(category, page.unwrap_or(1));
     }
     if is_word(SOOPY) {
         return Topic::Soopy;
@@ -94,7 +102,7 @@ impl Core {
     fn help_switch(&self, topic: &Topic) -> Option<Key> {
         let off = |definition: &Definition| definition.off_key(&self.settings);
         match topic {
-            Topic::Category(category) if !category.is_on(&self.settings) => {
+            Topic::Category(category, _) if !category.is_on(&self.settings) => {
                 category.commands().find_map(off)
             }
             Topic::Command(definition) => off(definition),
@@ -121,15 +129,7 @@ impl Core {
                 let (common, words) = (or_list(&common), or_list(&words));
                 format!("Try {common}. For more, use {words}.")
             }
-            Topic::Category(category) => {
-                let names: Vec<String> = (category.commands())
-                    .filter(|definition| {
-                        works_in_game(definition) && definition.is_on(&self.settings)
-                    })
-                    .map(|definition| game_name(definition, prefix))
-                    .collect();
-                format!("{} commands are {}.", category.name(), and_list(&names))
-            }
+            Topic::Category(category, page) => self.category_line(*category, *page),
             Topic::Command(definition) => command_line(definition, prefix),
             Topic::Config => {
                 format!("/{CONFIG} on Discord, for officers and admins. Open the settings panel.")
@@ -145,11 +145,45 @@ impl Core {
         }
     }
 
+    // The page of the list, or the last one for a page after it.
+    fn category_line(&self, category: Category, page: usize) -> String {
+        let prefix = self.settings.command_prefix();
+        let names: Vec<String> = (category.commands())
+            .filter(|definition| works_in_game(definition) && definition.is_on(&self.settings))
+            .map(|definition| game_name(definition, prefix))
+            .collect();
+        let name = category.name();
+        let list =
+            |shown: Range<usize>| format!("{name} commands are {}.", and_list(&names[shown]));
+        // The number of the next page takes a digit, as no list has ten pages.
+        let more = |next: usize| {
+            let (help, word) = (HELP.name, name.to_lowercase());
+            format!(" For more, use {prefix}{help} {word} {next}.")
+        };
+        let pages = answer_pages::cut(names.len(), |shown| {
+            let rest = if shown.end < names.len() {
+                more(2)
+            } else {
+                String::new()
+            };
+            let line = list(shown) + &rest;
+            GameLine::chat_text_length(&line, self.settings.filtered_words())
+                <= GameLine::room(Chat::Guild.chat_prefix())
+        });
+        let page = page.min(pages.len());
+        let line = list(pages[page - 1].clone());
+        if page < pages.len() {
+            line + &more(page + 1)
+        } else {
+            line
+        }
+    }
+
     fn help_card(&self, topic: &Topic) -> Card {
         let settings = &self.settings;
         if let Some(key) = self.help_switch(topic) {
             let title = match topic {
-                Topic::Category(category) => category.name(),
+                Topic::Category(category, _) => category.name(),
                 Topic::Command(definition) => definition.title,
                 _ => FROM_SOOPY,
             };
@@ -158,7 +192,7 @@ impl Core {
         let card = |title: &str, text: &str| Card::titled(title, text.trim_end(), GREEN);
         match topic {
             Topic::Everything => everything(settings),
-            Topic::Category(category) => {
+            Topic::Category(category, _) => {
                 let mut text = rows(category.commands(), settings);
                 if !category.commands().all(has_slash) {
                     text.push_str(&prefix_note(settings.command_prefix()));

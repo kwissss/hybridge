@@ -1,5 +1,7 @@
+use super::answer_pages::page_number;
 use super::commands::bestiary::BESTIARY;
 use super::commands::bestiary_kills::{area_answer, family_answer};
+use super::commands::run::without_signs;
 use super::item_names;
 use super::item_search::{Match, Words, best};
 use super::list_lookups::{List, ListLookups};
@@ -73,13 +75,28 @@ impl List for Bestiary {
         (!families.is_empty()).then_some(Self { families, areas })
     }
 
-    fn find(&self, typed: &Words) -> Option<Lookup> {
+    // The whole text can be a name with a number at its end, so it counts before a page does.
+    fn find(&self, typed: &str) -> Option<Lookup> {
+        self.named(typed, 1).or_else(|| {
+            let (name, last) = typed.rsplit_once(' ')?;
+            self.named(name, page_number(without_signs(last))?)
+        })
+    }
+
+    fn lookups(core: &mut Core) -> &mut ListLookups<Self> {
+        &mut core.bestiary
+    }
+}
+
+impl Bestiary {
+    fn named(&self, typed: &str, page: usize) -> Option<Lookup> {
+        let typed = Words::of(typed);
         [Match::Exact, Match::Words, Match::Typo]
             .into_iter()
             .find_map(|how| {
                 let families = self.families.iter().map(|(words, _)| words);
                 let areas = self.areas.iter().map(|(words, _)| words);
-                best(typed, families, how)
+                best(&typed, families, how)
                     .map(|at| {
                         let families = self.families[at].1.clone();
                         Lookup::new(&BESTIARY, move |profile, _| {
@@ -87,17 +104,13 @@ impl List for Bestiary {
                         })
                     })
                     .or_else(|| {
-                        best(typed, areas, how).map(|at| {
+                        best(&typed, areas, how).map(|at| {
                             let area = self.areas[at].1.clone();
-                            Lookup::new(&BESTIARY, move |profile, filtered_words| {
-                                Ok(area_answer(profile, &area, filtered_words))
+                            Lookup::new(&BESTIARY, move |profile, settings| {
+                                Ok(area_answer(profile, &area, page, settings))
                             })
                         })
                     })
             })
-    }
-
-    fn lookups(core: &mut Core) -> &mut ListLookups<Self> {
-        &mut core.bestiary
     }
 }

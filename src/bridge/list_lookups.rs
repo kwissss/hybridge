@@ -5,7 +5,6 @@ use std::time::{Duration, Instant};
 use super::cached::{Cached, State};
 use super::commands::Invocation;
 use super::fetches::unavailable;
-use super::item_search::Words;
 use super::lookup_answers::{Lookup, NO_API_KEY};
 use super::{Action, CommandAnswer, Core, Fetch};
 
@@ -18,7 +17,7 @@ pub(super) trait List: Sized + 'static {
     // None for a body that holds no row, which counts as a failed read.
     fn of(body: &str) -> Option<Self>;
 
-    fn find(&self, typed: &Words) -> Option<Lookup>;
+    fn find(&self, typed: &str) -> Option<Lookup>;
 
     fn lookups(core: &mut Core) -> &mut ListLookups<Self>;
 }
@@ -26,7 +25,7 @@ pub(super) trait List: Sized + 'static {
 pub(super) struct ListLookups<T> {
     list: Cached<T>,
     // With what the member typed.
-    waiting: Vec<(Words, Invocation)>,
+    waiting: Vec<(String, Invocation)>,
 }
 
 impl<T> Default for ListLookups<T> {
@@ -50,13 +49,13 @@ impl Core {
             let answer = CommandAnswer::in_game(NO_API_KEY.into());
             return self.answer(invocation.requester, answer);
         }
-        self.list_step::<T>(Words::of(typed), invocation, now)
+        self.list_step::<T>(typed.into(), invocation, now)
     }
 
     // Starts the lookup, or asks for the list that it still needs.
     fn list_step<T: List>(
         &mut self,
-        typed: Words,
+        typed: String,
         invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {

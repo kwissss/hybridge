@@ -2,14 +2,17 @@
 // line in the exact shape of its rules as a block, and it reads the counts and the KDR as numbers
 // without commas.
 use std::cmp::Reverse;
+use std::ops::Range;
 
+use super::bestiary::BESTIARY;
 use super::skyblock::{experience, level_of};
-use crate::bridge::CommandAnswer;
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{plural, thousands};
 use crate::bridge::bestiary::{Area, Family};
 use crate::bridge::bold::{bold, on_discord, without_bold};
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::MemberProfile;
+use crate::bridge::{CommandAnswer, Settings, answer_pages};
 
 struct Score<'a> {
     family: &'a Family,
@@ -100,37 +103,64 @@ fn tier(kills: u64, tiers: &[u64]) -> String {
 pub fn area_answer(
     profile: &MemberProfile,
     area: &Area,
-    filtered_words: &[String],
+    page: usize,
+    settings: &Settings,
 ) -> CommandAnswer {
     let mut scores = scores(profile, &area.families);
     if scores.is_empty() {
         return nothing(profile, &area.name);
     }
     scores.sort_by_key(|score| Reverse(score.kills));
-    let mut line = format!(
+    let head = format!(
         "{} bestiary for {} ({}) k/d (kdr):",
         area.name,
         bold(&profile.player),
         profile.profile
     );
-    let mut post = on_discord(&line);
-    let mut left = scores.len();
-    for score in &scores {
-        let entry = score.entry();
-        let longer = format!("{line} {} {entry}", pridge_name(&score.family.name));
-        if !GameLine::fits_twice(&without_bold(&longer), filtered_words) {
-            break;
-        }
-        line = longer;
+    let line = |shown: Range<usize>| {
+        (scores[shown].iter()).fold(head.clone(), |line, score| {
+            format!(
+                "{line} {} {}",
+                pridge_name(&score.family.name),
+                score.entry()
+            )
+        })
+    };
+    let pages = answer_pages::cut(scores.len(), |shown| {
+        GameLine::fits_twice(&without_bold(&line(shown)), settings.filtered_words())
+    });
+    let Some(shown) = pages.get(page - 1).cloned() else {
+        return CommandAnswer::in_game(format!(
+            "{} ({}) has only {} for {}.",
+            profile.player,
+            profile.profile,
+            plural(pages.len() as u64, "page"),
+            area.name
+        ));
+    };
+    let mut post = on_discord(&head);
+    for score in &scores[shown.clone()] {
+        let entry = format!("{} {}", score.family.name, score.entry());
         post.push('\n');
-        post.push_str(&on_discord(&format!("{} {entry}", score.family.name)));
-        left -= 1;
+        post.push_str(&on_discord(&entry));
     }
+    let left = scores.len() - shown.end;
     if left > 0 {
+        let next = format!(
+            "{}{} {} {} {}",
+            settings.command_prefix(),
+            BESTIARY.aliases[0],
+            profile.player,
+            area.name.to_lowercase(),
+            page + 1
+        );
         let families = if left == 1 { "family" } else { "families" };
-        post.push_str(&format!("\n-# {left} more {families} didn't fit"));
+        post.push_str(&format!(
+            "\n-# {} shows more, {left} {families} left",
+            OutsideText::from(next)
+        ));
     }
-    CommandAnswer::in_game(line).posted_as(post)
+    CommandAnswer::in_game(line(shown)).posted_as(post)
 }
 
 // Pridge reads only ASCII letters, digits, and spaces as the name of a family in an area.

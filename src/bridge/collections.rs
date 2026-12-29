@@ -33,10 +33,11 @@ impl List for Collections {
         (!collections.is_empty()).then_some(Self(collections))
     }
 
-    fn find(&self, typed: &Words) -> Option<Lookup> {
+    fn find(&self, typed: &str) -> Option<Lookup> {
+        let typed = Words::of(typed);
         [Match::Exact, Match::Words, Match::Typo]
             .into_iter()
-            .find_map(|how| best(typed, self.0.iter().map(|(words, _)| words), how))
+            .find_map(|how| best(&typed, self.0.iter().map(|(words, _)| words), how))
             .map(|at| {
                 let collection = self.0[at].1.clone();
                 Lookup::new(&COLLECTION, move |profile, _| {
