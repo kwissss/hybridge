@@ -33,6 +33,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!faction [player] [profile]`                                                                                        | shows the faction of the Crimson Isle that a player joined, and the reputation with both factions                                       |
 | `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasure catches by type, and trophy frogs, or the critters caught in the Critter Safari                  |
 | `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, and the minion slots that it bought                                          |
+| `!garden [player] [profile]`                                                                                         | shows the level of a [Garden](#garden), and how many visitors it served                                                                 |
 | `!powder [player] [profile]`, `!powder <player> <type> [profile]`                                                    | shows how much [powder](#mining) a player has in all, or one type                                                                       |
 | `!hotm [player] [profile]`                                                                                           | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
 | `!nucleus [player] [profile]`, `!corpses [player] [profile]`                                                         | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
@@ -154,6 +155,12 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 Above the last level of the game, 100 or 200, the level counts on with the overflow XP, and each level costs as much as the last one did. So a pet can show as level 107 where the game shows 100.
 
 Hypixel names no pet that is out both for a player without pets and for one who put the pet away, so both get the same answer.
+
+## Garden
+
+`!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 of them unique.` The members of a co-op share the Garden, so they get the same numbers.
+
+The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five.
 
 ## Mining
 

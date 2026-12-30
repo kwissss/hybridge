@@ -10,7 +10,8 @@ use super::hypixel_keys::KeyState;
 use super::kept_answers::KeptAnswers;
 use super::online_status::{LastLogout, Session};
 use super::player_api::{
-    ActiveProfiles, Profiles, commissions_of, discord_name_of, museums_of, profiles_of,
+    ActiveProfiles, Garden, Profiles, commissions_of, discord_name_of, garden_of, museums_of,
+    profiles_of,
 };
 use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
 
@@ -49,6 +50,8 @@ pub(super) enum Question {
     Commissions(PlayerUuid),
     // What the player donated to the museum of the SkyBlock profile.
     Museum(PlayerUuid, ProfileId),
+    // The Garden of the SkyBlock profile, which a co-op shares.
+    Garden(PlayerUuid, ProfileId),
 }
 
 // What the API said about a player.
@@ -75,6 +78,8 @@ pub(super) enum Answer {
     Commissions(PlayerUuid, Result<Read<u64>, String>),
     // None when the player hides the museum or never used it, which Hypixel does not tell apart.
     Museum(PlayerUuid, ProfileId, Result<Read<Option<Value>>, String>),
+    // None when the profile has no Garden.
+    Garden(PlayerUuid, ProfileId, Result<Read<Option<Garden>>, String>),
 }
 
 impl Question {
@@ -88,7 +93,8 @@ impl Question {
             | Question::LastLogout(uuid)
             | Question::Commissions(uuid)
             | Question::GuildOf(uuid)
-            | Question::Museum(uuid, _) => Some(uuid),
+            | Question::Museum(uuid, _)
+            | Question::Garden(uuid, _) => Some(uuid),
         }
     }
 
@@ -103,6 +109,7 @@ impl Question {
             Question::GuildByName(ref name) => Fetch::GuildByName(name.clone()),
             Question::Session(uuid) => Fetch::OnlineStatus(uuid),
             Question::Museum(_, profile) => Fetch::Museum(profile),
+            Question::Garden(_, profile) => Fetch::Garden(profile),
         }
     }
 
@@ -117,6 +124,7 @@ impl Question {
             Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
             Question::Commissions(uuid) => Answer::Commissions(uuid, Err(text)),
             Question::Museum(uuid, profile) => Answer::Museum(uuid, profile, Err(text)),
+            Question::Garden(uuid, profile) => Answer::Garden(uuid, profile, Err(text)),
         }
     }
 
@@ -167,6 +175,10 @@ impl Question {
                     })
                     .ok_or(text),
             ),
+            Question::Garden(uuid, profile) => {
+                let found = garden_of(body).map(|found| Read { found, at });
+                Answer::Garden(uuid, profile, found.map_err(|()| text))
+            }
         }
     }
 
@@ -181,6 +193,7 @@ impl Question {
             Question::DiscordName(_) => (PLAYER_TTL, discord_name_of(body).is_ok()),
             Question::Commissions(_) => (PLAYER_TTL, commissions_of(body).is_ok()),
             Question::Museum(..) => (PLAYER_TTL, museums_of(body).is_some()),
+            Question::Garden(..) => (PLAYER_TTL, garden_of(body).is_ok()),
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
             // The command keeps its own answer for 15 minutes, and a failed one for 60 seconds.
             Question::Session(_)
@@ -349,7 +362,7 @@ impl Lookups {
             Err(_) => return self.failed(&questions, &not_available, now),
         };
         match response.status {
-            200 => {
+            _ if response.answers(&fetch) => {
                 *self.keys.of_mut(key) = KeyState::Working;
                 if self.guild_key_elsewhere
                     && key == HypixelKey::Guild

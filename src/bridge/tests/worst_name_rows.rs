@@ -5,10 +5,12 @@ use super::coleweight_top::guild_of_13_named;
 use super::commissions::did;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
 use super::fun::numbers;
+use super::garden::{garden, garden_of};
 use super::guild_by_name::named;
 use super::guild_of::guild;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
+use super::worst_name_profiles::{PROFILE_ID, asks, profiles};
 use super::worst_names::{Asked, Row, longest_competition, members_of, types};
 use super::*;
 
@@ -127,6 +129,13 @@ fn a_named_guild(player: &str) -> Asked {
     let answer = fetched(Fetch::GuildByName(wide.clone()), &body);
     let asks = types("Steve", &format!("!guild {wide}"));
     (core, now, vec![asks, answer])
+}
+
+// The numbers are far above those of any player.
+fn a_garden(player: &str) -> Asked {
+    let body = garden(9_999_999_999, 123_456_789, 1_234_567);
+    let answers = vec![profiles(), fetched(garden_of(PROFILE_ID), &body)];
+    asks(player, "!garden", answers)
 }
 
 fn linked(player: &str) -> Asked {
@@ -348,6 +357,13 @@ pub(super) const ROWS: &[Row] = &[
         a_named_guild,
         &[
             "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW [WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW] is level 33,340 with 125 members, led by {player}, created 9 years ago.",
+        ],
+    ),
+    (
+        "garden",
+        a_garden,
+        &[
+            "{player} (Pomegranate) Garden level 1,000,008, 123,456,789 visitors served, 1,234,567 of them unique.",
         ],
     ),
     ("boop", boop, &["Booped {player}."]),

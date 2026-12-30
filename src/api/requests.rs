@@ -71,6 +71,11 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
             "/v2/skyblock/museum",
             Carries::ApiKey(key),
         ),
+        Fetch::Garden(profile) => get(
+            address(HYPIXEL, &format!("/v2/skyblock/garden?profile={profile}")),
+            "/v2/skyblock/garden",
+            Carries::ApiKey(key),
+        ),
         // The smallest Hypixel endpoint that needs a key.
         Fetch::KeyCheck | Fetch::GuildKeyCheck => {
             fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey(key))
@@ -190,6 +195,7 @@ mod tests {
             Fetch::GuildKeyCheck => 23,
             Fetch::GuildOf(_) => 24,
             Fetch::GuildByName(_) => 25,
+            Fetch::Garden(_) => 26,
         }
     }
 
@@ -377,6 +383,13 @@ mod tests {
                 Method::Get,
                 "https://api.hypixel.net/v2/guild?name=Stone%20%C3%A9%26player%3D1%2B1%2350%25",
                 "/v2/guild",
+                Carries::ApiKey(HypixelKey::Application),
+            ),
+            (
+                Fetch::Garden(ProfileId::parse("22222222-2222-2222-2222-222222222222").unwrap()),
+                Method::Get,
+                "https://api.hypixel.net/v2/skyblock/garden?profile=22222222222222222222222222222222",
+                "/v2/skyblock/garden",
                 Carries::ApiKey(HypixelKey::Application),
             ),
         ];

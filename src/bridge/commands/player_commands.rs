@@ -18,6 +18,8 @@ pub(in crate::bridge) enum PlayerCommand {
     Commissions,
     // With the name of the profile, or None for the selected one.
     Networth(Option<&'static str>),
+    // The same.
+    Garden(Option<&'static str>),
 }
 
 pub(in crate::bridge) struct PendingCommand {
@@ -123,6 +125,9 @@ impl Core {
             PlayerCommand::Commissions => self.commissions_of(requester, player, cause, now),
             PlayerCommand::Networth(profile) => {
                 self.networth_of(requester, player, profile, cause, now)
+            }
+            PlayerCommand::Garden(profile) => {
+                self.garden_of(requester, player, profile, cause, now)
             }
         }
     }

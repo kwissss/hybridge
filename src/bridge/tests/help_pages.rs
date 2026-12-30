@@ -20,8 +20,10 @@ fn long_lists() -> Settings {
 
 // The first page and its ending against a repeat fit after "gc ", and another name makes both too long.
 const FIRST: &str = "SkyBlock commands [censored] !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !lastrun, [censored] !trophyfish. For more, use !help skyblock 2.";
-const SECOND: &str = "SkyBlock commands [censored] !essence, !purse, !networth, !collection, !sack, !deaths, !kills, !damage, !mp, !diana, !pet, !dojo, !faction, !fishing, !minions, [censored] !safari. For more, use !help skyblock 3.";
-const LAST: &str = "SkyBlock commands [censored] !powder, !hotm, !nucleus, !corpses, !commissions, !ores, !fossils, !hotf, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !weather, !bz, [censored] !ah.";
+const SECOND: &str = "SkyBlock commands [censored] !essence, !purse, !networth, !collection, !sack, !deaths, !kills, !damage, !mp, !diana, !pet, !dojo, !faction, !fishing, !minions, [censored] !garden. For more, use !help skyblock 3.";
+const THIRD: &str = "SkyBlock commands [censored] !safari, !powder, !hotm, !nucleus, !corpses, !commissions, !ores, !fossils, !hotf, !forge, !fetchur, !coleweight, !coleweighttop, [censored] !mayor. For more, use !help skyblock 4.";
+const LAST: &str =
+    "SkyBlock commands [censored] !nextmayor, !events, !weather, !bz, [censored] !ah.";
 
 #[test]
 fn a_long_list_of_help_goes_on_at_the_next_page() {
@@ -34,8 +36,9 @@ fn a_long_list_of_help_goes_on_at_the_next_page() {
         ("skyblock 2", SECOND),
         ("SkyBlock 2 x7f ....", SECOND),
         ("!skyblock 2!!", SECOND),
-        ("skyblock 3", LAST),
+        ("skyblock 3", THIRD),
         ("skyblock 4", LAST),
+        ("skyblock 5", LAST),
         ("skyblock 99999999999999999999999", LAST),
     ] {
         let line = answer_in_game(long_lists(), &format!("!help {typed}"));

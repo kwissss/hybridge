@@ -344,6 +344,7 @@ impl Core {
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)
             | Fetch::Museum(_)
+            | Fetch::Garden(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
             | Fetch::Guild(_)

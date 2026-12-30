@@ -262,6 +262,7 @@ fn help_shows_the_profile_as_the_last_argument() {
         ("faction", "!faction [player] [profile]"),
         ("fishing", "!fishing [player] [profile]"),
         ("minions", "!minions [player] [profile]"),
+        ("garden", "!garden [player] [profile]"),
         ("safari", "!safari [player] [profile]"),
         ("powder", "!powder [player] [type] [profile]"),
         ("hotm", "!hotm [player] [profile]"),
