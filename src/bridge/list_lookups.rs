@@ -1,5 +1,5 @@
-// The lookups of what a member names from a list, such as a family of the bestiary. The list is
-// read when a member first asks, and again after a day.
+// The lookups that need a list, for what a member names from it, such as a family of the bestiary, or
+// for the names in the answer. The list is read when a member first asks, and again after a day.
 use std::time::{Duration, Instant};
 
 use super::cached::{Cached, State};
@@ -22,10 +22,17 @@ pub(super) trait List: Sized + 'static {
     fn lookups(core: &mut Core) -> &mut ListLookups<Self>;
 }
 
+// How a command uses the list.
+enum Use<T> {
+    // To find what the member typed.
+    Find(String),
+    // For names in the answer, which is good without them too.
+    Names(fn(Option<&T>) -> Lookup),
+}
+
 pub(super) struct ListLookups<T> {
     list: Cached<T>,
-    // With what the member typed.
-    waiting: Vec<(String, Invocation)>,
+    waiting: Vec<(Use<T>, Invocation)>,
 }
 
 impl<T> Default for ListLookups<T> {
@@ -60,28 +67,44 @@ impl Core {
             let answer = CommandAnswer::in_game(NO_API_KEY.into());
             return self.answer(invocation.requester, answer);
         }
-        self.list_step::<T>(typed.into(), invocation, now)
+        self.list_step::<T>(Use::Find(typed.into()), invocation, now)
+    }
+
+    // Starts a lookup that gets the list, or None when no read of it worked yet.
+    pub(super) fn look_up_with_list<T: List>(
+        &mut self,
+        lookup: fn(Option<&T>) -> Lookup,
+        invocation: Invocation,
+        now: Instant,
+    ) -> Vec<Action> {
+        // Without an API key, the lookup only gives a hint.
+        if !self.settings.lookups() {
+            return self.start_lookup(lookup(None), invocation, now);
+        }
+        self.list_step::<T>(Use::Names(lookup), invocation, now)
     }
 
     // Starts the lookup, or asks for the list that it still needs.
     fn list_step<T: List>(
         &mut self,
-        typed: String,
+        list_use: Use<T>,
         invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
         let lookups = T::lookups(self);
         if lookups.state(now) == State::Missing {
-            lookups.waiting.push((typed, invocation));
+            lookups.waiting.push((list_use, invocation));
             return self.fetch(T::FETCH, now);
         }
         // The lists change rarely, so the old one still counts after a failed read.
-        let failure = match lookups.value() {
-            None => unavailable(&T::FETCH),
-            Some(list) => match list.find(&typed) {
-                Some(lookup) => return self.start_lookup(lookup, invocation, now),
-                None => T::NO_MATCH.into(),
-            },
+        let lookup = match (list_use, lookups.value()) {
+            (Use::Names(lookup), list) => Ok(lookup(list)),
+            (Use::Find(_), None) => Err(unavailable(&T::FETCH)),
+            (Use::Find(typed), Some(list)) => list.find(&typed).ok_or_else(|| T::NO_MATCH.into()),
+        };
+        let failure = match lookup {
+            Ok(lookup) => return self.start_lookup(lookup, invocation, now),
+            Err(failure) => failure,
         };
         self.answer(invocation.requester, CommandAnswer::in_game(failure))
     }
@@ -95,7 +118,7 @@ impl Core {
         lookups.list.store(body.and_then(T::of), now);
         let waiting = std::mem::take(&mut lookups.waiting);
         (waiting.into_iter())
-            .flat_map(|(typed, invocation)| self.list_step::<T>(typed, invocation, now))
+            .flat_map(|(list_use, invocation)| self.list_step(list_use, invocation, now))
             .collect()
     }
 }

@@ -48,6 +48,28 @@ fn set_longest_values(member: &mut Value) {
     for tier in ["none", "hot", "burning", "fiery", "infernal"] {
         member["nether_island_player_data"]["kuudra_completed_tiers"][tier] = 1_234_567.into();
     }
+    for test in [
+        "mob_kb",
+        "wall_jump",
+        "archer",
+        "sword_swap",
+        "snake",
+        "lock_head",
+        "fireball",
+    ] {
+        member["nether_island_player_data"]["dojo"][format!("dojo_points_{test}")] = 1_234.into();
+    }
+    let crimson_isle = &mut member["nether_island_player_data"];
+    crimson_isle["selected_faction"] = "barbarians".into();
+    crimson_isle["mages_reputation"] = (-1_234_567).into();
+    crimson_isle["barbarians_reputation"] = (-1_234_567).into();
+    member["pets_data"]["pets"] = json!([{
+        "type": "FRACTURED_MONTEZUMA_SOUL",
+        "exp": EXPERIENCE,
+        "active": true,
+        "tier": "VERY_SPECIAL",
+        "heldItem": "UMBER_SAND",
+    }]);
     member["trophy_fish"] = json!({
         "blobfish_bronze": 123_456_789,
         "blobfish_silver": 1,
@@ -418,6 +440,27 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         |player| lookup(player, "!deaths"),
         &[
             "{player} (Pomegranate) died 1,234,567 times, Charging Mushroom Cow 123,456, Voidling Extremist 123,456, Gaia Construct 123,456, Zealot Bruiser 123,456, Wither Skeleton 123,456",
+        ],
+    ),
+    (
+        "pet",
+        |player| asks(player, "!pet", vec![longest_item(), profiles()]),
+        &[
+            "{player} (Pomegranate) has a level 5,386 Very Special Fractured Montezuma Soul out, with an Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Umber Sand.",
+        ],
+    ),
+    (
+        "dojo",
+        |player| lookup(player, "!dojo"),
+        &[
+            "{player} (Pomegranate) Dojo Force 1,234, Stamina 1,234, Mastery 1,234, Discipline 1,234, Swiftness 1,234, Control 1,234, Tenacity 1,234.",
+        ],
+    ),
+    (
+        "faction",
+        |player| lookup(player, "!faction"),
+        &[
+            "{player} (Pomegranate) is with the Barbarians, reputation -1,234,567 with the Mages and -1,234,567 with the Barbarians.",
         ],
     ),
     (
