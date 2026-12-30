@@ -182,7 +182,7 @@ One of a player's SkyBlock saves, unless the text says "Hypixel profile", which 
 _Avoid_: Save, island, player profile
 
 **Chips**:
-The play money of the bridge, which guild members earn online and bet for fun. It is worth nothing outside the bridge.
+The play money of the bridge, which everyone who can use a bridge channel can get and bet for fun. Only guild members earn it online. It is worth nothing outside the bridge.
 _Avoid_: Coins (SkyBlock's own money), points, credits
 
 **Coleweight place**:
