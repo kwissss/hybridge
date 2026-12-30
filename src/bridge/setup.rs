@@ -289,7 +289,8 @@ impl Core {
         actions
     }
 
-    // The card in a new log channel, so admins see the bridge's state without the container log.
+    // The card in a log channel that is new or that the bot can use again, so admins see the
+    // bridge's state without the container log.
     pub(super) fn status_card(&self) -> Card {
         let problems = self.needs_attention();
         let color = if self.not_relaying().is_none() && problems.is_none() {

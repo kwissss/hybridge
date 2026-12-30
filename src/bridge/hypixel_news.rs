@@ -19,6 +19,8 @@ const OUTSIDE_THE_GAME: [&str; 6] = ["Forums", "Wiki", "Store", "Support", "Dash
 // down or the news was off.
 const NEW_VERSION: Duration = Duration::from_secs(24 * 3600);
 
+// The cards in the guild channel and the lines in guild chat about Hypixel itself: incidents and
+// maintenance on its status page, new SkyBlock versions, and SkyBlock events.
 pub(super) struct HypixelNews {
     next_read: Option<Instant>,
     // Apart, because each read replaces the updates of its own list.

@@ -12,6 +12,7 @@ use super::{Core, Fetch};
 // category and then its subcategory if it has one, its mob IDs, and the kills that each tier needs.
 pub type FamilyRow = (String, Vec<String>, Vec<String>, Vec<u64>);
 
+// The mobs that share one name and one tier, whatever their level.
 #[derive(Debug, Clone)]
 pub struct Family {
     pub name: String,

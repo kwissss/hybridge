@@ -128,7 +128,8 @@ fn rewrite_if_due(connection: &Connection) {
     }
 }
 
-// A copy from an earlier try at the same version is replaced.
+// A copy from an earlier try at the same version is replaced. Unlike the scheduled backups, the
+// bridge never deletes a copy.
 fn back_up(connection: &Connection, path: &Path, version: usize) -> Result<(), OpenError> {
     let mut backup = path.as_os_str().to_owned();
     backup.push(format!(".v{version}.bak"));

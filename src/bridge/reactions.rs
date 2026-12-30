@@ -86,7 +86,8 @@ pub struct ReactionLineOutcome {
     pub since_first: Duration,
 }
 
-// What the send queue keeps of a reaction line for its outcome.
+// A reaction line tells a player in the game how members reacted on Discord to what the player said.
+// This is what the send queue keeps of it for its outcome.
 pub(super) struct ReactionLine {
     pub(super) message: NonZeroU64,
     pub(super) chat: Chat,

@@ -21,7 +21,8 @@ pub(super) fn ban_kick_button(id: &str) -> Option<PlayerUuid> {
     PlayerUuid::parse(id.strip_prefix(KICK)?)
 }
 
-// A ban card as the store keeps it, so that it ends after a restart too.
+// The card about a banned player who is still in the guild, as the store keeps it, so that it ends
+// after a restart too.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BanCard {
     pub uuid: PlayerUuid,

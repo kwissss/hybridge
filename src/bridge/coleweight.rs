@@ -14,8 +14,9 @@ const LEADERBOARD_COUNTS: Duration = Duration::from_secs(600);
 // How many places the public leaderboard gives.
 pub(super) const LEADERBOARD_PLACES: u32 = 5_000;
 
-// A player's coleweight as ninjune.dev gives it. Hybridge never works out a weight itself. The
-// weight is the one of the named profile, and the place may belong to another profile.
+// A player's coleweight, a weight for mining, as ninjune.dev gives it. Hybridge never works out a
+// weight itself. The weight is the one of the named profile, and the place may belong to another
+// profile.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Coleweight {
     pub weight: f64,

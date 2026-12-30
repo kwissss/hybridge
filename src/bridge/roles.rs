@@ -59,6 +59,7 @@ pub struct RoleSync {
 }
 
 impl Core {
+    // The full sync, after each member list. Unlike a sync run, it has no progress and no summary.
     // The leaving roles, such as those of the members that a stopped sync run did not reach, go
     // with it, and those that failed go again.
     pub(super) fn sync_all_links(&mut self) -> Vec<Action> {

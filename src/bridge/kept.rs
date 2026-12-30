@@ -43,6 +43,7 @@ macro_rules! kept_state {
     (
         $($part:ident $field:ident: $type:ty $(=> $changes:ty)?,)*
     ) => {
+        // What the bridge keeps in its database across a restart, other than the config.
         // Without Default outside the tests, the store's loader names every part.
         #[cfg_attr(test, derive(Default))]
         pub struct Kept {

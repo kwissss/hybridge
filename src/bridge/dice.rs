@@ -19,7 +19,7 @@ pub(super) struct Rules {
     // The 7 and the 6 each come once in this many tries.
     pub seven: u32,
     pub six: u32,
-    // In coins. A 7 pays none.
+    // In coins. A 7 pays none, because its Archfiend Dye counts as a trophy of its own.
     pub cost: i64,
     pub prize: i64,
     // What a 1 to a 5 does.

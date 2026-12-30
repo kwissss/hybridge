@@ -49,6 +49,8 @@ struct Entry {
     count: u32,
 }
 
+// The lines from the game that the bridge does not understand and that no guild command in flight
+// takes, and the rejections that belong to no guild command and no chat line in flight.
 #[derive(Default)]
 pub(super) struct Unhandled {
     lines: BTreeMap<String, Entry>,

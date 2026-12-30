@@ -53,7 +53,8 @@ pub(super) struct Candidate {
     pub source: Source,
 }
 
-// The server members suggested for one unlinked guild member.
+// The server members suggested for one unlinked guild member. Several candidates, or a candidate
+// that another player shares, are a conflict.
 pub(super) struct Suggestion {
     pub uuid: PlayerUuid,
     pub candidates: Vec<Candidate>,

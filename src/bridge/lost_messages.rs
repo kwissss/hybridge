@@ -68,7 +68,7 @@ impl LostReplies {
 }
 
 // A Discord message that the bridge gave up on. When only Hypixel's answer is missing, the game can
-// still show it.
+// still show it. A message that a mute or a ban of its author keeps out is no lost message.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LostMessage {
     pub message: MessageRef,
