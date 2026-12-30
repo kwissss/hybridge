@@ -7,6 +7,7 @@ mod anniversaries;
 mod answer_pages;
 mod answer_style;
 mod art;
+mod asking;
 mod audit_entries;
 mod auto_rank_checks;
 mod auto_rank_moves;
