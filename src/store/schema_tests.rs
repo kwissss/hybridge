@@ -9,13 +9,14 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 54] = [
+const SCHEMA: [&str; 55] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
     "CREATE TABLE bans ( uuid TEXT NOT NULL PRIMARY KEY, reason TEXT NOT NULL, officer INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER, left_to_officer INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
     "CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
+    "CREATE TABLE chips ( uuid TEXT NOT NULL PRIMARY KEY, balance INTEGER NOT NULL, earned INTEGER NOT NULL, last_daily INTEGER, streak INTEGER NOT NULL ) STRICT",
     "CREATE TABLE coleweight_places (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL, place INTEGER) STRICT",
     "CREATE TABLE coleweight_profiles ( uuid TEXT NOT NULL, profile TEXT NOT NULL, weight REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uuid, profile) ) STRICT",
     "CREATE TABLE coleweight_round (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER, costs TEXT) STRICT",
@@ -262,6 +263,12 @@ fn the_stored_words_stay_as_released() {
             "pick",
             "dicestats",
             "dicetop",
+            "balance",
+            "daily",
+            "baltop",
+            "pay",
+            "bet",
+            "slots",
             "status",
             "help",
             "reconnect",
@@ -321,6 +328,9 @@ fn the_stored_words_stay_as_released() {
             "coleweight.leaderboards",
             "soopy.enabled",
             "soopy.prefix",
+            "chips.enabled",
+            "chips.per_hour",
+            "chips.daily",
             "relay.filtered_words",
             "relay.chat_look",
             "relay.card_head",

@@ -247,4 +247,12 @@ pub(super) const MIGRATIONS: &[&str] = &["
         channel INTEGER NOT NULL,
         message INTEGER NOT NULL
     ) STRICT;
+", "
+    CREATE TABLE chips (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        balance INTEGER NOT NULL,
+        earned INTEGER NOT NULL,
+        last_daily INTEGER,
+        streak INTEGER NOT NULL
+    ) STRICT;
 "];
