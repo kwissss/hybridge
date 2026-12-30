@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
+use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
 use super::skyblock::level_of;
 use super::{Definition, Invocation};
@@ -9,11 +10,9 @@ use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
-use crate::bridge::fetches::unavailable;
-use crate::bridge::lookup_answers::{asked_profile, failure, needed};
 use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::{ActiveProfiles, Garden};
-use crate::bridge::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
+use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
 
 pub const GARDEN: Definition = lookup(
     "garden",
@@ -30,29 +29,10 @@ const LEVEL_XP: [u64; 14] = [
 // The game stops at level 15. Each level above it costs as much as each of the last five.
 const XP_ABOVE: u64 = 10_000;
 
-// A command that waits for the profiles of the player.
-struct ProfileAsk {
-    requester: Requester,
-    // As Mojang writes the name.
-    player: String,
-    // Its name, or None for the selected one.
-    profile: Option<&'static str>,
-    cause: Cause,
-}
-
-struct WaitsForGarden {
-    id: ProfileId,
-    requester: Requester,
-    player: String,
-    profile: String,
-    // The time of the profiles.
-    read_at: Instant,
-}
-
 #[derive(Default)]
 pub(in crate::bridge) struct GardenCommands {
     asking: Asking<ProfileAsk>,
-    waiting: Asking<WaitsForGarden>,
+    waiting: Asking<FoundProfile>,
     failed: FailedReads<ProfileId>,
 }
 
@@ -89,12 +69,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let ask = ProfileAsk {
-            requester,
-            player: name.plain().to_string(),
-            profile,
-            cause: cause.clone(),
-        };
+        let ask = ProfileAsk::new(requester, &name, profile, cause.clone());
         self.garden_commands.asking.push(uuid, ask);
         self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
@@ -107,32 +82,14 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for ask in self.garden_commands.asking.collect(uuid) {
-            let read_at = read.as_ref().map_or(now, |read| read.at);
-            let found = needed(read, &ask.player)
-                .and_then(|active| asked_profile(active, &ask.player, ask.profile));
-            actions.extend(match found {
-                Ok(found) => match found.id {
-                    Some(id) => {
-                        let waits = WaitsForGarden {
-                            id,
-                            requester: ask.requester,
-                            player: ask.player,
-                            profile: found.name.clone(),
-                            read_at,
-                        };
-                        self.garden_commands.waiting.push(uuid, waits);
-                        self.ask_garden(uuid, id, ask.cause, now)
-                    }
-                    None => {
-                        let text = unavailable(&Fetch::Profiles(uuid));
-                        self.lookup_failure(&GARDEN, ask.requester, text)
-                    }
-                },
-                Err(text) => {
-                    let at = self.old_read(read_at, now);
-                    self.answer(ask.requester, failure(&GARDEN, text).read_at(at))
+            match self.found_profile(&GARDEN, uuid, ask, read, now) {
+                Ok((found, cause)) => {
+                    let id = found.id;
+                    self.garden_commands.waiting.push(uuid, found);
+                    actions.extend(self.ask_garden(uuid, id, cause, now));
                 }
-            });
+                Err(answer) => actions.extend(answer),
+            }
         }
         actions
     }

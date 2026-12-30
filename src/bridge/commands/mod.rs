@@ -83,6 +83,7 @@ mod pick;
 pub(super) mod player_commands;
 mod powder;
 pub(super) mod prices;
+mod profile_asks;
 mod profile_lookups;
 mod profiles;
 pub(super) mod promote;
