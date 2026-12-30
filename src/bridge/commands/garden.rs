@@ -1,9 +1,8 @@
-use std::collections::HashMap;
 use std::time::Instant;
 
+use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
-use super::seen::FAILURE_COUNTS;
 use super::skyblock::level_of;
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::{noun, thousands};
@@ -55,9 +54,7 @@ struct WaitsForGarden {
 pub(in crate::bridge) struct GardenCommands {
     asking: Asking<ProfileAsk>,
     waiting: Vec<WaitsForGarden>,
-    // The last failed read of each Garden, with its text. Any member can cause a read, so it counts
-    // for a while.
-    failed: HashMap<ProfileId, (Instant, String)>,
+    failed: FailedReads<ProfileId>,
 }
 
 fn garden(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -148,10 +145,8 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        if let Some((at, text)) = self.garden_commands.failed.get(&id)
-            && now.duration_since(*at) < FAILURE_COUNTS
-        {
-            let failed = Err(text.clone());
+        if let Some(text) = self.garden_commands.failed.get(&id, now) {
+            let failed = Err(text.into());
             return self.answer_garden(uuid, id, &failed, now);
         }
         self.ask_hypixel(Question::Garden(uuid, id), cause, now)
@@ -165,9 +160,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if let Err(text) = &read {
-            let failed = &mut self.garden_commands.failed;
-            failed.retain(|_, (at, _)| now.duration_since(*at) < FAILURE_COUNTS);
-            failed.insert(id, (now, text.clone()));
+            self.garden_commands.failed.insert(id, text, now);
         }
         self.answer_garden(uuid, id, &read, now)
     }

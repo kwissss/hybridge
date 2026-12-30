@@ -1,8 +1,8 @@
-use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::Value;
 
+use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, api_off, experience};
@@ -24,9 +24,6 @@ pub const MUSEUM: Definition = lookup(
     "Show how many items a player donated to the museum, and their value",
     museum,
 );
-
-// Any member can cause a read, so a failed one stops the next one for this long.
-const FAILED_PAUSE: Duration = Duration::from_secs(60);
 
 // A command that waits for the profile.
 struct ProfileAsk {
@@ -52,17 +49,16 @@ pub(in crate::bridge) struct Museums {
     profile_asks: Asking<ProfileAsk>,
     museum_asks: Asking<MuseumAsk>,
     // The networth reads the same museums, so the pause counts for both.
-    failed: HashMap<ProfileId, Instant>,
+    failed: FailedReads<ProfileId>,
 }
 
 impl Museums {
     pub(in crate::bridge) fn pauses(&self, profile: ProfileId, now: Instant) -> bool {
-        (self.failed.get(&profile)).is_some_and(|at| now.duration_since(*at) < FAILED_PAUSE)
+        self.failed.get(&profile, now).is_some()
     }
 
-    pub(in crate::bridge) fn read_failed(&mut self, profile: ProfileId, now: Instant) {
-        (self.failed).retain(|_, at| now.duration_since(*at) < FAILED_PAUSE);
-        self.failed.insert(profile, now);
+    pub(in crate::bridge) fn read_failed(&mut self, profile: ProfileId, text: &str, now: Instant) {
+        self.failed.insert(profile, text, now);
     }
 }
 

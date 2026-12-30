@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::seen::{FAILURE_COUNTS, counts};
+use super::failed_reads::FAILURE_COUNTS;
+use super::seen::counts;
 use super::{Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run};
 use crate::bridge::answer_style::{duration, plural, thousands};
 use crate::bridge::bold::{bold, on_discord};

@@ -111,8 +111,8 @@ impl Core {
             Answer::GuildOf(uuid, guild) => self.guild_of_read(uuid, guild, now),
             Answer::GuildByName(name, guild) => self.guild_by_name_read(&name, guild, now),
             Answer::Museum(uuid, profile, read) => {
-                if read.is_err() {
-                    self.museums.read_failed(profile, now);
+                if let Err(text) = &read {
+                    self.museums.read_failed(profile, text, now);
                 }
                 let mut actions = self.museum_read(uuid, profile, &read, now);
                 actions.extend(self.networth_museum(uuid, profile, read, now));

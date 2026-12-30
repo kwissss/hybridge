@@ -30,6 +30,7 @@ mod eight_ball;
 pub(super) mod essence;
 mod events;
 mod faction;
+mod failed_reads;
 mod fetchur;
 pub(super) mod fire_sale;
 mod fishing;
