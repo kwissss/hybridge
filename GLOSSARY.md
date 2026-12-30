@@ -33,7 +33,7 @@ The Minecraft account that the bridge logs in with to read and write guild chat 
 _Avoid_: Alt
 
 **Officer**:
-A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the guild pages of `/config`.
+A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the pages of `/config` that are not only for admins.
 _Avoid_: Moderator
 
 **Admin**:
@@ -49,7 +49,7 @@ A person who deploys and runs a bridge for their guild, with access to the host.
 _Avoid_: Admin (a Discord member), owner
 
 **Setting**:
-One choice in the config, which is all that `/config` shows and changes.
+One choice in the config, such as a bridge channel or the command prefix. Most settings are on `/config`, and only a variable sets the others. What else `/config` changes, such as bans, command permissions, and rank rules, is no setting.
 _Avoid_: Option, preference, configuration file
 
 **API key**:
@@ -94,7 +94,7 @@ The highest guild rank that one officer may give, and that a member whom they ac
 _Avoid_: Rank cap, max rank
 
 **Rank reach**:
-The guild ranks below the bridge account's own, which are all that Hypixel lets it give, kick, or move.
+The guild ranks below the bridge account's own. Hypixel lets it give only these ranks, and kick or move only the members who hold them.
 _Avoid_: Account rank, kickable ranks
 
 **Rank ceiling**:
@@ -126,7 +126,7 @@ The bridge's record that keeps a player out of the guild. Hypixel does not know 
 _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 
 **Link**:
-The pairing of one Discord member with one Minecraft account. In the code, a `Link` in `links.rs` is a URL instead.
+The pairing of one Discord member with one Minecraft account. In `src/bridge/links.rs`, a `Link` is a URL instead.
 _Avoid_: Connection, verification (that is the roles and the nickname that follow a link)
 
 ## Delivery and posts
@@ -156,12 +156,12 @@ A message in the log channel that tells staff about the state of the bridge, suc
 _Avoid_: Log message, guild notification
 
 **Audit entry**:
-A record in the log channel of one moderation command or one change on the panel: who did it, what it did, and how Hypixel replied.
+A record in the log channel of one moderation command or one change on the `/config` panel: who did it, what it did, and how Hypixel replied.
 _Avoid_: Mod log, action log, audit log reason (the text beside a change in Discord's own audit log)
 
 **SkyBlock event**:
 A new mayor, or an event of the SkyBlock calendar, such as a Spooky Festival, a Dark Auction, or the opening of the vote for the mayor.
-_Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
+_Avoid_: Event alone (in the code, an `Event` is what enters the bridge core), competition (the guild's own, for coleweight)
 
 ## Commands and lookups
 
