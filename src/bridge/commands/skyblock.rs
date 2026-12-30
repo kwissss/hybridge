@@ -66,14 +66,14 @@ pub(super) fn level_answer(
         Some(next) => (format!("XP for level {}", level + 1), next - experience),
         None => ("Overflow XP".into(), experience - totals[totals.len() - 1]),
     };
-    pridge_level(name, profile, level as u64, experience, label, rest)
+    pridge_level(name, profile, level.to_string(), experience, label, rest)
 }
 
 // Pridge redraws a line in the exact shape of one of its two level rules as a block.
 pub(super) fn pridge_level(
     name: &str,
     profile: &MemberProfile,
-    level: u64,
+    level: String,
     experience: u64,
     label: String,
     rest: u64,
@@ -82,7 +82,7 @@ pub(super) fn pridge_level(
         "{name} level for {} ({}): {} | Total XP: {} | {label}: {}",
         bold(&profile.player),
         profile.profile,
-        bold(thousands(level)),
+        bold(level),
         thousands(experience),
         thousands(rest)
     ))

@@ -2,14 +2,14 @@ use std::time::Instant;
 
 use super::profile_lookups::lookup;
 use super::skyblock::{
-    Levels, api_off, average_level, choice, experience, level_answer, level_list, level_of, names,
-    pick,
+    Answer, Levels, api_off, average_level, choice, experience, level_answer, level_list, level_of,
+    names, pick, pridge_level,
 };
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::decimals;
-use crate::bridge::bold::{bold, on_discord};
+use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
-use crate::bridge::{Action, CommandAnswer, Core};
+use crate::bridge::{Action, Core};
 
 pub const SKILLS: Definition = Definition {
     arguments: &[
@@ -30,6 +30,8 @@ const SKILL_NAMES: [&str; SKILL_LIST.len()] = names!(SKILL_LIST);
 struct Skill {
     name: &'static str,
     max_level: usize,
+    // The highest level that any player can have.
+    highest: usize,
     // The levels above max_level that the member unlocked.
     unlocked: fn(&serde_json::Value) -> usize,
 }
@@ -64,7 +66,12 @@ fn level_count(value: &serde_json::Value) -> usize {
 }
 
 const fn skill(name: &'static str, max_level: usize) -> Skill {
-    capped(name, max_level, |_| 0)
+    Skill {
+        name,
+        max_level,
+        highest: max_level,
+        unlocked: |_| 0,
+    }
 }
 
 const fn capped(
@@ -75,6 +82,7 @@ const fn capped(
     Skill {
         name,
         max_level,
+        highest: SKILL_XP.len(),
         unlocked,
     }
 }
@@ -92,7 +100,7 @@ const SKILL_XP: [u64; 60] = [
 
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let skill = pick(&invocation, &SKILL_LIST, |s| s.name);
-    let lookup = Lookup::new(&SKILLS, move |profile, _, _| skills_answer(profile, skill));
+    let lookup = Lookup::line(&SKILLS, move |profile| skills_answer(profile, skill));
     core.start_lookup(lookup, invocation, now)
 }
 
@@ -144,7 +152,7 @@ fn level_with_overflow(experience: u64) -> String {
     decimals(level as f64 + (rest / (step / 10)) as f64 / 10.0)
 }
 
-fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Result<CommandAnswer, String> {
+fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     let member = &profile.member;
     let Some(all) = skill_experience(member) else {
         return Err(api_off("Skills", &profile.player, &profile.profile));
@@ -152,21 +160,22 @@ fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Result<Comma
     if let Some(skill) = skill {
         let totals = skill_totals(member, skill);
         let experience = skill_xp(all, skill);
-        let line = level_answer(skill.name, profile, experience, totals)?;
-        if level_of(experience, totals) < totals.len() {
-            return Ok(CommandAnswer::in_game(line));
+        // With levels left to unlock, the game shows the cap and not a level with overflow.
+        if level_of(experience, totals) < skill.highest {
+            return level_answer(skill.name, profile, experience, totals);
         }
-        let small = format!("-# Level {} with overflow", level_with_overflow(experience));
-        let post = format!("{}\n{small}", on_discord(&line));
-        return Ok(CommandAnswer::in_game(line).posted_as(post));
+        let level = level_with_overflow(experience);
+        let overflow = experience - totals[totals.len() - 1];
+        let label = "Overflow XP".into();
+        return pridge_level(skill.name, profile, level, experience, label, overflow);
     }
     let levels = skill_levels(member, all);
     let average = average_level(&levels);
-    Ok(CommandAnswer::in_game(format!(
+    Ok(format!(
         "{} ({}) skill average {}, {}",
         bold(&profile.player),
         profile.profile,
         bold(format!("{average:.1}")),
         level_list(&levels),
-    )))
+    ))
 }

@@ -239,7 +239,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "skills",
         |player| lookup(player, "!skills {player} farming"),
         &[
-            "Farming level for {player} (Pomegranate): 60 | Total XP: 9,999,999,999 | Overflow XP: 9,888,327,574",
+            "Farming level for {player} (Pomegranate): 128.2 | Total XP: 9,999,999,999 | Overflow XP: 9,888,327,574",
         ],
     ),
     (

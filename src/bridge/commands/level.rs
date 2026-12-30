@@ -38,5 +38,12 @@ fn level_answer(profile: &MemberProfile) -> Answer {
     let level = experience / XP_PER_LEVEL;
     let label = format!("XP for level {}", thousands(level + 1));
     let rest = XP_PER_LEVEL - experience % XP_PER_LEVEL;
-    pridge_level("SkyBlock", profile, level, experience, label, rest)
+    pridge_level(
+        "SkyBlock",
+        profile,
+        thousands(level),
+        experience,
+        label,
+        rest,
+    )
 }

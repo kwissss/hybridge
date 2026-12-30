@@ -18,73 +18,80 @@ fn shown_for(asks: Event, member: &Value) -> (String, String) {
     told_lookup(&mut core, asks, &polarblunk_profiles(member.clone()), now)
 }
 
-// The small text under the answer, or None without one.
-fn small_text(skill: &str, experience: u64) -> Option<String> {
+// The level in the line of the game, which the bridge channel has in bold and without small text.
+fn level_of(skill: &str, member: &Value) -> String {
     let asks = discord("Alice", &format!("!skills PolarBlunk {skill}"));
-    let (_, post) = shown_for(asks, &with_experience(skill, experience));
-    post.split_once("\n-# ").map(|(_, small)| small.into())
+    let (line, post) = shown_for(asks, member);
+    let (_, rest) = line.split_once("(Apple): ").unwrap();
+    let (level, _) = rest.split_once(" | ").unwrap();
+    assert!(post.contains(&format!("(Apple): **{level}** ")), "{post}");
+    assert!(!post.contains("-# "), "{post}");
+    level.into()
 }
 
 #[test]
-fn a_skill_at_its_highest_level_shows_its_level_with_overflow() {
+fn a_skill_at_its_highest_level_counts_on_past_it() {
     for (skill, experience, level) in [
-        ("fishing", 55_172_424, None),
-        ("fishing", 55_172_425, Some("50")),
-        ("fishing", 59_472_424, Some("50.9")),
-        ("fishing", 59_472_425, Some("51")),
-        // Farming and Taming without an unlock.
-        ("farming", 55_172_425, Some("50")),
-        ("taming", 55_172_425, Some("50")),
-        ("foraging", 91_572_424, None),
-        ("foraging", 91_572_425, Some("57")),
-        ("mining", 111_672_424, None),
-        ("fishing", 111_672_424, Some("59.9")),
-        ("mining", 111_672_425, Some("60")),
-        ("mining", 119_272_424, Some("60.9")),
-        ("mining", 119_272_425, Some("61")),
-        ("mining", 151_672_425, Some("64.6")),
-        ("mining", 228_272_424, Some("70.9")),
-        ("mining", 228_272_425, Some("71")),
-        ("mining", 243_072_424, Some("71.9")),
-        ("mining", 243_072_425, Some("72")),
-        ("mining", 430_272_424, Some("80.9")),
-        ("mining", 430_272_425, Some("81")),
-        ("mining", 458_272_424, Some("81.9")),
-        ("mining", 458_272_425, Some("82")),
-        ("mining", 818_272_425, Some("91")),
-        ("mining", 872_672_424, Some("91.9")),
-        ("mining", 872_672_425, Some("92")),
+        ("fishing", 55_172_424, "49"),
+        ("fishing", 55_172_425, "50"),
+        ("fishing", 59_472_424, "50.9"),
+        ("fishing", 59_472_425, "51"),
+        ("foraging", 91_572_424, "56"),
+        ("foraging", 91_572_425, "57"),
+        ("foraging", 151_672_425, "64.6"),
+        ("mining", 111_672_424, "59"),
+        ("fishing", 111_672_424, "59.9"),
+        ("mining", 111_672_425, "60"),
+        ("mining", 119_272_424, "60.9"),
+        ("mining", 119_272_425, "61"),
+        ("mining", 151_672_425, "64.6"),
+        ("mining", 228_272_424, "70.9"),
+        ("mining", 228_272_425, "71"),
+        ("mining", 243_072_424, "71.9"),
+        ("mining", 243_072_425, "72"),
+        ("mining", 430_272_424, "80.9"),
+        ("mining", 430_272_425, "81"),
+        ("mining", 458_272_424, "81.9"),
+        ("mining", 458_272_425, "82"),
+        ("mining", 818_272_425, "91"),
+        ("mining", 872_672_424, "91.9"),
+        ("mining", 872_672_425, "92"),
     ] {
-        assert_eq!(
-            small_text(skill, experience),
-            level.map(|level| format!("Level {level} with overflow")),
-            "{skill} {experience}"
-        );
+        let found = level_of(skill, &with_experience(skill, experience));
+        assert_eq!(found, level, "{skill} {experience}");
     }
 }
 
 #[test]
-fn a_skill_counts_from_the_cap_that_the_player_unlocked() {
-    let mut member = with_experience("farming", 72_000_000);
-    member["jacobs_contest"]["perks"]["farming_level_cap"] = 3.into();
-    let (_, post) = shown_for(discord("Alice", "!skills PolarBlunk farming"), &member);
-    // Level 53 needs 68,972,425 XP, and level 54 needs 5,200,000 more.
-    assert_eq!(
-        post,
-        "Farming level for **PolarBlunk** (Apple): **53** \\| Total XP: 72,000,000 \\| Overflow XP: 3,027,575\n\
-         -# Level 53.5 with overflow"
-    );
+fn farming_and_taming_count_on_once_every_level_is_unlocked() {
+    let mut member = with_experience("farming", 151_672_425);
+    member["jacobs_contest"]["perks"]["farming_level_cap"] = 10.into();
+    assert_eq!(level_of("farming", &member), "64.6");
+    let mut member = with_experience("taming", 151_672_425);
+    let pets: Vec<String> = (0..10).map(|pet| format!("PET_{pet}")).collect();
+    member["pets_data"]["pet_care"]["pet_types_sacrificed"] = json!(pets);
+    assert_eq!(level_of("taming", &member), "64.6");
 }
 
 #[test]
-fn the_level_with_overflow_shows_only_in_the_bridge_channel_and_for_one_skill() {
+fn a_skill_with_locked_levels_stays_at_the_level_that_the_player_unlocked() {
+    // Level 50 needs 55,172,425 XP, and level 53 needs 68,972,425.
+    let mut farming = with_experience("farming", 72_000_000);
+    assert_eq!(level_of("farming", &farming), "50");
+    farming["jacobs_contest"]["perks"]["farming_level_cap"] = 3.into();
+    assert_eq!(level_of("farming", &farming), "53");
+    let taming = with_experience("taming", 151_672_425);
+    assert_eq!(level_of("taming", &taming), "50");
+}
+
+#[test]
+fn the_level_with_overflow_shows_only_for_one_skill() {
     let member = with_experience("mining", 151_672_425);
     for (command, line, post) in [
         (
             "!skills PolarBlunk mining",
-            "gc Mining level for PolarBlunk (Apple): 60 | Total XP: 151,672,425 | Overflow XP: 40,000,000",
-            "Mining level for **PolarBlunk** (Apple): **60** \\| Total XP: 151,672,425 \\| Overflow XP: 40,000,000\n\
-             -# Level 64.6 with overflow",
+            "gc Mining level for PolarBlunk (Apple): 64.6 | Total XP: 151,672,425 | Overflow XP: 40,000,000",
+            "Mining level for **PolarBlunk** (Apple): **64.6** \\| Total XP: 151,672,425 \\| Overflow XP: 40,000,000",
         ),
         (
             "!skills PolarBlunk fishing",

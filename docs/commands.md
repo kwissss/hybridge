@@ -99,7 +99,9 @@ A lookup answers about the selected profile. To ask about another one, put its n
 
 ## Skills
 
-For one skill at its highest level, such as `!skills PolarBlunk mining`, a bridge channel also shows the level with overflow, such as `Level 64.6 with overflow`. It counts on past the cap of the skill, so Fishing can show level 55. The levels past 60 are not Hypixel's. The SkyBlock community agreed on the XP that each of them needs.
+For one skill at its highest level, such as `!skills PolarBlunk mining`, the level counts on with the overflow XP, such as 64.6. So Fishing can show level 55. The levels past 60 are not Hypixel's. The SkyBlock community agreed on the XP that each of them needs.
+
+Farming and Taming stay at the level that the player unlocked until every level up to 60 is unlocked.
 
 ## Last run
 

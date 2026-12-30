@@ -97,22 +97,22 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
         (
             "!skills PolarBlunk farming",
             HYPIXEL_MEMBER_PROFILES,
-            "Farming level for PolarBlunk (Apple): 60 | Total XP: 637,484,361 | Overflow XP: 525,811,936",
+            "Farming level for PolarBlunk (Apple): 87 | Total XP: 637,484,361 | Overflow XP: 525,811,936",
         ),
         (
             "!skills PolarBlunk FORAGING",
             HYPIXEL_MEMBER_PROFILES,
-            "Foraging level for PolarBlunk (Apple): 57 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
+            "Foraging level for PolarBlunk (Apple): 63.7 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
         ),
         (
             "!skills PolarBlunk taming",
             HYPIXEL_MEMBER_PROFILES,
-            "Taming level for PolarBlunk (Apple): 60 | Total XP: 1,500,997,547 | Overflow XP: 1,389,325,122",
+            "Taming level for PolarBlunk (Apple): 100.2 | Total XP: 1,500,997,547 | Overflow XP: 1,389,325,122",
         ),
         (
             "!skills PolarBlunk alchemy",
             HYPIXEL_MEMBER_PROFILES,
-            "Alchemy level for PolarBlunk (Apple): 50 | Total XP: 56,889,493 | Overflow XP: 1,717,068",
+            "Alchemy level for PolarBlunk (Apple): 50.3 | Total XP: 56,889,493 | Overflow XP: 1,717,068",
         ),
         (
             "!catacombs PolarBlunk mage",
@@ -223,7 +223,7 @@ fn skills_above_50_need_the_players_cap_unlocks() {
         (
             "!skills PolarBlunk foraging",
             &without,
-            "Foraging level for PolarBlunk (Apple): 57 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
+            "Foraging level for PolarBlunk (Apple): 63.7 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
         ),
         (
             "!skills PolarBlunk farming",
