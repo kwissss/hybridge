@@ -7,6 +7,7 @@ mod anniversaries;
 mod answer_pages;
 mod answer_style;
 mod art;
+mod asking;
 mod audit_entries;
 mod auto_rank_checks;
 mod auto_rank_moves;
@@ -255,6 +256,7 @@ pub use commands::approvals::PendingApproval;
 use commands::coleweight::ColeweightCommands;
 use commands::forge::Forges;
 pub use commands::fun::Random;
+use commands::guild_by_name::GuildByNameCommands;
 use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
@@ -404,6 +406,7 @@ pub struct Core {
     lookup_commands: LookupCommands,
     seen_commands: SeenCommands,
     guild_of_commands: GuildOfCommands,
+    guild_by_name_commands: GuildByNameCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
     forges: Forges,
@@ -577,6 +580,7 @@ impl Core {
             lookup_commands: LookupCommands::default(),
             seen_commands: SeenCommands::default(),
             guild_of_commands: GuildOfCommands::default(),
+            guild_by_name_commands: GuildByNameCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),

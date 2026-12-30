@@ -124,7 +124,7 @@ impl Core {
                     continue;
                 }
                 // This is the kept answer, and the new one decides.
-                _ if self.lookups.is_asking(question) => {
+                _ if self.lookups.is_asking(&question) => {
                     self.links.asking.push(uuid, (link, player));
                     continue;
                 }
@@ -142,7 +142,7 @@ impl Core {
                 self.links.asked_again.insert(uuid, now);
                 let cause = link.cause();
                 self.links.asking.push(uuid, (link, player));
-                actions.extend(self.ask_hypixel_again(question, cause, now));
+                actions.extend(self.ask_hypixel_again(question.clone(), cause, now));
                 continue;
             }
             // The code needs no read.

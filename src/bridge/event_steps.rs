@@ -54,6 +54,7 @@ impl Core {
         }
         actions.extend(self.expire_inactivity_notices(now));
         actions.extend(self.join_checks_tick(now));
+        actions.extend(self.guild_masters_tick(now));
         actions.extend(self.expire_join_requests(now));
         actions.extend(self.expire_notice_replies(now));
         actions.extend(self.motd_schedule_tick(now));
