@@ -15,6 +15,7 @@ pub(in crate::bridge) enum PlayerCommand {
     DiceStats,
     Seen,
     GuildOf,
+    Commissions,
     // With the name of the profile, or None for the selected one.
     Networth(Option<&'static str>),
 }
@@ -119,6 +120,7 @@ impl Core {
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
             PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
             PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
+            PlayerCommand::Commissions => self.commissions_of(requester, player, cause, now),
             PlayerCommand::Networth(profile) => {
                 self.networth_of(requester, player, profile, cause, now)
             }

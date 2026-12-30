@@ -12,6 +12,7 @@ mod coinflip;
 pub(super) mod coleweight;
 mod coleweight_top;
 pub(super) mod collection;
+pub(super) mod commissions;
 mod competition;
 pub(super) mod confirmations;
 mod corpses;
@@ -150,6 +151,7 @@ const COMMANDS: &[Definition] = &[
     hotm::HOTM,
     nucleus::NUCLEUS,
     corpses::CORPSES,
+    commissions::COMMISSIONS,
     ores::ORES,
     fossils::FOSSILS,
     hotf::HOTF,
