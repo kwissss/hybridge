@@ -79,14 +79,23 @@ impl List for ItemList {
 }
 
 // The place of the best match among the items that the sacks list. A name that is unclear means
-// one of them before any other item, most of which no sack can hold.
+// one of them before any other item, most of which no sack can hold. A name that starts with the
+// typed word comes first, or "gold" would mean Enchanted Gold before Gold Ingot.
 fn in_sacks(typed: &Words, items: &[Item], counts: &Value) -> Option<usize> {
     let listed: Vec<usize> = (items.iter().enumerate())
         .filter(|(_, item)| item.ids.iter().any(|id| counts.get(id).is_some()))
         .map(|(at, _)| at)
         .collect();
-    [Match::Words, Match::Typo]
-        .into_iter()
-        .find_map(|how| best(typed, listed.iter().map(|at| &items[*at].words), how))
-        .map(|at| listed[at])
+    let leading: Vec<usize> = (listed.iter().copied())
+        .filter(|at| typed.leads(&items[*at].words))
+        .collect();
+    [
+        (&leading, Match::Words),
+        (&listed, Match::Words),
+        (&listed, Match::Typo),
+    ]
+    .into_iter()
+    .find_map(|(among, how)| {
+        best(typed, among.iter().map(|at| &items[*at].words), how).map(|at| among[at])
+    })
 }

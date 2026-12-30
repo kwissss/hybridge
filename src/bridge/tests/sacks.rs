@@ -18,7 +18,9 @@ const ITEMS: &str = r#"[
     ["DARK_CLAYMORE", "Dark Claymore"],
     ["ENCHANTED_CARROT_ON_A_STICK", "Enchanted Carrot on a Stick"],
     ["ENCHANTED_CARROT_STICK", "Enchanted Carrot on a Stick"],
+    ["ENCHANTED_GOLD", "Enchanted Gold"],
     ["ENCHANTED_MITHRIL", "Enchanted Mithril"],
+    ["GOLD_INGOT", "Gold Ingot"],
     ["INK_SACK:4", "Lapis Lazuli"],
     ["LAPIS_CRYSTAL", "Lapis Crystal"],
     ["MITHRIL_ORE", "Mithril"],
@@ -137,6 +139,19 @@ fn an_unclear_name_means_an_item_that_the_sacks_list_before_any_other_item() {
         let (line, _) = shown(&format!("!sack PolarBlunk {typed}"), &profile(sacks));
         assert_eq!(line, expected, "{typed}");
     }
+}
+
+// Both names have two words, and Enchanted Gold comes first in the alphabet.
+#[test]
+fn of_the_items_in_the_sacks_one_whose_name_starts_with_the_typed_word_comes_first() {
+    for enchanted in [0, 64] {
+        let sacks = json!({"GOLD_INGOT": 5000, "ENCHANTED_GOLD": enchanted});
+        let (line, _) = shown("!sack PolarBlunk gold", &profile(sacks));
+        assert_eq!(line, "PolarBlunk (Apple) has 5,000 Gold Ingot in sacks.");
+    }
+    let sacks = json!({"ENCHANTED_GOLD": 64});
+    let (line, _) = shown("!sack PolarBlunk gold", &profile(sacks));
+    assert_eq!(line, "PolarBlunk (Apple) has 64 Enchanted Gold in sacks.");
 }
 
 #[test]
