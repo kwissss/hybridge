@@ -23,9 +23,9 @@ const MOST_BONUS: u64 = 250;
 pub struct ChipAccount {
     pub uuid: PlayerUuid,
     pub balance: u64,
-    // What the time online earned since the last whole chip, in parts of a chip. An hour has as
-    // many parts as milliseconds, so a new rate keeps what the old one earned.
-    pub earned: u32,
+    // The parts of a chip that the time online has built up since the last whole chip. An hour has
+    // as many parts as milliseconds, so a new rate keeps what the old one built up.
+    pub online_parts: u32,
     // The UTC day of the last daily, counted from 1970, and how many days in a row had one.
     pub last_daily: Option<u32>,
     pub streak: u32,
@@ -36,7 +36,7 @@ impl ChipAccount {
         Self {
             uuid,
             balance: START,
-            earned: 0,
+            online_parts: 0,
             last_daily: None,
             streak: 0,
         }
@@ -44,9 +44,9 @@ impl ChipAccount {
 
     fn earn(&mut self, online: Duration, per_hour: u32) {
         let millis = u64::try_from(online.as_millis()).unwrap_or(u64::MAX);
-        let parts = u64::from(self.earned) + millis.saturating_mul(per_hour.into());
+        let parts = u64::from(self.online_parts) + millis.saturating_mul(per_hour.into());
         self.balance = self.balance.saturating_add(parts / HOUR_IN_MILLIS);
-        self.earned = u32::try_from(parts % HOUR_IN_MILLIS).unwrap_or_default();
+        self.online_parts = u32::try_from(parts % HOUR_IN_MILLIS).unwrap_or_default();
     }
 }
 
@@ -192,7 +192,8 @@ impl Core {
         vec![saved(written)]
     }
 
-    // From the highest balance to the lowest, and by name in a place.
+    // From the highest balance to the lowest, and by name in a place. Only players who have an
+    // account are on it, also those outside the guild.
     pub(super) fn chip_board(&self) -> Vec<ChipPlace> {
         let mut accounts: Vec<&ChipAccount> = self.chips.accounts.values().collect();
         accounts.sort_by_cached_key(|account| {
