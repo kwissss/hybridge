@@ -113,7 +113,7 @@ fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
     }
     let above = (levels.iter().map(|(_, level)| *level)).any(|level| level > DUNGEON_XP.len());
     let overflow = if above || catacombs > DUNGEON_XP.len() {
-        ", counting overflow"
+        " (counting overflow)"
     } else {
         ""
     };

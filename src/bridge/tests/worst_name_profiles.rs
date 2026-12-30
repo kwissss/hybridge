@@ -276,7 +276,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "catacombs",
         |player| lookup(player, "!catacombs"),
         &[
-            "{player} (Pomegranate) Catacombs 97, 1,234,567 secrets (1.0 per run), class average 97.0, Healer 97, Mage 97, Berserk 97, Archer 97, Tank 97, counting overflow",
+            "{player} (Pomegranate) Catacombs 97, 1,234,567 secrets (1.0 per run), class average 97.0, Healer 97, Mage 97, Berserk 97, Archer 97, Tank 97 (counting overflow)",
         ],
     ),
     (

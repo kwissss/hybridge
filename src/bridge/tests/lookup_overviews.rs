@@ -52,12 +52,12 @@ fn catacombs_count_on_above_level_50_and_say_so() {
         (
             769_809_640,
             569_809_640,
-            format!("Catacombs 51, class average 50.0, {four}, Tank 50, counting overflow"),
+            format!("Catacombs 51, class average 50.0, {four}, Tank 50 (counting overflow)"),
         ),
         (
             569_809_640,
             1_569_809_640,
-            format!("Catacombs 50, class average 51.0, {four}, Tank 55, counting overflow"),
+            format!("Catacombs 50, class average 51.0, {four}, Tank 55 (counting overflow)"),
         ),
     ] {
         let line = answer("!catacombs PolarBlunk", catacombs, tank);
@@ -151,7 +151,7 @@ fn both_overviews_fit_one_message_with_the_longest_name_and_high_numbers() {
         (
             "!catacombs WWWWWWWWWWWWWWWW",
             "WWWWWWWWWWWWWWWW (Pomegranate) Catacombs 52, 1,234,567 secrets (189.4 per run), class average 52.0, \
-             Healer 52, Mage 52, Berserk 52, Archer 52, Tank 52, counting overflow",
+             Healer 52, Mage 52, Berserk 52, Archer 52, Tank 52 (counting overflow)",
         ),
         (
             "!slayer WWWWWWWWWWWWWWWW",
