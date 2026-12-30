@@ -390,7 +390,7 @@ pub(super) const ROWS: &[Row] = &[
         "baltop",
         |player| chips(player, "!baltop", &[]),
         &[
-            "Most chips, #1 {player} ",
+            "Most chips of those who used them, #1 {player} ",
             " 127.5B, #2 {12} ",
             " 126.5B, #3 {11} ",
             " 125.5B, #4 {10} ",

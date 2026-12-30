@@ -18,7 +18,7 @@ pub(super) fn account(player: &str, balance: u64) -> ChipAccount {
     ChipAccount {
         uuid: uuid_for(player),
         balance,
-        earned: 0,
+        online_parts: 0,
         last_daily: None,
         streak: 0,
     }
@@ -147,15 +147,31 @@ fn a_daily_grows_with_each_day_in_a_row_and_comes_once_a_day() {
 }
 
 #[test]
-fn an_admin_can_change_the_daily_chips_or_turn_them_off() {
-    for (base, line, saves) in [
-        (Some(80), "Steve got 80 chips, and now has 580.", 1),
-        (None, "Steve, daily chips are off.", 0),
+fn an_admin_can_change_the_daily_chips() {
+    let (answer, saved) = steve_with(on().with_daily_chips(Some(80)), vec![], &[], "!daily");
+    assert_eq!(answer, "Steve got 80 chips, and now has 580.");
+    assert_eq!(saved.len(), 1, "{saved:?}");
+}
+
+#[test]
+fn no_answer_names_the_daily_while_it_is_off() {
+    let off = || on().with_daily_chips(None);
+    for (typed, line) in [
+        ("!bet flip 501", "Steve, you only have 500 chips."),
+        ("!baltop", "Nobody has used chips yet."),
     ] {
-        let (answer, saved) = steve_with(on().with_daily_chips(base), vec![], &[], "!daily");
-        assert_eq!(answer, line);
-        assert_eq!(saved.len(), saves, "{saved:?}");
+        assert_eq!(steve_with(off(), vec![], &[], typed).0, line);
     }
+    let (mut core, now) = chips_core(off(), &MEMBERS, vec![], &[]);
+    let actions = core.handle(steve_types("!daily"), now);
+    assert!(saves(&actions).is_empty(), "{actions:?}");
+    assert_eq!(sends_over_time(&mut core, actions, now), []);
+    let text = "Daily chips are off. An admin can turn them on in /config.";
+    let later = now + Duration::from_secs(6);
+    assert_eq!(
+        core.handle(slash_with(OTHER_CHANNEL, "daily", &[]), later),
+        [reply("t1", answer("Daily chips", text, RED), true)]
+    );
 }
 
 #[test]
@@ -288,17 +304,51 @@ fn a_bet_that_the_player_cannot_make_changes_nothing() {
 }
 
 #[test]
-fn a_payment_moves_chips_between_two_guild_members_in_one_save() {
-    let (answer, saved) = steve(vec![], &[], "!pay Alex 200");
-    assert_eq!(answer, "Steve paid Alex 200 chips, and now has 300.");
-    assert_eq!(saved, [[account("Steve", 300), account("Alex", 700)]]);
-    for (typed, line) in [
-        ("!pay Steve 200", "You can't pay yourself."),
-        ("!pay Dave 200", "Dave isn't in the guild."),
-    ] {
-        let (answer, saved) = steve(vec![], &[], typed);
+fn a_payment_moves_chips_between_two_players_in_one_save() {
+    // Dave is outside the guild.
+    for to in ["Alex", "Dave"] {
+        let (answer, saved) = steve(vec![], &[], &format!("!pay {to} 200"));
+        let line = format!("Steve paid {to} 200 chips, and now has 300.");
         assert_eq!(answer, line);
-        assert!(saved.is_empty(), "{typed}: {saved:?}");
+        assert_eq!(saved, [[account("Steve", 300), account(to, 700)]]);
+    }
+    let (answer, saved) = steve(vec![], &[], "!pay Steve 200");
+    assert_eq!(answer, "You can't pay yourself.");
+    assert!(saved.is_empty(), "{saved:?}");
+}
+
+#[test]
+fn nobody_can_pay_the_bridge_account() {
+    let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
+    let actions = core.handle(steve_types("!pay TIDEWATERRRRRRRR 200"), now);
+    assert!(saves(&actions).is_empty(), "{actions:?}");
+    let sent = sends_over_time(&mut core, actions, now);
+    let refusal = gc("You can't pay the bridge account.");
+    assert!(sent.contains(&refusal), "{sent:?}");
+}
+
+#[test]
+fn a_corrected_name_works_three_seconds_after_the_wrong_one() {
+    for (wrong, right, line) in [
+        (
+            "!pay Alxe 200",
+            "!pay Alex 200",
+            "Steve paid Alex 200 chips, and now has 300.",
+        ),
+        ("!bal Alxe", "!bal Alex", "Alex has 500 chips."),
+    ] {
+        let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
+        let mut asked = core.handle(steve_types(wrong), now);
+        asked.extend(core.handle(no_player("alxe"), now));
+        assert!(saves(&asked).is_empty(), "{asked:?}");
+        let unknown = gc("No player is named Alxe.");
+        assert!(asked.contains(&unknown), "{asked:?}");
+        core.handle(echo("No player is named Alxe."), now);
+        let later = now + Duration::from_secs(3);
+        let actions = core.handle(steve_types(right), later);
+        let sent = sends_over_time(&mut core, actions, later);
+        assert!(sent.contains(&gc(line)), "{sent:?}");
     }
 }
 
@@ -310,7 +360,6 @@ fn a_payment_that_waits_for_a_name_cannot_spend_chips_twice() {
     assert!(saves(&asked).is_empty(), "{asked:?}");
     let lost = core.handle(steve_types("!bet flip 500"), now);
     assert_eq!(saves(&lost), [[account("Steve", 0)]]);
-    core.handle(line("[VIP] Zoe joined the guild!"), now);
     let found = core.handle(super::player_links::mojang("Zoe"), now);
     assert!(saves(&found).is_empty(), "{found:?}");
     let sent = sends_over_time(&mut core, found, now);
@@ -356,13 +405,18 @@ fn a_logout_and_a_lost_connection_stop_the_hourly_chips() {
 
 #[test]
 fn nobody_earns_chips_while_they_or_their_hourly_pay_are_off() {
-    for off in [settings(), on().with_chips_per_hour(None)] {
-        let (mut core, now) = chips_core(off, &MEMBERS, vec![], &[]);
+    for (settings, earns) in [
+        (settings(), false),
+        (on().with_chips_per_hour(None), false),
+        (on(), true),
+    ] {
+        let (mut core, now) = chips_core(settings, &MEMBERS, vec![], &[]);
+        let mut saved = Vec::new();
         for minute in 1..=5 {
             let at = now + Duration::from_secs(60 * minute);
-            let saved = saves(&core.handle(Event::Tick, at));
-            assert!(saved.is_empty(), "{saved:?}");
+            saved.extend(saves(&core.handle(Event::Tick, at)));
         }
+        assert_eq!(!saved.is_empty(), earns, "{saved:?}");
     }
 }
 
@@ -379,7 +433,7 @@ fn chips_that_turn_on_pay_only_from_then_on() {
     let on = core.handle(panel_press("toggle:chips.enabled", &[], "b1"), at(5));
     assert!(saves(&on).is_empty(), "{on:?}");
     let steve = ChipAccount {
-        earned: 2_400_000,
+        online_parts: 2_400_000,
         ..account("Steve", 501)
     };
     assert_eq!(saves(&core.handle(Event::Tick, at(6))), [[steve]]);
@@ -397,7 +451,7 @@ fn the_board_and_a_balance_show_the_chips_in_the_game_and_on_discord() {
     for (typed, expected) in [
         (
             "!baltop",
-            "Most chips, #1 Alex 40K, #2 Bob 1.3K, #2 Steve 1.3K",
+            "Most chips of those who used them, #1 Alex 40K, #2 Bob 1.3K, #2 Steve 1.3K",
         ),
         ("!balance", "Steve has 1,250 chips."),
         ("!bal Alex", "Alex has 40,000 chips."),
@@ -406,7 +460,8 @@ fn the_board_and_a_balance_show_the_chips_in_the_game_and_on_discord() {
     }
     let (mut core, now) = chips_core(on(), &MEMBERS, rows(), &[]);
     let card = answer_card(core.handle(slash_with(OTHER_CHANNEL, "baltop", &[]), now));
-    let board = "#1 Alex · 40,000 chips\n#2 Bob · 1,250 chips\n#2 Steve · 1,250 chips";
+    let board = "#1 Alex · 40,000 chips\n#2 Bob · 1,250 chips\n#2 Steve · 1,250 chips\n\
+                 -# Only players who have earned or used chips are on the board.";
     assert_eq!(card, answer("Most chips", board, GREEN));
     let card = answer_card(core.handle(slash_with(OTHER_CHANNEL, "balance", &[""]), now));
     assert_eq!(card, answer("Balance", "Steve has 1,250 chips.", GREEN));

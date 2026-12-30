@@ -206,9 +206,12 @@ fn help_lists_the_chips_commands_once_they_are_on() {
     let chips = "Chips commands are !balance, !daily, !baltop, !pay, !bet, and !slots.";
     assert_eq!(answer_in_game(on.clone(), "!help chips"), chips);
     assert_eq!(
-        answer_in_game(on, "!help"),
+        answer_in_game(on.clone(), "!help"),
         "Try !level, !skills, !catacombs, !online, or !link. For more, use !help skyblock, !help guild, !help fun, or !help chips."
     );
+    let no_daily = on.with_daily_chips(None);
+    let chips = "Chips commands are !balance, !baltop, !pay, !bet, and !slots.";
+    assert_eq!(answer_in_game(no_daily, "!help chips"), chips);
     let off = "Chips are off. An admin can turn them on.";
     assert_eq!(answer_in_game(settings(), "!help chips"), off);
 }
