@@ -49,7 +49,7 @@ A person who deploys and runs a bridge for their guild, with access to the host.
 _Avoid_: Admin (a Discord member), owner
 
 **Setting**:
-One choice in the config, such as a bridge channel or the command prefix. Most settings are on `/config`, and only a variable sets the others. What else `/config` changes, such as bans, command permissions, and rank rules, is no setting.
+One choice in the config, such as a bridge channel or the command prefix. Most settings are on `/config`, the first use of `/config` sets the bridge's server, and only a variable sets the others. What else `/config` changes, such as bans, command permissions, and rank rules, is no setting in the code, though the panel's texts call all of it settings.
 _Avoid_: Option, preference, configuration file
 
 **API key**:

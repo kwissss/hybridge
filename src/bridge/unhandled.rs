@@ -50,7 +50,8 @@ struct Entry {
 }
 
 // The lines from the game that the bridge does not understand and that no guild command in flight
-// takes, and the rejections that belong to no guild command and no other line in flight.
+// takes. Also a refusal for speed that belongs to no guild command and no line in flight, and any
+// other rejection that belongs to no chat line in flight.
 #[derive(Default)]
 pub(super) struct Unhandled {
     lines: BTreeMap<String, Entry>,
