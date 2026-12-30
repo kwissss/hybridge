@@ -15,10 +15,7 @@ pub(in crate::bridge) enum PlayerCommand {
     DiceStats,
     Balance,
     // The player of the command gets the chips.
-    Pay {
-        from: Player,
-        chips: u64,
-    },
+    Pay { from: Player, chips: u64 },
     Seen,
     GuildOf,
     // With the name of the profile, or None for the selected one.
@@ -124,9 +121,7 @@ impl Core {
             PlayerCommand::NextRank(by) => self.next_rank_of(requester, player, by, now),
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
             PlayerCommand::Balance => self.balance_of(requester, &player),
-            PlayerCommand::Pay { from, chips } => {
-                self.pay_player(requester, &from, &player, chips)
-            }
+            PlayerCommand::Pay { from, chips } => self.pay_player(requester, &from, &player, chips),
             PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
             PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
             PlayerCommand::Networth(profile) => {

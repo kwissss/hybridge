@@ -62,8 +62,11 @@ fn baltop(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
         .map(|placed| {
             let name = core.shown_name(&placed.uuid);
-            let chips = shortened(placed.balance);
-            format!("#{} {} {chips}", placed.place, bold(name.plain()))
+            let (place, chips) = (placed.place, shortened(placed.balance));
+            // With a name of digits, the numbers side by side would look like an IP address.
+            let digits = name.plain().bytes().all(|byte| byte.is_ascii_digit());
+            let at = if digits { "at " } else { "" };
+            format!("#{place} {} {at}{chips}", bold(name.plain()))
         })
         .collect();
     let line = format!("Most chips, {}", first.join(", "));
