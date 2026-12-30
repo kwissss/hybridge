@@ -57,8 +57,11 @@ fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
 }
 
 pub(super) fn catacombs_level(member: &serde_json::Value) -> usize {
-    let catacombs = &member["dungeons"]["dungeon_types"]["catacombs"];
-    level_of(experience(&catacombs["experience"]), &DUNGEON_XP)
+    level_of(catacombs_xp(member), &DUNGEON_XP)
+}
+
+fn catacombs_xp(member: &serde_json::Value) -> u64 {
+    experience(&member["dungeons"]["dungeon_types"]["catacombs"]["experience"])
 }
 
 fn level_with_overflow(experience: u64) -> usize {
@@ -90,8 +93,7 @@ fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
         }
         return level_answer(class, profile, xp, &DUNGEON_XP);
     }
-    let xp = experience(&dungeons["dungeon_types"]["catacombs"]["experience"]);
-    let catacombs = level_with_overflow(xp);
+    let catacombs = level_with_overflow(catacombs_xp(&profile.member));
     let levels: Levels = CLASSES
         .iter()
         .map(|class| (*class, level_with_overflow(class_xp(class))))

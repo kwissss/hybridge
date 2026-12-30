@@ -129,7 +129,7 @@ Farming and Taming stay at the level that the player unlocked until every level 
 
 ## Catacombs
 
-Above level 50, the game counts on, and each level of the Catacombs or of a class costs 200,000,000 XP. `!catacombs` shows these levels, and its line then ends with `counting overflow`.
+Above level 50, the game counts on, and each level of the Catacombs or of a class costs 200,000,000 XP. `!catacombs` shows these levels, and its line then ends with `counting overflow`. For one class, it ends with the overflow XP.
 
 ## Last run
 

@@ -101,7 +101,7 @@ pub(super) fn average_level(levels: &Levels) -> f64 {
     levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / levels.len() as f64
 }
 
-// The levels of the three lookups in one line, for the card of a join request.
+// The levels for the card of a join request, where the Catacombs stop at level 50.
 pub fn levels_line(member: &serde_json::Value) -> String {
     let average = skill_experience(member).map(|all| {
         let average = average_level(&skill_levels(member, all));
