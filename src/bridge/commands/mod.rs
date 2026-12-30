@@ -34,6 +34,7 @@ mod forge_recipes;
 mod fossils;
 pub(super) mod fun;
 pub(super) mod guild;
+pub(super) mod guild_by_name;
 mod guild_info;
 pub(super) mod guild_of;
 mod help;
@@ -145,6 +146,7 @@ const COMMANDS: &[Definition] = &[
     online::ONLINE,
     seen::SEEN,
     guild_of::GUILD_OF,
+    guild_by_name::GUILD_BY_NAME,
     list::LIST,
     next_rank::NEXT_RANK,
     mayor::MAYOR,

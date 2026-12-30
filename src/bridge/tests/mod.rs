@@ -107,6 +107,7 @@ mod game_lines;
 mod global_places;
 mod grey_card_buttons;
 mod grouped_notices;
+mod guild_by_name;
 mod guild_data;
 mod guild_info;
 mod guild_key_refusals;

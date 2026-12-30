@@ -10,7 +10,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online, or !lin
 
 // Each command that works in the game, with the first and the last floor of each kind.
 pub(super) const IN_THE_GAME: &str = "level profiles skills catacombs slayer bestiary f1 f7 m1 m7 kuudra lastrun trophyfish \
-    essence purse networth collection sack deaths fishing minions safari powder hotm nucleus corpses ores fossils hotf forge fetchur coleweight coleweighttop competition online seen guildof nextrank mayor nextmayor events weather boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse networth collection sack deaths fishing minions safari powder hotm nucleus corpses ores fossils hotf forge fetchur coleweight coleweighttop competition online seen guildof guild nextrank mayor nextmayor events weather boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -116,7 +116,7 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
          `!kuudra`, `!lastrun`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!collection`, `!sack`, `!deaths`, `!fishing`, `!minions`, `!safari`, `!powder`, `!hotm`, `!nucleus`, `!corpses`, `!ores`, `!fossils`, `!hotf`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
          `!events`, `!weather`, `!bz`, `!ah`\n\
          **Guild**\n\
-         `/online`, `!seen`, `!guildof`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
+         `/online`, `!seen`, `!guildof`, `!guild`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
          `/top`, `/member`, `/link`, `/unlink`, `/inactivity`, `/back`\n\
          **Fun**\n\
          `/8ball`, `/coinflip`, `/dice`, `/pick`, `/dicestats`, `/dicetop`\n\

@@ -48,7 +48,7 @@ fn help_on_discord_shows_the_section_of_a_category() {
     for row in ["`/list` · ", "`/member <player>` · "] {
         assert!(guild.contains(row), "{row}: {guild}");
     }
-    assert_eq!(guild.lines().count(), 16, "{guild}");
+    assert_eq!(guild.lines().count(), 17, "{guild}");
 }
 
 #[test]

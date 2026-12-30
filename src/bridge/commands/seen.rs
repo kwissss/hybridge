@@ -32,7 +32,7 @@ pub const SEEN: Definition = Definition {
 // a guild are old sooner than other data about a player.
 const COUNTS: Duration = Duration::from_secs(15 * 60);
 // Short, so that a short outage of the API does not block a player's answer for long.
-const FAILURE_COUNTS: Duration = Duration::from_secs(60);
+pub(super) const FAILURE_COUNTS: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub(in crate::bridge) struct SeenCommands {
