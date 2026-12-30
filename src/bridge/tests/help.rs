@@ -139,6 +139,7 @@ fn the_help_card_names_every_command_with_every_switch_on() {
     let all_on = settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true)
+        .with_chips(true)
         .with_soopy_commands(true);
     let text = help_card(all_on);
     for definition in all_commands().filter(|definition| definition.name != "help") {

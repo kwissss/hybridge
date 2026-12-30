@@ -73,6 +73,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
             "channels",
             "chat_look",
             "chat_topic",
+            "chips",
             "commands",
             "competitions",
             "joining",

@@ -41,6 +41,7 @@ mod chat_look_replies;
 mod chat_looks;
 mod chat_only_commands;
 mod chat_uuids;
+mod chips;
 mod coleweight;
 mod coleweight_gains;
 mod coleweight_gaps;
