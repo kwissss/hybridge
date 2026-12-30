@@ -193,7 +193,6 @@ mod skill_tree;
 mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
-mod soopy;
 mod staff_summary;
 mod stops;
 mod suggestions;
@@ -364,10 +363,8 @@ use sack_items::SackItems;
 pub use send_queue::SEND_INTERVAL;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
-pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
-use soopy::Soopy;
 pub use stops::StopReason;
 pub use sync_outcomes::{NicknameResult, RoleResult, SyncOutcome};
 pub use trace_note::{SentLine, TraceNote};
@@ -385,7 +382,7 @@ pub struct Core {
     chat_posts: ChatPosts,
     chat_authors: ChatAuthors,
     reactions: Reactions,
-    // When each one ends, by the command's name, or by soopy for all the Soopy commands.
+    // When each one ends, by the command's name.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     random: Random,
     runner: Runner,
@@ -409,7 +406,6 @@ pub struct Core {
     next_ranks: NextRanks,
     mayors: Mayors,
     forges: Forges,
-    soopy: Soopy,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
     sack_items: ListLookups<SackItems>,
@@ -583,7 +579,6 @@ impl Core {
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),
-            soopy: Soopy::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
             sack_items: ListLookups::default(),

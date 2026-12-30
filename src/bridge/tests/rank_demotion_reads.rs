@@ -2,10 +2,10 @@ use super::auto_rank_runs::{logged_in_with, read_list};
 use super::coleweight::{asked, coleweight, throttled};
 use super::coleweight_ranks::{member_elite_officer, promotions};
 use super::coleweight_rounds::round;
+use super::fun::steve_types;
 use super::game_lines::GUILD_MASTER;
 use super::rank_graces::Read::*;
 use super::rank_graces::{DAY, Read, answer, carls_grace, demoting, graces, list_with};
-use super::soopy::steve_types;
 use super::*;
 
 const HOUR: Duration = Duration::from_secs(3_600);

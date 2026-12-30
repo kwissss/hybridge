@@ -23,12 +23,12 @@ pub(super) struct Line {
     at: SystemTime,
 }
 
-pub(super) enum Typed {
-    // With the profile name of a lookup.
-    Command(&'static Definition, Vec<String>, Option<&'static str>),
-    // For soopy.dev, the name and the arguments.
-    Soopy(String),
-}
+// A command with its arguments, and the profile name of a lookup.
+pub(super) struct Typed(
+    pub &'static Definition,
+    pub Vec<String>,
+    pub Option<&'static str>,
+);
 
 // The author of relayed lines, as far as the lookup of their chat line has come.
 #[derive(Clone, Copy, PartialEq)]
@@ -85,7 +85,7 @@ impl Core {
         };
         // The commands of the author's earlier lines, which can wait for the name, run first.
         let mut actions = self.named_in_chat(uuid, name, now);
-        // The kept name can be the old one of a renamed player, and Soopy looks players up by name.
+        // The kept name can be the old one of a renamed player.
         let author = Player {
             uuid,
             name: ShownName::new(name),
@@ -123,16 +123,13 @@ impl Core {
         }
         let requester = if self.settings.game_commands() {
             Requester::game(line.chat)
-        } else if matches!(&command, Typed::Command(definition, ..) if definition.always_in_game) {
+        } else if command.0.always_in_game {
             Requester::unanswered()
         } else {
             return actions;
         };
         match (found, command) {
-            (Ok(author), Typed::Soopy(command)) => {
-                actions.extend(self.ask_soopy(command, &Caller::Game(author), requester, now));
-            }
-            (Ok(author), Typed::Command(definition, arguments, profile)) => {
+            (Ok(author), Typed(definition, arguments, profile)) => {
                 let caller = Caller::Game(author);
                 let invocation = Invocation {
                     requester,
@@ -143,8 +140,8 @@ impl Core {
             }
             (Err(unknown), command) => {
                 let text = unknown.text();
-                if let Typed::Command(definition, arguments, _) = &command
-                    && definition.name == LINK.name
+                let Typed(definition, arguments, _) = &command;
+                if definition.name == LINK.name
                     && let Some(code) = arguments.first()
                 {
                     actions.extend(self.link_code_unknown(code, &text, now));

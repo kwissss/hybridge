@@ -30,22 +30,17 @@ proptest! {
     #[test]
     fn each_line_of_help_fits_in_the_game_with_any_prefix(
         prefix in prefix(),
-        soopy in prefix(),
-        soopy_commands: bool,
     ) {
-        prop_assume!(prefix != soopy);
         let settings = settings()
             .with_coleweight(true)
             .with_coleweight_leaderboards(true)
-            .with_command_prefix(prefix.clone())
-            .with_soopy_commands(soopy_commands)
-            .with_soopy_prefix(soopy);
+            .with_command_prefix(prefix.clone());
         let answer = |word: &str| {
             answer_in_game(settings.clone(), &format!("{prefix}help {word}"))
         };
         let lists = CATEGORIES.map(|category| listed(&settings, &prefix, category));
         let commands = all_commands().map(|definition| definition.name);
-        let others = commands.chain(["", "config", "soopy", "nw", "xyz"]).map(answer);
+        let others = commands.chain(["", "config", "nw", "xyz"]).map(answer);
         for line in others {
             // The game gets "gc " in front of the line.
             prop_assert!(line.len() <= 252, "{line}");
@@ -138,8 +133,7 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
 fn the_help_card_names_every_command_with_every_switch_on() {
     let all_on = settings()
         .with_coleweight(true)
-        .with_coleweight_leaderboards(true)
-        .with_soopy_commands(true);
+        .with_coleweight_leaderboards(true);
     let text = help_card(all_on);
     for definition in all_commands().filter(|definition| definition.name != "help") {
         let name = match definition.name {

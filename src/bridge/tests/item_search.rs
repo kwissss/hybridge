@@ -2,9 +2,9 @@
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
+use super::fun::steve_types;
 use super::lookups::prefix_from;
 use super::market_prices::{answered_by, game_answer, prices_core, recorded, table};
-use super::soopy::steve_types;
 use super::*;
 
 // The name in an answer with a price.

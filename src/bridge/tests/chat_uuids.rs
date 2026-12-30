@@ -2,7 +2,6 @@
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
 use super::name_changes::{assert_tells_the_guild, new_name_cards, new_name_lines};
 use super::player_links::{MOJANG_STEVE, steve_stored};
-use super::soopy::{asked, soopy_on};
 use super::*;
 
 const LEVEL: &str = "Guild > [VIP] Steve [Member]: !level";
@@ -168,14 +167,4 @@ fn a_command_about_the_new_name_asks_mojang_during_the_pause() {
     core.handle(failed, now);
     let actions = core.handle(discord("Alice", "!level Steve"), now);
     assert_eq!(fetches(&actions), [&asks_for_steve()]);
-}
-
-// Soopy looks the player up by name, and nobody has the kept name any more.
-#[test]
-fn soopy_gets_the_new_name_of_the_line_before_mojang_gives_it() {
-    let kept = seen_members(&[(STEVE, "OldSteve", 1_690_000_000)]);
-    let (mut core, now) = settled_core_with((soopy_on(), kept));
-    let nw = line_from(STEVE, "Guild > [VIP] Steve [Member]: -nw");
-    let actions = core.handle(nw, now);
-    assert_eq!(asked(&actions), ["Steve: nw"]);
 }

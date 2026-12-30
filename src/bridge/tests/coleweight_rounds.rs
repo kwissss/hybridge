@@ -5,10 +5,10 @@ use super::coleweight::{
 };
 use super::coleweight_ranks::{answer_reads, member_elite_officer, promotions, with_coleweight};
 use super::coleweight_top::in_game;
+use super::fun::steve_types;
 use super::lookups::answered;
 use super::members_page::feed;
 use super::panel::{member_press, panel_press};
-use super::soopy::steve_types;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);

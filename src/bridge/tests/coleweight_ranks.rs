@@ -1,9 +1,9 @@
 use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::rule;
 use super::coleweight::{GOOD, asked, at_place, coleweight, hidden, throttled};
+use super::fun::steve_types;
 use super::lookups::answered;
 use super::panel::{member_press, panel_of, panel_press, text};
-use super::soopy::steve_types;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
