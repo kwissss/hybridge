@@ -6,7 +6,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const TROPHY_FISH: Definition = lookup(
     "trophyfish",
-    &["tf"],
+    &["tf", "trophyfishes"],
     "Trophy Fish",
     "Show a player's trophy fish",
     |core, invocation, now| {

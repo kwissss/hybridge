@@ -35,7 +35,7 @@ fn help_on_discord_shows_the_section_of_a_category() {
     let skyblock = card_text(&card_for(settings(), "skyblock"));
     assert!(
         skyblock
-            .starts_with("`!level [player] [profile]` (`!lvl`) · Show a player's SkyBlock level\n"),
+            .starts_with("`!level [player] [profile]` (`!lvl`, `!sblvl`, `!sblevel`, `!skyblocklevel`) · Show a player's SkyBlock level\n"),
         "{skyblock}"
     );
     assert!(
@@ -60,7 +60,7 @@ fn help_on_discord_explains_one_command() {
          `player` · Minecraft name\n\
          `class` · One class, such as mage\n\
          `profile` · A profile, such as Apple\n\
-         Short names: `!cata`, `!dungeons`",
+         Short names: `!cata`, `!dungeons`, `!dungeon`, `!catacomb`, `!ca`, `!classaverage`, `!secrets`",
         GREEN,
     );
     let floor = answer(
@@ -84,7 +84,7 @@ fn help_on_discord_explains_one_command() {
                  Show a player's SkyBlock level\n\
                  `player` · Minecraft name\n\
                  `profile` · A profile, such as Apple\n\
-                 Short name: `!lvl`",
+                 Short names: `!lvl`, `!sblvl`, `!sblevel`, `!skyblocklevel`",
                 GREEN,
             ),
         ),

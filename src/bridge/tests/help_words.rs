@@ -37,16 +37,15 @@ const SKYBLOCK: &str = "SkyBlock commands are !level, !profiles, !skills, !catac
 const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !sack, !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
 const GUILD: &str = "Guild commands are !online, !seen, !guildof, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
-const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
-const LEVEL: &str =
-    "!level [player] [profile]. Show a player's SkyBlock level. The short name is !lvl.";
+const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata, !dungeons, !dungeon, !catacomb, !ca, !classaverage, and !secrets.";
+const LEVEL: &str = "!level [player] [profile]. Show a player's SkyBlock level. Short names are !lvl, !sblvl, !sblevel, and !skyblocklevel.";
 const FLOOR: &str =
     "!f1 to !f7, !m1 to !m7 [player] [profile]. Show a player's runs of a dungeon floor.";
 const DICE: &str = "!dice [kind]. Roll SkyBlock's Archfiend Dice. The short name is !roll.";
 const DICE_STATS: &str = "!dicestats [player]. Show the dice stats of a player.";
 const NETWORTH: &str = "!networth [player] [profile]. Show what a player's items, pets, and coins are worth. The short name is !nw.";
 const BAZAAR: &str =
-    "!bz <item>. Show what an item costs on the bazaar. The short name is !bazaar.";
+    "!bz <item>. Show what an item costs on the bazaar. Short names are !bazaar and !bazzar.";
 const CONFIG: &str = "/config on Discord, for officers and admins. Open the settings panel.";
 const SOOPY: &str = "Soopy commands start with -, such as -nw. /help on Discord lists them.";
 const UNKNOWN: &str = "No command or category is named that. Try !help.";

@@ -9,7 +9,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const PURSE: Definition = lookup(
     "purse",
-    &["bank"],
+    &["bank", "coins"],
     "Purse and Bank",
     "Show the coins in a player's purse and bank",
     |core, invocation, now| core.start_lookup(Lookup::line(&PURSE, purse_answer), invocation, now),

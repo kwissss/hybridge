@@ -17,7 +17,15 @@ pub const CATACOMBS: Definition = Definition {
     ],
     ..lookup(
         "catacombs",
-        &["cata", "dungeons"],
+        &[
+            "cata",
+            "dungeons",
+            "dungeon",
+            "catacomb",
+            "ca",
+            "classaverage",
+            "secrets",
+        ],
         "Catacombs",
         "Show a player's Catacombs level, or one class level",
         catacombs,

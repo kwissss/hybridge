@@ -14,6 +14,7 @@ use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester, unix};
 
 pub const SEEN: Definition = Definition {
+    aliases: &["stalk", "whatdoing"],
     category: Some(Category::Guild),
     arguments: &[PLAYER],
     ..Definition::new(
