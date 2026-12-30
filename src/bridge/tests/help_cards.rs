@@ -42,7 +42,7 @@ fn help_on_discord_shows_the_section_of_a_category() {
         skyblock.ends_with("\n-# Commands with `!` work in the bridge channels."),
         "{skyblock}"
     );
-    assert_eq!(skyblock.lines().count(), 35, "{skyblock}");
+    assert_eq!(skyblock.lines().count(), 39, "{skyblock}");
     // These two work only on Discord, so the game does not list them.
     let guild = card_text(&card_for(settings(), "guild"));
     for row in ["`/list` · ", "`/member <player>` · "] {

@@ -140,7 +140,7 @@ fn profiles() -> Event {
 }
 
 // The player has the profile of PolarBlunk.
-fn asks(player: &str, command: &str, answers: Vec<Event>) -> Asked {
+pub(super) fn asks(player: &str, command: &str, answers: Vec<Event>) -> Asked {
     let kept = Kept {
         player_names: vec![PlayerName {
             uuid: POLARBLUNK,

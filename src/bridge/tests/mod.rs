@@ -245,6 +245,7 @@ mod player_post_webhooks;
 mod player_stats;
 mod posts_without_id;
 mod prefixes;
+mod profile_facts;
 mod profile_lookups;
 mod profile_names;
 mod profiles;
