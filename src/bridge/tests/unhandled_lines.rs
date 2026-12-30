@@ -122,13 +122,13 @@ fn a_refusal_that_nothing_takes_is_logged() {
     }
 }
 
-// The bridge gave up on the message after 3 seconds, so nothing takes the refusal.
+// The bridge gave up on the message after 4 seconds, so nothing takes the refusal.
 #[test]
 fn a_refusal_that_comes_too_late_for_its_message_is_logged() {
     let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
-    core.handle(Event::Tick, now + Duration::from_secs(3));
-    let late = core.handle(line(REPEAT), now + Duration::from_secs(4));
+    core.handle(Event::Tick, now + Duration::from_secs(4));
+    let late = core.handle(line(REPEAT), now + Duration::from_secs(5));
     assert_eq!(logged(late), [unhandled(REPEAT, 1)]);
 }
 

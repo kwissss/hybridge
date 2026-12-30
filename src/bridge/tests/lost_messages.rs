@@ -129,16 +129,18 @@ fn a_stop_loses_each_queued_message_once() {
     );
 }
 
-// The first part goes out at 12.6 seconds, so the second part is too old while the first one
+// The first part goes out at 16.6 seconds, so the second part is too old while the first one
 // still waits for its answer.
 #[test]
 fn a_message_whose_later_part_is_too_old_is_lost_once() {
     let (mut core, now) = settled_core();
-    let mut steps: Vec<(u64, Event)> = (1..=5).map(|id| (0, discord_with_id(id, "hi"))).collect();
-    steps.push((0, discord_with_id(6, &in_parts())));
-    steps.extend([3000, 6000, 9000, 12_000].map(|ms| (ms, Event::Tick)));
-    steps.push((12_100, echo("Alice: hi")));
-    steps.extend([12_600, 15_000, 15_600, 20_000].map(|ms| (ms, Event::Tick)));
+    let mut steps: Vec<(u64, Event)> = (1..=5)
+        .map(|id| (1000 * (id - 1), discord_with_id(id, "hi")))
+        .collect();
+    steps.push((4000, discord_with_id(6, &in_parts())));
+    steps.extend([4000, 8000, 12_000, 16_000].map(|ms| (ms, Event::Tick)));
+    steps.push((16_100, echo("Alice: hi")));
+    steps.extend([16_600, 19_000, 20_600, 25_000].map(|ms| (ms, Event::Tick)));
     let unanswered = (1..=4).map(|id| in_guild_chat(id, "no_answer"));
     let expected: Vec<Lost> = unanswered.chain([in_guild_chat(6, "too_old")]).collect();
     assert_eq!(lost_in(&mut core, now, steps), expected);

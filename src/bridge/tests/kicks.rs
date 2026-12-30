@@ -259,7 +259,7 @@ fn a_queued_kick_fails_after_15_seconds_in_an_outage() {
     assert!(!sent.contains(&kick), "{sent:?}");
 }
 
-// Hypixel answers none of the lines ahead of the kick, so each holds the next for 3 seconds.
+// Hypixel answers none of the lines ahead of the kick, so each holds the next for 4 seconds.
 #[test]
 fn a_queued_kick_that_waits_15_seconds_while_connected_fails() {
     let (mut core, now) = ranked_core_with(ranked_kept());

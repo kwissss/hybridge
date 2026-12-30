@@ -54,8 +54,8 @@ fn a_reaction_is_taken_back_only_where_the_bot_may_react() {
         let permissions = [(AddReactions, react), (ReadMessageHistory, history)];
         core.handle(in_guild_channel(&permissions), now);
         core.handle(discord_with_id(1, "one"), now);
-        core.handle(Event::Tick, now + Duration::from_secs(3));
-        let actions = core.handle(echo("Alice: one"), now + Duration::from_secs(4));
+        core.handle(Event::Tick, now + Duration::from_secs(4));
+        let actions = core.handle(echo("Alice: one"), now + Duration::from_secs(5));
         assert!(
             actions.contains(&Action::RelayedToGame(Chat::Guild)),
             "{actions:?}"

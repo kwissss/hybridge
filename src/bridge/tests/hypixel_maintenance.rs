@@ -78,6 +78,7 @@ fn a_new_maintenance_and_each_new_update_post_once_with_the_planned_times_on_the
             "The scheduled maintenance has been completed.",
         ),
     ] {
+        let now = now + Duration::from_secs(10 * updates as u64);
         let page = maintenance_with("SkyBlock Maintenance", updates);
         assert_eq!(
             read_maintenance(&mut core, &page, now),

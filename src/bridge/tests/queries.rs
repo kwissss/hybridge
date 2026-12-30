@@ -277,7 +277,7 @@ fn between_boundaries(text: &str) -> Event {
 // of a guild command in flight can delay.
 fn heard(core: &mut Core, event: Event, now: Instant) -> (Vec<Action>, Vec<Action>) {
     let mut actions = core.handle(event, now);
-    for second in 1..=5 {
+    for second in 1..=6 {
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
     }
     actions
@@ -331,7 +331,7 @@ fn news_during_a_query_takes_its_usual_way_and_the_query_still_answers() {
                 expected,
                 "{label}, opened: {opened}"
             );
-            let later = now + Duration::from_secs(5);
+            let later = now + Duration::from_secs(6);
             let answered: Vec<Action> = output
                 .iter()
                 .flat_map(|text| core.handle(line(text), later))

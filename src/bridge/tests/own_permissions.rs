@@ -107,7 +107,10 @@ fn reconnect(core: &mut Core, now: Instant) -> Instant {
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let connected = core.handle(Event::Connected(Side::Minecraft), now);
     let mut sent = sends_over_time(core, connected, now);
-    let later = now + Duration::from_secs(6);
+    sent.extend(sends(
+        core.handle(Event::Tick, now + Duration::from_secs(6)),
+    ));
+    let later = now + Duration::from_secs(7);
     let listed = feed_online_list(core, later);
     sent.extend(sends_over_time(core, listed, later));
     assert!(
