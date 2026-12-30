@@ -45,7 +45,7 @@ fn pay(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
 }
 
 impl Core {
-    // The lookup of the name can take a while, so this checks the balance again.
+    // The lookup of the name can take a while, so this checks the switch and the balance again.
     pub(super) fn pay_player(
         &mut self,
         requester: Requester,
@@ -53,8 +53,16 @@ impl Core {
         to: &Player,
         chips: u64,
     ) -> Vec<Action> {
+        if let Some(off) = self.switched_off(&PAY) {
+            return self.lookup_failure(&PAY, requester, off);
+        }
         if from.uuid == to.uuid {
             return self.lookup_failure(&PAY, requester, "You can't pay yourself.".into());
+        }
+        // Until the login names the bridge account, any player could be it.
+        if self.bridge_account.uuid().is_none() {
+            let text = "You can't pay anyone until the bridge account is logged in.".into();
+            return self.lookup_failure(&PAY, requester, text);
         }
         // It never bets, so the chips would be out of play.
         if self.bridge_account.is(to.uuid) {

@@ -97,6 +97,15 @@ impl NoStake {
     }
 }
 
+// A comma counts only in front of three digits, so 10,00 is not read as 1,000.
+fn typed_amount(text: &str) -> Option<u64> {
+    let grouped = text.split_once(',').is_none_or(|(first, rest)| {
+        (1..=3).contains(&first.len()) && rest.split(',').all(|group| group.len() == 3)
+    });
+    let number = text.replace(',', "").parse().ok();
+    number.filter(|chips| grouped && *chips > 0)
+}
+
 // The player and the chips that the argument at this place names.
 pub(super) fn stake(
     core: &Core,
@@ -109,8 +118,7 @@ pub(super) fn stake(
     let chips = if text.eq_ignore_ascii_case("all") {
         balance
     } else {
-        let number = text.replace(',', "").parse::<u64>().ok();
-        number.filter(|chips| *chips > 0).ok_or(NoStake::NoAmount)?
+        typed_amount(text).ok_or(NoStake::NoAmount)?
     };
     // All of an empty balance is no stake.
     if chips > balance || chips == 0 {
