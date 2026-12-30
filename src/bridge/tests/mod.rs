@@ -204,6 +204,7 @@ mod motd;
 mod motd_permission;
 mod motd_saves;
 mod motd_schedule;
+mod museums;
 mod mute_sync;
 mod name_changes;
 mod name_pings;
