@@ -52,7 +52,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `dicestats [player]`, `dicetop`                                                                                      | shows a player's dice stats, or who won the most coins with the dice                                                                    |
 | `balance [player]`, `baltop`                                                                                         | shows how many chips a player has, or who has the most                                                                                  |
 | `daily`                                                                                                              | gives chips once a day, and more for each day in a row                                                                                  |
-| `pay <player> <amount>`                                                                                              | gives some of your chips to a guild member                                                                                              |
+| `pay <player> <amount>`                                                                                              | gives some of your chips to another player                                                                                              |
 | `bet <game> <amount>`                                                                                                | bets chips on a coin flip with `flip`, or on the High Class dice with `high`                                                            |
 | `slots <amount>`                                                                                                     | bets chips on the slots                                                                                                                 |
 | `status`                                                                                                             | shows the connections, the uptime, and the version                                                                                      |
@@ -248,11 +248,13 @@ The fun commands are on until an admin turns them off with the setting `commands
 
 ## Chips
 
-Chips are play money for guild members. Nobody can buy them, sell them, or trade them for coins, items, or real money. They are off until an admin turns them on with the setting `chips.enabled`, on the Chips page of `/config`.
+Chips are play money for everyone who can use a bridge channel, also players outside the guild. Nobody can buy them, sell them, or trade them for coins, items, or real money. They are off until an admin turns them on with the setting `chips.enabled`, on the Chips page of `/config`.
 
 Everyone starts with 500 chips. A guild member gets 100 more for each hour in the game, which Hybridge counts from the logins and logouts that it sees, so time while it is not connected pays nothing. `daily` gives 250 chips once a day, and 50 more for each day in a row, up to 500. A new day starts at midnight UTC.
 
-An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Discord needs a linked Minecraft account. `pay` works only for guild members.
+An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Discord needs a linked Minecraft account. `pay` works for every player except yourself and the bridge account.
+
+`baltop` shows the players with the most chips, also those outside the guild. It holds only players who have earned or used chips, so a player who still has the 500 from the start may not be on it. A player who leaves the guild keeps their chips and their place.
 
 - `bet flip` is a coin flip, and heads wins as many chips as the bet.
 - `bet high` rolls the High Class Archfiend Dice. A 6 returns 14 times the bet, and a 7 returns 50 times the bet.

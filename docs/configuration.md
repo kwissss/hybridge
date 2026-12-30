@@ -114,7 +114,7 @@ With `relay.reactions`, a member's reaction on Discord to a player's line shows 
 
 With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soopy-commands).
 
-With `chips.enabled`, guild members can earn and bet [chips](commands.md#chips), which are play money. `chips.per_hour` is what an hour online pays, and `chips.daily` is what `daily` gives on the first day.
+With `chips.enabled`, everyone who can use a bridge channel can get and bet [chips](commands.md#chips), which are play money. `chips.per_hour` is what an hour online pays a guild member, and `chips.daily` is what `daily` gives on the first day.
 
 With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. Automatic ranks need a [Hypixel key](setup.md#hypixel-keys). How a member gets a rank depends on its conditions:
 
