@@ -30,7 +30,7 @@ pub(super) enum Carries {
     Neither,
 }
 
-// The core checks the name and the UUID, so both are safe in a URL path.
+// The core checks a player's name and a UUID, so both are safe in a URL path.
 pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> OutsideRequest {
     match fetch {
         Fetch::UuidOfName(name) => get(
@@ -80,6 +80,7 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
             "/v2/guild",
             Carries::ApiKey(key),
         ),
+        Fetch::GuildByName(name) => get(guild_address(name), "/v2/guild", Carries::ApiKey(key)),
         Fetch::HypixelStatus => fixed(STATUS, "/api/v2/incidents.json", Carries::Neither),
         Fetch::HypixelMaintenance => fixed(
             STATUS,
@@ -137,6 +138,16 @@ fn fixed(host: &str, path: &str, carries: Carries) -> OutsideRequest {
     get(address(host, path), path, carries)
 }
 
+// The name can be any text that a member typed.
+fn guild_address(name: &str) -> Url {
+    let mut url = address(HYPIXEL, "/v2/guild");
+    url.query_pairs_mut().append_pair("name", name);
+    // This encoding writes a space as "+", and a "+" of the name as "%2B".
+    let query = url.query().map(|query| query.replace('+', "%20"));
+    url.set_query(query.as_deref());
+    url
+}
+
 fn address(host: &str, path: &str) -> Url {
     Url::parse(&format!("https://{host}{path}")).expect("the URL is valid")
 }
@@ -178,6 +189,7 @@ mod tests {
             Fetch::NetworthItems => 22,
             Fetch::GuildKeyCheck => 23,
             Fetch::GuildOf(_) => 24,
+            Fetch::GuildByName(_) => 25,
         }
     }
 
@@ -357,6 +369,13 @@ mod tests {
                 Fetch::GuildOf(STEVE),
                 Method::Get,
                 "https://api.hypixel.net/v2/guild?player=8667ba71b85a4004af54457a9734eed7",
+                "/v2/guild",
+                Carries::ApiKey(HypixelKey::Application),
+            ),
+            (
+                Fetch::GuildByName("Stone é&player=1+1#50%".into()),
+                Method::Get,
+                "https://api.hypixel.net/v2/guild?name=Stone%20%C3%A9%26player%3D1%2B1%2350%25",
                 "/v2/guild",
                 Carries::ApiKey(HypixelKey::Application),
             ),

@@ -54,7 +54,7 @@ The bot also runs with fewer permissions. Without Manage Webhooks, it cannot pos
 
 ## Hypixel keys
 
-SkyBlock lookups, `!seen`, `!guildof`, `/link` with a player name, auto-link, automatic ranks, and guild data, such as guild experience and join dates, need a key for the Hypixel API. Hypixel has two kinds that Hybridge uses, and both come from the [Hypixel Developer Dashboard](https://developer.hypixel.net/):
+SkyBlock lookups, `!seen`, `!guildof`, `!guild`, `/link` with a player name, auto-link, automatic ranks, and guild data, such as guild experience and join dates, need a key for the Hypixel API. Hypixel has two kinds that Hybridge uses, and both come from the [Hypixel Developer Dashboard](https://developer.hypixel.net/):
 
 | Key       | Who makes it                            | What it reads                                            | Variable                       |
 | --------- | --------------------------------------- | -------------------------------------------------------- | ------------------------------ |

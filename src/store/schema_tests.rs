@@ -257,6 +257,7 @@ fn the_stored_words_stay_as_released() {
             "online",
             "seen",
             "guildof",
+            "guild",
             "list",
             "nextrank",
             "mayor",

@@ -36,7 +36,7 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
 const SKYBLOCK: &str = "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !lastrun, !trophyfish, !essence, !purse, and !networth. For more, use !help skyblock 2.";
 const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !sack, !deaths, !kills, !damage, !mp, !diana, !pet, !dojo, !faction, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, and !ores. For more, use !help skyblock 3.";
 const SKYBLOCK_3: &str = "SkyBlock commands are !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
-const GUILD: &str = "Guild commands are !online, !seen, !guildof, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
+const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
 const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata, !dungeons, !dungeon, !catacomb, !ca, !classaverage, and !secrets.";
 const LEVEL: &str = "!level [player] [profile]. Show a player's SkyBlock level. Short names are !lvl, !sblvl, !sblevel, and !skyblocklevel.";
@@ -201,18 +201,36 @@ fn each_command_for_everyone_except_help_is_in_a_category() {
     }
 }
 
-// Help looks for a category first, so a command of the same name could never be explained.
+// Help looks for a category first, so such a command is explained only with a sign in front.
 #[test]
-fn no_command_has_the_name_of_a_category() {
+fn only_guild_has_the_name_of_a_category() {
+    let mut shared = Vec::new();
     for definition in all_commands() {
         let names = (definition.aliases.iter())
             .chain(definition.prefix_names.iter().copied().flatten())
             .chain([&definition.name]);
         for name in names {
             for category in ["skyblock", "guild", "fun"] {
-                assert!(!name.eq_ignore_ascii_case(category), "{name}");
+                if name.eq_ignore_ascii_case(category) {
+                    shared.push(*name);
+                }
             }
         }
+    }
+    assert_eq!(shared, ["guild"]);
+}
+
+#[test]
+fn the_prefix_picks_the_command_that_has_the_name_of_a_category() {
+    let explained = "!guild <name>. Show the level, the members, and the Guild Master of a guild.";
+    for (typed, expected) in [
+        ("!help guild", GUILD),
+        ("!help !guild", explained),
+        ("!help !Guild", explained),
+        ("!help /guild", explained),
+        ("!help !fun", FUN),
+    ] {
+        assert_eq!(answer_in_game(settings(), typed), expected, "{typed}");
     }
 }
 

@@ -60,15 +60,19 @@ pub(super) fn help(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<A
 fn topic(text: &str, settings: &Settings) -> Topic {
     let mut words = text.split_whitespace();
     let word = without_signs(words.next().unwrap_or_default());
-    let word = [settings.command_prefix(), "/"]
+    let command = [settings.command_prefix(), "/"]
         .iter()
-        .find_map(|start| word.strip_prefix(start))
-        .unwrap_or(word);
+        .find_map(|start| word.strip_prefix(start));
+    let word = command.unwrap_or(word);
     let is_word = |known: &str| known.eq_ignore_ascii_case(word);
     if word.is_empty() {
         return Topic::Everything;
     }
-    if let Some(category) = (CATEGORIES.into_iter()).find(|category| is_word(category.name())) {
+    // !guild has the name of a category, so `!help !guild` explains the command.
+    let names_command = command.and_then(find).is_some();
+    if let Some(category) = (CATEGORIES.into_iter()).find(|category| is_word(category.name()))
+        && !names_command
+    {
         let page = (words.next()).and_then(|word| page_number(without_signs(word)));
         return Topic::Category(category, page.unwrap_or(1));
     }
