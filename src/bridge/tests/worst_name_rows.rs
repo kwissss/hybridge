@@ -390,7 +390,12 @@ pub(super) const ROWS: &[Row] = &[
         "baltop",
         |player| chips(player, "!baltop", &[]),
         &[
-            "Most chips, #1 {player} 127.5B, #2 {12} 126.5B, #3 {11} 125.5B, #4 {10} 124.5B, #5 {9} 123.5B",
+            "Most chips, #1 {player} ",
+            " 127.5B, #2 {12} ",
+            " 126.5B, #3 {11} ",
+            " 125.5B, #4 {10} ",
+            " 124.5B, #5 {9} ",
+            " 123.5B",
         ],
     ),
     (
@@ -415,7 +420,7 @@ pub(super) const ROWS: &[Row] = &[
             "{player} spun Redstone, Redstone, Redstone and won 2,421,678,991,228 chips, and now has 2,549,135,780,240.",
         ],
     ),
-    ("link", linked,&["{player} is now linked to Discord."]),
+    ("link", linked, &["{player} is now linked to Discord."]),
     (
         "unlink",
         unlinked,

@@ -70,7 +70,16 @@ fn steve(
     script: &[(u32, u32)],
     typed: &str,
 ) -> (String, Vec<Vec<ChipAccount>>) {
-    let (mut core, now) = chips_core(on(), &MEMBERS, chips, script);
+    steve_with(on(), chips, script, typed)
+}
+
+fn steve_with(
+    settings: Settings,
+    chips: Vec<ChipAccount>,
+    script: &[(u32, u32)],
+    typed: &str,
+) -> (String, Vec<Vec<ChipAccount>>) {
+    let (mut core, now) = chips_core(settings, &MEMBERS, chips, script);
     let actions = core.handle(steve_types(typed), now);
     let saved = saves(&actions);
     let sent = sends_over_time(&mut core, actions, now);
@@ -138,10 +147,22 @@ fn a_daily_grows_with_each_day_in_a_row_and_comes_once_a_day() {
 }
 
 #[test]
+fn an_admin_can_change_the_daily_chips_or_turn_them_off() {
+    for (base, line, saves) in [
+        (Some(80), "Steve got 80 chips, and now has 580.", 1),
+        (None, "Steve, daily chips are off.", 0),
+    ] {
+        let (answer, saved) = steve_with(on().with_daily_chips(base), vec![], &[], "!daily");
+        assert_eq!(answer, line);
+        assert_eq!(saved.len(), saves, "{saved:?}");
+    }
+}
+
+#[test]
 fn a_player_starts_with_500_chips_and_each_game_pays_its_win() {
     let [six, seven, one] = [6, 7, 1].map(|rolled| side(Dice::High, rolled));
     let spin = |reels: [u32; 3]| reels.map(|reel| (6, reel)).to_vec();
-    let cases: [(&str, Vec<(u32, u32)>, u64, &str); 9] = [
+    let cases = [
         (
             "!bet flip 100",
             vec![(2, 0)],
@@ -374,7 +395,10 @@ fn the_board_and_a_balance_show_the_chips_in_the_game_and_on_discord() {
         ]
     };
     for (typed, expected) in [
-        ("!baltop", "Most chips, #1 Alex 40K, #2 Bob 1.3K, #2 Steve 1.3K"),
+        (
+            "!baltop",
+            "Most chips, #1 Alex 40K, #2 Bob 1.3K, #2 Steve 1.3K",
+        ),
         ("!balance", "Steve has 1,250 chips."),
         ("!bal Alex", "Alex has 40,000 chips."),
     ] {
@@ -393,7 +417,13 @@ fn the_board_and_a_balance_show_the_chips_in_the_game_and_on_discord() {
 // Discord messages of the tests come from member 9, who has no link.
 #[test]
 fn a_member_without_a_link_has_no_chips() {
-    for typed in ["!balance", "!daily", "!bet flip 5", "!slots 5", "!pay Bob 5"] {
+    for typed in [
+        "!balance",
+        "!daily",
+        "!bet flip 5",
+        "!slots 5",
+        "!pay Bob 5",
+    ] {
         let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
         assert_eq!(
             answers(&mut core, discord("Alice", typed), now),
