@@ -13,6 +13,7 @@ use crate::bridge::in_game::GameLine;
 use crate::bridge::{Action, CommandAnswer, Core, Requester, item_names};
 
 pub const FIRE_SALE: Definition = Definition {
+    aliases: &["firesales", "fs"],
     category: Some(Category::SkyBlock),
     ..Definition::new(
         "firesale",

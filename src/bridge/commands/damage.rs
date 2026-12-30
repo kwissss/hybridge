@@ -7,7 +7,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const DAMAGE: Definition = lookup(
     "damage",
-    &[],
+    &["dmg"],
     "Highest damage",
     "Show the highest damage that a player dealt",
     |core, invocation, now| {

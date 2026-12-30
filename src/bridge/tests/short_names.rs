@@ -114,3 +114,28 @@ fn a_short_name_shows_where_a_player_is() {
         );
     }
 }
+
+#[test]
+fn help_explains_the_command_of_a_short_name() {
+    for (short, usage) in [
+        ("pets", "!pet [player] [profile]."),
+        ("kill", "!kills [player] [profile]."),
+        ("dmg", "!damage [player] [profile]."),
+        ("commission", "!commissions [player]."),
+        ("comm", "!commissions [player]."),
+        ("firesales", "!firesale."),
+        ("fs", "!firesale."),
+        ("rep", "!faction [player] [profile]."),
+        ("burrows", "!diana [player] [profile]."),
+        ("visitors", "!garden [player] [profile]."),
+    ] {
+        let (mut core, now) = ready_core_with(knows_steve());
+        let asks = line(&format!("Guild > [VIP] Steve [Member]: !help {short}"));
+        let actions = core.handle(asks, now);
+        let shown = answers(&mut core, actions, now);
+        let [Action::SendInGame(line)] = shown.as_slice() else {
+            panic!("{short}: {shown:?}");
+        };
+        assert!(line.starts_with(&format!("gc {usage}")), "{short}: {line}");
+    }
+}

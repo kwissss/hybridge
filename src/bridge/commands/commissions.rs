@@ -17,7 +17,7 @@ pub const COMMISSIONS: Definition = Definition {
     takes_profile: false,
     ..lookup(
         "commissions",
-        &["comms"],
+        &["comms", "commission", "comm"],
         "Commissions",
         "Show how many mining commissions a player did",
         |core, invocation, now| {

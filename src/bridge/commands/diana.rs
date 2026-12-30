@@ -8,7 +8,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const DIANA: Definition = lookup(
     "diana",
-    &[],
+    &["burrows"],
     "Mythological Ritual",
     "Show a player's burrows, chains, and rare kills with Diana",
     |core, invocation, now| core.start_lookup(Lookup::line(&DIANA, diana_answer), invocation, now),

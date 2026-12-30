@@ -12,7 +12,13 @@ use crate::bridge::item_list::ItemList;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core, item_names};
 
-pub const PET: Definition = lookup("pet", &[], "Pet", "Show the pet that a player has out", pet);
+pub const PET: Definition = lookup(
+    "pet",
+    &["pets"],
+    "Pet",
+    "Show the pet that a player has out",
+    pet,
+);
 
 fn pet(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     core.look_up_with_list(with_names, invocation, now)

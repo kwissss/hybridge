@@ -16,7 +16,7 @@ use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, R
 
 pub const GARDEN: Definition = lookup(
     "garden",
-    &[],
+    &["visitors"],
     "Garden",
     "Show a player's Garden level and visitors",
     garden,

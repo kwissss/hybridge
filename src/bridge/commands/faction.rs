@@ -9,7 +9,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const FACTION: Definition = lookup(
     "faction",
-    &[],
+    &["rep"],
     "Faction",
     "Show a player's faction on the Crimson Isle",
     |core, invocation, now| {

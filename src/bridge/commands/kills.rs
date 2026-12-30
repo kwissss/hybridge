@@ -12,7 +12,7 @@ use crate::bridge::{CommandAnswer, Settings, item_names};
 
 pub const KILLS: Definition = lookup(
     "kills",
-    &[],
+    &["kill"],
     "Kills",
     "Show how many mobs a player killed, and which ones most",
     |core, invocation, now| {
