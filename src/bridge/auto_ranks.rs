@@ -100,7 +100,7 @@ pub(super) struct Judgement {
     pub(super) places_wanted: usize,
     pub(super) places_missing: Vec<PlayerUuid>,
     // The members whose read failed, who stay at their rank.
-    pub(super) places_failed: usize,
+    pub(super) places_failed: Vec<ShownName>,
     pub(super) waiting: Option<&'static str>,
     // The members of chosen ranks whose listed name is pending.
     pub(super) unknown: Vec<String>,
@@ -265,7 +265,7 @@ impl Core {
                     PlaceRead::Known(_) => {}
                     PlaceRead::Missing => judgement.places_missing.push(uuid),
                     PlaceRead::Failed => {
-                        judgement.places_failed += 1;
+                        judgement.places_failed.push(name.clone());
                         place_failed = true;
                     }
                 }
@@ -291,6 +291,7 @@ impl Core {
             .promotions
             .sort_by_key(|promotion| promotion.name.sort_key());
         judgement.held.sort_by_key(|(name, _)| name.sort_key());
+        judgement.places_failed.sort_by_key(ShownName::sort_key);
         judgement
     }
 
@@ -388,7 +389,7 @@ impl Core {
             return actions;
         }
         self.auto_ranks.missed = false;
-        actions.extend(self.places_checked(judgement.places_failed));
+        actions.extend(self.places_checked(&judgement.places_failed));
         (judgement.promotions)
             .retain(|promotion| self.promotion_on_its_way(promotion.uuid).is_none());
         let promoted = (judgement.promotions.iter())
