@@ -128,11 +128,13 @@ fn hotf_says_that_it_found_no_experience() {
 fn the_bridge_channel_shows_the_player_and_the_hotf_level_in_bold() {
     let mut member = with_experience(306_000);
     member["skill_tree"]["nodes"] = json!({"foraging": {"center_of_the_forest": 3}});
+    member["foraging_core"] =
+        json!({"whispers": {"forest": {"total": 1_400_000}, "desert": {"total": 320_000}}});
     let [_, asks] = from_both("!hotf PolarBlunk");
     let (mut core, now) = ready_core_with(knows_steve());
     let (_, post) = told_lookup(&mut core, asks, &polarblunk_profiles(member), now);
     assert_eq!(
         post,
-        "**PolarBlunk** (Apple) HotF **6**, 41,000 XP to level 7, Center of the Forest 3"
+        "**PolarBlunk** (Apple) HotF **6**, 41,000 XP to level 7, Center of the Forest **3**, **1.4M** Forest and **320K** Desert Whispers"
     );
 }

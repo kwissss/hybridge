@@ -30,12 +30,11 @@ fn scatha_answer(profile: &MemberProfile) -> Answer {
     }
     let share = (scathas as f64 * 100.0 / all as f64).round();
     Ok(format!(
-        "{} ({name}) killed {} {} and {} {}, {} of them Scathas.",
+        "{} ({name}) killed {} {} and {} {} ({share}%).",
         bold(player),
         bold(thousands(worms)),
         noun(worms, "Stoneworm", "Stoneworms"),
         bold(thousands(scathas)),
         noun(scathas, "Scatha", "Scathas"),
-        bold(format!("{share}%")),
     ))
 }

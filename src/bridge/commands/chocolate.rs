@@ -28,7 +28,7 @@ fn chocolate_answer(profile: &MemberProfile) -> Answer {
         .count() as u64;
     let chocolate = experience(&easter["total_chocolate"]);
     Ok(format!(
-        "{} ({name}) Chocolate Factory {}, {} chocolate in all, {} different {}",
+        "{} ({name}) Chocolate Factory prestige {}, {} all-time chocolate, {} unique {}",
         bold(player),
         bold(level),
         bold(shortened(chocolate)),

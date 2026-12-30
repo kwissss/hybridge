@@ -110,13 +110,14 @@ fn garden_answer(
     }
     let level = level(garden.experience);
     format!(
-        "{} ({profile}) Garden level {}{}, {} {} served, {} unique",
+        "{} ({profile}) Garden level {}{}, {} {} served, {} unique {}",
         bold(player),
         bold(level.min(LAST_LEVEL)),
         with_overflow(level, LAST_LEVEL),
         bold(thousands(garden.visitors)),
         noun(garden.visitors, "visitor", "visitors"),
         bold(thousands(garden.unique_visitors)),
+        noun(garden.unique_visitors, "visitor", "visitors"),
     )
 }
 

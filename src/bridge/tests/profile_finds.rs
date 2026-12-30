@@ -22,7 +22,7 @@ fn assert_answers(command: &str, member: &Value, expected: &str) {
 }
 
 #[test]
-fn chocolate_shows_the_factory_the_chocolate_and_the_different_rabbits() {
+fn chocolate_shows_the_prestige_the_chocolate_and_the_unique_rabbits() {
     let none = "PolarBlunk (Apple) has no Chocolate Factory.";
     for (easter, expected) in [
         // Beside the rabbits stand an object and a text.
@@ -33,15 +33,15 @@ fn chocolate_shows_the_factory_the_chocolate_and_the_different_rabbits() {
                     "aaron": 3, "able": 1, "collected_eggs": {"lunch": 1}, "selected_faction": "x",
                 },
             }),
-            "**PolarBlunk** (Apple) Chocolate Factory **5**, **1.2T** chocolate in all, **2** different rabbits",
+            "**PolarBlunk** (Apple) Chocolate Factory prestige **5**, **1.2T** all-time chocolate, **2** unique rabbits",
         ),
         (
             json!({"chocolate_level": 1, "total_chocolate": 950, "rabbits": {"able": 1}}),
-            "**PolarBlunk** (Apple) Chocolate Factory **1**, **950** chocolate in all, **1** different rabbit",
+            "**PolarBlunk** (Apple) Chocolate Factory prestige **1**, **950** all-time chocolate, **1** unique rabbit",
         ),
         (
             json!({"chocolate_level": 1}),
-            "**PolarBlunk** (Apple) Chocolate Factory **1**, **0** chocolate in all, **0** different rabbits",
+            "**PolarBlunk** (Apple) Chocolate Factory prestige **1**, **0** all-time chocolate, **0** unique rabbits",
         ),
         (json!({}), none),
         (json!(null), none),
@@ -62,15 +62,15 @@ fn scatha_shows_the_kills_and_the_share_of_scathas() {
         // Another worm counts as another mob.
         (
             json!({"worm": 12, "worm_5": 400, "scatha_10": 98, "flaming_worm_50": 1_000, "pest_worm_1": 9}),
-            "**PolarBlunk** (Apple) killed **412** Stoneworms and **98** Scathas, **19%** of them Scathas.",
+            "**PolarBlunk** (Apple) killed **412** Stoneworms and **98** Scathas (19%).",
         ),
         (
             json!({"worm_5": 1, "scatha_10": 1}),
-            "**PolarBlunk** (Apple) killed **1** Stoneworm and **1** Scatha, **50%** of them Scathas.",
+            "**PolarBlunk** (Apple) killed **1** Stoneworm and **1** Scatha (50%).",
         ),
         (
             json!({"scatha": 2}),
-            "**PolarBlunk** (Apple) killed **0** Stoneworms and **2** Scathas, **100%** of them Scathas.",
+            "**PolarBlunk** (Apple) killed **0** Stoneworms and **2** Scathas (100%).",
         ),
         (json!({"total": 5, "flaming_worm_50": 5}), none),
         (json!(null), none),
@@ -240,15 +240,13 @@ pub(super) const FIND_ROWS: &[Row] = &[
         "chocolate",
         |player| asks_with_longest_values(player, "!chocolate"),
         &[
-            "{player} (Pomegranate) Chocolate Factory 6, 999.9T chocolate in all, 0 different rabbits",
+            "{player} (Pomegranate) Chocolate Factory prestige 6, 999.9T all-time chocolate, 0 unique rabbits",
         ],
     ),
     (
         "scatha",
         |player| asks_with_longest_values(player, "!scatha"),
-        &[
-            "{player} (Pomegranate) killed 9,999,999 Stoneworms and 9,999,999 Scathas, 50% of them Scathas.",
-        ],
+        &["{player} (Pomegranate) killed 9,999,999 Stoneworms and 9,999,999 Scathas (50%)."],
     ),
     (
         "shards",

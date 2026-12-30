@@ -31,7 +31,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!diana [player] [profile]`                                                                                          | shows how many burrows a player dug, the finished chains, and the kills of Inquisitors, King Minos, Manticores, and Sphinxes            |
 | `!dragons [player] [profile]`                                                                                        | shows how many Summoning Eyes a player placed, for how many dragons, and the most damage to one                                         |
 | `!gifts [player] [profile]`                                                                                          | shows how many gifts a player gave and received                                                                                         |
-| `!chocolate [player] [profile]`                                                                                      | shows a player's Chocolate Factory, all chocolate that it made, and the different rabbits                                               |
+| `!chocolate [player] [profile]`                                                                                      | shows the prestige of a player's Chocolate Factory, the all-time chocolate, and the unique rabbits                                      |
 | `!pet [player] [pet] [profile]`                                                                                      | shows the [pet](#pets) that a player has out, or the best one of a kind, with its level, its rarity, and the item that it holds         |
 | `!dojo [player] [profile]`                                                                                           | shows the total score in the Dojo on the Crimson Isle, and the score of each test                                                       |
 | `!faction [player] [profile]`                                                                                        | shows the faction of the Crimson Isle that a player joined, and the reputation with both factions                                       |
@@ -127,6 +127,10 @@ For one skill at its highest level, such as `!skills PolarBlunk mining`, the lev
 
 Farming and Taming stay at the level that the player unlocked until every level up to 60 is unlocked.
 
+## Catacombs
+
+Above level 50, the game counts on, and each level of the Catacombs or of a class costs 200,000,000 XP. `!catacombs` shows these levels, and its line then ends with `counting overflow`.
+
 ## Last run
 
 `!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve (Apple) ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`. When the profile doesn't name each of the other players, the answer counts the rest, such as `with Sam (Tank 48) and 1 more`. When it names none of them, the answer leaves them out.
@@ -171,7 +175,7 @@ Hypixel names no pet that is out both for a player without pets and for one who 
 
 ## Garden
 
-`!garden [player] [crop] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique`. The members of a co-op share the Garden, so they get the same numbers.
+`!garden [player] [crop] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique visitors`. The members of a co-op share the Garden, so they get the same numbers.
 
 A crop after the player shows how much of it the Garden harvested: `!garden Steve wheat` answers `Steve (Apple) harvested 12.4M Wheat in the Garden, crop upgrade 7.` A word that names no crop is ignored.
 

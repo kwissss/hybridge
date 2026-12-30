@@ -236,7 +236,7 @@ fn safari_shows_the_biomes_with_the_highest_first_and_the_sparkling_critters() {
                 "total_captured_sparkling_critters": 7,
                 "discovered_critters": ["ONE", "TWO", "THREE"],
             }),
-            "PolarBlunk (Apple) 1,412 critters, 3 of 37 kinds, Cavern 1,120, Forest 110, Icy 98, Haunted 84, 7 sparkling",
+            "PolarBlunk (Apple) 1,412 critters, Critterdex 3 of 37, Cavern 1,120, Forest 110, Icy 98, Haunted 84, 7 sparkling",
         ),
         (
             json!({
@@ -286,7 +286,7 @@ fn the_bridge_channel_shows_the_player_and_the_results_in_bold() {
         ),
         (
             "!safari PolarBlunk",
-            "**PolarBlunk** (Apple) **98** critters, Icy 98, Cavern 0, Forest 0, Haunted 0, 7 sparkling",
+            "**PolarBlunk** (Apple) **98** critters, Icy 98, Cavern 0, Forest 0, Haunted 0, **7** sparkling",
         ),
     ] {
         let (mut core, now) = ready_core_with(knows_steve());

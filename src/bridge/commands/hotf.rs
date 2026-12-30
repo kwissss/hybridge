@@ -28,14 +28,14 @@ fn hotf_answer(profile: &MemberProfile) -> Answer {
     let perks = skill_tree::perks(&profile.member, "foraging");
     let center = experience(&perks["center_of_the_forest"]);
     if center > 0 {
-        line.push_str(&format!(", Center of the Forest {center}"));
+        line.push_str(&format!(", Center of the Forest {}", bold(center)));
     }
     let whispers: Vec<String> = ["Forest", "Desert"]
         .into_iter()
         .filter_map(|kind| {
             let total = &profile.member["foraging_core"]["whispers"][kind.to_lowercase()]["total"];
             let total = experience(total);
-            (total > 0).then(|| format!("{} {kind}", shortened(total)))
+            (total > 0).then(|| format!("{} {kind}", bold(shortened(total))))
         })
         .collect();
     if !whispers.is_empty() {
