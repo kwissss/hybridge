@@ -252,6 +252,7 @@ fn help_shows_the_profile_as_the_last_argument() {
         ("essence", "!essence [player] [profile]"),
         ("purse", "!purse [player] [profile]"),
         ("networth", "!networth [player] [profile]"),
+        ("museum", "!museum [player] [profile]"),
         ("deaths", "!deaths [player] [profile]"),
         ("kills", "!kills [player] [profile]"),
         ("damage", "!damage [player] [profile]"),

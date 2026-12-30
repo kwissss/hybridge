@@ -7,8 +7,8 @@ use super::profiles::{body, profile, selected};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
 use super::*;
 
-const APPLE_ID: &str = "11111111-1111-1111-1111-111111111111";
-const PEAR_ID: &str = "22222222-2222-2222-2222-222222222222";
+pub(super) const APPLE_ID: &str = "11111111-1111-1111-1111-111111111111";
+pub(super) const PEAR_ID: &str = "22222222-2222-2222-2222-222222222222";
 const APPLE: &str = "PolarBlunk (Apple) networth 5M, purse 1K, bank hidden";
 const PEAR: &str = "PolarBlunk (Pear) networth 7M, purse 2K, bank hidden, museum hidden";
 
@@ -25,15 +25,15 @@ fn member(purse: u64) -> Value {
     })
 }
 
-fn apple() -> Value {
+pub(super) fn apple() -> Value {
     with_coins(selected(profile("Apple", 1)), APPLE_ID, 1_000)
 }
 
-fn pear() -> Value {
+pub(super) fn pear() -> Value {
     with_coins(profile("Pear", 1), PEAR_ID, 2_000)
 }
 
-fn museum(id: &str) -> Fetch {
+pub(super) fn museum(id: &str) -> Fetch {
     Fetch::Museum(ProfileId::parse(id).unwrap())
 }
 
@@ -41,7 +41,7 @@ fn donations() -> Value {
     json!({ "value": 1, "items": {} })
 }
 
-struct World {
+pub(super) struct World {
     core: Core,
     now: Instant,
     actions: Vec<Action>,
@@ -50,7 +50,7 @@ struct World {
 }
 
 impl World {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let (core, now) = settled_core();
         Self {
             core,
@@ -64,7 +64,7 @@ impl World {
         self.actions.extend(self.core.handle(event, self.now));
     }
 
-    fn asks(&mut self, command: &str) {
+    pub(super) fn asks(&mut self, command: &str) {
         self.asked += 1;
         self.handle(prefix_from(6 + self.asked, command));
     }
@@ -75,16 +75,16 @@ impl World {
     }
 
     // The answer to a request that went out once.
-    fn answer(&mut self, fetch: Fetch, body: &str) {
+    pub(super) fn answer(&mut self, fetch: Fetch, body: &str) {
         assert_eq!(self.requests(&fetch), 1, "{fetch:?}");
         self.handle(fetched(fetch, body));
     }
 
-    fn player_is_known(&mut self) {
+    pub(super) fn player_is_known(&mut self) {
         self.answer(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK);
     }
 
-    fn profiles_come(&mut self, profiles: &[Value]) {
+    pub(super) fn profiles_come(&mut self, profiles: &[Value]) {
         self.answer(Fetch::Profiles(POLARBLUNK), &body(profiles));
     }
 
@@ -129,7 +129,7 @@ impl World {
         self.total_comes("Pear", 7_000_000.0);
     }
 
-    fn lines(mut self) -> Vec<Action> {
+    pub(super) fn lines(mut self) -> Vec<Action> {
         answers(&mut self.core, self.actions, self.now)
     }
 }

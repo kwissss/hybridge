@@ -18,7 +18,8 @@ pub(in crate::bridge) enum PlayerCommand {
     Commissions,
     // With the name of the profile, or None for the selected one.
     Networth(Option<&'static str>),
-    // The same.
+    // As for the networth.
+    Museum(Option<&'static str>),
     Garden(Option<&'static str>),
 }
 
@@ -128,6 +129,9 @@ impl Core {
             }
             PlayerCommand::Garden(profile) => {
                 self.garden_of(requester, player, profile, cause, now)
+            }
+            PlayerCommand::Museum(profile) => {
+                self.museum_of(requester, player, profile, cause, now)
             }
         }
     }

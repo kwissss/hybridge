@@ -66,6 +66,7 @@ pub(super) mod mayor;
 mod member;
 mod minions;
 pub(super) mod moderation;
+pub(super) mod museum;
 pub(super) mod mute;
 pub(super) mod networth;
 mod next_mayor;
@@ -135,6 +136,7 @@ const COMMANDS: &[Definition] = &[
     essence::ESSENCE,
     purse::PURSE,
     networth::NETWORTH,
+    museum::MUSEUM,
     collection::COLLECTION,
     sack::SACK,
     deaths::DEATHS,
