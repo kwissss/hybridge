@@ -50,6 +50,11 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `dice [high]`                                                                                                        | rolls SkyBlock's Archfiend Dice, or the High Class one                                                                                  |
 | `pick <options>`                                                                                                     | picks one of your options                                                                                                               |
 | `dicestats [player]`, `dicetop`                                                                                      | shows a player's dice stats, or who won the most coins with the dice                                                                    |
+| `balance [player]`, `baltop`                                                                                         | shows how many chips a player has, or who has the most                                                                                  |
+| `daily`                                                                                                              | gives chips once a day, and more for each day in a row                                                                                  |
+| `pay <player> <amount>`                                                                                              | gives some of your chips to a guild member                                                                                              |
+| `bet <game> <amount>`                                                                                                | bets chips on a coin flip with `flip`, or on the High Class dice with `high`                                                            |
+| `slots <amount>`                                                                                                     | bets chips on the slots                                                                                                                 |
 | `status`                                                                                                             | shows the connections, the uptime, and the version                                                                                      |
 | `help [command]`                                                                                                     | lists the commands, or explains one command or one category, such as `!help bz` or `!help fun`                                          |
 | `/config [area]`                                                                                                     | opens the settings panel, for officers, admins, and members with Manage Server                                                          |
@@ -240,6 +245,20 @@ Hybridge counts the rolls of `dice` for each Minecraft account and works out wha
 A 6 or a 7 is a win. When the roll counts, the line of a 6 says how it came: on the player's first roll, right after other wins, or after how many rolls without a win. The line of a 7 says which Archfiend Dye of the player it is and how many rolls on both dice it took, and also when it came right after other wins.
 
 The fun commands are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
+
+## Chips
+
+Chips are play money for guild members. Nobody can buy them, sell them, or trade them for coins, items, or real money. They are off until an admin turns them on with the setting `chips.enabled`, on the Chips page of `/config`.
+
+Everyone starts with 500 chips. A guild member gets 100 more for each hour in the game, which Hybridge counts from the logins and logouts that it sees, so time while it is not connected pays nothing. `daily` gives 250 chips once a day, and 50 more for each day in a row, up to 500. A new day starts at midnight UTC.
+
+An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Discord needs a linked Minecraft account. `pay` works only for guild members.
+
+- `bet flip` is a coin flip, and heads wins as many chips as the bet.
+- `bet high` rolls the High Class Archfiend Dice. A 6 returns 14 times the bet, and a 7 returns 50 times the bet.
+- `slots` spins three reels. Two of one symbol give the bet back, and three return 5 times the bet for Coal, 10 for Iron, 15 for Gold, 20 for Redstone, 25 for Emerald, and 40 for Diamond.
+
+Over many bets, `bet flip` returns all the chips, and the other two return about 95% of them.
 
 ## Soopy commands
 

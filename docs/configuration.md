@@ -75,6 +75,9 @@ Where a row lists several values, the first one is the default.
 | `coleweight.leaderboards`       | `HYBRIDGE__COLEWEIGHT__LEADERBOARDS`       | `false`                                                                                  |
 | `soopy.enabled`                 | `HYBRIDGE__SOOPY__ENABLED`                 | `false`                                                                                  |
 | `soopy.prefix`                  | `HYBRIDGE__SOOPY__PREFIX`                  | `-`, one of `! ? . - + $ % & = * _ ~ >`, not the same as `commands.prefix`               |
+| `chips.enabled`                 | `HYBRIDGE__CHIPS__ENABLED`                 | `false`                                                                                  |
+| `chips.per_hour`                | `HYBRIDGE__CHIPS__PER_HOUR`                | `100`, or `off`                                                                          |
+| `chips.daily`                   | `HYBRIDGE__CHIPS__DAILY`                   | `250`, or `off`                                                                          |
 | `lowest_bins.url`               | `HYBRIDGE__LOWEST_BINS__URL`               | `https://lb.tricked.dev/lowestbins?type=auction&price=available`, only with the variable |
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`, only with the variable                                                           |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`, only with the variable                                                           |
@@ -110,6 +113,8 @@ With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod
 With `relay.reactions`, a member's reaction on Discord to a player's line shows in the same chat in the game.
 
 With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soopy-commands).
+
+With `chips.enabled`, guild members can earn and bet [chips](commands.md#chips), which are play money. `chips.per_hour` is what an hour online pays, and `chips.daily` is what `daily` gives on the first day.
 
 With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. Automatic ranks need a [Hypixel key](setup.md#hypixel-keys). How a member gets a rank depends on its conditions:
 
