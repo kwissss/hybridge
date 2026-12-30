@@ -277,7 +277,7 @@ impl Lookups {
         self.request(question, key, cause, now)
     }
 
-    fn kept(&self, question: &Question, now: Instant) -> Option<Outcome> {
+    pub fn kept(&self, question: &Question, now: Instant) -> Option<Outcome> {
         // The kept answer of a Discord name holds a logout too, which can be hours old.
         if matches!(question, Question::LastLogout(_)) {
             return None;

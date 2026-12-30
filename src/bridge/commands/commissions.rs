@@ -43,13 +43,16 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
+        let question = Question::Commissions(uuid);
+        // Another feature reads the same data, so a good answer can come after the failed one.
         if let Some((at, text)) = self.commissions_commands.failures.get(&uuid)
             && now.duration_since(*at) < FAILURE_COUNTS
+            && self.lookups.kept(&question, now).is_none()
         {
             return self.lookup_failure(&COMMISSIONS, requester, text.clone());
         }
         (self.commissions_commands.asking).push(uuid, (requester, name));
-        self.ask_hypixel(Question::Commissions(uuid), cause, now)
+        self.ask_hypixel(question, cause, now)
     }
 
     pub(in crate::bridge) fn commissions_read(
