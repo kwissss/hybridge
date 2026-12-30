@@ -38,7 +38,7 @@ fn dojo_answer(profile: &MemberProfile) -> Answer {
         (test.into(), thousands(score))
     });
     Ok(format!(
-        "{} ({name}) Dojo {}.",
+        "{} ({name}) Dojo {}",
         bold(player),
         listed(&scores)
     ))
