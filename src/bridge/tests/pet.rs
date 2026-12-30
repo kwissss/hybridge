@@ -168,13 +168,15 @@ fn the_level_of_a_pet_follows_its_rarity_and_goes_on_above_the_last_one() {
     }
 }
 
-// Every rarity of the Bingo Pet needs the XP of a common one, and a boosted Mythic pet stays Mythic
+// Every rarity of the Bingo Pet needs the XP of a common one. A Tier Boost raises no other pet to
+// Mythic, and a boosted Mythic pet stays Mythic
 // (hypixelskyblock.minecraft.wiki, pages Bingo Pet and Tier Boost, read on 2026-12-30).
 #[test]
-fn a_tier_boost_makes_the_pet_one_rarity_higher_also_for_its_level() {
+fn a_tier_boost_raises_the_rarity_also_for_the_level_and_only_a_bingo_pet_to_mythic() {
     for (kind, tier, exp, expected) in [
         ("TIGER", "EPIC", 573_730.0, "50 Legendary Tiger"),
         ("TIGER", "COMMON", 157_720.0, "50 Uncommon Tiger"),
+        ("TIGER", "LEGENDARY", 573_730.0, "50 Legendary Tiger"),
         ("BINGO", "LEGENDARY", 89_285.0, "50 Mythic Bingo"),
         ("TIGER", "MYTHIC", 573_730.0, "50 Mythic Tiger"),
     ] {

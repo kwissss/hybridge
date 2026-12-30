@@ -31,11 +31,11 @@ fn pet_answer(profile: &MemberProfile, names: Option<&HashMap<String, String>>) 
     };
     let text = |key: &str| pet[key].as_str().unwrap_or_default();
     let held = text("heldItem");
+    let kind = text("type");
     let tier = match text("tier") {
-        tier if held == "PET_ITEM_TIER_BOOST" => boosted(tier),
+        tier if held == "PET_ITEM_TIER_BOOST" => boosted(kind, tier),
         tier => tier,
     };
-    let kind = text("type");
     let level = thousands(pet_level(kind, tier, experience(&pet["exp"])));
     let shown: Vec<String> = std::iter::once(level)
         .chain([tier, kind].into_iter().filter_map(item_names::from_id))
@@ -56,14 +56,15 @@ fn pet_answer(profile: &MemberProfile, names: Option<&HashMap<String, String>>) 
     Ok(format!("{line}."))
 }
 
-// A Tier Boost raises no pet above Mythic.
-fn boosted(tier: &str) -> &str {
+// A Tier Boost raises only the Bingo Pet to Mythic, and no pet above it, from the wiki page Tier
+// Boost.
+fn boosted<'a>(kind: &str, tier: &'a str) -> &'a str {
     match tier {
         "COMMON" => "UNCOMMON",
         "UNCOMMON" => "RARE",
         "RARE" => "EPIC",
         "EPIC" => "LEGENDARY",
-        "LEGENDARY" => "MYTHIC",
+        "LEGENDARY" if kind == "BINGO" => "MYTHIC",
         other => other,
     }
 }

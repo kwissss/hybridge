@@ -1,5 +1,6 @@
 // !commissions shows how many commissions a player did. The Hypixel answers are written by hand.
 use super::guild_key_refusals::{INVALID, refused};
+use super::hypixel_profile_links::link_asks;
 use super::live_answers::{from_both, told};
 use super::lookups::{answered, answers, prefix_from};
 use super::members_page::fetches;
@@ -122,6 +123,22 @@ fn a_failed_answer_counts_for_a_minute() {
             assert_eq!(fetches(&actions), [&POLARBLUNKS], "{label}");
         }
     }
+}
+
+// /link reads the same data of the player, and no failure of !commissions stops it.
+#[test]
+fn an_answer_that_link_reads_ends_the_minute_of_a_failed_one() {
+    let (mut core, now) = settled_core_with(knows_both());
+    let at = |second| now + Duration::from_secs(second);
+    core.handle(asks(8), now);
+    let failed = core.handle(answered(POLARBLUNKS, 502, ""), now);
+    assert_eq!(answers(&mut core, failed, now), [gc(UNAVAILABLE)]);
+    assert_eq!(fetches(&link_asks(&mut core, at(10))), [&POLARBLUNKS]);
+    core.handle(fetched(POLARBLUNKS, &did(2340)), at(10));
+    let actions = core.handle(asks(9), at(20));
+    assert_eq!(fetches(&actions), [] as [&Fetch; 0]);
+    let line = gc("PolarBlunk has done 2,340 commissions.");
+    assert_eq!(answers(&mut core, actions, at(20)), [line]);
 }
 
 #[test]

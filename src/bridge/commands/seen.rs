@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::failed_reads::FAILURE_COUNTS;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, PLAYER, Run};
 use crate::bridge::answer_style::duration;
@@ -31,8 +32,6 @@ pub const SEEN: Definition = Definition {
 // Any member can cause a read, so every answer counts for a while. An online status and
 // a guild are old sooner than other data about a player.
 const COUNTS: Duration = Duration::from_secs(15 * 60);
-// Short, so that a short outage of the API does not block a player's answer for long.
-pub(super) const FAILURE_COUNTS: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub(in crate::bridge) struct SeenCommands {

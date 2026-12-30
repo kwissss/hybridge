@@ -154,7 +154,7 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 
 ## Pets
 
-`!pet [player] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost.
+`!pet [player] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost, which raises a Legendary pet to Mythic only when it is a Bingo Pet.
 
 Above the last level of the game, 100 or 200, the level counts on with the overflow XP, and each level costs as much as the last one did. So a pet can show as level 107 where the game shows 100.
 
@@ -162,7 +162,7 @@ Hypixel names no pet that is out both for a player without pets and for one who 
 
 ## Garden
 
-`!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 of them unique.` The members of a co-op share the Garden, so they get the same numbers.
+`!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 of them unique`. The members of a co-op share the Garden, so they get the same numbers.
 
 The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five.
 

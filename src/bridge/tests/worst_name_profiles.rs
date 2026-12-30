@@ -453,7 +453,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "dojo",
         |player| lookup(player, "!dojo"),
         &[
-            "{player} (Pomegranate) Dojo Force 1,234, Stamina 1,234, Mastery 1,234, Discipline 1,234, Swiftness 1,234, Control 1,234, Tenacity 1,234.",
+            "{player} (Pomegranate) Dojo Force 1,234, Stamina 1,234, Mastery 1,234, Discipline 1,234, Swiftness 1,234, Control 1,234, Tenacity 1,234",
         ],
     ),
     (

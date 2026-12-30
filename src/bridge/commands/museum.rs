@@ -1,9 +1,10 @@
-use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::Value;
 
+use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
+use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, api_off, experience};
 use super::{Definition, Invocation};
@@ -12,7 +13,7 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
 use crate::bridge::fetches::unavailable;
-use crate::bridge::lookup_answers::{asked_profile, failure, needed};
+use crate::bridge::lookup_answers::failure;
 use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::ActiveProfiles;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
@@ -25,44 +26,21 @@ pub const MUSEUM: Definition = lookup(
     museum,
 );
 
-// Any member can cause a read, so a failed one stops the next one for this long.
-const FAILED_PAUSE: Duration = Duration::from_secs(60);
-
-// A command that waits for the profile.
-struct ProfileAsk {
-    requester: Requester,
-    // As Mojang writes the name.
-    player: String,
-    // Its name, or None for the selected one.
-    profile: Option<&'static str>,
-    cause: Cause,
-}
-
-// A command that waits for the museum of the profile.
-struct MuseumAsk {
-    requester: Requester,
-    player: String,
-    profile: String,
-    profile_id: ProfileId,
-    read_at: Instant,
-}
-
 #[derive(Default)]
 pub(in crate::bridge) struct Museums {
     profile_asks: Asking<ProfileAsk>,
-    museum_asks: Asking<MuseumAsk>,
+    museum_asks: Asking<FoundProfile>,
     // The networth reads the same museums, so the pause counts for both.
-    failed: HashMap<ProfileId, Instant>,
+    failed: FailedReads<ProfileId>,
 }
 
 impl Museums {
     pub(in crate::bridge) fn pauses(&self, profile: ProfileId, now: Instant) -> bool {
-        (self.failed.get(&profile)).is_some_and(|at| now.duration_since(*at) < FAILED_PAUSE)
+        self.failed.get(&profile, now).is_some()
     }
 
-    pub(in crate::bridge) fn read_failed(&mut self, profile: ProfileId, now: Instant) {
-        (self.failed).retain(|_, at| now.duration_since(*at) < FAILED_PAUSE);
-        self.failed.insert(profile, now);
+    pub(in crate::bridge) fn read_failed(&mut self, profile: ProfileId, text: &str, now: Instant) {
+        self.failed.insert(profile, text, now);
     }
 }
 
@@ -97,12 +75,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let ask = ProfileAsk {
-            requester,
-            player: name.plain().to_string(),
-            profile,
-            cause: cause.clone(),
-        };
+        let ask = ProfileAsk::new(requester, &name, profile, cause.clone());
         self.museums.profile_asks.push(uuid, ask);
         self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
@@ -113,34 +86,23 @@ impl Core {
         read: &Result<Read<Option<ActiveProfiles>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let read_at = read.as_ref().map_or(now, |read| read.at);
         let mut actions = Vec::new();
         for ask in self.museums.profile_asks.collect(uuid) {
-            let found = needed(read, &ask.player)
-                .and_then(|active| asked_profile(active, &ask.player, ask.profile));
-            let found = match found {
+            let (found, cause) = match self.found_profile(&MUSEUM, uuid, ask, read, now) {
                 Ok(found) => found,
-                Err(text) => {
-                    let answer = failure(&MUSEUM, text).read_at(self.old_read(read_at, now));
-                    actions.extend(self.answer(ask.requester, answer));
+                Err(answer) => {
+                    actions.extend(answer);
                     continue;
                 }
             };
-            let readable = found.id.filter(|id| !self.museums.pauses(*id, now));
-            let Some(profile_id) = readable else {
-                let text = unavailable(&Fetch::Profiles(uuid));
-                actions.extend(self.lookup_failure(&MUSEUM, ask.requester, text));
+            let id = found.id;
+            if self.museums.pauses(id, now) {
+                let text = unavailable(&Fetch::Museum(id));
+                actions.extend(self.lookup_failure(&MUSEUM, found.requester, text));
                 continue;
-            };
-            let waiting = MuseumAsk {
-                requester: ask.requester,
-                player: ask.player,
-                profile: found.name.clone(),
-                profile_id,
-                read_at,
-            };
-            self.museums.museum_asks.push(uuid, waiting);
-            actions.extend(self.ask_hypixel(Question::Museum(uuid, profile_id), ask.cause, now));
+            }
+            self.museums.museum_asks.push(uuid, found);
+            actions.extend(self.ask_hypixel(Question::Museum(uuid, id), cause, now));
         }
         actions
     }
@@ -153,11 +115,8 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        for ask in self.museums.museum_asks.collect(uuid) {
-            if ask.profile_id != profile {
-                self.museums.museum_asks.push(uuid, ask);
-                continue;
-            }
+        let asks = (self.museums.museum_asks).collect_if(uuid, |ask| ask.id == profile);
+        for ask in asks {
             let answer = match read {
                 Ok(read) => {
                     let found = read.found.as_ref();

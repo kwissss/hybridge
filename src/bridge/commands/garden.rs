@@ -1,20 +1,18 @@
-use std::collections::HashMap;
 use std::time::Instant;
 
+use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
+use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
-use super::seen::FAILURE_COUNTS;
 use super::skyblock::level_of;
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
-use crate::bridge::fetches::unavailable;
-use crate::bridge::lookup_answers::{asked_profile, failure, needed};
 use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::{ActiveProfiles, Garden};
-use crate::bridge::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
+use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
 
 pub const GARDEN: Definition = lookup(
     "garden",
@@ -31,33 +29,11 @@ const LEVEL_XP: [u64; 14] = [
 // The game stops at level 15. Each level above it costs as much as each of the last five.
 const XP_ABOVE: u64 = 10_000;
 
-// A command that waits for the profiles of the player.
-struct ProfileAsk {
-    requester: Requester,
-    // As Mojang writes the name.
-    player: String,
-    // Its name, or None for the selected one.
-    profile: Option<&'static str>,
-    cause: Cause,
-}
-
-struct WaitsForGarden {
-    uuid: PlayerUuid,
-    id: ProfileId,
-    requester: Requester,
-    player: String,
-    profile: String,
-    // The time of the profiles.
-    read_at: Instant,
-}
-
 #[derive(Default)]
 pub(in crate::bridge) struct GardenCommands {
     asking: Asking<ProfileAsk>,
-    waiting: Vec<WaitsForGarden>,
-    // The last failed read of each Garden, with its text. Any member can cause a read, so it counts
-    // for a while.
-    failed: HashMap<ProfileId, (Instant, String)>,
+    waiting: Asking<FoundProfile>,
+    failed: FailedReads<ProfileId>,
 }
 
 fn garden(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -75,7 +51,7 @@ fn garden_answer(player: &str, profile: &str, garden: Option<&Garden>) -> String
         return format!("{player} ({profile}) has no Garden.");
     };
     format!(
-        "{} ({profile}) Garden level {}, {} {} served, {} of them unique.",
+        "{} ({profile}) Garden level {}, {} {} served, {} of them unique",
         bold(player),
         bold(thousands(level(garden.experience))),
         bold(thousands(garden.visitors)),
@@ -93,12 +69,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let ask = ProfileAsk {
-            requester,
-            player: name.plain().to_string(),
-            profile,
-            cause: cause.clone(),
-        };
+        let ask = ProfileAsk::new(requester, &name, profile, cause.clone());
         self.garden_commands.asking.push(uuid, ask);
         self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
@@ -111,32 +82,14 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for ask in self.garden_commands.asking.collect(uuid) {
-            let read_at = read.as_ref().map_or(now, |read| read.at);
-            let found = needed(read, &ask.player)
-                .and_then(|active| asked_profile(active, &ask.player, ask.profile));
-            actions.extend(match found {
-                Ok(found) => match found.id {
-                    Some(id) => {
-                        self.garden_commands.waiting.push(WaitsForGarden {
-                            uuid,
-                            id,
-                            requester: ask.requester,
-                            player: ask.player,
-                            profile: found.name.clone(),
-                            read_at,
-                        });
-                        self.ask_garden(uuid, id, ask.cause, now)
-                    }
-                    None => {
-                        let text = unavailable(&Fetch::Profiles(uuid));
-                        self.lookup_failure(&GARDEN, ask.requester, text)
-                    }
-                },
-                Err(text) => {
-                    let at = self.old_read(read_at, now);
-                    self.answer(ask.requester, failure(&GARDEN, text).read_at(at))
+            match self.found_profile(&GARDEN, uuid, ask, read, now) {
+                Ok((found, cause)) => {
+                    let id = found.id;
+                    self.garden_commands.waiting.push(uuid, found);
+                    actions.extend(self.ask_garden(uuid, id, cause, now));
                 }
-            });
+                Err(answer) => actions.extend(answer),
+            }
         }
         actions
     }
@@ -148,10 +101,8 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        if let Some((at, text)) = self.garden_commands.failed.get(&id)
-            && now.duration_since(*at) < FAILURE_COUNTS
-        {
-            let failed = Err(text.clone());
+        if let Some(text) = self.garden_commands.failed.get(&id, now) {
+            let failed = Err(text.into());
             return self.answer_garden(uuid, id, &failed, now);
         }
         self.ask_hypixel(Question::Garden(uuid, id), cause, now)
@@ -165,9 +116,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if let Err(text) = &read {
-            let failed = &mut self.garden_commands.failed;
-            failed.retain(|_, (at, _)| now.duration_since(*at) < FAILURE_COUNTS);
-            failed.insert(id, (now, text.clone()));
+            self.garden_commands.failed.insert(id, text, now);
         }
         self.answer_garden(uuid, id, &read, now)
     }
@@ -179,9 +128,7 @@ impl Core {
         read: &Result<Read<Option<Garden>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let waiting: Vec<WaitsForGarden> = (self.garden_commands.waiting)
-            .extract_if(.., |one| one.uuid == uuid && one.id == id)
-            .collect();
+        let waiting = (self.garden_commands.waiting).collect_if(uuid, |one| one.id == id);
         let mut actions = Vec::new();
         for one in waiting {
             actions.extend(match read {
