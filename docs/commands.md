@@ -132,7 +132,7 @@ The names and the tiers come from Hypixel. Hybridge reads them at most once a da
 
 ## Sacks
 
-`!sack <player> <item>` (or `!sacks`) answers with how much of an item the player has in their sacks: `!sack PolarBlunk mithril`. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `ench mith` finds Enchanted Mithril.
+`!sack <player> <item>` (or `!sacks`) answers with how much of an item the player has in their sacks: `!sack PolarBlunk mithril`. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `ench mith` finds Enchanted Mithril, and a name that fits several items means one in the player's sacks first.
 
 Hypixel gives the sacks only with the Inventory API. A player who never had a sack looks the same as one who turned it off, so both get the answer that it is off.
 

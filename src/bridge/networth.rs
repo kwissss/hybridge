@@ -10,11 +10,11 @@ use super::directory::Player;
 use super::fetches::unavailable;
 use super::lookup_answers::{asked_profile, failure, needed};
 use super::lookups::{Asking, Question, Read};
-use super::market_prices::NAMES_COUNT;
 use super::player_api::{ActiveProfiles, Profile};
 use super::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);
+const ITEMS_COUNT: Duration = Duration::from_secs(86_400);
 // Any member can cause a read, so a failed one stops the next one for this long.
 const MUSEUM_PAUSE: Duration = Duration::from_secs(60);
 
@@ -234,7 +234,7 @@ impl Core {
         }
         let prices = networths.prices.state(PRICES_COUNT, now);
         // The items change rarely, so the old ones still count while Hypixel gives no new ones.
-        let items = match networths.items.state(NAMES_COUNT, now) {
+        let items = match networths.items.state(ITEMS_COUNT, now) {
             State::Failed if networths.items.value().is_some() => State::Ready,
             state => state,
         };

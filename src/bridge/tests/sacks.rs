@@ -18,6 +18,7 @@ const ITEMS: &str = r#"[
     ["ENCHANTED_CARROT_STICK", "Enchanted Carrot on a Stick"],
     ["ENCHANTED_MITHRIL", "Enchanted Mithril"],
     ["INK_SACK:4", "Lapis Lazuli"],
+    ["LAPIS_CRYSTAL", "Lapis Crystal"],
     ["MITHRIL_ORE", "Mithril"],
     ["SAND:1", "Red Sand"]
 ]"#;
@@ -106,6 +107,65 @@ fn a_joined_word_the_starts_of_words_or_a_small_typo_finds_the_item() {
         ("apple", "PolarBlunk (Apple) has 64 Apple in sacks."),
     ] {
         let (line, _) = shown(&format!("!sack PolarBlunk {typed}"), &filled());
+        assert_eq!(line, expected, "{typed}");
+    }
+}
+
+// Of the whole list, Lapis Crystal is the best match for "lapis", and Enchanted Carrot on a Stick
+// for "ench".
+#[test]
+fn an_unclear_name_means_an_item_in_the_sacks_before_any_other_item() {
+    for (typed, expected) in [
+        ("lapis", "PolarBlunk (Apple) has 7 Lapis Lazuli in sacks."),
+        (
+            "ench",
+            "PolarBlunk (Apple) has 512 Enchanted Mithril in sacks.",
+        ),
+        (
+            "lapis lazulli",
+            "PolarBlunk (Apple) has 7 Lapis Lazuli in sacks.",
+        ),
+    ] {
+        let (line, _) = shown(&format!("!sack PolarBlunk {typed}"), &filled());
+        assert_eq!(line, expected, "{typed}");
+    }
+}
+
+#[test]
+fn an_unclear_name_that_no_item_in_the_sacks_matches_means_the_best_match_of_all_items() {
+    for (typed, sacks, expected) in [
+        (
+            "lapis",
+            json!({"MITHRIL_ORE": 5}),
+            "PolarBlunk (Apple) has no Lapis Crystal in sacks.",
+        ),
+        (
+            "lapis",
+            json!({}),
+            "PolarBlunk (Apple) has no Lapis Crystal in sacks.",
+        ),
+        (
+            "lapis crystl",
+            json!({"INK_SACK:4": 7}),
+            "PolarBlunk (Apple) has no Lapis Crystal in sacks.",
+        ),
+    ] {
+        let (line, _) = shown(&format!("!sack PolarBlunk {typed}"), &profile(sacks));
+        assert_eq!(line, expected, "{typed}");
+    }
+}
+
+#[test]
+fn the_exact_name_of_an_item_means_that_item_whatever_the_sacks_hold() {
+    for (typed, expected) in [
+        (
+            "lapis crystal",
+            "PolarBlunk (Apple) has no Lapis Crystal in sacks.",
+        ),
+        ("mithril", "PolarBlunk (Apple) has no Mithril in sacks."),
+    ] {
+        let sacks = json!({"INK_SACK:4": 7, "ENCHANTED_MITHRIL": 512});
+        let (line, _) = shown(&format!("!sack PolarBlunk {typed}"), &profile(sacks));
         assert_eq!(line, expected, "{typed}");
     }
 }
