@@ -54,9 +54,9 @@ pub(super) fn chips_core(
     (core, settled)
 }
 
-const MEMBERS: [&str; 3] = ["Steve", "Alex", "Bob"];
+pub(super) const MEMBERS: [&str; 3] = ["Steve", "Alex", "Bob"];
 
-fn saves(actions: &[Action]) -> Vec<Vec<ChipAccount>> {
+pub(super) fn saves(actions: &[Action]) -> Vec<Vec<ChipAccount>> {
     let rows = actions.iter().filter_map(|action| match action {
         Action::Save(Part::Chips(changes)) => Some(changes.written.clone()),
         _ => None,
@@ -65,7 +65,7 @@ fn saves(actions: &[Action]) -> Vec<Vec<ChipAccount>> {
 }
 
 // What Steve gets in the game for a command, and the accounts that it saves.
-fn steve(
+pub(super) fn steve(
     chips: Vec<ChipAccount>,
     script: &[(u32, u32)],
     typed: &str,
@@ -121,6 +121,14 @@ fn a_daily_grows_with_each_day_in_a_row_and_comes_once_a_day() {
             1,
             "got 250 chips, and now has 750.",
         ),
+        // The clock of the host was a month ahead.
+        (
+            Some(TODAY + 30),
+            30,
+            250,
+            1,
+            "got 250 chips, and now has 750.",
+        ),
     ] {
         let before = ChipAccount {
             last_daily,
@@ -136,14 +144,18 @@ fn a_daily_grows_with_each_day_in_a_row_and_comes_once_a_day() {
         assert_eq!(answer, format!("Steve {line}"));
         assert_eq!(saved, [[after]], "{line}");
     }
-    let claimed = ChipAccount {
-        last_daily: Some(TODAY),
-        streak: 3,
-        ..account("Steve", 500)
-    };
-    let (answer, saved) = steve(vec![claimed], &[], "!daily");
-    assert_eq!(answer, "Steve, your next daily comes in 1h 46m.");
-    assert!(saved.is_empty(), "{saved:?}");
+    // The clock of the host can step back over midnight after a claim.
+    for (last_daily, wait) in [(TODAY, "1h 46m."), (TODAY + 1, "1d ")] {
+        let claimed = ChipAccount {
+            last_daily: Some(last_daily),
+            streak: 3,
+            ..account("Steve", 500)
+        };
+        let (answer, saved) = steve(vec![claimed], &[], "!daily");
+        let line = format!("Steve, your next daily comes in {wait}");
+        assert!(answer.starts_with(&line), "{answer}");
+        assert!(saved.is_empty(), "{saved:?}");
+    }
 }
 
 #[test]
@@ -297,74 +309,17 @@ fn a_bet_that_the_player_cannot_make_changes_nothing() {
         assert_eq!(answer, format!("Steve{line}"));
         assert!(saved.is_empty(), "{typed}: {saved:?}");
     }
+    for wrong in ["1,5", "10,00", ",100", "1,,000", "1,0000", "1000,000"] {
+        let rich = vec![account("Steve", 5_000_000)];
+        let (answer, saved) = steve(rich, &[], &format!("!slots {wrong}"));
+        let line = format!("Steve{amount} !slots 100 or !slots all.");
+        assert_eq!(answer, line, "{wrong}");
+        assert!(saved.is_empty(), "{wrong}: {saved:?}");
+    }
     let (answer, saved) = steve(vec![account("Steve", 0)], &[], "!slots all");
     let line = "Steve, you only have 0 chips. Get more with !daily.";
     assert_eq!(answer, line);
     assert!(saved.is_empty(), "{saved:?}");
-}
-
-#[test]
-fn a_payment_moves_chips_between_two_players_in_one_save() {
-    // Dave is outside the guild.
-    for to in ["Alex", "Dave"] {
-        let (answer, saved) = steve(vec![], &[], &format!("!pay {to} 200"));
-        let line = format!("Steve paid {to} 200 chips, and now has 300.");
-        assert_eq!(answer, line);
-        assert_eq!(saved, [[account("Steve", 300), account(to, 700)]]);
-    }
-    let (answer, saved) = steve(vec![], &[], "!pay Steve 200");
-    assert_eq!(answer, "You can't pay yourself.");
-    assert!(saved.is_empty(), "{saved:?}");
-}
-
-#[test]
-fn nobody_can_pay_the_bridge_account() {
-    let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
-    core.handle(account_login("TIDEWATERRRRRRRR"), now);
-    let actions = core.handle(steve_types("!pay TIDEWATERRRRRRRR 200"), now);
-    assert!(saves(&actions).is_empty(), "{actions:?}");
-    let sent = sends_over_time(&mut core, actions, now);
-    let refusal = gc("You can't pay the bridge account.");
-    assert!(sent.contains(&refusal), "{sent:?}");
-}
-
-#[test]
-fn a_corrected_name_works_three_seconds_after_the_wrong_one() {
-    for (wrong, right, line) in [
-        (
-            "!pay Alxe 200",
-            "!pay Alex 200",
-            "Steve paid Alex 200 chips, and now has 300.",
-        ),
-        ("!bal Alxe", "!bal Alex", "Alex has 500 chips."),
-    ] {
-        let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
-        let mut asked = core.handle(steve_types(wrong), now);
-        asked.extend(core.handle(no_player("alxe"), now));
-        assert!(saves(&asked).is_empty(), "{asked:?}");
-        let unknown = gc("No player is named Alxe.");
-        assert!(asked.contains(&unknown), "{asked:?}");
-        core.handle(echo("No player is named Alxe."), now);
-        let later = now + Duration::from_secs(3);
-        let actions = core.handle(steve_types(right), later);
-        let sent = sends_over_time(&mut core, actions, later);
-        assert!(sent.contains(&gc(line)), "{sent:?}");
-    }
-}
-
-// Mojang's answer for a name can come after the payer spent the chips.
-#[test]
-fn a_payment_that_waits_for_a_name_cannot_spend_chips_twice() {
-    let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[(2, 1)]);
-    let asked = core.handle(steve_types("!pay Zoe 500"), now);
-    assert!(saves(&asked).is_empty(), "{asked:?}");
-    let lost = core.handle(steve_types("!bet flip 500"), now);
-    assert_eq!(saves(&lost), [[account("Steve", 0)]]);
-    let found = core.handle(super::player_links::mojang("Zoe"), now);
-    assert!(saves(&found).is_empty(), "{found:?}");
-    let sent = sends_over_time(&mut core, found, now);
-    let refusal = gc("Steve only has 0 chips.");
-    assert!(sent.contains(&refusal), "{sent:?}");
 }
 
 #[test]
