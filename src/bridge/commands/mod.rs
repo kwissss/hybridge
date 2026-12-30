@@ -9,6 +9,7 @@ pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 pub(super) mod boop;
 pub(super) mod catacombs;
+mod chocolate;
 mod coinflip;
 pub(super) mod coleweight;
 mod coleweight_top;
@@ -27,6 +28,7 @@ mod dice_stats;
 mod dice_text;
 mod dice_top;
 mod dojo;
+mod dragons;
 mod eight_ball;
 pub(super) mod essence;
 mod events;
@@ -76,7 +78,7 @@ pub(super) mod networth;
 mod next_mayor;
 pub(super) mod next_rank;
 mod next_rank_text;
-mod nucleus;
+pub(super) mod nucleus;
 pub(super) mod online;
 mod ores;
 mod pet;
@@ -95,18 +97,24 @@ mod quest;
 pub(super) mod raw;
 mod reconnect;
 pub(super) mod replies;
+mod rift;
 pub(super) mod run;
 pub(super) mod sack;
 mod safari;
+mod scatha;
 pub(super) mod seen;
 pub(super) mod set_rank;
+mod shards;
 pub(super) mod skills;
 pub(super) mod skyblock;
 pub(super) mod slayer;
 mod slow;
 mod status;
+mod timed_list;
 mod top;
 mod top_week;
+mod traps;
+mod trees;
 pub(super) mod trophy_fish;
 pub(super) mod unban;
 pub(super) mod unlink;
@@ -149,22 +157,29 @@ const COMMANDS: &[Definition] = &[
     damage::DAMAGE,
     accessory_power::ACCESSORY_POWER,
     diana::DIANA,
+    dragons::DRAGONS,
     gifts::GIFTS,
+    chocolate::CHOCOLATE,
     pet::PET,
     dojo::DOJO,
     faction::FACTION,
+    rift::RIFT,
     fishing::FISHING,
     minions::MINIONS,
     garden::GARDEN,
     safari::SAFARI,
+    shards::SHARDS,
+    traps::TRAPS,
     powder::POWDER,
     hotm::HOTM,
     nucleus::NUCLEUS,
+    scatha::SCATHA,
     corpses::CORPSES,
     commissions::COMMISSIONS,
     ores::ORES,
     fossils::FOSSILS,
     hotf::HOTF,
+    trees::TREES,
     forge::FORGE,
     fetchur::FETCHUR,
     coleweight::COLEWEIGHT,

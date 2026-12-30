@@ -6,7 +6,7 @@ Each other command is a slash command on Discord. One without a `/` in the table
 
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the pet of `pet`, the crop of `garden`, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 `help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page. `!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
 
@@ -29,19 +29,25 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!damage [player] [profile]`                                                                                         | shows the highest hit and the highest critical hit of a player                                                                          |
 | `!ap [player] [profile]`                                                                                             | shows the highest Accessory Power that a player ever had, the selected power, and the tuning (`!mp` works too)                          |
 | `!diana [player] [profile]`                                                                                          | shows how many burrows a player dug, the finished chains, and the kills of Inquisitors, King Minos, Manticores, and Sphinxes            |
+| `!dragons [player] [profile]`                                                                                        | shows how many Summoning Eyes a player placed, for how many dragons, and the most damage to one                                         |
 | `!gifts [player] [profile]`                                                                                          | shows how many gifts a player gave and received                                                                                         |
-| `!pet [player] [profile]`                                                                                            | shows the [pet](#pets) that a player has out, with its level, its rarity, and the item that it holds                                    |
+| `!chocolate [player] [profile]`                                                                                      | shows the prestige of a player's Chocolate Factory, the all-time chocolate, and the unique rabbits                                      |
+| `!pet [player] [pet] [profile]`                                                                                      | shows the [pet](#pets) that a player has out, or the best one of a kind, with its level, its rarity, and the item that it holds         |
 | `!dojo [player] [profile]`                                                                                           | shows the total score in the Dojo on the Crimson Isle, and the score of each test                                                       |
 | `!faction [player] [profile]`                                                                                        | shows the faction of the Crimson Isle that a player joined, and the reputation with both factions                                       |
+| `!rift [player] [profile]`                                                                                           | shows a player's Timecharms, Enigma Souls, and all Motes that they earned                                                               |
 | `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasure catches by type, and trophy frogs, or the critters caught in the Critter Safari                  |
-| `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, and the minion slots that it bought                                          |
-| `!garden [player] [profile]`                                                                                         | shows the level of a [Garden](#garden), and how many visitors it served                                                                 |
+| `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, its minion slots, and when the next one comes                                |
+| `!garden [player] [crop] [profile]`                                                                                  | shows the level of a [Garden](#garden) and how many visitors it served, or the harvest of one crop                                      |
+| `!shards [player] [profile]`, `!traps [player] [profile]`                                                            | shows the different shards, the attributes, and the fusions, or the [Huntraps](#huntraps) that a player has out                         |
 | `!powder [player] [profile]`, `!powder <player> <type> [profile]`                                                    | shows how much [powder](#mining) a player has in all, or one type                                                                       |
 | `!hotm [player] [profile]`                                                                                           | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
-| `!nucleus [player] [profile]`, `!corpses [player] [profile]`                                                         | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
+| `!nucleus [player] [profile]`, `!corpses [player] [profile]`                                                         | shows Crystal Nucleus runs and [Mines of Divan treasures](#mining), or the looted corpses and the entered mineshafts                    |
+| `!scatha [player] [profile]`                                                                                         | shows how many Stoneworms and Scathas a player killed, and the share of Scathas                                                         |
 | `!commissions [player]`                                                                                              | shows how many [commissions](#mining) a player did, over all their profiles                                                             |
 | `!ores [player] [profile]`, `!fossils [player] [profile]`                                                            | shows the [mined ores](#mining), or the donated fossils, the missing ones, and the fossil dust                                          |
-| `!hotf [player] [profile]`                                                                                           | shows the Heart of the Forest level and Center of the Forest                                                                            |
+| `!hotf [player] [profile]`                                                                                           | shows the Heart of the Forest level, Center of the Forest, and the Whispers                                                             |
+| `!trees [player] [profile]`                                                                                          | shows the Tree Gifts of each tree                                                                                                       |
 | `!forge [player] [profile]`                                                                                          | shows what a player has in the [Forge](#mining), and when each item is ready                                                            |
 | `!fetchur`                                                                                                           | shows which item Fetchur wants today, and when the next one comes                                                                       |
 | `coleweight [player]`                                                                                                | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
@@ -121,6 +127,10 @@ For one skill at its highest level, such as `!skills PolarBlunk mining`, the lev
 
 Farming and Taming stay at the level that the player unlocked until every level up to 60 is unlocked.
 
+## Catacombs
+
+Above level 50, the game counts on, and each level of the Catacombs or of a class costs 200,000,000 XP. `!catacombs` shows these levels, and its line then ends with `(counting overflow)`. For one class, it ends with the overflow XP.
+
 ## Last run
 
 `!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve (Apple) ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`. When the profile doesn't name each of the other players, the answer counts the rest, such as `with Sam (Tank 48) and 1 more`. When it names none of them, the answer leaves them out.
@@ -155,7 +165,9 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 
 ## Pets
 
-`!pet [player] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost, which raises a Legendary pet to Mythic only when it is a Bingo Pet.
+`!pet [player] [pet] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost, which raises a Legendary pet to Mythic only when it is a Bingo Pet.
+
+The name of a pet after the player shows that pet, also when it is not out: `!pet Steve golden dragon` answers `Steve (Apple) has a level 187 Legendary Golden Dragon.` With several of a kind, it shows the one with the highest level, and between two with the same level the one with the higher rarity.
 
 Above the last level of the game, 100 or 200, Hybridge counts on with the overflow XP, and each level costs as much as the last one did. The answer shows both: `Steve (Apple) has a level 100 Legendary Tiger out (107 with overflow).`
 
@@ -163,9 +175,15 @@ Hypixel names no pet that is out both for a player without pets and for one who 
 
 ## Garden
 
-`!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique`. The members of a co-op share the Garden, so they get the same numbers.
+`!garden [player] [crop] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique visitors`. The members of a co-op share the Garden, so they get the same numbers.
+
+A crop after the player shows how much of it the Garden harvested: `!garden Steve wheat` answers `Steve (Apple) harvested 12.4M Wheat in the Garden, crop upgrade 7.` A word that names no crop is ignored.
 
 The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five. The answer shows both: `Garden level 15 (18 with overflow)`.
+
+## Huntraps
+
+`!traps [player] [profile]` answers with the Huntraps that a player has out, the ready ones first: `Steve (Apple) 3 Huntraps out, Thyst ready, Thyst in 1h 20m, Silentdepth in 3h`. The line in the game holds as many as fit. A bridge channel shows all of them, with a live time for each one that is not ready. Hybridge keeps the data of a player for 3 hours, so a trap that was emptied or placed since then shows late.
 
 ## Mining
 
@@ -173,11 +191,11 @@ The game stops at level 15. Hybridge counts on, and each level above 15 costs 10
 
 `!hotm` shows Core of the Mountain and the pickaxe ability of the skill tree slot that the player uses. For a profile from before the skill tree slots, it leaves out the ability.
 
-`!nucleus` counts a run once all five crystals are placed.
+`!nucleus` counts a run once all five crystals are placed. Hypixel counts the treasures of the Mines of Divan for all profiles of a player together, so they are the same on each profile. When Hypixel does not answer about them, the line has only the runs.
 
 `!commissions` (or `!commission`, `!comms`, `!comm`) shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no mining commissions.
 
-In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
+In `!ores`, today starts at midnight UTC. The count of today is followed by its ores by type: Gemstone, Mithril, and Glacite. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
 
 `!forge` starts with the items that are ready. When not all of them fit in the line of the game, it ends with how many are left, and a bridge channel shows them all. Quick Forge counts, and so does Molten Forge, the perk of Cole, for each item that started while the mayor or the minister had it.
 
@@ -187,7 +205,7 @@ The times come from the item list of [NotEnoughUpdates](https://github.com/NotEn
 
 ## Foraging
 
-`!hotf` shows Center of the Forest of the skill tree slot that the player uses.
+`!hotf` shows Center of the Forest of the skill tree slot that the player uses, and the Forest and Desert Whispers.
 
 ## Weather
 

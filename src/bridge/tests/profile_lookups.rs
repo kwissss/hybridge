@@ -29,7 +29,7 @@ fn bestiary_says_that_a_player_claimed_no_milestone() {
 
 #[test]
 fn kuudra_shows_the_runs_of_each_tier() {
-    let line = "PolarBlunk (Apple) Kuudra runs, Basic 34, Hot 133, Burning 2, Fiery 50, Infernal \
+    let line = "PolarBlunk (Apple) 639 Kuudra runs, Basic 34, Hot 133, Burning 2, Fiery 50, Infernal \
                 420";
     assert_eq!(
         game_answer("!kuudra PolarBlunk", HYPIXEL_MEMBER_PROFILES),
@@ -42,7 +42,7 @@ fn kuudra_shows_the_runs_of_each_tier() {
 fn kuudra_shows_zeros_for_a_player_who_never_fought_it() {
     assert_eq!(
         game_answer("!kuudra PolarBlunk", HYPIXEL_EMPTY_PROFILE),
-        "PolarBlunk (Cucumber) Kuudra runs, Basic 0, Hot 0, Burning 0, Fiery 0, Infernal 0"
+        "PolarBlunk (Cucumber) 0 Kuudra runs, Basic 0, Hot 0, Burning 0, Fiery 0, Infernal 0"
     );
 }
 
@@ -245,7 +245,7 @@ fn each_line_fits_in_the_game_with_the_longest_name_and_high_numbers() {
         ),
         (
             "!kuudra",
-            "WWWWWWWWWWWWWWWW (Pomegranate) Kuudra runs, Basic 1,234,567, Hot 1,234,567, Burning \
+            "WWWWWWWWWWWWWWWW (Pomegranate) 6,172,835 Kuudra runs, Basic 1,234,567, Hot 1,234,567, Burning \
              1,234,567, Fiery 1,234,567, Infernal 1,234,567",
         ),
         (

@@ -42,6 +42,7 @@ pub(super) fn game_answer_about(name: &str, mojang: &str, command: &str, profile
     let fetch = Fetch::UuidOfName(name.into());
     if actions.contains(&Action::Fetch(fetch.clone())) {
         actions.extend(core.handle(fetched(fetch, mojang), now));
+        actions.extend(player_data(&mut core, &actions, now));
         let fetch = Fetch::Profiles(POLARBLUNK);
         actions.extend(core.handle(fetched(fetch, profiles), now));
     }
@@ -50,6 +51,15 @@ pub(super) fn game_answer_about(name: &str, mojang: &str, command: &str, profile
         panic!("{command}: {answers:?}");
     };
     answer.strip_prefix("gc ").unwrap().to_string()
+}
+
+// The actions after the answer about a player without achievements, for a command that asks for it.
+fn player_data(core: &mut Core, actions: &[Action], now: Instant) -> Vec<Action> {
+    let player = Fetch::Player(POLARBLUNK);
+    if !actions.contains(&Action::Fetch(player.clone())) {
+        return vec![];
+    }
+    core.handle(fetched(player, r#"{"success":true,"player":null}"#), now)
 }
 
 // The line in the game and the text in the bridge channel, for a lookup of PolarBlunk with the
@@ -65,6 +75,7 @@ pub(super) fn told_lookup(
     if actions.contains(&Action::Fetch(name.clone())) {
         actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
     }
+    actions.extend(player_data(core, &actions, now));
     actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), profiles), now));
     told(shown_over_time(core, actions, now))
 }
@@ -85,7 +96,7 @@ fn catacombs_show_the_secrets_the_class_average_and_each_class_level() {
     let answer = game_answer("!catacombs PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "PolarBlunk (Apple) Catacombs 40, 8,322 secrets, class average 34.2, Healer 32, Mage 33, \
+        "PolarBlunk (Apple) Catacombs 40, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, \
          Berserk 35, Archer 34, Tank 37"
     );
     assert!(!answer.contains(": "), "{answer}");
@@ -253,7 +264,7 @@ fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
         ),
         (
             "!catacombs PolarBlunk wizard",
-            "PolarBlunk (Apple) Catacombs 40, 8,322 secrets, class average 34.2, Healer 32, Mage \
+            "PolarBlunk (Apple) Catacombs 40, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage \
              33, Berserk 35, Archer 34, Tank 37",
         ),
         (

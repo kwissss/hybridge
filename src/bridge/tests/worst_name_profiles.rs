@@ -276,14 +276,14 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "catacombs",
         |player| lookup(player, "!catacombs"),
         &[
-            "{player} (Pomegranate) Catacombs 50, 1,234,567 secrets, class average 50.0, Healer 50, Mage 50, Berserk 50, Archer 50, Tank 50",
+            "{player} (Pomegranate) Catacombs 97, 1,234,567 secrets (1.0 per run), class average 97.0, Healer 97, Mage 97, Berserk 97, Archer 97, Tank 97 (counting overflow)",
         ],
     ),
     (
         "catacombs",
         |player| lookup(player, "!catacombs {player} berserk"),
         &[
-            "Berserk level for {player} (Pomegranate): 50 | Total XP: 9,999,999,999 | Overflow XP: 9,430,190,359",
+            "Berserk level for {player} (Pomegranate): 97 | Total XP: 9,999,999,999 | Overflow XP: 9,430,190,359",
         ],
     ),
     (
@@ -340,7 +340,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "kuudra",
         |player| lookup(player, "!kuudra"),
         &[
-            "{player} (Pomegranate) Kuudra runs, Basic 1,234,567, Hot 1,234,567, Burning 1,234,567, Fiery 1,234,567, Infernal 1,234,567",
+            "{player} (Pomegranate) 6,172,835 Kuudra runs, Basic 1,234,567, Hot 1,234,567, Burning 1,234,567, Fiery 1,234,567, Infernal 1,234,567",
         ],
     ),
     (
@@ -473,7 +473,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
     (
         "minions",
         |player| lookup(player, "!minions"),
-        &["{player} (Pomegranate) 1,234 unique minions, 5 bought slots"],
+        &["{player} (Pomegranate) 1,234 unique minions, 32 minion slots (5 bought)"],
     ),
     (
         "safari",
@@ -493,11 +493,6 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         &[
             "{player} (Pomegranate) HotM 9, 400,000 XP to level 10, Core of the Mountain 10, Mining Speed Boost",
         ],
-    ),
-    (
-        "nucleus",
-        |player| lookup(player, "!nucleus"),
-        &["{player} (Pomegranate) 1,234,567 Crystal Nucleus runs"],
     ),
     (
         "corpses",

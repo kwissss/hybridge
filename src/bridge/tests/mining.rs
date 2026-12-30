@@ -3,8 +3,7 @@
 use serde_json::{Value, json};
 
 use super::answer_ages::polarblunk_profiles;
-use super::bold_lines::last_post;
-use super::skyblock_lookups::{MOJANG_POLARBLUNK, game_answer};
+use super::skyblock_lookups::{game_answer, told_lookup};
 use super::*;
 
 fn answer(command: &str, member: Value) -> String {
@@ -299,12 +298,8 @@ fn the_bridge_channel_shows_the_player_and_the_result_in_bold() {
         ),
     ] {
         let (mut core, now) = ready_core_with(knows_steve());
-        let mut actions = core.handle(discord("Alice", command), now);
-        let name = Fetch::UuidOfName("polarblunk".into());
-        actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
         let profiles = polarblunk_profiles(member.clone());
-        actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), &profiles), now));
-        let actions = shown_over_time(&mut core, actions, now);
-        assert_eq!(last_post(&actions), expected);
+        let (_, post) = told_lookup(&mut core, discord("Alice", command), &profiles, now);
+        assert_eq!(post, expected);
     }
 }

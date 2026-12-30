@@ -133,28 +133,28 @@ fn minions_counts_the_different_ones_of_the_co_op_and_the_bought_slots() {
             json!(["SLIME_9", "SLIME_10", "COAL_1"]),
             vec![json!(["SLIME_9", "SLIME_10", "WHEAT_1"]), json!(null)],
             json!([slots(1), slots(3), {"upgrade": "island_size", "tier": 7}, slots(2)]),
-            "PolarBlunk (Apple) 4 unique minions, 3 bought slots",
+            "PolarBlunk (Apple) 4 unique minions, 8 minion slots (3 bought), next slot at 5",
         ),
         (
             "no bought slots",
             json!(["SLIME_9", "SLIME_10"]),
             vec![],
             json!([{"upgrade": "island_size", "tier": 7}]),
-            "PolarBlunk (Apple) 2 unique minions",
+            "PolarBlunk (Apple) 2 unique minions, 5 minion slots, next slot at 5",
         ),
         (
             "one of each",
             json!(["SLIME_1", "SLIME_1"]),
             vec![],
             json!([slots(1)]),
-            "PolarBlunk (Apple) 1 unique minion, 1 bought slot",
+            "PolarBlunk (Apple) 1 unique minion, 6 minion slots (1 bought), next slot at 5",
         ),
         (
             "only the others crafted some",
             json!(null),
             vec![json!(["SLIME_1"]), json!(["SLIME_2"])],
             json!(null),
-            "PolarBlunk (Apple) 2 unique minions",
+            "PolarBlunk (Apple) 2 unique minions, 5 minion slots, next slot at 5",
         ),
         (
             "nobody crafted one",
@@ -191,14 +191,38 @@ fn minions_are_those_of_the_profile_that_the_lookup_names() {
     for (command, expected) in [
         (
             "!minions PolarBlunk",
-            "PolarBlunk (Apple) 2 unique minions, 1 bought slot",
+            "PolarBlunk (Apple) 2 unique minions, 6 minion slots (1 bought), next slot at 5",
         ),
         (
             "!minions PolarBlunk pear",
-            "PolarBlunk (Pear) 3 unique minions, 4 bought slots",
+            "PolarBlunk (Pear) 3 unique minions, 9 minion slots (4 bought), next slot at 5",
         ),
     ] {
         assert_eq!(game_answer(command, &profiles), expected, "{command}");
+    }
+}
+
+// The steps are those of the wiki page Minions.
+#[test]
+fn the_minion_slots_follow_the_number_of_unique_minions() {
+    for (crafted, slots, next) in [
+        (4, 5, Some(5)),
+        (5, 6, Some(15)),
+        (74, 9, Some(75)),
+        (299, 18, Some(300)),
+        (300, 19, Some(350)),
+        (412, 21, Some(450)),
+        (699, 26, Some(700)),
+        (700, 27, None),
+        (750, 27, None),
+    ] {
+        let minions: Vec<String> = (0..crafted).map(|tier| format!("SLIME_{tier}")).collect();
+        let member = json!({"player_data": {"crafted_generators": minions}});
+        let next = next.map_or(String::new(), |next: u64| format!(", next slot at {next}"));
+        assert_eq!(
+            answer("!minions PolarBlunk", member),
+            format!("PolarBlunk (Apple) {crafted} unique minions, {slots} minion slots{next}")
+        );
     }
 }
 
@@ -210,8 +234,9 @@ fn safari_shows_the_biomes_with_the_highest_first_and_the_sparkling_critters() {
             json!({
                 "biome_captures": {"haunted": 84, "icy": 98, "forest": 110, "cavern": 1_120},
                 "total_captured_sparkling_critters": 7,
+                "discovered_critters": ["ONE", "TWO", "THREE"],
             }),
-            "PolarBlunk (Apple) 1,412 critters, Cavern 1,120, Forest 110, Icy 98, Haunted 84, 7 sparkling",
+            "PolarBlunk (Apple) 1,412 critters, Critterdex 3 of 37, Cavern 1,120, Forest 110, Icy 98, Haunted 84, 7 sparkling",
         ),
         (
             json!({
@@ -257,11 +282,11 @@ fn the_bridge_channel_shows_the_player_and_the_results_in_bold() {
         ),
         (
             "!minions PolarBlunk",
-            "**PolarBlunk** (Apple) **2** unique minions, **3** bought slots",
+            "**PolarBlunk** (Apple) **2** unique minions, **8** minion slots (3 bought), next slot at 5",
         ),
         (
             "!safari PolarBlunk",
-            "**PolarBlunk** (Apple) **98** critters, Icy 98, Cavern 0, Forest 0, Haunted 0, 7 sparkling",
+            "**PolarBlunk** (Apple) **98** critters, Icy 98, Cavern 0, Forest 0, Haunted 0, **7** sparkling",
         ),
     ] {
         let (mut core, now) = ready_core_with(knows_steve());

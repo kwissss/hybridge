@@ -13,7 +13,7 @@ use super::*;
 
 const APPLE_ID: &str = "11111111-1111-1111-1111-111111111111";
 const PEAR_ID: &str = "22222222-2222-2222-2222-222222222222";
-const APPLE: &str = "PolarBlunk (Apple) Garden level 12, 1,480 visitors served, 84 unique";
+const APPLE: &str = "PolarBlunk (Apple) Garden level 12, 1,480 visitors served, 84 unique visitors";
 const NO_GARDEN: &str = r#"{"success":false,"cause":"No result was found"}"#;
 const UNAVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 const HOUR: u64 = 3600;
@@ -119,8 +119,7 @@ impl World {
 
 #[test]
 fn an_answer_shows_in_the_game_and_in_the_bridge_channel() {
-    let bold =
-        "**PolarBlunk** (Apple) Garden level **12**, **1,480** visitors served, **84** unique";
+    let bold = "**PolarBlunk** (Apple) Garden level **12**, **1,480** visitors served, **84** unique visitors";
     let none = "PolarBlunk (Apple) has no Garden.";
     for (label, apple, line, post) in [
         ("a Garden", (200, garden(30_120, 1_480, 84)), APPLE, bold),
@@ -145,7 +144,7 @@ fn an_answer_shows_in_the_game_and_in_the_bridge_channel() {
 
 #[test]
 fn a_named_profile_shows_its_own_garden() {
-    let pear = "PolarBlunk (Pear) Garden level 2, 1 visitor served, 1 unique";
+    let pear = "PolarBlunk (Pear) Garden level 2, 1 visitor served, 1 unique visitor";
     let mut world = World::new();
     assert_eq!(
         world.asks("!garden PolarBlunk pear", 0),
@@ -198,12 +197,60 @@ fn the_level_follows_the_table_and_goes_on_above_15() {
 }
 
 #[test]
+fn a_crop_shows_its_harvest_and_its_upgrade() {
+    let mut world = World::new();
+    world.apple.1 = json!({"success": true, "garden": {
+        "resources_collected": {"WHEAT": 12_400_000, "INK_SACK:3": 950, "DOUBLE_PLANT": 1_000},
+        "crop_upgrade_levels": {"WHEAT": 7, "DOUBLE_PLANT": 0},
+    }})
+    .to_string();
+    let wheat = "harvested 12.4M Wheat in the Garden, crop upgrade 7.";
+    let level = "Garden level 1, 0 visitors served, 0 unique visitors";
+    let cases = [
+        ("wheat", wheat),
+        ("WHEAT apple", wheat),
+        ("apple wheat x7f ....", wheat),
+        ("cocoa beans", "harvested 950 Cocoa Beans in the Garden."),
+        ("sunflowers", "harvested 1K Sunflower in the Garden."),
+        ("sugar cane", "has harvested no Sugar Cane in the Garden."),
+        ("wart", "has harvested no Nether Wart in the Garden."),
+        ("x7f", level),
+        ("....", level),
+    ];
+    for (seconds, (typed, expected)) in (0..).step_by(10).zip(cases) {
+        assert_eq!(
+            world
+                .asks(&format!("!garden PolarBlunk {typed}"), seconds)
+                .0,
+            format!("PolarBlunk (Apple) {expected}"),
+            "{typed}"
+        );
+    }
+}
+
+#[test]
+fn the_bridge_channel_shows_the_harvest_of_a_crop_in_bold() {
+    let mut world = World::new();
+    world.apple.1 = json!({"success": true, "garden": {
+        "resources_collected": {"WHEAT": 12_400_000}, "crop_upgrade_levels": {"WHEAT": 7},
+    }})
+    .to_string();
+    let now = world.start;
+    let actions = world.run(discord("Alice", "!garden PolarBlunk wheat"), now);
+    let (_, post) = told(shown_over_time(&mut world.core, actions, now));
+    assert_eq!(
+        post,
+        "**PolarBlunk** (Apple) harvested **12.4M** Wheat in the Garden, crop upgrade **7**."
+    );
+}
+
+#[test]
 fn a_new_garden_without_visitors_is_level_1() {
     let mut world = World::new();
     world.apple.1 = r#"{"success":true,"garden":{"unlocked_plots_ids":[]}}"#.into();
     assert_eq!(
         world.line("!garden PolarBlunk"),
-        "PolarBlunk (Apple) Garden level 1, 0 visitors served, 0 unique"
+        "PolarBlunk (Apple) Garden level 1, 0 visitors served, 0 unique visitors"
     );
 }
 

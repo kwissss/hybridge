@@ -22,12 +22,14 @@ pub(super) trait List: Sized + 'static {
     fn lookups(core: &mut Core) -> &mut ListLookups<Self>;
 }
 
+type WithNames<T> = dyn FnOnce(Option<&T>) -> Lookup + Send;
+
 // How a command uses the list.
 enum Use<T> {
     // To find what the member typed.
     Find(String),
     // For names in the answer, which is good without them too.
-    Names(fn(Option<&T>) -> Lookup),
+    Names(Box<WithNames<T>>),
 }
 
 pub(super) struct ListLookups<T> {
@@ -73,7 +75,7 @@ impl Core {
     // Starts a lookup that gets the list, or None when no read of it worked yet.
     pub(super) fn look_up_with_list<T: List>(
         &mut self,
-        lookup: fn(Option<&T>) -> Lookup,
+        lookup: impl FnOnce(Option<&T>) -> Lookup + Send + 'static,
         invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
@@ -81,7 +83,7 @@ impl Core {
         if !self.settings.lookups() {
             return self.start_lookup(lookup(None), invocation, now);
         }
-        self.list_step::<T>(Use::Names(lookup), invocation, now)
+        self.list_step::<T>(Use::Names(Box::new(lookup)), invocation, now)
     }
 
     // Starts the lookup, or asks for the list that it still needs.

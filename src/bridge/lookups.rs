@@ -10,8 +10,8 @@ use super::hypixel_keys::KeyState;
 use super::kept_answers::KeptAnswers;
 use super::online_status::{LastLogout, Session};
 use super::player_api::{
-    ActiveProfiles, Garden, Profiles, commissions_of, discord_name_of, garden_of, museums_of,
-    profiles_of,
+    Achievements, ActiveProfiles, Garden, Profiles, achievements_of, discord_name_of, garden_of,
+    museums_of, profiles_of,
 };
 use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
 
@@ -47,7 +47,8 @@ pub(super) enum Question {
     // Whether the player is online, and where.
     Session(PlayerUuid),
     LastLogout(PlayerUuid),
-    Commissions(PlayerUuid),
+    // What Hypixel counts for the player over all profiles.
+    Achievements(PlayerUuid),
     // What the player donated to the museum of the SkyBlock profile.
     Museum(PlayerUuid, ProfileId),
     // The Garden of the SkyBlock profile, which a co-op shares.
@@ -75,7 +76,7 @@ pub(super) enum Answer {
     GuildByName(String, Result<Option<NamedGuild>, String>),
     Session(PlayerUuid, Result<Session, String>),
     LastLogout(PlayerUuid, Result<LastLogout, String>),
-    Commissions(PlayerUuid, Result<Read<u64>, String>),
+    Achievements(PlayerUuid, Result<Read<Achievements>, String>),
     // None when the player hides the museum or never used it, which Hypixel does not tell apart.
     Museum(PlayerUuid, ProfileId, Result<Read<Option<Value>>, String>),
     // None when the profile has no Garden.
@@ -91,7 +92,7 @@ impl Question {
             | Question::DiscordName(uuid)
             | Question::Session(uuid)
             | Question::LastLogout(uuid)
-            | Question::Commissions(uuid)
+            | Question::Achievements(uuid)
             | Question::GuildOf(uuid)
             | Question::Museum(uuid, _)
             | Question::Garden(uuid, _) => Some(uuid),
@@ -103,7 +104,7 @@ impl Question {
             Question::Profile(uuid) => Fetch::Profiles(uuid),
             Question::DiscordName(uuid)
             | Question::LastLogout(uuid)
-            | Question::Commissions(uuid) => Fetch::Player(uuid),
+            | Question::Achievements(uuid) => Fetch::Player(uuid),
             Question::Guild(uuid) => Fetch::Guild(uuid),
             Question::GuildOf(uuid) => Fetch::GuildOf(uuid),
             Question::GuildByName(ref name) => Fetch::GuildByName(name.clone()),
@@ -122,7 +123,7 @@ impl Question {
             Question::GuildByName(name) => Answer::GuildByName(name, Err(text)),
             Question::Session(uuid) => Answer::Session(uuid, Err(text)),
             Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
-            Question::Commissions(uuid) => Answer::Commissions(uuid, Err(text)),
+            Question::Achievements(uuid) => Answer::Achievements(uuid, Err(text)),
             Question::Museum(uuid, profile) => Answer::Museum(uuid, profile, Err(text)),
             Question::Garden(uuid, profile) => Answer::Garden(uuid, profile, Err(text)),
         }
@@ -161,9 +162,9 @@ impl Question {
             Question::LastLogout(uuid) => {
                 Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
             }
-            Question::Commissions(uuid) => {
-                let found = commissions_of(body).map(|found| Read { found, at });
-                Answer::Commissions(uuid, found.map_err(|()| text))
+            Question::Achievements(uuid) => {
+                let found = achievements_of(body).map(|found| Read { found, at });
+                Answer::Achievements(uuid, found.map_err(|()| text))
             }
             Question::Museum(uuid, profile) => Answer::Museum(
                 uuid,
@@ -191,7 +192,7 @@ impl Question {
                 !matches!(profiles_of(body, uuid), Profiles::NotAList),
             ),
             Question::DiscordName(_) => (PLAYER_TTL, discord_name_of(body).is_ok()),
-            Question::Commissions(_) => (PLAYER_TTL, commissions_of(body).is_ok()),
+            Question::Achievements(_) => (PLAYER_TTL, achievements_of(body).is_ok()),
             Question::Museum(..) => (PLAYER_TTL, museums_of(body).is_some()),
             Question::Garden(..) => (PLAYER_TTL, garden_of(body).is_ok()),
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),

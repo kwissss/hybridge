@@ -7,6 +7,7 @@ use super::board_lines::longest_name;
 use super::fire_sale::FIRE_SALE_ROWS;
 use super::museums::MUSEUM_ROWS;
 use super::profile_facts::FACT_ROWS;
+use super::profile_finds::FIND_ROWS;
 use super::repeat_endings::tries_of;
 use super::worst_name_profiles::PROFILE_ROWS;
 use super::worst_name_rows::ROWS;
@@ -90,6 +91,7 @@ fn rows() -> impl Iterator<Item = &'static Row> {
     PROFILE_ROWS
         .iter()
         .chain(FACT_ROWS)
+        .chain(FIND_ROWS)
         .chain(MUSEUM_ROWS)
         .chain(FIRE_SALE_ROWS)
         .chain(ROWS)

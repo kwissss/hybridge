@@ -363,7 +363,7 @@ pub(super) const ROWS: &[Row] = &[
         "garden",
         a_garden,
         &[
-            "{player} (Pomegranate) Garden level 15 (1,000,008 with overflow), 123,456,789 visitors served, 1,234,567 unique",
+            "{player} (Pomegranate) Garden level 15 (1,000,008 with overflow), 123,456,789 visitors served, 1,234,567 unique visitors",
         ],
     ),
     ("boop", boop, &["Booped {player}."]),

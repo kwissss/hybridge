@@ -266,6 +266,7 @@ use commands::mayor::Mayors;
 use commands::moderation::Moderation;
 use commands::museum::Museums;
 use commands::next_rank::NextRanks;
+use commands::nucleus::NucleusCommands;
 use commands::online::Asked;
 use commands::player_commands::PlayerCommands;
 use commands::raw::RawLines;
@@ -412,6 +413,7 @@ pub struct Core {
     seen_commands: SeenCommands,
     guild_of_commands: GuildOfCommands,
     commissions_commands: CommissionsCommands,
+    nucleus_commands: NucleusCommands,
     guild_by_name_commands: GuildByNameCommands,
     garden_commands: GardenCommands,
     next_ranks: NextRanks,
@@ -590,6 +592,7 @@ impl Core {
             seen_commands: SeenCommands::default(),
             guild_of_commands: GuildOfCommands::default(),
             commissions_commands: CommissionsCommands::default(),
+            nucleus_commands: NucleusCommands::default(),
             guild_by_name_commands: GuildByNameCommands::default(),
             garden_commands: GardenCommands::default(),
             next_ranks: NextRanks::default(),
