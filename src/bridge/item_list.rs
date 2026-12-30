@@ -22,7 +22,7 @@ pub(super) struct Item {
 }
 
 pub(super) struct ItemList {
-    pub names_by_id: HashMap<String, String>,
+    pub names_by_id: Arc<HashMap<String, String>>,
     // In the order of the alphabet.
     pub items: Arc<[Item]>,
 }
@@ -48,7 +48,10 @@ impl List for ItemList {
                 ids,
             })
             .collect();
-        (!items.is_empty()).then_some(Self { names_by_id, items })
+        (!items.is_empty()).then_some(Self {
+            names_by_id: Arc::new(names_by_id),
+            items,
+        })
     }
 
     fn find(&self, typed: &str) -> Option<Lookup> {

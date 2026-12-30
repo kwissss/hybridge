@@ -119,3 +119,11 @@ pub fn levels_line(member: &serde_json::Value) -> String {
 pub(in crate::bridge) fn api_off(api: &str, player: &str, profile: &str) -> String {
     format!("{player} turned off the {api} API on {profile}.")
 }
+
+// For a level above the last one of the game, which the answer shows first.
+pub(super) fn with_overflow(level: u64, last: u64) -> String {
+    if level <= last {
+        return String::new();
+    }
+    format!(" ({} with overflow)", bold(thousands(level)))
+}

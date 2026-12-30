@@ -6,13 +6,13 @@ use super::{
     CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, Switch,
 };
 use crate::bridge::answer_style::{decimals, plural, thousands};
+use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight::{Coleweight, Reading, no_answer};
 use crate::bridge::coleweight_gains::{Gain, WEEK};
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
-use crate::bridge::lookups::Asking;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Key, PlayerUuid, Requester, Settings};
 
 pub const COLEWEIGHT: Definition = Definition {

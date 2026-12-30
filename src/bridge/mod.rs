@@ -7,6 +7,7 @@ mod anniversaries;
 mod answer_pages;
 mod answer_style;
 mod art;
+mod asking;
 mod audit_entries;
 mod auto_rank_checks;
 mod auto_rank_moves;
@@ -92,6 +93,7 @@ mod join_links;
 mod joining;
 mod joining_page;
 mod kept;
+mod kept_answers;
 mod last_seen;
 mod late_answers;
 mod left_server;
@@ -253,11 +255,16 @@ use commands::Level;
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 use commands::coleweight::ColeweightCommands;
+use commands::commissions::CommissionsCommands;
+use commands::fire_sale::FireSales;
 use commands::forge::Forges;
 pub use commands::fun::Random;
+use commands::garden::GardenCommands;
+use commands::guild_by_name::GuildByNameCommands;
 use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
+use commands::museum::Museums;
 use commands::next_rank::NextRanks;
 use commands::online::Asked;
 use commands::player_commands::PlayerCommands;
@@ -404,13 +411,18 @@ pub struct Core {
     lookup_commands: LookupCommands,
     seen_commands: SeenCommands,
     guild_of_commands: GuildOfCommands,
+    commissions_commands: CommissionsCommands,
+    guild_by_name_commands: GuildByNameCommands,
+    garden_commands: GardenCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
     forges: Forges,
+    fire_sales: FireSales,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
     item_list: ListLookups<ItemList>,
     market_prices: MarketPrices,
+    museums: Museums,
     networths: Networths,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
@@ -577,13 +589,18 @@ impl Core {
             lookup_commands: LookupCommands::default(),
             seen_commands: SeenCommands::default(),
             guild_of_commands: GuildOfCommands::default(),
+            commissions_commands: CommissionsCommands::default(),
+            guild_by_name_commands: GuildByNameCommands::default(),
+            garden_commands: GardenCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),
+            fire_sales: FireSales::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
             item_list: ListLookups::default(),
             market_prices: MarketPrices::default(),
+            museums: Museums::default(),
             networths: Networths::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),

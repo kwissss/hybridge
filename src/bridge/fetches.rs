@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use super::player_api::garden_of;
 use super::{PlayerUuid, ProfileId};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -19,6 +20,8 @@ pub enum Fetch {
     OnlineStatus(PlayerUuid),
     // The museum of a SkyBlock profile, with what each of its members donated.
     Museum(ProfileId),
+    // The Garden of a SkyBlock profile, which its members share.
+    Garden(ProfileId),
     // A small request that only shows whether Hypixel accepts the application key.
     KeyCheck,
     // The same for the Guild key.
@@ -27,6 +30,8 @@ pub enum Fetch {
     Guild(PlayerUuid),
     // A player UUID, for the guild that the player is in, which can be any guild.
     GuildOf(PlayerUuid),
+    // The name of any guild, as a member typed it.
+    GuildByName(String),
     // The incidents on Hypixel's status page.
     HypixelStatus,
     // The scheduled maintenance on Hypixel's status page, which its incidents leave out.
@@ -35,6 +40,8 @@ pub enum Fetch {
     SkyBlockVersion,
     // The mayor of SkyBlock, and the election while voting is open.
     Election,
+    // The Fire Sales of SkyBlock that run or are announced.
+    FireSales,
     // The names of all SkyBlock items by ID.
     ItemNames,
     // The prices of all bazaar products.
@@ -63,7 +70,7 @@ pub enum Source {
     Mojang,
     // The Hypixel API with one of the two keys.
     Hypixel,
-    // Hypixel news needs no API key, so no rate policy holds it.
+    // Hypixel news and the Fire Sales need no API key, so no rate policy holds them.
     News,
     // The item names and the price tables. They need no API key, and the prices send each one at
     // most once a minute.
@@ -89,14 +96,17 @@ impl Fetch {
             Fetch::GuildKeyCheck => "guild_key_check",
             Fetch::Guild(_) => "guild",
             Fetch::GuildOf(_) => "guild_of",
+            Fetch::GuildByName(_) => "guild_by_name",
             Fetch::HypixelStatus => "hypixel_status",
             Fetch::HypixelMaintenance => "hypixel_maintenance",
             Fetch::SkyBlockVersion => "skyblock_version",
             Fetch::Election => "election",
+            Fetch::FireSales => "fire_sales",
             Fetch::ItemNames => "item_names",
             Fetch::Bazaar => "bazaar",
             Fetch::LowestBins => "lowest_bins",
             Fetch::Museum(_) => "museum",
+            Fetch::Garden(_) => "garden",
             Fetch::NetworthPrices => "networth_prices",
             Fetch::NetworthItems => "networth_items",
             Fetch::BestiaryFamilies => "bestiary_families",
@@ -121,12 +131,15 @@ impl Fetch {
             Fetch::UuidOfName(_)
             | Fetch::UuidsOfNames(_)
             | Fetch::Museum(_)
+            | Fetch::Garden(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
+            | Fetch::GuildByName(_)
             | Fetch::HypixelStatus
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
+            | Fetch::FireSales
             | Fetch::ItemNames
             | Fetch::Bazaar
             | Fetch::LowestBins
@@ -145,15 +158,18 @@ impl Fetch {
             Fetch::HypixelStatus
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
-            | Fetch::Election => Source::News,
+            | Fetch::Election
+            | Fetch::FireSales => Source::News,
             Fetch::Profiles(_)
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)
             | Fetch::Museum(_)
+            | Fetch::Garden(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
             | Fetch::Guild(_)
-            | Fetch::GuildOf(_) => Source::Hypixel,
+            | Fetch::GuildOf(_)
+            | Fetch::GuildByName(_) => Source::Hypixel,
             Fetch::ItemNames
             | Fetch::Bazaar
             | Fetch::LowestBins
@@ -191,6 +207,17 @@ pub struct ApiResponse {
     pub rate_limit: Option<RateLimit>,
     // The wait that a throttle's Retry-After header gives.
     pub retry_after: Option<Duration>,
+}
+
+impl ApiResponse {
+    pub(super) fn answers(&self, fetch: &Fetch) -> bool {
+        match self.status {
+            200 => true,
+            // For a profile without a Garden. Another 404 is a failed read.
+            404 => matches!(fetch, Fetch::Garden(_)) && garden_of(&self.body).is_ok(),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

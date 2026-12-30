@@ -128,9 +128,12 @@ impl Settings {
 }
 
 impl Core {
-    // None when no key reads the answer, because the player is outside the guild and only the Guild
-    // key is set.
-    pub(super) fn key_for(&self, question: Question) -> Option<HypixelKey> {
+    // None when no key reads the answer, because the player, or a guild asked by its name, is
+    // outside the guild and only the Guild key is set.
+    pub(super) fn key_for(&self, question: &Question) -> Option<HypixelKey> {
+        if matches!(question, Question::GuildByName(_)) {
+            return self.outside_key();
+        }
         match question.player() {
             Some(uuid) if !self.may_be_member(uuid) => self.outside_key(),
             _ => Some(self.member_key()),

@@ -3,8 +3,9 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::asking::Asking;
 use super::link_members_page::{LinkMembersView, Shows};
-use super::lookups::{Asking, PLAYER_TTL, Question, Read};
+use super::lookups::{PLAYER_TTL, Question, Read};
 use super::member_searches::Searched;
 use super::{Action, Cause, Core, PlayerUuid};
 

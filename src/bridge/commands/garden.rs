@@ -1,0 +1,148 @@
+use std::time::Instant;
+
+use super::failed_reads::FailedReads;
+use super::player_commands::PlayerCommand;
+use super::profile_asks::{FoundProfile, ProfileAsk};
+use super::profile_lookups::lookup;
+use super::skyblock::{level_of, with_overflow};
+use super::{Definition, Invocation};
+use crate::bridge::answer_style::{noun, thousands};
+use crate::bridge::asking::Asking;
+use crate::bridge::bold::bold;
+use crate::bridge::directory::Player;
+use crate::bridge::lookups::{Question, Read};
+use crate::bridge::player_api::{ActiveProfiles, Garden};
+use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
+
+pub const GARDEN: Definition = lookup(
+    "garden",
+    &["visitors"],
+    "Garden",
+    "Show a player's Garden level and visitors",
+    garden,
+);
+
+// The total XP for the levels 2 to 15, from the wiki page The Garden/Leveling Rewards.
+const LEVEL_XP: [u64; 14] = [
+    70, 140, 280, 520, 1_120, 2_620, 4_620, 7_120, 10_120, 20_120, 30_120, 40_120, 50_120, 60_120,
+];
+const LAST_LEVEL: u64 = LEVEL_XP.len() as u64 + 1;
+// The game stops at that level. Each level above it costs as much as each of the last five.
+const XP_ABOVE: u64 = 10_000;
+
+#[derive(Default)]
+pub(in crate::bridge) struct GardenCommands {
+    asking: Asking<ProfileAsk>,
+    waiting: Asking<FoundProfile>,
+    failed: FailedReads<ProfileId>,
+}
+
+fn garden(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    let command = PlayerCommand::Garden(invocation.profile);
+    core.start_player_command(&GARDEN, invocation, command, true, now)
+}
+
+fn level(experience: u64) -> u64 {
+    let above = experience.saturating_sub(LEVEL_XP[LEVEL_XP.len() - 1]) / XP_ABOVE;
+    1 + level_of(experience, &LEVEL_XP) as u64 + above
+}
+
+fn garden_answer(player: &str, profile: &str, garden: Option<&Garden>) -> String {
+    let Some(garden) = garden else {
+        return format!("{player} ({profile}) has no Garden.");
+    };
+    let level = level(garden.experience);
+    format!(
+        "{} ({profile}) Garden level {}{}, {} {} served, {} unique",
+        bold(player),
+        bold(level.min(LAST_LEVEL)),
+        with_overflow(level, LAST_LEVEL),
+        bold(thousands(garden.visitors)),
+        noun(garden.visitors, "visitor", "visitors"),
+        bold(thousands(garden.unique_visitors)),
+    )
+}
+
+impl Core {
+    pub(super) fn garden_of(
+        &mut self,
+        requester: Requester,
+        Player { uuid, name }: Player,
+        profile: Option<&'static str>,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Action> {
+        let ask = ProfileAsk::new(requester, &name, profile, cause.clone());
+        self.garden_commands.asking.push(uuid, ask);
+        self.ask_hypixel(Question::Profile(uuid), cause, now)
+    }
+
+    pub(in crate::bridge) fn garden_profile(
+        &mut self,
+        uuid: PlayerUuid,
+        read: &Result<Read<Option<ActiveProfiles>>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for ask in self.garden_commands.asking.collect(uuid) {
+            match self.found_profile(&GARDEN, uuid, ask, read, now) {
+                Ok((found, cause)) => {
+                    let id = found.id;
+                    self.garden_commands.waiting.push(uuid, found);
+                    actions.extend(self.ask_garden(uuid, id, cause, now));
+                }
+                Err(answer) => actions.extend(answer),
+            }
+        }
+        actions
+    }
+
+    fn ask_garden(
+        &mut self,
+        uuid: PlayerUuid,
+        id: ProfileId,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Action> {
+        if let Some(text) = self.garden_commands.failed.get(&id, now) {
+            let failed = Err(text.into());
+            return self.answer_garden(uuid, id, &failed, now);
+        }
+        self.ask_hypixel(Question::Garden(uuid, id), cause, now)
+    }
+
+    pub(in crate::bridge) fn garden_read(
+        &mut self,
+        uuid: PlayerUuid,
+        id: ProfileId,
+        read: Result<Read<Option<Garden>>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        if let Err(text) = &read {
+            self.garden_commands.failed.insert(id, text, now);
+        }
+        self.answer_garden(uuid, id, &read, now)
+    }
+
+    fn answer_garden(
+        &mut self,
+        uuid: PlayerUuid,
+        id: ProfileId,
+        read: &Result<Read<Option<Garden>>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let waiting = (self.garden_commands.waiting).collect_if(uuid, |one| one.id == id);
+        let mut actions = Vec::new();
+        for one in waiting {
+            actions.extend(match read {
+                Ok(read) => {
+                    let line = garden_answer(&one.player, &one.profile, read.found.as_ref());
+                    let at = self.old_read(one.read_at.min(read.at), now);
+                    self.answer(one.requester, CommandAnswer::in_game(line).read_at(at))
+                }
+                Err(text) => self.lookup_failure(&GARDEN, one.requester, text.clone()),
+            });
+        }
+        actions
+    }
+}

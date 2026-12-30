@@ -344,10 +344,12 @@ impl Core {
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)
             | Fetch::Museum(_)
+            | Fetch::Garden(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
             | Fetch::Guild(_)
-            | Fetch::GuildOf(_) => {
+            | Fetch::GuildOf(_)
+            | Fetch::GuildByName(_) => {
                 let outcomes = self.lookups.fetched(fetched, key, now);
                 self.hypixel_outcomes(outcomes, now)
             }
@@ -355,6 +357,7 @@ impl Core {
             Fetch::HypixelMaintenance => self.status_fetched(body, Listed::Maintenance),
             Fetch::SkyBlockVersion => self.version_fetched(body, now),
             Fetch::Election => self.election_fetched(body, now),
+            Fetch::FireSales => self.fire_sales_fetched(body, now),
             Fetch::ItemNames => {
                 let mut actions = self.list_fetched::<ItemList>(body, now);
                 actions.extend(self.prices_stored(now));

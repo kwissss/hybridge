@@ -1,14 +1,16 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::failed_reads::FAILURE_COUNTS;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, PLAYER, Run};
 use crate::bridge::answer_style::duration;
+use crate::bridge::asking::Asking;
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::calendar::date_and_time;
 use crate::bridge::directory::Player;
 use crate::bridge::lookup_answers::{AskedPlayer, NO_API_KEY, OLD_READ};
-use crate::bridge::lookups::{Asking, Question};
+use crate::bridge::lookups::Question;
 use crate::bridge::online_status::{LastLogout, Place, Session};
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester, unix};
@@ -30,8 +32,6 @@ pub const SEEN: Definition = Definition {
 // Any member can cause a read, so every answer counts for a while. An online status and
 // a guild are old sooner than other data about a player.
 const COUNTS: Duration = Duration::from_secs(15 * 60);
-// Short, so that a short outage of the API does not block a player's answer for long.
-const FAILURE_COUNTS: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 pub(in crate::bridge) struct SeenCommands {

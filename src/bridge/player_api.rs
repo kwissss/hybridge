@@ -113,6 +113,17 @@ pub(super) fn discord_name_of(body: &str) -> Result<Option<String>, ()> {
     Ok(named.map(String::from))
 }
 
+// Err for a body that is no player data. A player who did no commission has no count.
+pub(super) fn commissions_of(body: &str) -> Result<u64, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
+    let player = json.get("player").ok_or(())?;
+    if json["success"] != Value::Bool(true) {
+        return Err(());
+    }
+    let count = &player["achievements"]["skyblock_hard_working_miner"];
+    Ok(count.as_u64().unwrap_or(0))
+}
+
 // The museum of each member of a profile, by the member's UUID.
 pub(super) fn museums_of(body: &str) -> Option<Map<String, Value>> {
     let mut json: Value = serde_json::from_str(body).ok()?;
@@ -123,6 +134,36 @@ pub(super) fn museums_of(body: &str) -> Option<Map<String, Value>> {
             Value::Object(museums) => Some(museums),
             _ => None,
         })
+}
+
+// The Garden of a profile, which its members share.
+pub(super) struct Garden {
+    pub experience: u64,
+    pub visitors: u64,
+    pub unique_visitors: u64,
+}
+
+// The cause that Hypixel gives for a profile without a Garden.
+const NO_GARDEN: &str = "No result was found";
+
+// None for a profile without a Garden, or Err for a body that is no answer.
+pub(super) fn garden_of(body: &str) -> Result<Option<Garden>, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
+    if json["success"] == Value::Bool(false) && json["cause"] == NO_GARDEN {
+        return Ok(None);
+    }
+    let garden = &json["garden"];
+    if json["success"] != Value::Bool(true) || !garden.is_object() {
+        return Err(());
+    }
+    // A new Garden can come without a number.
+    let number = |value: &Value| value.as_f64().unwrap_or(0.0) as u64;
+    let visitors = &garden["commission_data"];
+    Ok(Some(Garden {
+        experience: number(&garden["garden_experience"]),
+        visitors: number(&visitors["total_completed"]),
+        unique_visitors: number(&visitors["unique_npcs_served"]),
+    }))
 }
 
 pub(super) fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {

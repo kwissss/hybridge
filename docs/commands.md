@@ -8,7 +8,7 @@ While the bridge account is muted or outside the guild, a command with the prefi
 
 Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
-`help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page.
+`help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page. `!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
 
 | Command                                                                                                              | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -21,14 +21,25 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!lastrun [player] [profile]`                                                                                        | shows a player's [last](#last-run) dungeon or Kuudra run, who was with them, and when it ended                                          |
 | `!purse [player] [profile]`                                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `!networth [player] [profile]`                                                                                       | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
+| `!museum [player] [profile]`                                                                                         | shows how many items a player donated to the museum, and what they are worth                                                            |
 | `!collection <player> <item>`                                                                                        | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
 | `!sack <player> <item>`                                                                                              | shows how much of an item a player has in their [sacks](#sacks)                                                                         |
 | `!deaths [player] [profile]`                                                                                         | shows how often a player died, and the five most frequent causes                                                                        |
+| `!kills [player] [profile]`                                                                                          | shows how many mobs a player killed, and the five that they killed most                                                                 |
+| `!damage [player] [profile]`                                                                                         | shows the highest hit and the highest critical hit of a player                                                                          |
+| `!ap [player] [profile]`                                                                                             | shows the highest Accessory Power that a player ever had, the selected power, and the tuning (`!mp` works too)                          |
+| `!diana [player] [profile]`                                                                                          | shows how many burrows a player dug, the finished chains, and the kills of Inquisitors, King Minos, Manticores, and Sphinxes            |
+| `!gifts [player] [profile]`                                                                                          | shows how many gifts a player gave and received                                                                                         |
+| `!pet [player] [profile]`                                                                                            | shows the [pet](#pets) that a player has out, with its level, its rarity, and the item that it holds                                    |
+| `!dojo [player] [profile]`                                                                                           | shows the total score in the Dojo on the Crimson Isle, and the score of each test                                                       |
+| `!faction [player] [profile]`                                                                                        | shows the faction of the Crimson Isle that a player joined, and the reputation with both factions                                       |
 | `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasure catches by type, and trophy frogs, or the critters caught in the Critter Safari                  |
 | `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, and the minion slots that it bought                                          |
+| `!garden [player] [profile]`                                                                                         | shows the level of a [Garden](#garden), and how many visitors it served                                                                 |
 | `!powder [player] [profile]`, `!powder <player> <type> [profile]`                                                    | shows how much [powder](#mining) a player has in all, or one type                                                                       |
 | `!hotm [player] [profile]`                                                                                           | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
 | `!nucleus [player] [profile]`, `!corpses [player] [profile]`                                                         | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
+| `!commissions [player]`                                                                                              | shows how many [commissions](#mining) a player did, over all their profiles                                                             |
 | `!ores [player] [profile]`, `!fossils [player] [profile]`                                                            | shows the [mined ores](#mining), or the donated fossils, the missing ones, and the fossil dust                                          |
 | `!hotf [player] [profile]`                                                                                           | shows the Heart of the Forest level and Center of the Forest                                                                            |
 | `!forge [player] [profile]`                                                                                          | shows what a player has in the [Forge](#mining), and when each item is ready                                                            |
@@ -39,11 +50,13 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `online [rank] [count]`                                                                                              | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `!seen <player>`                                                                                                     | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
 | `!guildof <player>`                                                                                                  | shows which guild a player is in, with their rank there, the number of members, and when they joined                                    |
+| `!guild <name>`                                                                                                      | shows a guild by its name, with the number of members, the Guild Master, and when it was created                                        |
 | `/list`                                                                                                              | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                                                  | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
 | `!events`                                                                                                            | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
+| `!firesale`                                                                                                          | shows what the current Fire Sale sells and when it ends, or the next one                                                                |
 | `!weather [island]`                                                                                                  | shows when mild and extreme [weather](#weather) comes, or its bonuses on an island                                                      |
 | `boop <player>`                                                                                                      | boops a player on Hypixel                                                                                                               |
 | `8ball <question>`                                                                                                   | answers a question like a magic 8ball                                                                                                   |
@@ -68,13 +81,15 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
 
+In `!firesale`, the number of an item is its full stock, and the answer doesn't say how many are left. When not all items fit in the line of the game, a bridge channel shows them all.
+
 `nextrank` promotes the member at once, to the highest rank whose conditions they meet. Any member can check another one. After a failed read, the value counts as unknown and gives no rank.
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
 
-Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen`, `!guildof`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
+Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen`, `!guildof`, `!guild`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 
@@ -83,6 +98,8 @@ Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or a
 For an account that was last used in the first years of Hypixel, `!seen` gives the last login, because Hypixel stored no logouts then.
 
 `!guildof` works for any player on Hypixel too, and an answer can be 15 minutes old. For a member of the bridge account's guild, Hybridge answers from what it knows. The answer leaves out a rank or a join date that Hybridge doesn't know yet.
+
+`!guild` finds any guild on Hypixel, in upper or lower case, and an answer can be 15 minutes old. It leaves out the Guild Master when their name doesn't come within 3 seconds.
 
 ## Pings from the game
 
@@ -96,7 +113,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
-A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, and `coleweight` take no profile.
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, and `coleweight` take no profile.
 
 ## Skills
 
@@ -136,6 +153,20 @@ The names and the tiers come from Hypixel. Hybridge reads them at most once a da
 
 Hypixel gives the sacks only with the Inventory API. A player who never had a sack looks the same as one who turned it off, so both get the answer that it is off.
 
+## Pets
+
+`!pet [player] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost, which raises a Legendary pet to Mythic only when it is a Bingo Pet.
+
+Above the last level of the game, 100 or 200, Hybridge counts on with the overflow XP, and each level costs as much as the last one did. The answer shows both: `Steve (Apple) has a level 100 Legendary Tiger out (107 with overflow).`
+
+Hypixel names no pet that is out both for a player without pets and for one who put the pet away, so both get the same answer.
+
+## Garden
+
+`!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique`. The members of a co-op share the Garden, so they get the same numbers.
+
+The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five. The answer shows both: `Garden level 15 (18 with overflow)`.
+
 ## Mining
 
 `!powder` counts the powder that a player holds and the powder that a reset of the Heart of the Mountain gives back. A reset doesn't give back the powder spent on Core of the Mountain, so that isn't counted. The types are `mithril`, `gemstone`, and `glacite`.
@@ -143,6 +174,8 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 `!hotm` shows Core of the Mountain and the pickaxe ability of the skill tree slot that the player uses. For a profile from before the skill tree slots, it leaves out the ability.
 
 `!nucleus` counts a run once all five crystals are placed.
+
+`!commissions` (or `!commission`, `!comms`, `!comm`) shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no mining commissions.
 
 In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
 
@@ -186,7 +219,7 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 A player can hide parts of the profile in the game, and the line says what is missing:
 
-- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden.
+- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden, also with `!museum`.
 - `museum not available` means that Hypixel didn't answer, so the total leaves the museum out.
 - Without the Inventory API, there is no total.
 
