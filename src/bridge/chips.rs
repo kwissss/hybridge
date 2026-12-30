@@ -139,11 +139,14 @@ impl Core {
         let seconds = unix(self.wall_time(now));
         let day = u32::try_from(seconds / DAY_IN_SECONDS).unwrap_or(u32::MAX);
         let account = self.chips.account_mut(uuid);
-        if let Some(last) = account.last_daily.filter(|last| *last >= day) {
+        // The clock of the host can step back over midnight, so a claim of tomorrow counts too. A
+        // later one comes from a wrong clock, and waiting for it could take years.
+        let claimed = |last: &u32| last.checked_sub(day).is_some_and(|ahead| ahead <= 1);
+        if let Some(last) = account.last_daily.filter(claimed) {
             let next = (u64::from(last) + 1) * DAY_IN_SECONDS;
             return Err(Duration::from_secs(next.saturating_sub(seconds)));
         }
-        let in_a_row = account.last_daily.is_some_and(|last| last + 1 == day);
+        let in_a_row = (account.last_daily).is_some_and(|last| last.checked_add(1) == Some(day));
         account.streak = if in_a_row {
             account.streak.saturating_add(1)
         } else {
