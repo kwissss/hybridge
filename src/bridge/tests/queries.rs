@@ -273,7 +273,7 @@ fn between_boundaries(text: &str) -> Event {
     line(&format!("{boundary}\n{text}\n{boundary}"))
 }
 
-// The non-send actions and the sends of a line over the 5 seconds after it, which the sends
+// The non-send actions and the sends of a line over the 6 seconds after it, which the sends
 // of a guild command in flight can delay.
 fn heard(core: &mut Core, event: Event, now: Instant) -> (Vec<Action>, Vec<Action>) {
     let mut actions = core.handle(event, now);

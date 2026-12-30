@@ -30,7 +30,6 @@ impl FailedReads {
         }
     }
 
-    // The level of the log line about this failed request.
     pub fn failed(&self, fetch: &Fetch) -> Level {
         match self.in_a_row(fetch) {
             Some(failed) if failed.fetch_add(1, Ordering::Relaxed) + 1 < WARNS_FROM => Level::INFO,
