@@ -256,6 +256,7 @@ pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 use commands::coleweight::ColeweightCommands;
 use commands::commissions::CommissionsCommands;
+use commands::fire_sale::FireSales;
 use commands::forge::Forges;
 pub use commands::fun::Random;
 use commands::garden::GardenCommands;
@@ -416,6 +417,7 @@ pub struct Core {
     next_ranks: NextRanks,
     mayors: Mayors,
     forges: Forges,
+    fire_sales: FireSales,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
     item_list: ListLookups<ItemList>,
@@ -593,6 +595,7 @@ impl Core {
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),
+            fire_sales: FireSales::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
             item_list: ListLookups::default(),

@@ -22,8 +22,7 @@ fn long_lists() -> Settings {
 const FIRST: &str = "SkyBlock commands [censored] !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !lastrun, [censored] !trophyfish. For more, use !help skyblock 2.";
 const SECOND: &str = "SkyBlock commands [censored] !essence, !purse, !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !mp, !diana, !pet, !dojo, !faction, !fishing, [censored] !minions. For more, use !help skyblock 3.";
 const THIRD: &str = "SkyBlock commands [censored] !garden, !safari, !powder, !hotm, !nucleus, !corpses, !commissions, !ores, !fossils, !hotf, !forge, !fetchur, !coleweight, [censored] !coleweighttop. For more, use !help skyblock 4.";
-const LAST: &str =
-    "SkyBlock commands [censored] !mayor, !nextmayor, !events, !weather, !bz, [censored] !ah.";
+const LAST: &str = "SkyBlock commands [censored] !mayor, !nextmayor, !events, !firesale, !weather, !bz, [censored] !ah.";
 
 #[test]
 fn a_long_list_of_help_goes_on_at_the_next_page() {
