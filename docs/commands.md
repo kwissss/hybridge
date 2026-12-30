@@ -6,7 +6,7 @@ Each other command is a slash command on Discord. One without a `/` in the table
 
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only. A Soopy command gets none then.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 `help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page.
 
@@ -22,6 +22,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!purse [player] [profile]`                                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `!networth [player] [profile]`                                                                                       | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
 | `!collection <player> <item>`                                                                                        | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
+| `!sack <player> <item>`                                                                                              | shows how much of an item a player has in their [sacks](#sacks)                                                                         |
 | `!deaths [player] [profile]`                                                                                         | shows how often a player died, and the five most frequent causes                                                                        |
 | `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasures, and trophy frogs, or the critters caught in the Critter Safari                                 |
 | `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, and the minion slots that it bought                                          |
@@ -95,7 +96,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
-A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, and `coleweight` take no profile.
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, and `coleweight` take no profile.
 
 ## Skills
 
@@ -128,6 +129,12 @@ The names come from the list of mobs of [NotEnoughUpdates](https://github.com/No
 A co-op shares its tiers, so what every member collected counts toward the next one. The amount is only the player's own, and a bridge channel also shows the total of the co-op. For some co-op members, such as one who left, Hypixel gives no collections. The total is not known then, so the bridge channel leaves it out.
 
 The names and the tiers come from Hypixel. Hybridge reads them at most once a day, so a new collection can be missing for a day.
+
+## Sacks
+
+`!sack <player> <item>` (or `!sacks`) answers with how much of an item the player has in their sacks: `!sack PolarBlunk mithril`. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `ench mith` finds Enchanted Mithril.
+
+Hypixel gives the sacks only with the Inventory API. A player who never had a sack looks the same as one who turned it off, so both get the answer that it is off.
 
 ## Mining
 

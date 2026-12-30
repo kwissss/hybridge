@@ -6,6 +6,7 @@ use super::collections::Collections;
 use super::fetches::{ApiResponse, Fetch, Fetched, Source};
 use super::hypixel_news::Listed;
 use super::lookups::KeyedFetch;
+use super::sack_items::SackItems;
 use super::{Action, ByKey, Core, HypixelKey, NetworthTable};
 
 // Mojang publishes no rate limit, and its responses show none. Community documentation gives
@@ -366,7 +367,11 @@ impl Core {
             Fetch::SkyBlockVersion => self.version_fetched(body, now),
             Fetch::Election => self.election_fetched(body, now),
             Fetch::Soopy { .. } => self.soopy_fetched(fetched),
-            Fetch::ItemNames => self.item_names_fetched(body, now),
+            Fetch::ItemNames => {
+                let mut actions = self.item_names_fetched(body, now);
+                actions.extend(self.list_fetched::<SackItems>(body, now));
+                actions
+            }
             Fetch::Bazaar => self.bazaar_fetched(body, now),
             Fetch::LowestBins => self.lowest_bins_fetched(body, now),
             Fetch::NetworthPrices => {

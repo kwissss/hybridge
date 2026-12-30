@@ -34,7 +34,7 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
 }
 
 const SKYBLOCK: &str = "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !lastrun, !trophyfish, !essence, !purse, and !networth. For more, use !help skyblock 2.";
-const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
+const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !sack, !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
 const GUILD: &str = "Guild commands are !online, !seen, !guildof, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
 const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata, !dungeons, !dungeon, !catacomb, !ca, !classaverage, and !secrets.";
@@ -188,7 +188,7 @@ fn help_in_the_game_says_what_is_off() {
         ("!help nw", NETWORTH_OFF),
         (
             "!help skyblock",
-            "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !lastrun, !trophyfish, !essence, !purse, and !collection. For more, use !help skyblock 2.",
+            "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !lastrun, !trophyfish, !essence, !purse, !collection, and !sack. For more, use !help skyblock 2.",
         ),
         (
             "!help skyblock 2",
@@ -261,7 +261,7 @@ fn the_longest_list_of_help_fits_in_the_game() {
     let all_on = settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true);
-    let second = "SkyBlock commands are !collection, !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, and !coleweight. For more, use !help skyblock 3.";
+    let second = "SkyBlock commands are !collection, !sack, !deaths, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, and !coleweight. For more, use !help skyblock 3.";
     let last = "SkyBlock commands are !coleweighttop, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
     for (typed, expected) in [
         ("!help skyblock", SKYBLOCK),
