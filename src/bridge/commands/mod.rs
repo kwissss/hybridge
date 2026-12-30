@@ -16,9 +16,11 @@ pub(super) mod commissions;
 mod competition;
 pub(super) mod confirmations;
 mod corpses;
+mod damage;
 mod deaths;
 mod definition;
 pub(super) mod demote;
+mod diana;
 mod dice;
 mod dice_stats;
 mod dice_text;
@@ -37,6 +39,7 @@ mod forge_recipes;
 mod fossils;
 pub(super) mod fun;
 pub(super) mod guild;
+pub(super) mod guild_by_name;
 mod guild_info;
 pub(super) mod guild_of;
 mod help;
@@ -48,6 +51,7 @@ pub(super) mod invitation;
 pub(super) mod invite;
 mod join;
 pub(super) mod kick;
+mod kills;
 pub(super) mod kuudra;
 mod last_run;
 mod leave;
@@ -56,6 +60,7 @@ pub(super) mod link;
 pub(super) mod list;
 mod log;
 pub(super) mod logout;
+mod magical_power;
 pub(super) mod mayor;
 mod member;
 mod minions;
@@ -132,6 +137,10 @@ const COMMANDS: &[Definition] = &[
     collection::COLLECTION,
     sack::SACK,
     deaths::DEATHS,
+    kills::KILLS,
+    damage::DAMAGE,
+    magical_power::MAGICAL_POWER,
+    diana::DIANA,
     pet::PET,
     dojo::DOJO,
     faction::FACTION,
@@ -154,6 +163,7 @@ const COMMANDS: &[Definition] = &[
     online::ONLINE,
     seen::SEEN,
     guild_of::GUILD_OF,
+    guild_by_name::GUILD_BY_NAME,
     list::LIST,
     next_rank::NEXT_RANK,
     mayor::MAYOR,

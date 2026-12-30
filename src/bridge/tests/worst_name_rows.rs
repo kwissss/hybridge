@@ -5,6 +5,7 @@ use super::coleweight_top::guild_of_13_named;
 use super::commissions::did;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
 use super::fun::numbers;
+use super::guild_by_name::named;
 use super::guild_of::guild;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
@@ -111,6 +112,20 @@ fn in_a_guild(player: &str) -> Asked {
     let member = format!(r#"{{"uuid":"{uuid}","rank":"{wide}","joined":1400000000000}}"#);
     let answer = fetched(Fetch::GuildOf(uuid), &guild(&wide, 125, &member));
     let asks = types("Steve", &format!("!guildof {player}"));
+    (core, now, vec![asks, answer])
+}
+
+// The name and the tag of the guild have 32 characters, and the player is its Guild Master.
+fn a_named_guild(player: &str) -> Asked {
+    let (core, now) = settled_core_with(Kept {
+        player_names: directory_knows(&["Steve", player]),
+        ..Kept::default()
+    });
+    let wide = "W".repeat(32);
+    let body = named(&wide, &wide, 100_000_000_000, 1_400_000_000_000, 125).to_string();
+    let body = body.replace(STEVE.as_str(), uuid_for(player).as_str());
+    let answer = fetched(Fetch::GuildByName(wide.clone()), &body);
+    let asks = types("Steve", &format!("!guild {wide}"));
     (core, now, vec![asks, answer])
 }
 
@@ -327,6 +342,13 @@ pub(super) const ROWS: &[Row] = &[
         "commissions",
         commissions,
         &["{player} has done 123,456,789 commissions."],
+    ),
+    (
+        "guild",
+        a_named_guild,
+        &[
+            "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW [WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW] is level 33,340 with 125 members, led by {player}, created 9 years ago.",
+        ],
     ),
     ("boop", boop, &["Booped {player}."]),
     (

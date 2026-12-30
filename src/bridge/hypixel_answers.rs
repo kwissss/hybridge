@@ -31,7 +31,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let key = self.key_for(question);
+        let key = self.key_for(&question);
         let outcomes = self.lookups.ask(question, key, cause, now);
         let mut actions = Vec::new();
         let mut rest = Vec::new();
@@ -54,7 +54,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let key = self.key_for(question);
+        let key = self.key_for(&question);
         let outcomes = self.lookups.ask_again(question, key, cause, now);
         self.hypixel_outcomes(outcomes, now)
     }
@@ -107,6 +107,7 @@ impl Core {
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
             Answer::Commissions(uuid, read) => self.commissions_read(uuid, &read, now),
             Answer::GuildOf(uuid, guild) => self.guild_of_read(uuid, guild, now),
+            Answer::GuildByName(name, guild) => self.guild_by_name_read(&name, guild, now),
             Answer::Museum(uuid, profile, read) => self.museum_read(uuid, profile, read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();

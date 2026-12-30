@@ -6,9 +6,10 @@ use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
 use super::seen::FAILURE_COUNTS;
 use crate::bridge::answer_style::{noun, thousands};
+use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
-use crate::bridge::lookups::{Asking, Question, Read};
+use crate::bridge::lookups::{Question, Read};
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 

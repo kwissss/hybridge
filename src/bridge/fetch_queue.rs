@@ -347,7 +347,8 @@ impl Core {
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
             | Fetch::Guild(_)
-            | Fetch::GuildOf(_) => {
+            | Fetch::GuildOf(_)
+            | Fetch::GuildByName(_) => {
                 let outcomes = self.lookups.fetched(fetched, key, now);
                 self.hypixel_outcomes(outcomes, now)
             }
