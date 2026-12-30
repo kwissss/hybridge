@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.3.0](https://github.com/kwissss/hybridge/compare/0.2.1...0.3.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* Hybridge no longer passes commands on to Soopy, and the settings soopy.enabled and soopy.prefix are gone. Remove HYBRIDGE__SOOPY__ENABLED and HYBRIDGE__SOOPY__PREFIX, and their _FILE forms, before the update, because the bridge does not start while one of them is set.
+
+### Features
+
+* **commands:** add !deaths, !fishing, !minions, and !safari ([b4db840](https://github.com/kwissss/hybridge/commit/b4db84073efff75c49eb4b3f737c34b5c067e094))
+* **commands:** add !ores, !fossils, and !hotf ([b4db840](https://github.com/kwissss/hybridge/commit/b4db84073efff75c49eb4b3f737c34b5c067e094))
+* **commands:** add short names for 13 commands, such as !nuc and !nr ([b4db840](https://github.com/kwissss/hybridge/commit/b4db84073efff75c49eb4b3f737c34b5c067e094))
+* **commands:** count Catacombs and class levels above 50 in `!catacombs` ([23bb5d7](https://github.com/kwissss/hybridge/commit/23bb5d77a1cb0ebd6898631aaf49788e9236eb35))
+* **commands:** list a player's profiles with !profiles, and take a profile name in lookups ([b4db840](https://github.com/kwissss/hybridge/commit/b4db84073efff75c49eb4b3f737c34b5c067e094))
+* **commands:** roll the High Class dice with `!dice roll` ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show a guild by its name ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show a player's Accessory Power, highest damage, kills, and Diana stats ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show a player's active pet, Dojo scores, and faction ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show a player's Chocolate Factory, Scathas, shards, Huntraps, Rift progress, Tree Gifts, and dragons ([23bb5d7](https://github.com/kwissss/hybridge/commit/23bb5d77a1cb0ebd6898631aaf49788e9236eb35))
+* **commands:** show a player's Garden level and visitors ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show a player's last dungeon or Kuudra run with !lastrun ([b4db840](https://github.com/kwissss/hybridge/commit/b4db84073efff75c49eb4b3f737c34b5c067e094))
+* **commands:** show a player's Mines of Divan treasures in `!nucleus` ([23bb5d7](https://github.com/kwissss/hybridge/commit/23bb5d77a1cb0ebd6898631aaf49788e9236eb35))
+* **commands:** show a player's museum ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show any pet of a player in `!pet`, and the harvest of a crop in `!garden` ([23bb5d7](https://github.com/kwissss/hybridge/commit/23bb5d77a1cb0ebd6898631aaf49788e9236eb35))
+* **commands:** show how many commissions a player did ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show how many gifts a player gave and received ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show how much of an item a player has in their sacks ([dbabdd0](https://github.com/kwissss/hybridge/commit/dbabdd0b10aca24c711b5a946e162caf5e8eeeff))
+* **commands:** show secrets per run, minion slots, the Critterdex, Whispers, ore types, and all Kuudra runs ([23bb5d7](https://github.com/kwissss/hybridge/commit/23bb5d77a1cb0ebd6898631aaf49788e9236eb35))
+* **commands:** show the current Fire Sale ([55686d8](https://github.com/kwissss/hybridge/commit/55686d8ae0ec705fb66f5407e07f4c64f6076af4))
+* **commands:** show the level with overflow of a skill at its highest level ([b4db840](https://github.com/kwissss/hybridge/commit/b4db84073efff75c49eb4b3f737c34b5c067e094))
+* **commands:** show the mild and extreme SkyBlock weather with !weather ([b4db840](https://github.com/kwissss/hybridge/commit/b4db84073efff75c49eb4b3f737c34b5c067e094))
+* **commands:** take Soopy's command names as short names ([dbabdd0](https://github.com/kwissss/hybridge/commit/dbabdd0b10aca24c711b5a946e162caf5e8eeeff))
+* remove the Soopy commands ([dbabdd0](https://github.com/kwissss/hybridge/commit/dbabdd0b10aca24c711b5a946e162caf5e8eeeff))
+
+
+### Bug Fixes
+
+* **auto-ranks:** name the members whose coleweight the run couldn't check ([109c545](https://github.com/kwissss/hybridge/commit/109c54580c28dfafbe1d9faf513381a591faaa99))
+* **commands:** name the treasure catches of !fishing as the game does, and add the outstanding ones ([#586](https://github.com/kwissss/hybridge/issues/586)) ([a719bfb](https://github.com/kwissss/hybridge/commit/a719bfbc115bf2ae2751f8528eabc945423434d4))
+* **news:** log a failed read of Hypixel's status page as a warning only from the third in a row ([109c545](https://github.com/kwissss/hybridge/commit/109c54580c28dfafbe1d9faf513381a591faaa99))
+* **send-queue:** wait 4 seconds for the game to show a line ([109c545](https://github.com/kwissss/hybridge/commit/109c54580c28dfafbe1d9faf513381a591faaa99))
+
 ## [0.2.1](https://github.com/kwissss/hybridge/compare/0.2.0...0.2.1) (2026-12-29)
 
 
