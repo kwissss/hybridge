@@ -260,6 +260,7 @@ use commands::guild_by_name::GuildByNameCommands;
 use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
+use commands::museum::Museums;
 use commands::next_rank::NextRanks;
 use commands::online::Asked;
 use commands::player_commands::PlayerCommands;
@@ -414,6 +415,7 @@ pub struct Core {
     collections: ListLookups<Collections>,
     item_list: ListLookups<ItemList>,
     market_prices: MarketPrices,
+    museums: Museums,
     networths: Networths,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
@@ -588,6 +590,7 @@ impl Core {
             collections: ListLookups::default(),
             item_list: ListLookups::default(),
             market_prices: MarketPrices::default(),
+            museums: Museums::default(),
             networths: Networths::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),

@@ -17,6 +17,8 @@ pub(in crate::bridge) enum PlayerCommand {
     GuildOf,
     // With the name of the profile, or None for the selected one.
     Networth(Option<&'static str>),
+    // As for the networth.
+    Museum(Option<&'static str>),
 }
 
 pub(in crate::bridge) struct PendingCommand {
@@ -121,6 +123,9 @@ impl Core {
             PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
             PlayerCommand::Networth(profile) => {
                 self.networth_of(requester, player, profile, cause, now)
+            }
+            PlayerCommand::Museum(profile) => {
+                self.museum_of(requester, player, profile, cause, now)
             }
         }
     }
