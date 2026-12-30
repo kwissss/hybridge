@@ -56,6 +56,7 @@ mod collection_requests;
 mod collections;
 mod commands;
 mod commands_in_flight;
+mod commissions;
 mod competition_deadlines;
 mod competition_full_standings;
 mod competition_lines;

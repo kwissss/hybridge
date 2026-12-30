@@ -12,7 +12,9 @@ use super::guild_api::{PlayerGuild, guild_of, player_guild_of};
 use super::guild_data::GuildRead;
 use super::hypixel_keys::KeyState;
 use super::online_status::{LastLogout, Session};
-use super::player_api::{ActiveProfiles, Profiles, discord_name_of, museums_of, profiles_of};
+use super::player_api::{
+    ActiveProfiles, Profiles, commissions_of, discord_name_of, museums_of, profiles_of,
+};
 use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
 
 // Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level
@@ -50,6 +52,7 @@ pub(super) enum Question {
     // Whether the player is online, and where.
     Session(PlayerUuid),
     LastLogout(PlayerUuid),
+    Commissions(PlayerUuid),
     // What the player donated to the museum of the SkyBlock profile.
     Museum(PlayerUuid, ProfileId),
 }
@@ -73,6 +76,7 @@ pub(super) enum Answer {
     GuildOf(PlayerUuid, Result<Option<PlayerGuild>, String>),
     Session(PlayerUuid, Result<Session, String>),
     LastLogout(PlayerUuid, Result<LastLogout, String>),
+    Commissions(PlayerUuid, Result<Read<u64>, String>),
     // None when the player hides the museum or never used it, which Hypixel does not tell apart.
     Museum(PlayerUuid, ProfileId, Result<Read<Option<Value>>, String>),
 }
@@ -86,6 +90,7 @@ impl Question {
             | Question::DiscordName(uuid)
             | Question::Session(uuid)
             | Question::LastLogout(uuid)
+            | Question::Commissions(uuid)
             | Question::GuildOf(uuid)
             | Question::Museum(uuid, _) => Some(uuid),
         }
@@ -94,7 +99,9 @@ impl Question {
     fn fetch(self) -> Fetch {
         match self {
             Question::Profile(uuid) => Fetch::Profiles(uuid),
-            Question::DiscordName(uuid) | Question::LastLogout(uuid) => Fetch::Player(uuid),
+            Question::DiscordName(uuid)
+            | Question::LastLogout(uuid)
+            | Question::Commissions(uuid) => Fetch::Player(uuid),
             Question::Guild(uuid) => Fetch::Guild(uuid),
             Question::GuildOf(uuid) => Fetch::GuildOf(uuid),
             Question::Session(uuid) => Fetch::OnlineStatus(uuid),
@@ -110,6 +117,7 @@ impl Question {
             Question::GuildOf(uuid) => Answer::GuildOf(uuid, Err(text)),
             Question::Session(uuid) => Answer::Session(uuid, Err(text)),
             Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
+            Question::Commissions(uuid) => Answer::Commissions(uuid, Err(text)),
             Question::Museum(uuid, profile) => Answer::Museum(uuid, profile, Err(text)),
         }
     }
@@ -144,6 +152,10 @@ impl Question {
             Question::LastLogout(uuid) => {
                 Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
             }
+            Question::Commissions(uuid) => {
+                let found = commissions_of(body).map(|found| Read { found, at });
+                Answer::Commissions(uuid, found.map_err(|()| text))
+            }
             Question::Museum(uuid, profile) => Answer::Museum(
                 uuid,
                 profile,
@@ -166,6 +178,7 @@ impl Question {
                 !matches!(profiles_of(body, uuid), Profiles::NotAList),
             ),
             Question::DiscordName(_) => (PLAYER_TTL, discord_name_of(body).is_ok()),
+            Question::Commissions(_) => (PLAYER_TTL, commissions_of(body).is_ok()),
             Question::Museum(..) => (PLAYER_TTL, museums_of(body).is_some()),
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
             // The command keeps its own answer for 15 minutes, and a failed one for 60 seconds.

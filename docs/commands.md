@@ -32,6 +32,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!powder [player] [profile]`, `!powder <player> <type> [profile]`                                                    | shows how much [powder](#mining) a player has in all, or one type                                                                       |
 | `!hotm [player] [profile]`                                                                                           | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
 | `!nucleus [player] [profile]`, `!corpses [player] [profile]`                                                         | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
+| `!commissions [player]`                                                                                              | shows how many [commissions](#mining) a player did, over all their profiles                                                             |
 | `!ores [player] [profile]`, `!fossils [player] [profile]`                                                            | shows the [mined ores](#mining), or the donated fossils, the missing ones, and the fossil dust                                          |
 | `!hotf [player] [profile]`                                                                                           | shows the Heart of the Forest level and Center of the Forest                                                                            |
 | `!forge [player] [profile]`                                                                                          | shows what a player has in the [Forge](#mining), and when each item is ready                                                            |
@@ -99,7 +100,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
-A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, and `coleweight` take no profile.
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, and `coleweight` take no profile.
 
 ## Skills
 
@@ -154,6 +155,8 @@ Hypixel names no pet that is out both for a player without pets and for one who 
 `!hotm` shows Core of the Mountain and the pickaxe ability of the skill tree slot that the player uses. For a profile from before the skill tree slots, it leaves out the ability.
 
 `!nucleus` counts a run once all five crystals are placed.
+
+`!commissions`, or `!comms`, shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no commissions.
 
 In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
 

@@ -2,6 +2,7 @@
 use super::accounts::{code_of, link_slash};
 use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
 use super::coleweight_top::guild_of_13_named;
+use super::commissions::did;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
 use super::fun::numbers;
 use super::guild_of::guild;
@@ -91,6 +92,12 @@ fn seen_before(player: &str) -> Asked {
     }
     let later = now + Duration::from_secs(14 * 60);
     (core, later, vec![asks_for(player)])
+}
+
+fn commissions(player: &str) -> Asked {
+    let (core, now) = settled_core_with(known(player));
+    let answer = fetched(Fetch::Player(uuid_for(player)), &did(123_456_789));
+    (core, now, vec![types(player, "!commissions"), answer])
 }
 
 // The guild and the rank have a name of 32 characters.
@@ -315,6 +322,11 @@ pub(super) const ROWS: &[Row] = &[
         &[
             "{player} is in WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW as WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW, 125 members, joined 3472d 5h ago",
         ],
+    ),
+    (
+        "commissions",
+        commissions,
+        &["{player} has done 123,456,789 commissions."],
     ),
     ("boop", boop, &["Booped {player}."]),
     (
