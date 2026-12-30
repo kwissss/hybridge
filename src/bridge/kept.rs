@@ -3,10 +3,10 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     Action, Art, Ban, BanCard, Change, ChipAccount, ColeweightChange, ColeweightHistory,
-    Competition, CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
-    InactivityGrace, InactivityNotice, Invite, JoinDate, JoinLink, LimitUse, Link, MessageRef,
-    MotdSchedule, NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule,
-    Recommended, RolePermissions, Seen, WaitingRemovals, WaitlistState,
+    Competition, CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod,
+    HeadArt, InactivityGrace, InactivityNotice, Invite, JoinDate, JoinLink, LimitUse, Link,
+    MessageRef, MotdSchedule, NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid,
+    RankRule, Recommended, RolePermissions, Seen, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
