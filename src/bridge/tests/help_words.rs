@@ -34,7 +34,8 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
 }
 
 const SKYBLOCK: &str = "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !lastrun, !trophyfish, !essence, !purse, and !networth. For more, use !help skyblock 2.";
-const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !sack, !deaths, !pet, !dojo, !faction, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, and !forge. For more, use !help skyblock 3.";
+const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !sack, !deaths, !kills, !damage, !mp, !diana, !pet, !dojo, !faction, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, and !ores. For more, use !help skyblock 3.";
+const SKYBLOCK_3: &str = "SkyBlock commands are !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
 const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
 const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata, !dungeons, !dungeon, !catacomb, !ca, !classaverage, and !secrets.";
@@ -55,6 +56,7 @@ fn help_answers_a_word_in_one_line_in_the_game_and_in_a_bridge_channel() {
         (settings(), "!help", super::help::HELP),
         (settings(), "!help skyblock", SKYBLOCK),
         (settings(), "!help skyblock 2", SKYBLOCK_2),
+        (settings(), "!help skyblock 3", SKYBLOCK_3),
         (settings(), "!help guild", GUILD),
         (settings(), "!help fun", FUN),
         (settings(), "!help catacombs", CATACOMBS),
@@ -162,7 +164,11 @@ fn help_in_the_game_says_what_is_off() {
         ),
         (
             "!help skyblock 2",
-            "SkyBlock commands are !deaths, !pet, !dojo, !faction, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, and !bz.",
+            "SkyBlock commands are !deaths, !kills, !damage, !mp, !diana, !pet, !dojo, !faction, !fishing, !minions, !safari, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, and !hotf. For more, use !help skyblock 3.",
+        ),
+        (
+            "!help skyblock 3",
+            "SkyBlock commands are !forge, !fetchur, !mayor, !nextmayor, !events, !weather, and !bz.",
         ),
     ] {
         assert_eq!(answer_in_game(off.clone(), typed), expected, "{typed}");
@@ -249,7 +255,7 @@ fn the_longest_list_of_help_fits_in_the_game() {
     let all_on = settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true);
-    let last = "SkyBlock commands are !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
+    let last = "SkyBlock commands are !fossils, !hotf, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
     for (typed, expected) in [
         ("!help skyblock", SKYBLOCK),
         ("!help skyblock 2", SKYBLOCK_2),

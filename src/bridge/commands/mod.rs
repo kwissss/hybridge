@@ -15,9 +15,11 @@ pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
 mod corpses;
+mod damage;
 mod deaths;
 mod definition;
 pub(super) mod demote;
+mod diana;
 mod dice;
 mod dice_stats;
 mod dice_text;
@@ -48,6 +50,7 @@ pub(super) mod invitation;
 pub(super) mod invite;
 mod join;
 pub(super) mod kick;
+mod kills;
 pub(super) mod kuudra;
 mod last_run;
 mod leave;
@@ -56,6 +59,7 @@ pub(super) mod link;
 pub(super) mod list;
 mod log;
 pub(super) mod logout;
+mod magical_power;
 pub(super) mod mayor;
 mod member;
 mod minions;
@@ -132,6 +136,10 @@ const COMMANDS: &[Definition] = &[
     collection::COLLECTION,
     sack::SACK,
     deaths::DEATHS,
+    kills::KILLS,
+    damage::DAMAGE,
+    magical_power::MAGICAL_POWER,
+    diana::DIANA,
     pet::PET,
     dojo::DOJO,
     faction::FACTION,
