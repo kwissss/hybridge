@@ -237,6 +237,7 @@ fn the_stored_words_stay_as_released() {
             "damage",
             "ap",
             "diana",
+            "gifts",
             "pet",
             "dojo",
             "faction",

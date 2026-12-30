@@ -29,6 +29,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!damage [player] [profile]`                                                                                         | shows the highest hit and the highest critical hit of a player                                                                          |
 | `!ap [player] [profile]`                                                                                             | shows the highest Accessory Power that a player ever had, the selected power, and the tuning (`!mp` works too)                          |
 | `!diana [player] [profile]`                                                                                          | shows how many burrows a player dug, the finished chains, and the kills of Inquisitors, King Minos, Manticores, and Sphinxes            |
+| `!gifts [player] [profile]`                                                                                          | shows how many gifts a player gave and received                                                                                         |
 | `!pet [player] [profile]`                                                                                            | shows the [pet](#pets) that a player has out, with its level, its rarity, and the item that it holds                                    |
 | `!dojo [player] [profile]`                                                                                           | shows the total score in the Dojo on the Crimson Isle, and the score of each test                                                       |
 | `!faction [player] [profile]`                                                                                        | shows the faction of the Crimson Isle that a player joined, and the reputation with both factions                                       |
@@ -156,7 +157,7 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 
 `!pet [player] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost, which raises a Legendary pet to Mythic only when it is a Bingo Pet.
 
-Above the last level of the game, 100 or 200, the level counts on with the overflow XP, and each level costs as much as the last one did. So a pet can show as level 107 where the game shows 100.
+Above the last level of the game, 100 or 200, Hybridge counts on with the overflow XP, and each level costs as much as the last one did. The answer shows both: `Steve (Apple) has a level 100 Legendary Tiger out (107 with overflow).`
 
 Hypixel names no pet that is out both for a player without pets and for one who put the pet away, so both get the same answer.
 
@@ -164,7 +165,7 @@ Hypixel names no pet that is out both for a player without pets and for one who 
 
 `!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique`. The members of a co-op share the Garden, so they get the same numbers.
 
-The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five.
+The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five. The answer shows both: `Garden level 15 (18 with overflow)`.
 
 ## Mining
 

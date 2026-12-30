@@ -42,6 +42,7 @@ mod forge_recipes;
 mod fossils;
 pub(super) mod fun;
 pub(super) mod garden;
+mod gifts;
 pub(super) mod guild;
 pub(super) mod guild_by_name;
 mod guild_info;
@@ -148,6 +149,7 @@ const COMMANDS: &[Definition] = &[
     damage::DAMAGE,
     accessory_power::ACCESSORY_POWER,
     diana::DIANA,
+    gifts::GIFTS,
     pet::PET,
     dojo::DOJO,
     faction::FACTION,

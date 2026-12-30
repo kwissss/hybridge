@@ -34,7 +34,7 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
 }
 
 const SKYBLOCK: &str = "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !lastrun, !trophyfish, !essence, !purse, !networth, and !museum. For more, use !help skyblock 2.";
-const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !pet, !dojo, !faction, !fishing, !minions, !garden, !safari, !powder, !hotm, and !nucleus. For more, use !help skyblock 3.";
+const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !gifts, !pet, !dojo, !faction, !fishing, !minions, !garden, !safari, !powder, !hotm, and !nucleus. For more, use !help skyblock 3.";
 const SKYBLOCK_3: &str = "SkyBlock commands are !corpses, !commissions, !ores, !fossils, !hotf, !forge, !fetchur, !mayor, !nextmayor, !events, !firesale, !weather, !bz, and !ah.";
 const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
@@ -164,7 +164,7 @@ fn help_in_the_game_says_what_is_off() {
         ),
         (
             "!help skyblock 2",
-            "SkyBlock commands are !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !pet, !dojo, !faction, !fishing, !minions, !garden, !safari, !powder, !hotm, and !nucleus. For more, use !help skyblock 3.",
+            "SkyBlock commands are !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !gifts, !pet, !dojo, !faction, !fishing, !minions, !garden, !safari, !powder, !hotm, and !nucleus. For more, use !help skyblock 3.",
         ),
         (
             "!help skyblock 3",

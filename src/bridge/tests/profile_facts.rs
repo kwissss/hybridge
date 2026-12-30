@@ -1,4 +1,4 @@
-// The lookups of Accessory Power, the highest damage, kills, and the Mythological Ritual. The profiles
+// The lookups of Accessory Power, the highest damage, kills, the Mythological Ritual, and gifts. The profiles
 // are written by hand.
 use serde_json::{Value, json};
 
@@ -159,6 +159,31 @@ fn diana_shows_the_kills_of_the_elusive_mobs() {
 }
 
 #[test]
+fn gifts_shows_the_given_and_the_received_gifts() {
+    let none = "PolarBlunk (Apple) has given and received no gifts.";
+    for (gifts, expected) in [
+        (
+            json!({"total_given": 12_400.0, "total_received": 3_100.0}),
+            "**PolarBlunk** (Apple) has given **12,400** gifts and received **3,100**.",
+        ),
+        (
+            json!({"total_given": 1}),
+            "**PolarBlunk** (Apple) has given **1** gift and received **0**.",
+        ),
+        (
+            json!({"total_received": 2}),
+            "**PolarBlunk** (Apple) has given **0** gifts and received **2**.",
+        ),
+        (json!({"total_given": 0, "total_received": 0}), none),
+        (json!(null), none),
+    ] {
+        let member = json!({"player_stats": {"gifts": gifts}});
+        assert_answers("gifts", &member, expected);
+    }
+    assert_answers("gifts", &json!({}), none);
+}
+
+#[test]
 fn kills_adds_up_the_levels_of_a_mob_and_shows_the_five_highest() {
     let none = "No kills found for PolarBlunk (Apple).";
     for (kills, expected) in [
@@ -230,6 +255,7 @@ fn asks_with_longest_values(player: &str, command: &str) -> Asked {
             "critical_damage": 51, "critical_chance": 51, "attack_speed": 51, "intelligence": 51,
         }}},
         "player_stats": {
+            "gifts": {"total_given": 9_999_999, "total_received": 9_999_999},
             "highest_damage": 999_900_000_000_u64,
             "highest_critical_damage": 999_900_000_000_u64,
             "kills": {
@@ -286,5 +312,10 @@ pub(super) const FACT_ROWS: &[Row] = &[
         &[
             "{player} (Pomegranate) dug 9,999,999 burrows, finished 9,999,999 chains, and killed 999,999 Inquisitors, 999,999 King Minos, 999,999 Manticores, and 999,999 Sphinxes.",
         ],
+    ),
+    (
+        "gifts",
+        |player| asks_with_longest_values(player, "!gifts"),
+        &["{player} (Pomegranate) has given 9,999,999 gifts and received 9,999,999."],
     ),
 ];

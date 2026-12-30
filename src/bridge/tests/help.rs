@@ -10,7 +10,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online, or !lin
 
 // Each command that works in the game, with the first and the last floor of each kind.
 pub(super) const IN_THE_GAME: &str = "level profiles skills catacombs slayer bestiary f1 f7 m1 m7 kuudra lastrun trophyfish \
-    essence purse networth museum collection sack deaths kills damage ap diana pet dojo faction fishing minions garden safari powder hotm nucleus corpses commissions ores fossils hotf forge fetchur coleweight coleweighttop competition online seen guildof guild nextrank mayor nextmayor events firesale weather boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse networth museum collection sack deaths kills damage ap diana gifts pet dojo faction fishing minions garden safari powder hotm nucleus corpses commissions ores fossils hotf forge fetchur coleweight coleweighttop competition online seen guildof guild nextrank mayor nextmayor events firesale weather boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -113,7 +113,7 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
          -# Commands with `!` work in the bridge channels, and `!help level` does too.\n\
          **SkyBlock**\n\
          `!level`, `!profiles`, `!skills`, `!catacombs`, `!slayer`, `!bestiary`, `!f1 to !f7, !m1 to !m7`, \
-         `!kuudra`, `!lastrun`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!museum`, `!collection`, `!sack`, `!deaths`, `!kills`, `!damage`, `!ap`, `!diana`, `!pet`, `!dojo`, `!faction`, `!fishing`, `!minions`, `!garden`, `!safari`, `!powder`, `!hotm`, `!nucleus`, `!corpses`, `!commissions`, `!ores`, `!fossils`, `!hotf`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
+         `!kuudra`, `!lastrun`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!museum`, `!collection`, `!sack`, `!deaths`, `!kills`, `!damage`, `!ap`, `!diana`, `!gifts`, `!pet`, `!dojo`, `!faction`, `!fishing`, `!minions`, `!garden`, `!safari`, `!powder`, `!hotm`, `!nucleus`, `!corpses`, `!commissions`, `!ores`, `!fossils`, `!hotf`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
          `!events`, `!firesale`, `!weather`, `!bz`, `!ah`\n\
          **Guild**\n\
          `/online`, `!seen`, `!guildof`, `!guild`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
