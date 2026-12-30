@@ -28,6 +28,9 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!damage [player] [profile]`                                                                                         | shows the highest hit and the highest critical hit of a player                                                                          |
 | `!mp [player] [profile]`                                                                                             | shows the highest Magical Power that a player ever had, and the selected power                                                          |
 | `!diana [player] [profile]`                                                                                          | shows how many burrows a player dug, and the finished chains                                                                            |
+| `!pet [player] [profile]`                                                                                            | shows the [pet](#pets) that a player has out, with its level, its rarity, and the item that it holds                                    |
+| `!dojo [player] [profile]`                                                                                           | shows the score of each test of the Dojo on the Crimson Isle                                                                            |
+| `!faction [player] [profile]`                                                                                        | shows the faction of the Crimson Isle that a player joined, and the reputation with both factions                                       |
 | `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasure catches by type, and trophy frogs, or the critters caught in the Critter Safari                  |
 | `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, and the minion slots that it bought                                          |
 | `!powder [player] [profile]`, `!powder <player> <type> [profile]`                                                    | shows how much [powder](#mining) a player has in all, or one type                                                                       |
@@ -139,6 +142,14 @@ The names and the tiers come from Hypixel. Hybridge reads them at most once a da
 `!sack <player> <item>` (or `!sacks`) answers with how much of an item the player has in their sacks: `!sack PolarBlunk mithril`. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `ench mith` finds Enchanted Mithril, and a name that fits several items means one in the player's sacks first.
 
 Hypixel gives the sacks only with the Inventory API. A player who never had a sack looks the same as one who turned it off, so both get the answer that it is off.
+
+## Pets
+
+`!pet [player] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost.
+
+Above the last level of the game, 100 or 200, the level counts on with the overflow XP, and each level costs as much as the last one did. So a pet can show as level 107 where the game shows 100.
+
+Hypixel names no pet that is out both for a player without pets and for one who put the pet away, so both get the same answer.
 
 ## Mining
 

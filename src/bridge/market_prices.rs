@@ -198,7 +198,7 @@ impl MarketPrices {
     }
 
     fn name_rows(&mut self, items: Option<&ItemList>) {
-        let names = items.map(|items| &items.names_by_id);
+        let names = items.map(|items| &*items.names_by_id);
         self.bazaar_entries = named(&self.bazaar, names);
         self.auction_entries = named(&self.auctions, names);
         self.auction_entries

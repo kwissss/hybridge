@@ -10,7 +10,7 @@ use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK};
 use super::*;
 use crate::bridge::slash_commands;
 
-const CHAT_ONLY: [&str; 40] = [
+const CHAT_ONLY: [&str; 43] = [
     "level",
     "profiles",
     "skills",
@@ -31,6 +31,9 @@ const CHAT_ONLY: [&str; 40] = [
     "damage",
     "mp",
     "diana",
+    "pet",
+    "dojo",
+    "faction",
     "fishing",
     "minions",
     "safari",
