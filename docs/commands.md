@@ -175,7 +175,7 @@ The game stops at level 15. Hybridge counts on, and each level above 15 costs 10
 
 `!nucleus` counts a run once all five crystals are placed.
 
-`!commissions`, or `!comms`, shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no mining commissions.
+`!commissions` (or `!commission`, `!comms`, `!comm`) shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no mining commissions.
 
 In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
 
