@@ -130,6 +130,66 @@ fn a_roll_without_a_link_and_a_hint_store_nothing() {
 }
 
 #[test]
+fn roll_as_a_kind_rolls_the_high_class_dice_and_counts_there() {
+    let rolled = "rolled a 6 on the High Class Archfiend Dice and won 100M coins, \
+                  on their first roll ever!";
+    let on_discord = |text: &str| discord("Alice", text);
+    for (name, types, roll) in [
+        ("Steve", steve_types as fn(&str) -> Event, "!dice roll"),
+        ("Steve", steve_types, "!roll roll"),
+        ("Steve", steve_types, "!Dice ROLL!"),
+        ("Alice", on_discord, "!dice roll"),
+        ("Alice", on_discord, "!roll roll"),
+    ] {
+        let kept = Kept {
+            links: vec![link(9, "Steve")],
+            ..dice_kept(&MEMBERS, vec![])
+        };
+        let (mut core, now) = dice_core(&MEMBERS, kept, &side(Dice::High, 6));
+        let line = answers(&mut core, types(roll), now);
+        assert_eq!(line, format!("{name} {rolled}"), "{roll}");
+        // The prize of 100M minus the cost of 6,666,666.
+        let stats = "Steve up 93.3M coins, 1 roll, 1 six, no dyes, 9 more rolls for a place";
+        let later = now + Duration::from_secs(10);
+        assert_eq!(
+            answers(&mut core, types("!dice stats"), later),
+            stats,
+            "{roll}"
+        );
+    }
+}
+
+#[test]
+fn the_other_words_after_dice_keep_their_meaning() {
+    let rolled = "Steve rolled a 6 on the Archfiend Dice and won 15M coins, \
+                  after 10 rolls without one!";
+    // Ten rolls cost 6,666,660.
+    let stats = "Steve down 6.7M coins, 10 rolls, no sixes, no dyes, place 1 of 1";
+    let top = "Top dice profit, #1 Steve down 6.7M, everyone down 6.7M";
+    let hint = "Steve, roll with !dice or !dice high, or see !dice stats and !dice top.";
+    for (text, expected) in [
+        ("!dice", rolled),
+        ("!roll", rolled),
+        ("!dice stats", stats),
+        ("!dice top", top),
+        ("!dice banana", hint),
+    ] {
+        let row = DiceCount {
+            dry: 10,
+            longest_dry: 10,
+            ..count("Steve", Dice::Normal, 10, 0)
+        };
+        let kept = dice_kept(&MEMBERS, vec![row]);
+        let (mut core, now) = dice_core(&MEMBERS, kept, &side(Dice::Normal, 6));
+        assert_eq!(
+            answers(&mut core, steve_types(text), now),
+            expected,
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn the_dry_streaks_are_right_after_a_6_a_7_and_a_restart() {
     let folder = Folder::new("dice");
     let database = folder.0.join("hybridge.db");
