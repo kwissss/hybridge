@@ -62,15 +62,15 @@ fn scatha_shows_the_kills_and_the_share_of_scathas() {
         // Another worm counts as another mob.
         (
             json!({"worm": 12, "worm_5": 400, "scatha_10": 98, "flaming_worm_50": 1_000, "pest_worm_1": 9}),
-            "**PolarBlunk** (Apple) killed **412** Stoneworms and **98** Scathas, **19%** Scathas.",
+            "**PolarBlunk** (Apple) killed **412** Stoneworms and **98** Scathas, **19%** of them Scathas.",
         ),
         (
             json!({"worm_5": 1, "scatha_10": 1}),
-            "**PolarBlunk** (Apple) killed **1** Stoneworm and **1** Scatha, **50%** Scathas.",
+            "**PolarBlunk** (Apple) killed **1** Stoneworm and **1** Scatha, **50%** of them Scathas.",
         ),
         (
             json!({"scatha": 2}),
-            "**PolarBlunk** (Apple) killed **0** Stoneworms and **2** Scathas, **100%** Scathas.",
+            "**PolarBlunk** (Apple) killed **0** Stoneworms and **2** Scathas, **100%** of them Scathas.",
         ),
         (json!({"total": 5, "flaming_worm_50": 5}), none),
         (json!(null), none),
@@ -246,7 +246,9 @@ pub(super) const FIND_ROWS: &[Row] = &[
     (
         "scatha",
         |player| asks_with_longest_values(player, "!scatha"),
-        &["{player} (Pomegranate) killed 9,999,999 Stoneworms and 9,999,999 Scathas, 50% Scathas."],
+        &[
+            "{player} (Pomegranate) killed 9,999,999 Stoneworms and 9,999,999 Scathas, 50% of them Scathas.",
+        ],
     ),
     (
         "shards",

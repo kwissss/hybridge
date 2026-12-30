@@ -5,7 +5,7 @@ use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
-use crate::bridge::answer_style::{self, thousands};
+use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
@@ -91,7 +91,7 @@ impl Core {
         for ask in self.nucleus_commands.asking.collect(uuid) {
             let lookup = Lookup::line(&NUCLEUS, move |profile| nucleus_answer(profile, treasures))
                 .with_profile(ask.profile)
-                .with_other_read(read_at);
+                .with_other_data_at(read_at);
             actions.extend(self.look_up(ask.requester, lookup, ask.player, ask.cause, now));
         }
         actions
@@ -117,14 +117,14 @@ fn nucleus_answer(profile: &MemberProfile, treasures: u64) -> Answer {
             "No Crystal Nucleus runs found for {player} ({name})."
         ));
     }
-    let noun = if runs == 1 { "run" } else { "runs" };
     let mut line = format!(
-        "{} ({name}) {} Crystal Nucleus {noun}",
+        "{} ({name}) {} Crystal Nucleus {}",
         bold(player),
-        bold(thousands(runs))
+        bold(thousands(runs)),
+        noun(runs, "run", "runs")
     );
     if treasures > 0 {
-        let treasures_noun = answer_style::noun(treasures, "treasure", "treasures");
+        let treasures_noun = noun(treasures, "treasure", "treasures");
         line.push_str(&format!(
             ", {} Mines of Divan {treasures_noun} on all profiles",
             bold(thousands(treasures))

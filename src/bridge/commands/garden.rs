@@ -70,8 +70,6 @@ fn typed_crop(text: &str) -> Option<&'static Crop> {
     CROPS.iter().find(starts)
 }
 
-type Asked = Option<&'static Crop>;
-
 // The total XP for the levels 2 to 15, from the wiki page The Garden/Leveling Rewards.
 const LEVEL_XP: [u64; 14] = [
     70, 140, 280, 520, 1_120, 2_620, 4_620, 7_120, 10_120, 20_120, 30_120, 40_120, 50_120, 60_120,
@@ -82,8 +80,8 @@ const XP_ABOVE: u64 = 10_000;
 
 #[derive(Default)]
 pub(in crate::bridge) struct GardenCommands {
-    asking: Asking<(ProfileAsk, Asked)>,
-    waiting: Asking<(FoundProfile, Asked)>,
+    asking: Asking<(ProfileAsk, Option<&'static Crop>)>,
+    waiting: Asking<(FoundProfile, Option<&'static Crop>)>,
     failed: FailedReads<ProfileId>,
 }
 
@@ -98,7 +96,12 @@ fn level(xp: u64) -> u64 {
     1 + level_of(xp, &LEVEL_XP) as u64 + above
 }
 
-fn garden_answer(player: &str, profile: &str, garden: Option<&Garden>, crop: Asked) -> String {
+fn garden_answer(
+    player: &str,
+    profile: &str,
+    garden: Option<&Garden>,
+    crop: Option<&'static Crop>,
+) -> String {
     let Some(garden) = garden else {
         return format!("{player} ({profile}) has no Garden.");
     };
@@ -140,7 +143,7 @@ impl Core {
         &mut self,
         requester: Requester,
         Player { uuid, name }: Player,
-        (profile, crop): (Option<&'static str>, Asked),
+        (profile, crop): (Option<&'static str>, Option<&'static Crop>),
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {

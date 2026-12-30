@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use super::pet_levels::pet_level;
+use super::pet_levels::{pet_level, rarity};
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience, with_overflow};
 use super::{Argument, Definition, Invocation, Kind, OPTIONAL_PLAYER};
@@ -62,11 +62,25 @@ fn is_named(pet: &Value, typed: &str) -> bool {
 // Hypixel's repeat filter.
 fn named<'a>(pets: &'a [Value], typed: &str) -> Option<&'a Value> {
     let words: Vec<&str> = typed.split_whitespace().collect();
+    // A Skeleton is no Skeleton Horse.
+    let whole = letters(typed);
+    let shortest = (item_names::LONG_PETS.iter())
+        .map(|pet| letters(pet))
+        .filter(|pet| whole.starts_with(pet))
+        .map(|pet| pet.len())
+        .max()
+        .unwrap_or(0);
     (1..=words.len()).rev().find_map(|count| {
         let typed = letters(&words[..count].concat());
+        if typed.len() < shortest {
+            return None;
+        }
         (pets.iter())
             .filter(|pet| is_named(pet, &typed))
-            .max_by_key(|pet| (level_of(pet).0, experience(&pet["exp"])))
+            .max_by_key(|pet| {
+                let (level, last) = level_and_last(pet);
+                (level.min(last), rarity(tier(pet)), experience(&pet["exp"]))
+            })
     })
 }
 
@@ -81,7 +95,7 @@ fn tier(pet: &Value) -> &str {
     }
 }
 
-fn level_of(pet: &Value) -> (u64, u64) {
+fn level_and_last(pet: &Value) -> (u64, u64) {
     pet_level(text(pet, "type"), tier(pet), experience(&pet["exp"]))
 }
 
@@ -93,15 +107,15 @@ fn pet_answer(
     let (player, name) = (&profile.player, &profile.profile);
     let pets = profile.member["pets_data"]["pets"].as_array();
     let pets = pets.map_or(&[][..], Vec::as_slice);
-    let (found, none) = match typed {
+    let (found, missing) = match typed {
         Some(typed) => (named(pets, typed), "pet with that name"),
         None => (pets.iter().find(|pet| pet["active"] == true), "pet out"),
     };
     let Some(pet) = found else {
-        return Ok(format!("{player} ({name}) has no {none}."));
+        return Ok(format!("{player} ({name}) has no {missing}."));
     };
     let out = if pet["active"] == true { " out" } else { "" };
-    let (level, last) = level_of(pet);
+    let (level, last) = level_and_last(pet);
     let shown: Vec<String> = std::iter::once(thousands(level.min(last)))
         .chain(
             [tier(pet), text(pet, "type")]

@@ -83,7 +83,7 @@ pub struct Lookup {
     // The name of the profile, or None for the selected one.
     profile: Option<&'static str>,
     // When Hypixel gave other data that the answer shows too.
-    other_read: Option<Instant>,
+    other_data_at: Option<Instant>,
 }
 
 impl Lookup {
@@ -98,7 +98,7 @@ impl Lookup {
             definition,
             answer: Box::new(answer),
             profile: None,
-            other_read: None,
+            other_data_at: None,
         }
     }
 
@@ -107,8 +107,8 @@ impl Lookup {
         self
     }
 
-    pub(super) fn with_other_read(mut self, at: Option<Instant>) -> Self {
-        self.other_read = at;
+    pub(super) fn with_other_data_at(mut self, at: Option<Instant>) -> Self {
+        self.other_data_at = at;
         self
     }
 
@@ -229,7 +229,7 @@ impl Core {
                 })
             });
             // An answer is as old as its oldest data.
-            let at = read_at.map(|at| lookup.other_read.map_or(at, |other| at.min(other)));
+            let at = read_at.map(|at| lookup.other_data_at.map_or(at, |other| at.min(other)));
             let at = at.and_then(|at| self.old_read(at, now));
             let answer = (profile
                 .and_then(|profile| (lookup.answer)(&profile, &self.settings, wall)))

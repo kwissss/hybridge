@@ -52,6 +52,13 @@ fn number_of(table: &[(&str, usize)], key: &str) -> Option<usize> {
         .map(|(_, number)| *number)
 }
 
+// The place of a rarity among all of them. One that is not in the table is above Legendary.
+pub(super) fn rarity(tier: &str) -> usize {
+    (RARITY_OFFSETS.iter())
+        .position(|(known, _)| *known == tier)
+        .unwrap_or(RARITY_OFFSETS.len())
+}
+
 // The level, and the last level of the game. Above that one, each level costs what the last one did.
 pub(super) fn pet_level(kind: &str, tier: &str, experience: u64) -> (u64, u64) {
     // Every rarity of the Bingo Pet levels as a common one.

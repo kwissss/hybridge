@@ -43,7 +43,7 @@ fn the_ready_traps_come_first_and_then_the_soonest() {
     assert_eq!(
         post,
         format!(
-            "**PolarBlunk** (Apple) **4** Huntraps out\nZealot **ready**\nThyst **ready**\n\
+            "**PolarBlunk** (Apple) **4** Huntraps out\nZealot ready\nThyst ready\n\
              Thyst <t:{thyst}:R>, <t:{thyst}:t>\nSilentdepth <t:{silent}:R>, <t:{silent}:t>"
         )
     );

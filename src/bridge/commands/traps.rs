@@ -45,13 +45,13 @@ impl Trap {
     fn entry(&self, wall: SystemTime) -> Entry {
         let shard = &self.shard;
         let Some(end) = self.until else {
-            let line = format!("{shard} {}", bold("ready"));
+            let line = format!("{shard} ready");
             let post = on_discord(&line);
             return Entry { line, post };
         };
         let left = duration(end.duration_since(wall).unwrap_or_default());
         Entry {
-            line: format!("{shard} in {}", bold(left)),
+            line: format!("{shard} in {left}"),
             post: format!("{} <t:{1}:R>, <t:{1}:t>", on_discord(shard), unix(end)),
         }
     }

@@ -163,7 +163,7 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 
 `!pet [player] [pet] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost, which raises a Legendary pet to Mythic only when it is a Bingo Pet.
 
-The name of a pet after the player shows that pet, also when it is not out: `!pet Steve golden dragon` answers `Steve (Apple) has a level 187 Legendary Golden Dragon.` With several of a kind, it shows the one with the highest level.
+The name of a pet after the player shows that pet, also when it is not out: `!pet Steve golden dragon` answers `Steve (Apple) has a level 187 Legendary Golden Dragon.` With several of a kind, it shows the one with the highest level, and between two with the same level the one with the higher rarity.
 
 Above the last level of the game, 100 or 200, Hybridge counts on with the overflow XP, and each level costs as much as the last one did. The answer shows both: `Steve (Apple) has a level 100 Legendary Tiger out (107 with overflow).`
 
@@ -171,15 +171,15 @@ Hypixel names no pet that is out both for a player without pets and for one who 
 
 ## Garden
 
-`!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique`. The members of a co-op share the Garden, so they get the same numbers.
+`!garden [player] [crop] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique`. The members of a co-op share the Garden, so they get the same numbers.
 
 A crop after the player shows how much of it the Garden harvested: `!garden Steve wheat` answers `Steve (Apple) harvested 12.4M Wheat in the Garden, crop upgrade 7.` A word that names no crop is ignored.
 
+The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five. The answer shows both: `Garden level 15 (18 with overflow)`.
+
 ## Huntraps
 
-`!traps [player] [profile]` answers with the Huntraps that a player has out, the ready ones first: `Steve (Apple) 3 Huntraps out, Thyst ready, Thyst in 1h 20m, Silentdepth in 3h`. The line in the game holds as many as fit. A bridge channel shows all of them, each with a live time. Hybridge keeps the data of a player for 3 hours, so a trap that was emptied or placed since then shows late.
-
-The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five. The answer shows both: `Garden level 15 (18 with overflow)`.
+`!traps [player] [profile]` answers with the Huntraps that a player has out, the ready ones first: `Steve (Apple) 3 Huntraps out, Thyst ready, Thyst in 1h 20m, Silentdepth in 3h`. The line in the game holds as many as fit. A bridge channel shows all of them, with a live time for each one that is not ready. Hybridge keeps the data of a player for 3 hours, so a trap that was emptied or placed since then shows late.
 
 ## Mining
 
@@ -191,7 +191,7 @@ The game stops at level 15. Hybridge counts on, and each level above 15 costs 10
 
 `!commissions` (or `!commission`, `!comms`, `!comm`) shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no mining commissions.
 
-In `!ores`, today starts at midnight UTC. Behind the count of today stand the kinds that Hypixel counts apart: Gemstone, Mithril, and Glacite. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
+In `!ores`, today starts at midnight UTC. The count of today is followed by its ores by type: Gemstone, Mithril, and Glacite. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
 
 `!forge` starts with the items that are ready. When not all of them fit in the line of the game, it ends with how many are left, and a bridge channel shows them all. Quick Forge counts, and so does Molten Forge, the perk of Cole, for each item that started while the mayor or the minister had it.
 

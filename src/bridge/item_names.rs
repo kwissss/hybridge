@@ -19,7 +19,7 @@ const RARITIES: [&str; 8] = [
 ];
 
 // The pets of two words, so that PET_SKIN_BLACK_CAT_LOAF names a skin of the Black Cat.
-const LONG_PETS: [&str; 16] = [
+pub(super) const LONG_PETS: [&str; 16] = [
     "BABY_YETI",
     "BLACK_CAT",
     "BLUE_WHALE",

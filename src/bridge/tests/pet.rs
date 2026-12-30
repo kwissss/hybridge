@@ -283,6 +283,10 @@ fn a_named_pet_shows_the_best_one_that_the_player_owns() {
         away("GOLDEN_DRAGON", "LEGENDARY", 119_688_230.0),
         away("GOLDEN_DRAGON", "LEGENDARY", 0.0),
         away("ENDER_DRAGON", "EPIC", 0.0),
+        away("SKELETON", "EPIC", 0.0),
+        // both have the last level of the game, and the Epic one has more overflow
+        away("BEE", "EPIC", 30_000_000.0),
+        away("BEE", "LEGENDARY", 25_353_230.0),
         away("TYRANNOSAURUS", "EPIC", 0.0),
     ])));
     let tiger = "a level 50 Legendary Tiger out, with an Exp Share";
@@ -297,8 +301,13 @@ fn a_named_pet_shows_the_best_one_that_the_player_owns() {
         ("tyrannosaurus", "a level 1 Epic Tyrannosaurus"),
         ("tiger", tiger),
         ("....", tiger),
+        ("bee", "a level 100 Legendary Bee"),
+        ("skeleton", "a level 1 Epic Skeleton"),
+        ("skeleton x7f", "a level 1 Epic Skeleton"),
+        // the whole name is another pet
+        ("skeleton horse", none),
+        ("skeleton horse x7f", none),
         ("dragon", none),
-        ("bee", none),
     ] {
         let (mut core, now) = settled_core_with(knows_steve());
         let asks = steve_types(&format!("!pet PolarBlunk {typed}"));
