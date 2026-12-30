@@ -107,7 +107,8 @@ fn set_longest_values(member: &mut Value) {
         "wither_skeleton": 123_456,
     });
     member["player_stats"]["items_fished"] = json!({
-        "total": 1_234_567, "treasure": 1_234_567, "large_treasure": 1_234_567, "trophy_frog": 1_234_567,
+        "total": 1_234_567, "treasure": 1_234_567, "large_treasure": 1_234_567, "outstanding": 1_234_567,
+        "trophy_frog": 1_234_567,
     });
     member["player_stats"]["pets"]["milestone"]["sea_creatures_killed"] = 1_234_567.into();
     let minions: Vec<String> = (0..1_234).map(|tier| format!("SLIME_{tier}")).collect();
@@ -403,7 +404,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "fishing",
         |player| lookup(player, "!fishing"),
         &[
-            "{player} (Pomegranate) 1,234,567 catches, 1,234,567 sea creatures, 1,234,567 treasures, 1,234,567 large treasures, 1,234,567 trophy frogs",
+            "{player} (Pomegranate) 1,234,567 catches, 1,234,567 sea creatures, 1,234,567 good catches, 1,234,567 great catches, 1,234,567 outstanding catches, 1,234,567 trophy frogs",
         ],
     ),
     (

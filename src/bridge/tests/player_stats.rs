@@ -75,24 +75,24 @@ fn fishing_leaves_out_each_part_that_is_missing_or_zero() {
     let none = "No catches found for PolarBlunk (Apple).";
     for (fished, sea_creatures, expected) in [
         (
-            json!({"total": 48_210, "treasure": 5_120, "large_treasure": 610, "trophy_frog": 214}),
+            json!({"total": 48_210, "treasure": 5_120, "large_treasure": 610, "outstanding": 58, "trophy_frog": 214}),
             json!(9_120),
-            "PolarBlunk (Apple) 48,210 catches, 9,120 sea creatures, 5,120 treasures, 610 large treasures, 214 trophy frogs",
+            "PolarBlunk (Apple) 48,210 catches, 9,120 sea creatures, 5,120 good catches, 610 great catches, 58 outstanding catches, 214 trophy frogs",
         ),
         (
             json!({"total": 48_210, "treasure": 5_120, "large_treasure": 610}),
             json!(9_120),
-            "PolarBlunk (Apple) 48,210 catches, 9,120 sea creatures, 5,120 treasures, 610 large treasures",
+            "PolarBlunk (Apple) 48,210 catches, 9,120 sea creatures, 5,120 good catches, 610 great catches",
         ),
         (
             json!({"total": 48_210, "treasure": 5_120, "large_treasure": 0, "trophy_frog": 214}),
             json!(null),
-            "PolarBlunk (Apple) 48,210 catches, 5,120 treasures, 214 trophy frogs",
+            "PolarBlunk (Apple) 48,210 catches, 5,120 good catches, 214 trophy frogs",
         ),
         (
-            json!({"total": 1, "treasure": 1, "large_treasure": 1, "trophy_frog": 1}),
+            json!({"total": 1, "treasure": 1, "large_treasure": 1, "outstanding": 1, "trophy_frog": 1}),
             json!(1),
-            "PolarBlunk (Apple) 1 catch, 1 sea creature, 1 treasure, 1 large treasure, 1 trophy frog",
+            "PolarBlunk (Apple) 1 catch, 1 sea creature, 1 good catch, 1 great catch, 1 outstanding catch, 1 trophy frog",
         ),
         (
             json!(null),
@@ -253,7 +253,7 @@ fn the_bridge_channel_shows_the_player_and_the_results_in_bold() {
         ),
         (
             "!fishing PolarBlunk",
-            "**PolarBlunk** (Apple) **48,210** catches, **5,120** treasures",
+            "**PolarBlunk** (Apple) **48,210** catches, **5,120** good catches",
         ),
         (
             "!minions PolarBlunk",

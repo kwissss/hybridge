@@ -24,11 +24,12 @@ fn fishing_answer(profile: &MemberProfile) -> Answer {
     let parts: Vec<String> = [
         (&fished["total"], "catch", "catches"),
         (sea_creatures, "sea creature", "sea creatures"),
-        (&fished["treasure"], "treasure", "treasures"),
+        (&fished["treasure"], "good catch", "good catches"),
+        (&fished["large_treasure"], "great catch", "great catches"),
         (
-            &fished["large_treasure"],
-            "large treasure",
-            "large treasures",
+            &fished["outstanding"],
+            "outstanding catch",
+            "outstanding catches",
         ),
         (&fished["trophy_frog"], "trophy frog", "trophy frogs"),
     ]
