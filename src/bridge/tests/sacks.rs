@@ -13,7 +13,9 @@ use super::*;
 // ones of Hypixel's /v2/resources/skyblock/items.
 const ITEMS: &str = r#"[
     ["APPLE", "Apple"],
+    ["CLAY_BALL", "Clay"],
     ["COAL", "Coal"],
+    ["DARK_CLAYMORE", "Dark Claymore"],
     ["ENCHANTED_CARROT_ON_A_STICK", "Enchanted Carrot on a Stick"],
     ["ENCHANTED_CARROT_STICK", "Enchanted Carrot on a Stick"],
     ["ENCHANTED_MITHRIL", "Enchanted Mithril"],
@@ -111,22 +113,28 @@ fn a_joined_word_the_starts_of_words_or_a_small_typo_finds_the_item() {
     }
 }
 
-// Of the whole list, Lapis Crystal is the best match for "lapis", and Enchanted Carrot on a Stick
-// for "ench".
+// Of the whole list, Lapis Crystal is the best match for "lapis", and Dark Claymore for "claym",
+// which is Clay only with a typo.
 #[test]
-fn an_unclear_name_means_an_item_in_the_sacks_before_any_other_item() {
-    for (typed, expected) in [
-        ("lapis", "PolarBlunk (Apple) has 7 Lapis Lazuli in sacks."),
+fn an_unclear_name_means_an_item_that_the_sacks_list_before_any_other_item() {
+    for (typed, sacks, expected) in [
         (
-            "ench",
-            "PolarBlunk (Apple) has 512 Enchanted Mithril in sacks.",
-        ),
-        (
-            "lapis lazulli",
+            "lapis",
+            json!({"INK_SACK:4": 7}),
             "PolarBlunk (Apple) has 7 Lapis Lazuli in sacks.",
         ),
+        (
+            "claym",
+            json!({"CLAY_BALL": 9}),
+            "PolarBlunk (Apple) has 9 Clay in sacks.",
+        ),
+        (
+            "lapis",
+            json!({"INK_SACK:4": 0}),
+            "PolarBlunk (Apple) has no Lapis Lazuli in sacks.",
+        ),
     ] {
-        let (line, _) = shown(&format!("!sack PolarBlunk {typed}"), &filled());
+        let (line, _) = shown(&format!("!sack PolarBlunk {typed}"), &profile(sacks));
         assert_eq!(line, expected, "{typed}");
     }
 }

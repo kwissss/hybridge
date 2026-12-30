@@ -9,8 +9,10 @@ use super::item_names;
 use super::item_search::{Match, Words, best};
 use super::list_lookups::{List, ListLookups};
 use super::lookup_answers::Lookup;
-use super::market_prices::NameRow;
 use super::{Core, Fetch};
+
+// The ID and the name of an item, as the API adapter gives a row of the list.
+pub type NameRow = (String, String);
 
 pub(super) struct Item {
     pub name: String,

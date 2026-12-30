@@ -16,8 +16,6 @@ const PRICES_COUNT: Duration = Duration::from_secs(60);
 const HIGHEST_PRICE: f64 = 1e15;
 
 // The rows of the small tables that the API adapter makes from the big answers, as JSON arrays.
-// The ID and the name of an item.
-pub type NameRow = (String, String);
 // The ID of a product, what an instant buy costs, what an instant sale gives, and the trade.
 pub type BazaarRow = (String, Option<f64>, Option<f64>, u64);
 // The ID and the lowest BIN of an item.
