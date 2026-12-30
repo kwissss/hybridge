@@ -4,9 +4,9 @@ A command with a `!` in the table works only with the prefix, in the game and in
 
 Each other command is a slash command on Discord. One without a `/` in the table also works with the prefix, in the same places, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
-While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only. A Soopy command gets none then.
+While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 `help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page.
 
@@ -22,6 +22,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!purse [player] [profile]`                                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `!networth [player] [profile]`                                                                                       | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
 | `!collection <player> <item>`                                                                                        | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
+| `!sack <player> <item>`                                                                                              | shows how much of an item a player has in their [sacks](#sacks)                                                                         |
 | `!deaths [player] [profile]`                                                                                         | shows how often a player died, and the five most frequent causes                                                                        |
 | `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasure catches by type, and trophy frogs, or the critters caught in the Critter Safari                  |
 | `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, and the minion slots that it bought                                          |
@@ -95,7 +96,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
-A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, and `coleweight` take no profile.
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, and `coleweight` take no profile.
 
 ## Skills
 
@@ -129,6 +130,12 @@ A co-op shares its tiers, so what every member collected counts toward the next 
 
 The names and the tiers come from Hypixel. Hybridge reads them at most once a day, so a new collection can be missing for a day.
 
+## Sacks
+
+`!sack <player> <item>` (or `!sacks`) answers with how much of an item the player has in their sacks: `!sack PolarBlunk mithril`. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `ench mith` finds Enchanted Mithril, and a name that fits several items means one in the player's sacks first.
+
+Hypixel gives the sacks only with the Inventory API. A player who never had a sack looks the same as one who turned it off, so both get the answer that it is off.
+
 ## Mining
 
 `!powder` counts the powder that a player holds and the powder that a reset of the Heart of the Mountain gives back. A reset doesn't give back the powder spent on Core of the Mountain, so that isn't counted. The types are `mithril`, `gemstone`, and `glacite`.
@@ -159,9 +166,9 @@ The times and the bonuses come from the [SkyBlock wiki](https://hypixelskyblock.
 
 ## Prices
 
-`bz` (or `bazaar`) answers with the price of an instant buy and of an instant sale, as the first orders on the bazaar give them. Hypixel's tax is not taken off a sale. `none` stands for a side without orders.
+`bz` (or `bazaar`, `bazzar`) answers with the price of an instant buy and of an instant sale, as the first orders on the bazaar give them. Hypixel's tax is not taken off a sale. `none` stands for a side without orders.
 
-`ah` (or `lbin`) answers with the lowest BIN, the cheapest "Buy It Now" auction of an item. The price is that of the cheapest one, so stars, reforges, and enchantments don't count.
+`ah` (or `lbin`, `bin`, `lowestbin`) answers with the lowest BIN, the cheapest "Buy It Now" auction of an item. The price is that of the cheapest one, so stars, reforges, and enchantments don't count.
 
 An item needs only the starts of the words of its name, in their order: `!bz e dia block` finds the Enchanted Diamond Block. A small typo, `VII` for `7`, and a few nicknames such as `hype` work too. The answer always shows the full name.
 
@@ -240,14 +247,6 @@ Hybridge counts the rolls of `dice` for each Minecraft account and works out wha
 A 6 or a 7 is a win. When the roll counts, the line of a 6 says how it came: on the player's first roll, right after other wins, or after how many rolls without a win. The line of a 7 says which Archfiend Dye of the player it is and how many rolls on both dice it took, and also when it came right after other wins.
 
 The fun commands are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
-
-## Soopy commands
-
-[Soopy](https://soopy.dev/commands) answers more SkyBlock commands, such as `-nw Refraction` for a networth. Soopy is a service of someone else, and not a part of Hybridge. The commands are off until an admin turns on Soopy commands on the Commands page of `/config`.
-
-They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. A command without a player is about the player who types it. On Discord that needs a linked account, and a member without one names the player. `/help` lists them while they are on.
-
-Only the first line of a message counts, and a line longer than 100 characters is only chat.
 
 ## Raw commands
 

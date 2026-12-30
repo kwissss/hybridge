@@ -5,9 +5,9 @@ use super::coleweight_rounds::{
     COSTS, RoundEnd, costs, leaderboards_on, round_with, weighs, weights,
 };
 use super::coleweight_top::{in_game, on_discord};
+use super::fun::steve_types;
 use super::player_links::mojang;
 use super::restarts::Folder;
-use super::soopy::steve_types;
 use super::*;
 use crate::store::Store;
 

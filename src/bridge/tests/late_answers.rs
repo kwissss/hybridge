@@ -202,7 +202,7 @@ fn a_late_part_before_the_last_one_keeps_the_reaction() {
 // No Discord message waits for a command's answer, but its late line answers no other line.
 #[test]
 fn a_late_command_answer_leaves_the_line_in_flight_waiting() {
-    let (mut core, now) = settled_core_with(super::soopy::linked_steve());
+    let (mut core, now) = settled_core_with(super::starting_cores::linked_steve());
     let at = |ms| now + Duration::from_millis(ms);
     let sent = sends(core.handle(line("Guild > [VIP] Steve [Officer]: !status"), now));
     let [Action::SendInGame(answer)] = &sent[..] else {

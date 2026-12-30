@@ -14,7 +14,6 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 
 1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `!level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge. The exception is `!collection` at the last tier: the shape needs the tier, which says nothing more there, so the answer is `PolarBlunk (Apple) has 6,075,164 Mithril.`
 2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.`
-   An answer from Soopy is the exception: `Soopy: Refraction's networth: $198,384,237,223 (#50)`. Pridge then shows it as a message from Soopy, so everyone sees where the answer comes from. The text after `Soopy: ` is Soopy's own, so the other rules do not cover it, except that it is one line. While Soopy does not answer, the line is Hybridge's own and follows the rules.
 3. One answer is one line. A sentence ends with a period, and a line that is not a sentence has none. A line that ends with a version has none, so that the period does not read as a part of the version: `Hypixel connected, Discord connected, up 20s, version 0.1.4`.
 4. A number over 999 has a comma as the thousands separator: `12,345`. A very large value can use `K`, `M`, or from a billion on `B`, with at most one decimal: `1.2M`.
 5. A duration uses short units: `3d 4h`, `5m`, `12s`. It shows at most two parts, the largest part that is not zero and the part after it, and it leaves out a part that is zero. So 1 hour and 7 seconds is `1h`. The one exception is the age of an old "online" answer of `!seen`, which is written out: `Steve was online 12 minutes ago`.
@@ -44,6 +43,6 @@ Bold helps a member find the result of an answer at a glance. The game shows `**
 3. On a board, only the names of the players are bold: `Winter Rush, #1 **Bob** +5.5, #2 **Alex** +2, ends <t:1700352000:R>`.
 4. Context stays plain: the profile, a label, a noun such as coins, the days of a gain, a filter such as a rank or a floor, a target, and the whole that a count is of, as in `**12** of 40 online.` A value that is unknown or missing is plain too.
 5. The whole value is bold, with its sign, `#`, `%`, `K`, `M`, or `B`, and with "up" or "down": `**-40** health`, `**5m 12s**`, `**down 1.2M** coins`.
-6. A line without a result has no bold: an error, a hint, a confirmation, or an answer that there is nothing. Nor do the answers of `status`, `help`, and Soopy, or a result that is a whole phrase, as in `8ball`.
+6. A line without a result has no bold: an error, a hint, a confirmation, or an answer that there is nothing. Nor do the answers of `status` and `help`, or a result that is a whole phrase, as in `8ball`.
 
 When a filtered word, a rewrite for Hypixel, or the length limit changes the finished line of an answer, the bridge channel shows that line without bold. An option of `pick` and a Discord name lose their filtered words before that, so their line keeps its bold.

@@ -46,7 +46,6 @@ impl Core {
         actions.extend(self.connection_tick(now));
         actions.extend(self.in_flight_expired(now));
         actions.extend(self.raw_lines_tick(now));
-        actions.extend(self.soopy_tick(now));
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));

@@ -79,6 +79,7 @@ pub(super) mod raw;
 mod reconnect;
 pub(super) mod replies;
 pub(super) mod run;
+pub(super) mod sack;
 mod safari;
 pub(super) mod seen;
 pub(super) mod set_rank;
@@ -124,6 +125,7 @@ const COMMANDS: &[Definition] = &[
     purse::PURSE,
     networth::NETWORTH,
     collection::COLLECTION,
+    sack::SACK,
     deaths::DEATHS,
     fishing::FISHING,
     minions::MINIONS,

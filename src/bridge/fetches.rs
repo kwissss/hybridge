@@ -35,8 +35,6 @@ pub enum Fetch {
     SkyBlockVersion,
     // The mayor of SkyBlock, and the election while voting is open.
     Election,
-    // A command that soopy.dev answers, with its arguments, and the name of the player who asks.
-    Soopy { user: String, command: String },
     // The names of all SkyBlock items by ID.
     ItemNames,
     // The prices of all bazaar products.
@@ -67,8 +65,6 @@ pub enum Source {
     Hypixel,
     // Hypixel news needs no API key, so no rate policy holds it.
     News,
-    // An outside service, whose commands fail while it throttles the bridge.
-    Soopy,
     // The item names and the price tables. They need no API key, and the prices send each one at
     // most once a minute.
     Prices,
@@ -97,7 +93,6 @@ impl Fetch {
             Fetch::HypixelMaintenance => "hypixel_maintenance",
             Fetch::SkyBlockVersion => "skyblock_version",
             Fetch::Election => "election",
-            Fetch::Soopy { .. } => "soopy",
             Fetch::ItemNames => "item_names",
             Fetch::Bazaar => "bazaar",
             Fetch::LowestBins => "lowest_bins",
@@ -132,7 +127,6 @@ impl Fetch {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
-            | Fetch::Soopy { .. }
             | Fetch::ItemNames
             | Fetch::Bazaar
             | Fetch::LowestBins
@@ -160,7 +154,6 @@ impl Fetch {
             | Fetch::GuildKeyCheck
             | Fetch::Guild(_)
             | Fetch::GuildOf(_) => Source::Hypixel,
-            Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames
             | Fetch::Bazaar
             | Fetch::LowestBins
@@ -218,7 +211,6 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
     let api = match fetch.source() {
         Source::Mojang => "Mojang",
         Source::Hypixel | Source::News | Source::Prices => "Hypixel",
-        Source::Soopy => return "Soopy didn't answer. Try again later.".into(),
         Source::Lists(entries) => {
             return format!("The list of {entries} is not available. Try again later.");
         }

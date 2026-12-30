@@ -18,7 +18,7 @@ pub const SKILLS: Definition = Definition {
     ],
     ..lookup(
         "skills",
-        &["skill", "sa"],
+        &["skill", "sa", "skillaverage", "oskills", "overflowskills"],
         "Skills",
         "Show a player's skill average, or one skill",
         skills,

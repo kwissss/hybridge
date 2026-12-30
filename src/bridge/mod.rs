@@ -82,6 +82,7 @@ mod hypixel_news;
 mod in_game;
 mod inactivity;
 mod invites;
+mod item_list;
 mod item_names;
 mod item_search;
 mod join_card_facts;
@@ -192,7 +193,6 @@ mod skill_tree;
 mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
-mod soopy;
 mod staff_summary;
 mod stops;
 mod suggestions;
@@ -301,6 +301,8 @@ use inactivity::InactivityNotices;
 pub use inactivity::{InactivityGrace, InactivityNotice};
 pub use invites::Invite;
 use invites::Invites;
+use item_list::ItemList;
+pub use item_list::NameRow;
 use join_cards::JoinCards;
 pub use join_links::JoinLink;
 use join_links::JoinLinks;
@@ -321,7 +323,7 @@ use lookup_answers::LookupCommands;
 use lookups::Lookups;
 pub use lost_messages::{LostMessage, LostReason};
 use market_prices::MarketPrices;
-pub use market_prices::{BazaarRow, LowestBinRow, NameRow};
+pub use market_prices::{BazaarRow, LowestBinRow};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
@@ -362,10 +364,8 @@ use runner::Runner;
 pub use send_queue::SEND_INTERVAL;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
-pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
-use soopy::Soopy;
 pub use stops::StopReason;
 pub use sync_outcomes::{NicknameResult, RoleResult, SyncOutcome};
 pub use trace_note::{SentLine, TraceNote};
@@ -383,7 +383,7 @@ pub struct Core {
     chat_posts: ChatPosts,
     chat_authors: ChatAuthors,
     reactions: Reactions,
-    // When each one ends, by the command's name, or by soopy for all the Soopy commands.
+    // When each one ends, by the command's name.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     random: Random,
     runner: Runner,
@@ -407,9 +407,9 @@ pub struct Core {
     next_ranks: NextRanks,
     mayors: Mayors,
     forges: Forges,
-    soopy: Soopy,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
+    item_list: ListLookups<ItemList>,
     market_prices: MarketPrices,
     networths: Networths,
     coleweight: ColeweightReads,
@@ -580,9 +580,9 @@ impl Core {
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),
-            soopy: Soopy::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
+            item_list: ListLookups::default(),
             market_prices: MarketPrices::default(),
             networths: Networths::default(),
             coleweight: ColeweightReads::default(),

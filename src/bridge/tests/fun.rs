@@ -22,6 +22,10 @@ pub(super) fn steve_types(text: &str) -> Event {
     line(&format!("Guild > [VIP] Steve [Member]: {text}"))
 }
 
+pub(super) fn alex_types(text: &str) -> Event {
+    line(&format!("Guild > [VIP] Alex [Member]: {text}"))
+}
+
 // What Steve gets in the game, and Alice with the prefix and with the slash command. The answer
 // starts with their name.
 fn answers_everywhere(script: &[(u32, u32)], command: &str, title: &str, rest: &str, color: u32) {

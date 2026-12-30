@@ -247,4 +247,9 @@ pub(super) const MIGRATIONS: &[&str] = &["
         channel INTEGER NOT NULL,
         message INTEGER NOT NULL
     ) STRICT;
+", "
+    -- Without this, SQLite leaves the deleted rows readable in the file.
+    PRAGMA secure_delete = ON;
+    DELETE FROM settings WHERE key IN ('soopy.enabled', 'soopy.prefix');
+    CREATE TABLE IF NOT EXISTS file_rewrite_due (id INTEGER) STRICT;
 "];

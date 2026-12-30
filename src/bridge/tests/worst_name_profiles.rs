@@ -120,6 +120,13 @@ fn set_longest_values(member: &mut Value) {
         "total_captured_sparkling_critters": 1_234_567,
     });
     member["collection"] = json!({"LOTUS": 249_999, "MITHRIL_ORE": EXPERIENCE});
+    member["inventory"]["sacks_counts"] = json!({"UMBER_SAND": EXPERIENCE});
+}
+
+// A name of 80 characters, the longest that the bridge takes from the list of items.
+fn longest_item() -> Event {
+    let name = format!("{}Umber Sand", "Enchanted ".repeat(7));
+    fetched(Fetch::ItemNames, &json!([["UMBER_SAND", name]]).to_string())
 }
 
 fn profiles() -> Event {
@@ -392,6 +399,19 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
             )
         },
         &["{player} (Pomegranate) has 9,999,999,999 Mithril."],
+    ),
+    (
+        "sack",
+        |player| {
+            asks(
+                player,
+                "!sack {player} umber",
+                vec![longest_item(), profiles()],
+            )
+        },
+        &[
+            "{player} (Pomegranate) has 9,999,999,999 Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Umber Sand in sacks.",
+        ],
     ),
     (
         "deaths",

@@ -6,7 +6,7 @@ use std::num::NonZeroU64;
 use reqwest::Url;
 
 use crate::api::LOWEST_BINS;
-use crate::bridge::{KEYS, Key, SettingValue, same_prefixes};
+use crate::bridge::{KEYS, Key, SettingValue};
 
 mod otel;
 mod values;
@@ -164,7 +164,6 @@ pub enum ConfigError {
     NotUtf8 {
         var: String,
     },
-    SamePrefixes,
 }
 
 impl std::fmt::Display for ConfigError {
@@ -184,9 +183,6 @@ impl std::fmt::Display for ConfigError {
             }
             ConfigError::Unknown { source } => write!(f, "{source} is not a known setting"),
             ConfigError::NotUtf8 { var } => write!(f, "{var} is not valid UTF-8"),
-            ConfigError::SamePrefixes => f.write_str(
-                "commands.prefix and soopy.prefix must not be the same while soopy.enabled is true",
-            ),
         }
     }
 }
@@ -346,18 +342,6 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
     }
 }
 
-// A stored prefix is no error, because an admin can change it only while Hybridge runs.
-fn same_prefixes_unstored(settings: &[(Key, SettingValue, Source)]) -> bool {
-    let stored = settings.iter().any(|(key, _, source)| {
-        matches!(key, Key::Prefix | Key::SoopyPrefix) && *source == Source::Discord
-    });
-    let value = |key| {
-        let setting = settings.iter().find(|(other, _, _)| *other == key);
-        setting.map_or_else(|| key.default_value(), |(_, value, _)| value.clone())
-    };
-    !stored && same_prefixes(value)
-}
-
 pub fn resolve(
     env: impl IntoIterator<Item = (OsString, OsString)>,
     stored: &[(String, String)],
@@ -387,9 +371,6 @@ pub fn resolve(
     let server = r.optional("discord", "server", None);
     let admin_users = r.optional("discord", "admin_users", Vec::new());
     let settings: Vec<_> = KEYS.into_iter().map(|key| r.setting(key)).collect();
-    if same_prefixes_unstored(&settings) {
-        r.errors.push(ConfigError::SamePrefixes);
-    }
     let hypixel = Hypixel {
         api_key: r.optional("hypixel", "api_key", None),
         guild_key: r.optional("hypixel", "guild_key", None),

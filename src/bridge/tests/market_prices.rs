@@ -1,5 +1,5 @@
+use super::fun::steve_types;
 use super::lookups::{answers, prefix_from};
-use super::soopy::steve_types;
 use super::*;
 use crate::api::price_tables;
 

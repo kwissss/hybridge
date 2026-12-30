@@ -78,10 +78,11 @@ impl Core {
                 }
                 let command = self
                     .prefix_command(&message, |d| works_in_game(d) || officer_prefix(d))
-                    .map(|(definition, arguments, profile)| {
-                        Typed::Command(definition, arguments, profile)
-                    })
-                    .or_else(|| self.soopy_command(&message).map(Typed::Soopy));
+                    .map(|(definition, arguments, profile)| Typed {
+                        definition,
+                        arguments,
+                        profile,
+                    });
                 let number = self.next_chat_line();
                 let line = RelayLine {
                     author: Box::new(LineAuthor {
