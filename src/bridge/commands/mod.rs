@@ -31,6 +31,7 @@ pub(super) mod essence;
 mod events;
 mod faction;
 mod fetchur;
+pub(super) mod fire_sale;
 mod fishing;
 pub(super) mod floor;
 pub(super) mod force_link;
@@ -169,6 +170,7 @@ const COMMANDS: &[Definition] = &[
     mayor::MAYOR,
     next_mayor::NEXT_MAYOR,
     events::EVENTS,
+    fire_sale::FIRE_SALE,
     weather::WEATHER,
     boop::BOOP,
     eight_ball::EIGHT_BALL,

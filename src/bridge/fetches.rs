@@ -37,6 +37,8 @@ pub enum Fetch {
     SkyBlockVersion,
     // The mayor of SkyBlock, and the election while voting is open.
     Election,
+    // The Fire Sales of SkyBlock that run or are announced.
+    FireSales,
     // The names of all SkyBlock items by ID.
     ItemNames,
     // The prices of all bazaar products.
@@ -65,7 +67,7 @@ pub enum Source {
     Mojang,
     // The Hypixel API with one of the two keys.
     Hypixel,
-    // Hypixel news needs no API key, so no rate policy holds it.
+    // Hypixel news and the Fire Sales need no API key, so no rate policy holds them.
     News,
     // The item names and the price tables. They need no API key, and the prices send each one at
     // most once a minute.
@@ -96,6 +98,7 @@ impl Fetch {
             Fetch::HypixelMaintenance => "hypixel_maintenance",
             Fetch::SkyBlockVersion => "skyblock_version",
             Fetch::Election => "election",
+            Fetch::FireSales => "fire_sales",
             Fetch::ItemNames => "item_names",
             Fetch::Bazaar => "bazaar",
             Fetch::LowestBins => "lowest_bins",
@@ -131,6 +134,7 @@ impl Fetch {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
+            | Fetch::FireSales
             | Fetch::ItemNames
             | Fetch::Bazaar
             | Fetch::LowestBins
@@ -149,7 +153,8 @@ impl Fetch {
             Fetch::HypixelStatus
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
-            | Fetch::Election => Source::News,
+            | Fetch::Election
+            | Fetch::FireSales => Source::News,
             Fetch::Profiles(_)
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)

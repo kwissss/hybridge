@@ -99,6 +99,7 @@ mod faction;
 mod feature_permissions;
 mod fetchur;
 mod finding_members;
+mod fire_sale;
 mod floors;
 mod forge;
 mod fossils;

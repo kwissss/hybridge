@@ -53,6 +53,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
 | `!events`                                                                                                            | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
+| `!firesale`                                                                                                          | shows what the current Fire Sale sells and when it ends, or the next one                                                                |
 | `!weather [island]`                                                                                                  | shows when mild and extreme [weather](#weather) comes, or its bonuses on an island                                                      |
 | `boop <player>`                                                                                                      | boops a player on Hypixel                                                                                                               |
 | `8ball <question>`                                                                                                   | answers a question like a magic 8ball                                                                                                   |
@@ -76,6 +77,8 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `/forcelink <member> <player>`                                                                                       | links a member without proof, for admins                                                                                                |
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
+
+In `!firesale`, the number of an item is its full stock, and the answer doesn't say how many are left. When not all items fit in the line of the game, a bridge channel shows them all.
 
 `nextrank` promotes the member at once, to the highest rank whose conditions they meet. Any member can check another one. After a failed read, the value counts as unknown and gives no rank.
 

@@ -89,6 +89,7 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
         ),
         Fetch::SkyBlockVersion => fixed(HYPIXEL, "/v2/resources/skyblock/skills", Carries::Neither),
         Fetch::Election => fixed(HYPIXEL, "/v2/resources/skyblock/election", Carries::Neither),
+        Fetch::FireSales => fixed(HYPIXEL, "/v2/skyblock/firesales", Carries::Neither),
         Fetch::ItemNames | Fetch::NetworthItems => {
             fixed(HYPIXEL, "/v2/resources/skyblock/items", Carries::Neither)
         }
@@ -190,6 +191,7 @@ mod tests {
             Fetch::GuildKeyCheck => 23,
             Fetch::GuildOf(_) => 24,
             Fetch::GuildByName(_) => 25,
+            Fetch::FireSales => 26,
         }
     }
 
@@ -378,6 +380,13 @@ mod tests {
                 "https://api.hypixel.net/v2/guild?name=Stone%20%C3%A9%26player%3D1%2B1%2350%25",
                 "/v2/guild",
                 Carries::ApiKey(HypixelKey::Application),
+            ),
+            (
+                Fetch::FireSales,
+                Method::Get,
+                "https://api.hypixel.net/v2/skyblock/firesales",
+                "/v2/skyblock/firesales",
+                Carries::Neither,
             ),
         ];
         let address = Url::parse(lowest_bins).unwrap();
