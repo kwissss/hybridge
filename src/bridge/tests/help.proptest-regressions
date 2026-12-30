@@ -4,4 +4,3 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
-cc fd24e60f9fe0a4cdb04a1d93bcdba79f52a1b2577ffe727b5259b7d4101dcf84 # shrinks to prefix = "="
