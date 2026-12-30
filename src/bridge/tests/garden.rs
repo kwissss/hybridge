@@ -186,9 +186,9 @@ fn the_level_follows_the_table_and_goes_on_above_15() {
         (60_119, "14"),
         (60_120, "15"),
         (70_119, "15"),
-        (70_120, "16"),
-        (1_060_120, "115"),
-        (12_345_678, "1,243"),
+        (70_120, "15 (16 with overflow)"),
+        (1_060_120, "15 (115 with overflow)"),
+        (12_345_678, "15 (1,243 with overflow)"),
     ] {
         let mut world = World::new();
         world.apple.1 = garden(experience, 1_480, 84);

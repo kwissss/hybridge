@@ -52,8 +52,8 @@ fn number_of(table: &[(&str, usize)], key: &str) -> Option<usize> {
         .map(|(_, number)| *number)
 }
 
-// Above the last level of the game, each level costs what the last one did.
-pub(super) fn pet_level(kind: &str, tier: &str, experience: u64) -> u64 {
+// The level, and the last level of the game. Above that one, each level costs what the last one did.
+pub(super) fn pet_level(kind: &str, tier: &str, experience: u64) -> (u64, u64) {
     // Every rarity of the Bingo Pet levels as a common one.
     let tier = if kind == "BINGO" { "COMMON" } else { tier };
     // A rarity that is not in the table is above Legendary, and those share one offset.
@@ -64,10 +64,10 @@ pub(super) fn pet_level(kind: &str, tier: &str, experience: u64) -> u64 {
     let mut rest = experience;
     for cost in costs {
         if rest < *cost {
-            return level;
+            return (level, max_level as u64);
         }
         rest -= cost;
         level += 1;
     }
-    level + rest / costs[costs.len() - 1]
+    (level + rest / costs[costs.len() - 1], max_level as u64)
 }

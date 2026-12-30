@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::pet_levels::pet_level;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, experience};
+use super::skyblock::{Answer, experience, with_overflow};
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
@@ -36,14 +36,15 @@ fn pet_answer(profile: &MemberProfile, names: Option<&HashMap<String, String>>) 
         tier if held == "PET_ITEM_TIER_BOOST" => boosted(kind, tier),
         tier => tier,
     };
-    let level = thousands(pet_level(kind, tier, experience(&pet["exp"])));
-    let shown: Vec<String> = std::iter::once(level)
+    let (level, last) = pet_level(kind, tier, experience(&pet["exp"]));
+    let shown: Vec<String> = std::iter::once(thousands(level.min(last)))
         .chain([tier, kind].into_iter().filter_map(item_names::from_id))
         .collect();
     let mut line = format!(
-        "{} ({name}) has a level {} out",
+        "{} ({name}) has a level {} out{}",
         bold(player),
-        bold(shown.join(" "))
+        bold(shown.join(" ")),
+        with_overflow(level, last)
     );
     if let Some(item) = names.and_then(|names| names.get(held)) {
         let article = if item.starts_with(['A', 'E', 'I', 'O', 'U']) {

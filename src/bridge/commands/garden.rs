@@ -4,7 +4,7 @@ use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
 use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
-use super::skyblock::level_of;
+use super::skyblock::{level_of, with_overflow};
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::asking::Asking;
@@ -26,7 +26,8 @@ pub const GARDEN: Definition = lookup(
 const LEVEL_XP: [u64; 14] = [
     70, 140, 280, 520, 1_120, 2_620, 4_620, 7_120, 10_120, 20_120, 30_120, 40_120, 50_120, 60_120,
 ];
-// The game stops at level 15. Each level above it costs as much as each of the last five.
+const LAST_LEVEL: u64 = LEVEL_XP.len() as u64 + 1;
+// The game stops at that level. Each level above it costs as much as each of the last five.
 const XP_ABOVE: u64 = 10_000;
 
 #[derive(Default)]
@@ -50,10 +51,12 @@ fn garden_answer(player: &str, profile: &str, garden: Option<&Garden>) -> String
     let Some(garden) = garden else {
         return format!("{player} ({profile}) has no Garden.");
     };
+    let level = level(garden.experience);
     format!(
-        "{} ({profile}) Garden level {}, {} {} served, {} unique",
+        "{} ({profile}) Garden level {}{}, {} {} served, {} unique",
         bold(player),
-        bold(thousands(level(garden.experience))),
+        bold(level.min(LAST_LEVEL)),
+        with_overflow(level, LAST_LEVEL),
         bold(thousands(garden.visitors)),
         noun(garden.visitors, "visitor", "visitors"),
         bold(thousands(garden.unique_visitors)),

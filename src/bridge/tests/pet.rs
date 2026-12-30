@@ -85,6 +85,25 @@ fn pet_shows_the_pet_that_is_out_with_its_held_item() {
 }
 
 #[test]
+fn the_level_with_overflow_shows_beside_the_level_of_the_game() {
+    let tiger = pet(
+        "TIGER",
+        "LEGENDARY",
+        40_000_000.0,
+        json!("PET_ITEM_EXP_SHARE"),
+    );
+    let (line, post) = shown(with_pets(json!([tiger])), items);
+    assert_eq!(
+        line,
+        "PolarBlunk (Apple) has a level 100 Legendary Tiger out (107 with overflow), with an Exp Share."
+    );
+    assert_eq!(
+        post,
+        "**PolarBlunk** (Apple) has a level **100 Legendary Tiger** out (**107** with overflow), with an Exp Share."
+    );
+}
+
+#[test]
 fn a_held_item_shows_only_with_a_name_in_the_list_of_items() {
     let bare = "PolarBlunk (Apple) has a level 1 Common Black Cat out.";
     for (held, list, expected) in [
@@ -116,54 +135,84 @@ fn a_profile_without_an_active_pet_has_no_pet_out() {
 #[test]
 fn the_level_of_a_pet_follows_its_rarity_and_goes_on_above_the_last_one() {
     for (kind, tier, exp, expected) in [
-        ("TIGER", "LEGENDARY", 573_729.9, "49 Legendary Tiger"),
-        ("TIGER", "LEGENDARY", 573_730.0, "50 Legendary Tiger"),
-        ("TIGER", "LEGENDARY", 625_929.0, "50 Legendary Tiger"),
-        ("TIGER", "LEGENDARY", 625_930.0, "51 Legendary Tiger"),
-        ("TIGER", "EPIC", 402_999.0, "49 Epic Tiger"),
-        ("TIGER", "EPIC", 403_000.0, "50 Epic Tiger"),
-        ("TIGER", "EPIC", 441_199.0, "50 Epic Tiger"),
-        ("TIGER", "LEGENDARY", 25_353_229.0, "99 Legendary Tiger"),
-        ("TIGER", "LEGENDARY", 25_353_230.0, "100 Legendary Tiger"),
-        ("TIGER", "LEGENDARY", 27_239_929.0, "100 Legendary Tiger"),
-        ("TIGER", "LEGENDARY", 27_239_930.0, "101 Legendary Tiger"),
-        ("TIGER", "LEGENDARY", 40_000_000.0, "107 Legendary Tiger"),
-        ("TIGER", "COMMON", 5_624_785.0, "100 Common Tiger"),
-        ("TIGER", "COMMON", 6_775_884.0, "102 Common Tiger"),
-        ("TIGER", "COMMON", 6_775_885.0, "103 Common Tiger"),
+        ("TIGER", "LEGENDARY", 573_729.9, "49 Legendary Tiger out"),
+        ("TIGER", "LEGENDARY", 573_730.0, "50 Legendary Tiger out"),
+        ("TIGER", "LEGENDARY", 625_929.0, "50 Legendary Tiger out"),
+        ("TIGER", "LEGENDARY", 625_930.0, "51 Legendary Tiger out"),
+        ("TIGER", "EPIC", 402_999.0, "49 Epic Tiger out"),
+        ("TIGER", "EPIC", 403_000.0, "50 Epic Tiger out"),
+        ("TIGER", "EPIC", 441_199.0, "50 Epic Tiger out"),
+        ("TIGER", "LEGENDARY", 25_353_229.0, "99 Legendary Tiger out"),
+        (
+            "TIGER",
+            "LEGENDARY",
+            25_353_230.0,
+            "100 Legendary Tiger out",
+        ),
+        (
+            "TIGER",
+            "LEGENDARY",
+            27_239_929.0,
+            "100 Legendary Tiger out",
+        ),
+        (
+            "TIGER",
+            "LEGENDARY",
+            27_239_930.0,
+            "100 Legendary Tiger out (101 with overflow)",
+        ),
+        (
+            "TIGER",
+            "LEGENDARY",
+            40_000_000.0,
+            "100 Legendary Tiger out (107 with overflow)",
+        ),
+        ("TIGER", "COMMON", 5_624_785.0, "100 Common Tiger out"),
+        (
+            "TIGER",
+            "COMMON",
+            6_775_884.0,
+            "100 Common Tiger out (102 with overflow)",
+        ),
+        (
+            "TIGER",
+            "COMMON",
+            6_775_885.0,
+            "100 Common Tiger out (103 with overflow)",
+        ),
         (
             "PHOENIX",
             "VERY_SPECIAL",
             573_730.0,
-            "50 Very Special Phoenix",
+            "50 Very Special Phoenix out",
         ),
         (
             "GOLDEN_DRAGON",
             "LEGENDARY",
             119_688_230.0,
-            "150 Legendary Golden Dragon",
+            "150 Legendary Golden Dragon out",
         ),
         (
             "GOLDEN_DRAGON",
             "LEGENDARY",
             214_023_229.0,
-            "199 Legendary Golden Dragon",
+            "199 Legendary Golden Dragon out",
         ),
         (
             "GOLDEN_DRAGON",
             "LEGENDARY",
             223_456_730.0,
-            "205 Legendary Golden Dragon",
+            "200 Legendary Golden Dragon out (205 with overflow)",
         ),
         (
             "GOLDEN_DRAGON",
             "LEGENDARY",
             2_164_871_030.0,
-            "1,234 Legendary Golden Dragon",
+            "200 Legendary Golden Dragon out (1,234 with overflow)",
         ),
     ] {
         let line = line_of(pet(kind, tier, exp, json!(null)));
-        let expected = format!("PolarBlunk (Apple) has a level {expected} out.");
+        let expected = format!("PolarBlunk (Apple) has a level {expected}.");
         assert_eq!(line, expected, "{exp}");
     }
 }

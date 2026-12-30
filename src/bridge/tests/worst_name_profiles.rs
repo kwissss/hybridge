@@ -446,7 +446,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "pet",
         |player| asks(player, "!pet", vec![longest_item(), profiles()]),
         &[
-            "{player} (Pomegranate) has a level 5,386 Very Special Fractured Montezuma Soul out, with an Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Umber Sand.",
+            "{player} (Pomegranate) has a level 100 Very Special Fractured Montezuma Soul out (5,386 with overflow), with an Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Umber Sand.",
         ],
     ),
     (
