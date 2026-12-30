@@ -82,6 +82,7 @@ mod hypixel_news;
 mod in_game;
 mod inactivity;
 mod invites;
+mod item_list;
 mod item_names;
 mod item_search;
 mod join_card_facts;
@@ -173,7 +174,6 @@ mod role_sync_pages;
 mod roles;
 mod routes;
 mod runner;
-mod sack_items;
 mod send_queue;
 mod server_moves;
 mod setting;
@@ -301,6 +301,7 @@ use inactivity::InactivityNotices;
 pub use inactivity::{InactivityGrace, InactivityNotice};
 pub use invites::Invite;
 use invites::Invites;
+use item_list::ItemList;
 use join_cards::JoinCards;
 pub use join_links::JoinLink;
 use join_links::JoinLinks;
@@ -359,7 +360,6 @@ use role_records::RoleRecords;
 pub use role_records::WaitingRemovals;
 use roles::RoleSync;
 use runner::Runner;
-use sack_items::SackItems;
 pub use send_queue::SEND_INTERVAL;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
@@ -408,7 +408,7 @@ pub struct Core {
     forges: Forges,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
-    sack_items: ListLookups<SackItems>,
+    item_list: ListLookups<ItemList>,
     market_prices: MarketPrices,
     networths: Networths,
     coleweight: ColeweightReads,
@@ -581,7 +581,7 @@ impl Core {
             forges: Forges::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
-            sack_items: ListLookups::default(),
+            item_list: ListLookups::default(),
             market_prices: MarketPrices::default(),
             networths: Networths::default(),
             coleweight: ColeweightReads::default(),

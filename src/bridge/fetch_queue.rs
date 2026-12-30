@@ -5,8 +5,8 @@ use super::bestiary::Bestiary;
 use super::collections::Collections;
 use super::fetches::{ApiResponse, Fetch, Fetched, Source};
 use super::hypixel_news::Listed;
+use super::item_list::ItemList;
 use super::lookups::KeyedFetch;
-use super::sack_items::SackItems;
 use super::{Action, ByKey, Core, HypixelKey, NetworthTable};
 
 // Mojang publishes no rate limit, and its responses show none. Community documentation gives
@@ -23,7 +23,7 @@ const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 // A Mojang throttle without Retry-After pauses Mojang fetches for this long.
 const MOJANG_PAUSE: Duration = Duration::from_secs(60);
 // A throttle of ninjune.dev without Retry-After stops the requests to it for this long.
-const OUTSIDE_PAUSE: Duration = Duration::from_secs(60);
+const COLEWEIGHT_PAUSE: Duration = Duration::from_secs(60);
 // A Hypixel fetch that nobody waits for goes again after a 5xx, a timeout, or a connection
 // error, once after each of these waits.
 const RETRY_DELAYS: [Duration; 3] = [
@@ -211,7 +211,7 @@ impl FetchQueue {
             // A wait past the end of the clock counts as none.
             let until = (response.retry_after)
                 .and_then(|wait| now.checked_add(wait))
-                .unwrap_or(now + OUTSIDE_PAUSE);
+                .unwrap_or(now + COLEWEIGHT_PAUSE);
             self.coleweight_paused_until = self.coleweight_paused_until.max(Some(until));
         }
         if fetched.fetch.source() == Source::Hypixel {
@@ -356,8 +356,8 @@ impl Core {
             Fetch::SkyBlockVersion => self.version_fetched(body, now),
             Fetch::Election => self.election_fetched(body, now),
             Fetch::ItemNames => {
-                let mut actions = self.item_names_fetched(body, now);
-                actions.extend(self.list_fetched::<SackItems>(body, now));
+                let mut actions = self.list_fetched::<ItemList>(body, now);
+                actions.extend(self.prices_stored(now));
                 actions
             }
             Fetch::Bazaar => self.bazaar_fetched(body, now),

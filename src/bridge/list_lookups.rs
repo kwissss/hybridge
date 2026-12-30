@@ -37,6 +37,17 @@ impl<T> Default for ListLookups<T> {
     }
 }
 
+impl<T> ListLookups<T> {
+    pub fn state(&self, now: Instant) -> State {
+        self.list.state(LIST_COUNTS, now)
+    }
+
+    // The list of the last good read, however old it is.
+    pub fn value(&self) -> Option<&T> {
+        self.list.value()
+    }
+}
+
 impl Core {
     pub(super) fn ask_list<T: List>(
         &mut self,
@@ -60,12 +71,12 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let lookups = T::lookups(self);
-        if lookups.list.state(LIST_COUNTS, now) == State::Missing {
+        if lookups.state(now) == State::Missing {
             lookups.waiting.push((typed, invocation));
             return self.fetch(T::FETCH, now);
         }
         // The lists change rarely, so the old one still counts after a failed read.
-        let failure = match lookups.list.value() {
+        let failure = match lookups.value() {
             None => unavailable(&T::FETCH),
             Some(list) => match list.find(&typed) {
                 Some(lookup) => return self.start_lookup(lookup, invocation, now),
