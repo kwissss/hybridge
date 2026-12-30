@@ -15,7 +15,7 @@ use crate::bridge::{CommandAnswer, PlayerUuid};
 
 pub const LAST_RUN: Definition = lookup(
     "lastrun",
-    &[],
+    &["lr"],
     "Last Run",
     "Show a player's last dungeon or Kuudra run",
     |core, invocation, now| {

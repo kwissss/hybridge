@@ -300,6 +300,7 @@ mod setting_entries;
 mod setting_forms;
 mod settings;
 mod setup;
+mod short_names;
 mod sign_up_posts;
 mod silent_connection;
 mod skyblock_events;

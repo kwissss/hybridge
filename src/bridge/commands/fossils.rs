@@ -7,7 +7,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const FOSSILS: Definition = lookup(
     "fossils",
-    &[],
+    &["fossil"],
     "Fossils",
     "Show the fossils that a player donated",
     |core, invocation, now| {

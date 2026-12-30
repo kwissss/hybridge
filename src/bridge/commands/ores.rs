@@ -11,7 +11,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const ORES: Definition = lookup(
     "ores",
-    &[],
+    &["ore"],
     "Ores",
     "Show how many ores a player mined",
     |core, invocation, now| {

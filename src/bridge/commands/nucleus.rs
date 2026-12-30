@@ -7,7 +7,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const NUCLEUS: Definition = lookup(
     "nucleus",
-    &[],
+    &["nuc"],
     "Crystal Nucleus",
     "Show a player's Crystal Nucleus runs",
     |core, invocation, now| {

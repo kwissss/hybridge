@@ -10,7 +10,7 @@ pub const PROFILES: Definition = Definition {
     takes_profile: false,
     ..lookup(
         "profiles",
-        &[],
+        &["profile"],
         "Profiles",
         "List a player's profiles with their SkyBlock levels",
         |core, invocation, now| {

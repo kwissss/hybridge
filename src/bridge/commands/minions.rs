@@ -11,7 +11,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const MINIONS: Definition = lookup(
     "minions",
-    &[],
+    &["minion"],
     "Minions",
     "Show the unique minions of a player's co-op",
     |core, invocation, now| {

@@ -11,7 +11,7 @@ use crate::bridge::{CommandAnswer, Settings, item_names};
 
 pub const DEATHS: Definition = lookup(
     "deaths",
-    &[],
+    &["death"],
     "Deaths",
     "Show how often a player died, and of what",
     |core, invocation, now| {

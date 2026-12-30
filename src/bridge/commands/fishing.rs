@@ -7,7 +7,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const FISHING: Definition = lookup(
     "fishing",
-    &[],
+    &["fish"],
     "Fishing",
     "Show what a player fished",
     |core, invocation, now| {
