@@ -8,7 +8,7 @@ fn account(uuid: PlayerUuid, balance: u64, last_daily: Option<u32>) -> ChipAccou
     ChipAccount {
         uuid,
         balance,
-        earned: 3_599_999,
+        online_parts: 3_599_999,
         last_daily,
         streak: 4,
     }

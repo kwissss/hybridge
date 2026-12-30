@@ -16,7 +16,7 @@ const SCHEMA: [&str; 55] = [
     "CREATE TABLE bans ( uuid TEXT NOT NULL PRIMARY KEY, reason TEXT NOT NULL, officer INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER, left_to_officer INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
     "CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
-    "CREATE TABLE chips ( uuid TEXT NOT NULL PRIMARY KEY, balance INTEGER NOT NULL, earned INTEGER NOT NULL, last_daily INTEGER, streak INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE chips ( uuid TEXT NOT NULL PRIMARY KEY, balance INTEGER NOT NULL, online_parts INTEGER NOT NULL, last_daily INTEGER, streak INTEGER NOT NULL ) STRICT",
     "CREATE TABLE coleweight_places (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL, place INTEGER) STRICT",
     "CREATE TABLE coleweight_profiles ( uuid TEXT NOT NULL, profile TEXT NOT NULL, weight REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uuid, profile) ) STRICT",
     "CREATE TABLE coleweight_round (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER, costs TEXT) STRICT",

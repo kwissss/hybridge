@@ -251,7 +251,7 @@ pub(super) const MIGRATIONS: &[&str] = &["
     CREATE TABLE chips (
         uuid TEXT NOT NULL PRIMARY KEY,
         balance INTEGER NOT NULL,
-        earned INTEGER NOT NULL,
+        online_parts INTEGER NOT NULL,
         last_daily INTEGER,
         streak INTEGER NOT NULL
     ) STRICT;
