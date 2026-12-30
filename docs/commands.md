@@ -252,7 +252,7 @@ Chips are play money for everyone who can use a bridge channel, also players out
 
 Everyone starts with 500 chips. A guild member gets 100 more for each hour in the game, which Hybridge counts from the logins and logouts that it sees, so time while it is not connected pays nothing. `daily` gives 250 chips once a day, and 50 more for each day in a row, up to 500. A new day starts at midnight UTC.
 
-An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Discord needs a linked Minecraft account. `pay` works for every player except yourself and the bridge account.
+An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Discord needs a linked Minecraft account. `pay` works for every player except yourself and the bridge account. Nobody can pay while that account is logged out.
 
 `baltop` shows the players with the most chips, also those outside the guild. It holds only players who have earned or used chips, so a player who still has the 500 from the start may not be on it. A player who leaves the guild keeps their chips and their place.
 
