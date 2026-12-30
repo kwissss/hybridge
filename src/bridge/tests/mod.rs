@@ -107,6 +107,7 @@ mod fun;
 mod fun_text;
 mod game_commands;
 mod game_lines;
+mod garden;
 mod global_places;
 mod grey_card_buttons;
 mod grouped_notices;

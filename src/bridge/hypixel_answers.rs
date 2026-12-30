@@ -91,6 +91,7 @@ impl Core {
                 let mut actions = self.lookup_answered(uuid, &read, now);
                 actions.extend(self.networth_profile(uuid, &read, now));
                 actions.extend(self.museum_profile(uuid, &read, now));
+                actions.extend(self.garden_profile(uuid, &read, now));
                 actions.extend(self.join_level_found(uuid, &read, now));
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
                     actions.extend(self.sign_up_level_found(sign_up, uuid, &read, now));
@@ -117,6 +118,7 @@ impl Core {
                 actions.extend(self.networth_museum(uuid, profile, read, now));
                 actions
             }
+            Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);

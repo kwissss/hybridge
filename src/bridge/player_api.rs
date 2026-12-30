@@ -136,6 +136,36 @@ pub(super) fn museums_of(body: &str) -> Option<Map<String, Value>> {
         })
 }
 
+// The Garden of a profile, which its members share.
+pub(super) struct Garden {
+    pub experience: u64,
+    pub visitors: u64,
+    pub unique_visitors: u64,
+}
+
+// The cause that Hypixel gives for a profile without a Garden.
+const NO_GARDEN: &str = "No result was found";
+
+// None for a profile without a Garden, or Err for a body that is no answer.
+pub(super) fn garden_of(body: &str) -> Result<Option<Garden>, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
+    if json["success"] == Value::Bool(false) && json["cause"] == NO_GARDEN {
+        return Ok(None);
+    }
+    let garden = &json["garden"];
+    if json["success"] != Value::Bool(true) || !garden.is_object() {
+        return Err(());
+    }
+    // A new Garden can come without a number.
+    let number = |value: &Value| value.as_f64().unwrap_or(0.0) as u64;
+    let visitors = &garden["commission_data"];
+    Ok(Some(Garden {
+        experience: number(&garden["garden_experience"]),
+        visitors: number(&visitors["total_completed"]),
+        unique_visitors: number(&visitors["unique_npcs_served"]),
+    }))
+}
+
 pub(super) fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     let Ok(mut json) = serde_json::from_str::<Value>(body) else {
         return Profiles::NotAList;

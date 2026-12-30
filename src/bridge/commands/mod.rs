@@ -38,6 +38,7 @@ pub(super) mod forge;
 mod forge_recipes;
 mod fossils;
 pub(super) mod fun;
+pub(super) mod garden;
 pub(super) mod guild;
 pub(super) mod guild_by_name;
 mod guild_info;
@@ -148,6 +149,7 @@ const COMMANDS: &[Definition] = &[
     faction::FACTION,
     fishing::FISHING,
     minions::MINIONS,
+    garden::GARDEN,
     safari::SAFARI,
     powder::POWDER,
     hotm::HOTM,

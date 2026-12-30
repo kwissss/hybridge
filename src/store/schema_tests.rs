@@ -242,6 +242,7 @@ fn the_stored_words_stay_as_released() {
             "faction",
             "fishing",
             "minions",
+            "garden",
             "safari",
             "powder",
             "hotm",

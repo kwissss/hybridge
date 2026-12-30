@@ -93,6 +93,7 @@ mod join_links;
 mod joining;
 mod joining_page;
 mod kept;
+mod kept_answers;
 mod last_seen;
 mod late_answers;
 mod left_server;
@@ -257,6 +258,7 @@ use commands::coleweight::ColeweightCommands;
 use commands::commissions::CommissionsCommands;
 use commands::forge::Forges;
 pub use commands::fun::Random;
+use commands::garden::GardenCommands;
 use commands::guild_by_name::GuildByNameCommands;
 use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
@@ -410,6 +412,7 @@ pub struct Core {
     guild_of_commands: GuildOfCommands,
     commissions_commands: CommissionsCommands,
     guild_by_name_commands: GuildByNameCommands,
+    garden_commands: GardenCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
     forges: Forges,
@@ -586,6 +589,7 @@ impl Core {
             guild_of_commands: GuildOfCommands::default(),
             commissions_commands: CommissionsCommands::default(),
             guild_by_name_commands: GuildByNameCommands::default(),
+            garden_commands: GardenCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),
