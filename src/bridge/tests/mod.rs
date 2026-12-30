@@ -190,6 +190,7 @@ mod member_card;
 mod member_card_buttons;
 mod member_list;
 mod member_list_order;
+mod member_list_reads;
 mod members_page;
 mod membership;
 mod mining;
