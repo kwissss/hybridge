@@ -4,4 +4,3 @@
 #
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
-cc bf0ab532ef0867018c78a695b40236dc16df72952be8f167e5865e9a28a57083 # shrinks to prefix = "$"
