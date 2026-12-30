@@ -30,7 +30,7 @@ const CHAT_ONLY: [&str; 48] = [
     "deaths",
     "kills",
     "damage",
-    "mp",
+    "ap",
     "diana",
     "pet",
     "dojo",

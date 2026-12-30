@@ -1,4 +1,5 @@
 pub(super) mod accept;
+mod accessory_power;
 pub(super) mod approvals;
 mod auctions;
 mod back;
@@ -63,7 +64,6 @@ pub(super) mod link;
 pub(super) mod list;
 mod log;
 pub(super) mod logout;
-mod magical_power;
 pub(super) mod mayor;
 mod member;
 mod minions;
@@ -146,7 +146,7 @@ const COMMANDS: &[Definition] = &[
     deaths::DEATHS,
     kills::KILLS,
     damage::DAMAGE,
-    magical_power::MAGICAL_POWER,
+    accessory_power::ACCESSORY_POWER,
     diana::DIANA,
     pet::PET,
     dojo::DOJO,

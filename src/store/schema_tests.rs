@@ -235,7 +235,7 @@ fn the_stored_words_stay_as_released() {
             "deaths",
             "kills",
             "damage",
-            "mp",
+            "ap",
             "diana",
             "pet",
             "dojo",

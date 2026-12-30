@@ -1,4 +1,4 @@
-// The lookups of Magical Power, the highest damage, kills, and the Mythological Ritual. The profiles
+// The lookups of Accessory Power, the highest damage, kills, and the Mythological Ritual. The profiles
 // are written by hand.
 use serde_json::{Value, json};
 
@@ -22,18 +22,18 @@ fn assert_answers(command: &str, member: &Value, expected: &str) {
 }
 
 #[test]
-fn mp_shows_the_magical_power_and_the_selected_power() {
-    let none = "PolarBlunk (Apple) has no Magical Power.";
+fn ap_shows_the_accessory_power_the_selected_power_and_the_tuning() {
+    let none = "PolarBlunk (Apple) has no Accessory Power.";
     for (storage, expected) in [
         (
             json!({"highest_magical_power": 1_412, "selected_power": "silky"}),
-            "**PolarBlunk** (Apple) has **1,412** Magical Power, with the power Silky.",
+            "**PolarBlunk** (Apple) has **1,412** Accessory Power, power Silky.",
         ),
         (
             json!({"highest_magical_power": 87}),
-            "**PolarBlunk** (Apple) has **87** Magical Power.",
+            "**PolarBlunk** (Apple) has **87** Accessory Power.",
         ),
-        // the tuned stats, with the highest first
+        // what the points give to each stat, with the most points first
         (
             json!({"highest_magical_power": 1_412, "selected_power": "silky", "tuning": {
                 "highest_unlocked_slot": 2,
@@ -44,23 +44,26 @@ fn mp_shows_the_magical_power_and_the_selected_power() {
                 },
                 "slot_1": {"purchase_ts": 1_600_000_000_000_u64},
             }}),
-            "**PolarBlunk** (Apple) has **1,412** Magical Power, with the power Silky, tuning Strength 90, Crit Damage 40, Attack Speed 5, Crit Chance 4, Speed 3, Defense 2, Health 1.",
+            "**PolarBlunk** (Apple) has **1,412** Accessory Power, power Silky, tuning +90 Strength, +40 Crit Damage, +1.5 Attack Speed, +0.8 Crit Chance, +4.5 Speed, +2 Defense, +5 Health.",
         ),
         (
             json!({"highest_magical_power": 87, "tuning": {"slot_0": {"intelligence": 8}}}),
-            "**PolarBlunk** (Apple) has **87** Magical Power, tuning Intelligence 8.",
+            "**PolarBlunk** (Apple) has **87** Accessory Power, tuning +16 Intelligence.",
         ),
         (
             json!({"highest_magical_power": 87, "tuning": {"slot_0": {"health": 0}}}),
-            "**PolarBlunk** (Apple) has **87** Magical Power.",
+            "**PolarBlunk** (Apple) has **87** Accessory Power.",
         ),
         (json!({"selected_power": "silky"}), none),
         (json!({"highest_magical_power": 0}), none),
         (json!(null), none),
     ] {
-        assert_answers("mp", &json!({"accessory_bag_storage": storage}), expected);
+        for command in ["ap", "mp"] {
+            let member = json!({"accessory_bag_storage": storage});
+            assert_answers(command, &member, expected);
+        }
     }
-    assert_answers("mp", &json!({}), none);
+    assert_answers("ap", &json!({}), none);
 }
 
 #[test]
@@ -223,8 +226,8 @@ fn kills_shows_only_the_mobs_that_fit_in_the_game() {
 fn asks_with_longest_values(player: &str, command: &str) -> Asked {
     let member = json!({
         "accessory_bag_storage": {"highest_magical_power": 9_999, "selected_power": "sanguisuge", "tuning": {"slot_0": {
-            "health": 999, "defense": 999, "walk_speed": 999, "strength": 999,
-            "critical_damage": 999, "critical_chance": 999, "attack_speed": 999, "intelligence": 999,
+            "health": 51, "defense": 51, "walk_speed": 51, "strength": 51,
+            "critical_damage": 51, "critical_chance": 51, "attack_speed": 51, "intelligence": 51,
         }}},
         "player_stats": {
             "highest_damage": 999_900_000_000_u64,
@@ -257,10 +260,10 @@ fn asks_with_longest_values(player: &str, command: &str) -> Asked {
 
 pub(super) const FACT_ROWS: &[Row] = &[
     (
-        "mp",
-        |player| asks_with_longest_values(player, "!mp"),
+        "ap",
+        |player| asks_with_longest_values(player, "!ap"),
         &[
-            "{player} (Pomegranate) has 9,999 Magical Power, with the power Sanguisuge, tuning Health 999, Defense 999, Speed 999, Strength 999, Crit Damage 999, Crit Chance 999, Attack Speed 999, Intelligence 999.",
+            "{player} (Pomegranate) has 9,999 Accessory Power, power Sanguisuge, tuning +255 Health, +51 Defense, +76.5 Speed, +51 Strength, +51 Crit Damage, +10.2 Crit Chance, +15.3 Attack Speed, +102 Intelligence.",
         ],
     ),
     (

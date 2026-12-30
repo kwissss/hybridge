@@ -20,7 +20,7 @@ fn long_lists() -> Settings {
 
 // The first page and its ending against a repeat fit after "gc ", and another name makes both too long.
 const FIRST: &str = "SkyBlock commands [censored] !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !lastrun, [censored] !trophyfish. For more, use !help skyblock 2.";
-const SECOND: &str = "SkyBlock commands [censored] !essence, !purse, !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !mp, !diana, !pet, !dojo, !faction, !fishing, [censored] !minions. For more, use !help skyblock 3.";
+const SECOND: &str = "SkyBlock commands [censored] !essence, !purse, !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !pet, !dojo, !faction, !fishing, [censored] !minions. For more, use !help skyblock 3.";
 const THIRD: &str = "SkyBlock commands [censored] !garden, !safari, !powder, !hotm, !nucleus, !corpses, !commissions, !ores, !fossils, !hotf, !forge, !fetchur, !coleweight, [censored] !coleweighttop. For more, use !help skyblock 4.";
 const LAST: &str = "SkyBlock commands [censored] !mayor, !nextmayor, !events, !firesale, !weather, !bz, [censored] !ah.";
 
