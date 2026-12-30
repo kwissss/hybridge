@@ -27,10 +27,10 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!deaths [player] [profile]`                                                                                         | shows how often a player died, and the five most frequent causes                                                                        |
 | `!kills [player] [profile]`                                                                                          | shows how many mobs a player killed, and the five that they killed most                                                                 |
 | `!damage [player] [profile]`                                                                                         | shows the highest hit and the highest critical hit of a player                                                                          |
-| `!mp [player] [profile]`                                                                                             | shows the highest Magical Power that a player ever had, and the selected power                                                          |
-| `!diana [player] [profile]`                                                                                          | shows how many burrows a player dug, and the finished chains                                                                            |
+| `!mp [player] [profile]`                                                                                             | shows the highest Magical Power that a player ever had, the selected power, and the tuning points                                       |
+| `!diana [player] [profile]`                                                                                          | shows how many burrows a player dug, the finished chains, and the kills of Inquisitors, King Minos, Manticores, and Sphinxes            |
 | `!pet [player] [profile]`                                                                                            | shows the [pet](#pets) that a player has out, with its level, its rarity, and the item that it holds                                    |
-| `!dojo [player] [profile]`                                                                                           | shows the score of each test of the Dojo on the Crimson Isle                                                                            |
+| `!dojo [player] [profile]`                                                                                           | shows the total score in the Dojo on the Crimson Isle, and the score of each test                                                       |
 | `!faction [player] [profile]`                                                                                        | shows the faction of the Crimson Isle that a player joined, and the reputation with both factions                                       |
 | `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasure catches by type, and trophy frogs, or the critters caught in the Critter Safari                  |
 | `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, and the minion slots that it bought                                          |
@@ -49,7 +49,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `online [rank] [count]`                                                                                              | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `!seen <player>`                                                                                                     | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
 | `!guildof <player>`                                                                                                  | shows which guild a player is in, with their rank there, the number of members, and when they joined                                    |
-| `!guild <name>`                                                                                                      | shows a guild by its name, with its level, the number of members, the Guild Master, and when it was created                             |
+| `!guild <name>`                                                                                                      | shows a guild by its name, with the number of members, the Guild Master, and when it was created                                        |
 | `/list`                                                                                                              | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                                                  | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
@@ -162,7 +162,7 @@ Hypixel names no pet that is out both for a player without pets and for one who 
 
 ## Garden
 
-`!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 of them unique`. The members of a co-op share the Garden, so they get the same numbers.
+`!garden [player] [profile]` answers with the level of the profile's Garden, how many visitors it served, and how many different ones: `Steve (Apple) Garden level 12, 1,480 visitors served, 84 unique`. The members of a co-op share the Garden, so they get the same numbers.
 
 The game stops at level 15. Hybridge counts on, and each level above 15 costs 10,000 XP, as much as each of the last five.
 
@@ -174,7 +174,7 @@ The game stops at level 15. Hybridge counts on, and each level above 15 costs 10
 
 `!nucleus` counts a run once all five crystals are placed.
 
-`!commissions`, or `!comms`, shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no commissions.
+`!commissions`, or `!comms`, shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no mining commissions.
 
 In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
 

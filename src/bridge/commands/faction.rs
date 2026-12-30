@@ -26,7 +26,7 @@ fn faction_answer(profile: &MemberProfile) -> Answer {
         _ => return Ok(format!("{player} ({name}) has joined no faction.")),
     };
     Ok(format!(
-        "{} ({name}) is with the {}, reputation {} with the Mages and {} with the Barbarians.",
+        "{} ({name}) is with the {}, Mage reputation {}, Barbarian reputation {}.",
         bold(player),
         bold(faction),
         bold(reputation(&data["mages_reputation"])),

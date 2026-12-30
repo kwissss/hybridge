@@ -41,7 +41,6 @@ pub struct PlayerGuild {
 pub struct NamedGuild {
     pub name: OutsideText,
     pub tag: Option<OutsideText>,
-    pub level: u64,
     pub created: SystemTime,
     pub members: usize,
     pub master: Option<PlayerUuid>,
@@ -101,31 +100,12 @@ pub fn named_guild_of(body: &str) -> Result<Option<NamedGuild>, ()> {
             .as_str()
             .into(),
         tag: (!tag.is_empty()).then(|| tag.as_str().into()),
-        level: level_of(guild["exp"].as_u64().ok_or(())?),
         created: UNIX_EPOCH + Duration::from_millis(created),
         members: members.len(),
         master: (members.iter())
             .find(|member| member["rank"] == GUILD_MASTER)
             .and_then(uuid_of),
     }))
-}
-
-// The experience that each of the first levels of a guild needs, and each level after them.
-const FIRST_LEVELS: [u64; 13] = [
-    100_000, 150_000, 250_000, 500_000, 750_000, 1_000_000, 1_250_000, 1_500_000, 2_000_000,
-    2_500_000, 2_500_000, 2_500_000, 2_500_000,
-];
-const LATER_LEVEL: u64 = 3_000_000;
-
-fn level_of(experience: u64) -> u64 {
-    let mut rest = experience;
-    for (level, needed) in (0..).zip(FIRST_LEVELS) {
-        if rest < needed {
-            return level;
-        }
-        rest -= needed;
-    }
-    FIRST_LEVELS.len() as u64 + rest / LATER_LEVEL
 }
 
 // Ok(None) for an answer without a guild, such as for a player outside every guild, and Err for

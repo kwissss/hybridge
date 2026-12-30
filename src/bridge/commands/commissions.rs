@@ -19,7 +19,7 @@ pub const COMMISSIONS: Definition = Definition {
         "commissions",
         &["comms"],
         "Commissions",
-        "Show how many commissions a player did",
+        "Show how many mining commissions a player did",
         |core, invocation, now| {
             let command = PlayerCommand::Commissions;
             core.start_player_command(&COMMISSIONS, invocation, command, true, now)
@@ -79,9 +79,9 @@ impl Core {
 fn commissions_line(name: &ShownName, count: u64) -> String {
     let player = name.plain();
     if count == 0 {
-        return format!("{player} has done no commissions.");
+        return format!("{player} has done no mining commissions.");
     }
-    let commissions = noun(count, "commission", "commissions");
+    let commissions = noun(count, "mining commission", "mining commissions");
     format!(
         "{} has done {} {commissions}.",
         bold(player),

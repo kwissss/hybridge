@@ -33,6 +33,27 @@ fn mp_shows_the_magical_power_and_the_selected_power() {
             json!({"highest_magical_power": 87}),
             "**PolarBlunk** (Apple) has **87** Magical Power.",
         ),
+        // the tuned stats, with the highest first
+        (
+            json!({"highest_magical_power": 1_412, "selected_power": "silky", "tuning": {
+                "highest_unlocked_slot": 2,
+                "slot_0": {
+                    "health": 1, "defense": 2, "walk_speed": 3, "strength": 90,
+                    "critical_damage": 40, "critical_chance": 4, "attack_speed": 5,
+                    "intelligence": 0,
+                },
+                "slot_1": {"purchase_ts": 1_600_000_000_000_u64},
+            }}),
+            "**PolarBlunk** (Apple) has **1,412** Magical Power, with the power Silky, tuning Strength 90, Crit Damage 40, Attack Speed 5, Crit Chance 4, Speed 3, Defense 2, Health 1.",
+        ),
+        (
+            json!({"highest_magical_power": 87, "tuning": {"slot_0": {"intelligence": 8}}}),
+            "**PolarBlunk** (Apple) has **87** Magical Power, tuning Intelligence 8.",
+        ),
+        (
+            json!({"highest_magical_power": 87, "tuning": {"slot_0": {"health": 0}}}),
+            "**PolarBlunk** (Apple) has **87** Magical Power.",
+        ),
         (json!({"selected_power": "silky"}), none),
         (json!({"highest_magical_power": 0}), none),
         (json!(null), none),
@@ -99,6 +120,42 @@ fn diana_shows_the_burrows_and_the_chains() {
 }
 
 #[test]
+fn diana_shows_the_kills_of_the_elusive_mobs() {
+    let burrows =
+        json!({"burrows_dug_next": {"total": 30}, "burrows_chains_complete": {"total": 7}});
+    for (mythos, kills, expected) in [
+        // the keys with a level count too, and other mobs do not
+        (
+            burrows.clone(),
+            json!({
+                "minos_inquisitor": 10, "minos_inquisitor_750": 2, "minos_inquisitor_1250": 1,
+                "king_minos_1750": 2, "manticore": 1, "sphinx": 4, "minos_champion": 50,
+            }),
+            "**PolarBlunk** (Apple) dug **30** burrows, finished **7** chains, and killed **13** Inquisitors, **2** King Minos, **1** Manticore, and **4** Sphinxes.",
+        ),
+        (
+            burrows.clone(),
+            json!({"minos_inquisitor": 1, "sphinx": 1, "manticore": 0}),
+            "**PolarBlunk** (Apple) dug **30** burrows, finished **7** chains, and killed **1** Inquisitor and **1** Sphinx.",
+        ),
+        (
+            burrows,
+            json!({"minos_champion": 50}),
+            "**PolarBlunk** (Apple) dug **30** burrows and finished **7** chains.",
+        ),
+        // the burrows of another player
+        (
+            json!(null),
+            json!({"manticore": 2}),
+            "**PolarBlunk** (Apple) dug **0** burrows, finished **0** chains, and killed **2** Manticores.",
+        ),
+    ] {
+        let member = json!({"player_stats": {"mythos": mythos, "kills": kills}});
+        assert_answers("diana", &member, expected);
+    }
+}
+
+#[test]
 fn kills_adds_up_the_levels_of_a_mob_and_shows_the_five_highest() {
     let none = "No kills found for PolarBlunk (Apple).";
     for (kills, expected) in [
@@ -113,7 +170,7 @@ fn kills_adds_up_the_levels_of_a_mob_and_shows_the_five_highest() {
                 "ghast_17": 50_000.0,
                 "ghast_85": 30_000.0,
             }),
-            "**PolarBlunk** (Apple) killed **2,400,000** mobs, most of them Zealot Enderman 310,000, Enderman 120,000, Ghast 80,000.",
+            "**PolarBlunk** (Apple) killed **2,400,000** mobs, top kills Zealot Enderman 310,000, Enderman 120,000, Ghast 80,000.",
         ),
         // more than five mobs
         (
@@ -121,7 +178,7 @@ fn kills_adds_up_the_levels_of_a_mob_and_shows_the_five_highest() {
                 "total": 28, "unknown": 7, "bat": 1, "cow": 2, "pig": 3, "rat_1": 2, "rat_2": 2,
                 "spider": 5, "wolf": 6, "zombie": 0,
             }),
-            "**PolarBlunk** (Apple) killed **28** mobs, most of them Wolf 6, Spider 5, Rat 4, Pig 3, Cow 2.",
+            "**PolarBlunk** (Apple) killed **28** mobs, top kills Wolf 6, Spider 5, Rat 4, Pig 3, Cow 2.",
         ),
         // one kill
         (
@@ -159,13 +216,16 @@ fn kills_shows_only_the_mobs_that_fit_in_the_game() {
     assert_answers(
         "kills",
         &member,
-        "**PolarBlunk** (Apple) killed **1,500** mobs, most of them The First Mob With a Very Long Name 500, The Second Mob With a Very Long Name 400, The Third Mob With a Very Long Name 300.",
+        "**PolarBlunk** (Apple) killed **1,500** mobs, top kills The First Mob With a Very Long Name 500, The Second Mob With a Very Long Name 400, The Third Mob With a Very Long Name 300.",
     );
 }
 
 fn asks_with_longest_values(player: &str, command: &str) -> Asked {
     let member = json!({
-        "accessory_bag_storage": {"highest_magical_power": 9_999, "selected_power": "sanguisuge"},
+        "accessory_bag_storage": {"highest_magical_power": 9_999, "selected_power": "sanguisuge", "tuning": {"slot_0": {
+            "health": 999, "defense": 999, "walk_speed": 999, "strength": 999,
+            "critical_damage": 999, "critical_chance": 999, "attack_speed": 999, "intelligence": 999,
+        }}},
         "player_stats": {
             "highest_damage": 999_900_000_000_u64,
             "highest_critical_damage": 999_900_000_000_u64,
@@ -176,6 +236,10 @@ fn asks_with_longest_values(player: &str, command: &str) -> Asked {
                 "gaia_construct": 9_999_999,
                 "wither_skeleton_70": 9_999_999,
                 "zealot_bruiser_100": 9_999_999,
+                "minos_inquisitor": 999_999,
+                "king_minos": 999_999,
+                "manticore": 999_999,
+                "sphinx": 999_999,
             },
             "mythos": {
                 "burrows_dug_next": {"total": 9_999_999},
@@ -195,7 +259,9 @@ pub(super) const FACT_ROWS: &[Row] = &[
     (
         "mp",
         |player| asks_with_longest_values(player, "!mp"),
-        &["{player} (Pomegranate) has 9,999 Magical Power, with the power Sanguisuge."],
+        &[
+            "{player} (Pomegranate) has 9,999 Magical Power, with the power Sanguisuge, tuning Health 999, Defense 999, Speed 999, Strength 999, Crit Damage 999, Crit Chance 999, Attack Speed 999, Intelligence 999.",
+        ],
     ),
     (
         "damage",
@@ -208,12 +274,14 @@ pub(super) const FACT_ROWS: &[Row] = &[
         "kills",
         |player| asks_with_longest_values(player, "!kills"),
         &[
-            "{player} (Pomegranate) killed 99,999,999 mobs, most of them Charging Mushroom Cow 9,999,999, Gaia Construct 9,999,999, Voidling Extremist 9,999,999, Wither Skeleton 9,999,999, Zealot Bruiser 9,999,999.",
+            "{player} (Pomegranate) killed 99,999,999 mobs, top kills Charging Mushroom Cow 9,999,999, Gaia Construct 9,999,999, Voidling Extremist 9,999,999, Wither Skeleton 9,999,999, Zealot Bruiser 9,999,999.",
         ],
     ),
     (
         "diana",
         |player| asks_with_longest_values(player, "!diana"),
-        &["{player} (Pomegranate) dug 9,999,999 burrows and finished 9,999,999 chains."],
+        &[
+            "{player} (Pomegranate) dug 9,999,999 burrows, finished 9,999,999 chains, and killed 999,999 Inquisitors, 999,999 King Minos, 999,999 Manticores, and 999,999 Sphinxes.",
+        ],
     ),
 ];

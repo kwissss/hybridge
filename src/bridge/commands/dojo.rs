@@ -1,5 +1,5 @@
 use super::Definition;
-use super::profile_lookups::{listed, lookup};
+use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
@@ -33,13 +33,13 @@ fn dojo_answer(profile: &MemberProfile) -> Answer {
     if !has_score {
         return Ok(format!("{player} ({name}) has no Dojo scores."));
     }
-    let scores = TESTS.map(|(test, key)| {
-        let score = experience(&dojo[format!("dojo_points_{key}")]);
-        (test.into(), thousands(score))
-    });
+    let scores = TESTS.map(|(test, key)| (test, experience(&dojo[format!("dojo_points_{key}")])));
+    let total = scores.iter().map(|(_, score)| score).sum();
+    let listed = scores.map(|(test, score)| format!("{test} {}", thousands(score)));
     Ok(format!(
-        "{} ({name}) Dojo {}",
+        "{} ({name}) Dojo total {}, {}",
         bold(player),
-        listed(&scores)
+        bold(thousands(total)),
+        listed.join(", ")
     ))
 }

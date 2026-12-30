@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::failed_reads::FAILURE_COUNTS;
 use super::seen::counts;
 use super::{Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run};
-use crate::bridge::answer_style::{duration, plural, thousands};
+use crate::bridge::answer_style::{duration, noun, plural};
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::calendar::date;
 use crate::bridge::guild_api::NamedGuild;
@@ -24,7 +24,7 @@ pub const GUILD_BY_NAME: Definition = Definition {
     ..Definition::new(
         "guild",
         "Guild",
-        "Show the level, the members, and the Guild Master of a guild",
+        "Show the members and the Guild Master of a guild",
         Level::Everyone,
         CORRECTION_COOLDOWN,
         Run::Chat(guild_by_name),
@@ -188,12 +188,12 @@ impl Core {
             line.push_str(&format!(" [{}]", tag.plain()));
         }
         line.push_str(&format!(
-            " is level {} with {}",
-            bold(thousands(guild.level)),
-            plural(guild.members as u64, "member")
+            " has {} {}",
+            bold(guild.members),
+            noun(guild.members as u64, "member", "members")
         ));
         if let Some(name) = guild.master.and_then(|master| self.name_of(master)) {
-            line.push_str(&format!(", led by {name}"));
+            line.push_str(&format!(", led by {}", bold(name)));
         }
         let post = format!(
             "{}, created <t:{}:R>.",

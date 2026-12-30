@@ -453,14 +453,14 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "dojo",
         |player| lookup(player, "!dojo"),
         &[
-            "{player} (Pomegranate) Dojo Force 1,234, Stamina 1,234, Mastery 1,234, Discipline 1,234, Swiftness 1,234, Control 1,234, Tenacity 1,234",
+            "{player} (Pomegranate) Dojo total 8,638, Force 1,234, Stamina 1,234, Mastery 1,234, Discipline 1,234, Swiftness 1,234, Control 1,234, Tenacity 1,234",
         ],
     ),
     (
         "faction",
         |player| lookup(player, "!faction"),
         &[
-            "{player} (Pomegranate) is with the Barbarians, reputation -1,234,567 with the Mages and -1,234,567 with the Barbarians.",
+            "{player} (Pomegranate) is with the Barbarians, Mage reputation -1,234,567, Barbarian reputation -1,234,567.",
         ],
     ),
     (

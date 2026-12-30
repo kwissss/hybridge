@@ -17,9 +17,8 @@ const UNKNOWN: &str = "No guild has that name.";
 // A settled core is 1,157 days after it.
 const CREATED: u64 = 1_600_000_000_000;
 const LED_BY_STEVE: &str =
-    "Stone Masons [STONE] is level 87 with 112 members, led by Steve, created 3 years ago.";
-const LED_BY_NOBODY: &str =
-    "Stone Masons [STONE] is level 87 with 112 members, created 3 years ago.";
+    "Stone Masons [STONE] has 112 members, led by Steve, created 3 years ago.";
+const LED_BY_NOBODY: &str = "Stone Masons [STONE] has 112 members, created 3 years ago.";
 
 fn stone_masons() -> Fetch {
     Fetch::GuildByName("stone masons".into())
@@ -30,19 +29,19 @@ fn asks(user: u64) -> Event {
 }
 
 // A guild whose last member is the Guild Master.
-pub(super) fn named(name: &str, tag: &str, exp: u64, created: u64, members: usize) -> Value {
+pub(super) fn named(name: &str, tag: &str, created: u64, members: usize) -> Value {
     let master = json!({"uuid": STEVE.as_str(), "rank": "Guild Master", "joined": created});
     let members: Vec<Value> = (1..members)
         .map(|other| json!({"uuid": format!("{other:032x}"), "rank": "Member", "joined": 1}))
         .chain([master])
         .collect();
     json!({"success": true, "guild": {
-        "name": name, "tag": tag, "exp": exp, "created": created, "members": members,
+        "name": name, "tag": tag, "created": created, "members": members,
     }})
 }
 
 fn guild() -> Value {
-    named("Stone Masons", "STONE", 239_500_000, CREATED, 112)
+    named("Stone Masons", "STONE", CREATED, 112)
 }
 
 fn without(field: &str) -> String {
@@ -67,46 +66,46 @@ fn shown(question: Event, body: &str) -> (String, String) {
 #[test]
 fn each_answer_shows_in_the_game_and_in_the_bridge_channel() {
     // 12 hours before the time of a settled core.
-    let new = named("Stone Masons", "STONE", 0, 1_699_956_803_000, 1);
-    let other = |name: &str, tag: &str| named(name, tag, 239_500_000, CREATED, 112).to_string();
+    let new = named("Stone Masons", "STONE", 1_699_956_803_000, 1);
+    let other = |name: &str, tag: &str| named(name, tag, CREATED, 112).to_string();
     for (label, body, game, bridge) in [
         (
             "with a tag",
             guild().to_string(),
             LED_BY_STEVE,
-            "**Stone Masons** [STONE] is level **87** with 112 members, led by Steve, created <t:1600000000:R>.",
+            "**Stone Masons** [STONE] has **112** members, led by **Steve**, created <t:1600000000:R>.",
         ),
         (
             "without a tag",
             without("tag"),
-            "Stone Masons is level 87 with 112 members, led by Steve, created 3 years ago.",
-            "**Stone Masons** is level **87** with 112 members, led by Steve, created <t:1600000000:R>.",
+            "Stone Masons has 112 members, led by Steve, created 3 years ago.",
+            "**Stone Masons** has **112** members, led by **Steve**, created <t:1600000000:R>.",
         ),
         (
             "without a Guild Master",
             guild().to_string().replace("Guild Master", "Member"),
             LED_BY_NOBODY,
-            "**Stone Masons** [STONE] is level **87** with 112 members, created <t:1600000000:R>.",
+            "**Stone Masons** [STONE] has **112** members, created <t:1600000000:R>.",
         ),
         (
             "a new guild",
             new.to_string(),
-            "Stone Masons [STONE] is level 0 with 1 member, led by Steve, created 12h ago.",
-            "**Stone Masons** [STONE] is level **0** with 1 member, led by Steve, created <t:1699956803:R>.",
+            "Stone Masons [STONE] has 1 member, led by Steve, created 12h ago.",
+            "**Stone Masons** [STONE] has **1** member, led by **Steve**, created <t:1699956803:R>.",
         ),
         ("an unknown name", NO_GUILD.into(), UNKNOWN, UNKNOWN),
         ("a failed read", "{}".into(), UNAVAILABLE, UNAVAILABLE),
         (
             "a filtered word",
             other("Badword Club", "STONE"),
-            "[censored] Club [STONE] is level 87 with 112 members, led by Steve, created 3 years ago.",
-            "[censored] Club [STONE] is level 87 with 112 members, led by Steve, created 3 years ago.",
+            "[censored] Club [STONE] has 112 members, led by Steve, created 3 years ago.",
+            "[censored] Club [STONE] has 112 members, led by Steve, created 3 years ago.",
         ),
         (
             "Markdown and line breaks",
             other("@everyone\n# Lines", "*A*"),
-            "@everyone # Lines [*A*] is level 87 with 112 members, led by Steve, created 3 years ago.",
-            "**\\@everyone # Lines** [\\*A\\*] is level **87** with 112 members, led by Steve, created <t:1600000000:R>.",
+            "@everyone # Lines [*A*] has 112 members, led by Steve, created 3 years ago.",
+            "**\\@everyone # Lines** [\\*A\\*] has **112** members, led by **Steve**, created <t:1600000000:R>.",
         ),
     ] {
         for question in from_both("!guild stone masons") {
@@ -114,35 +113,6 @@ fn each_answer_shows_in_the_game_and_in_the_bridge_channel() {
             assert_eq!(line, format!("gc {game}"), "{label}");
             assert_eq!(post, bridge, "{label}");
         }
-    }
-}
-
-// Worked out by hand from the table: 7,500,000 for the first 9 levels, 17,500,000 for the first 13.
-#[test]
-fn the_level_goes_up_at_each_border_of_the_table() {
-    for (exp, level) in [
-        (99_999, 0),
-        (100_000, 1),
-        (249_999, 1),
-        (250_000, 2),
-        (500_000, 3),
-        (1_000_000, 4),
-        (1_750_000, 5),
-        (2_750_000, 6),
-        (4_000_000, 7),
-        (5_500_000, 8),
-        (7_499_999, 8),
-        (7_500_000, 9),
-        (10_000_000, 10),
-        (17_499_999, 12),
-        (17_500_000, 13),
-        (20_499_999, 13),
-        (20_500_000, 14),
-    ] {
-        let body = named("Stone Masons", "STONE", exp, CREATED, 112).to_string();
-        let (line, _) = shown(asks(7), &body);
-        let expected = format!("is level {level} with");
-        assert!(line.contains(&expected), "{exp}: {line}");
     }
 }
 
@@ -155,7 +125,7 @@ fn a_guild_has_its_birthday_when_a_year_is_full() {
         ("2021-11-14", 1_636_848_000_000, "2 years"),
         ("2021-11-15", 1_636_934_400_000, "1 year"),
     ] {
-        let body = named("Stone Masons", "STONE", 0, created, 1).to_string();
+        let body = named("Stone Masons", "STONE", created, 1).to_string();
         let (line, _) = shown(asks(7), &body);
         assert!(
             line.ends_with(&format!("created {age} ago.")),
@@ -204,7 +174,8 @@ fn only_the_application_key_reads_a_guild_by_its_name() {
 
 #[test]
 fn the_name_goes_out_as_typed_and_an_answer_counts_for_15_minutes_in_any_case() {
-    let post = "**Stone Masons** [STONE] is level **87** with 112 members, led by Steve, created <t:1600000000:R>.";
+    let post =
+        "**Stone Masons** [STONE] has **112** members, led by **Steve**, created <t:1600000000:R>.";
     let old = "\n-# Updated <t:1700000003:R>.";
     for (second, age) in [(60, ""), (15 * 60 - 1, old)] {
         let (mut core, now) = steve_in_the_guild(settings());
@@ -243,7 +214,6 @@ fn a_failed_answer_counts_for_a_minute() {
             UNAVAILABLE,
         ),
         ("no name", failed(&without("name")), UNAVAILABLE),
-        ("no experience", failed(&without("exp")), UNAVAILABLE),
         ("no date", failed(&without("created")), UNAVAILABLE),
         ("no members", failed(&without("members")), UNAVAILABLE),
     ] {

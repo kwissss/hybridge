@@ -13,7 +13,7 @@ use super::*;
 
 const APPLE_ID: &str = "11111111-1111-1111-1111-111111111111";
 const PEAR_ID: &str = "22222222-2222-2222-2222-222222222222";
-const APPLE: &str = "PolarBlunk (Apple) Garden level 12, 1,480 visitors served, 84 of them unique";
+const APPLE: &str = "PolarBlunk (Apple) Garden level 12, 1,480 visitors served, 84 unique";
 const NO_GARDEN: &str = r#"{"success":false,"cause":"No result was found"}"#;
 const UNAVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 const HOUR: u64 = 3600;
@@ -119,7 +119,8 @@ impl World {
 
 #[test]
 fn an_answer_shows_in_the_game_and_in_the_bridge_channel() {
-    let bold = "**PolarBlunk** (Apple) Garden level **12**, **1,480** visitors served, **84** of them unique";
+    let bold =
+        "**PolarBlunk** (Apple) Garden level **12**, **1,480** visitors served, **84** unique";
     let none = "PolarBlunk (Apple) has no Garden.";
     for (label, apple, line, post) in [
         ("a Garden", (200, garden(30_120, 1_480, 84)), APPLE, bold),
@@ -144,7 +145,7 @@ fn an_answer_shows_in_the_game_and_in_the_bridge_channel() {
 
 #[test]
 fn a_named_profile_shows_its_own_garden() {
-    let pear = "PolarBlunk (Pear) Garden level 2, 1 visitor served, 1 of them unique";
+    let pear = "PolarBlunk (Pear) Garden level 2, 1 visitor served, 1 unique";
     let mut world = World::new();
     assert_eq!(
         world.asks("!garden PolarBlunk pear", 0),
@@ -202,7 +203,7 @@ fn a_new_garden_without_visitors_is_level_1() {
     world.apple.1 = r#"{"success":true,"garden":{"unlocked_plots_ids":[]}}"#.into();
     assert_eq!(
         world.line("!garden PolarBlunk"),
-        "PolarBlunk (Apple) Garden level 1, 0 visitors served, 0 of them unique"
+        "PolarBlunk (Apple) Garden level 1, 0 visitors served, 0 unique"
     );
 }
 

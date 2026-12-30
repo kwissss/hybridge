@@ -35,11 +35,11 @@ fn dojo_shows_the_score_of_each_test_in_the_order_of_the_game() {
     })));
     assert_eq!(
         line,
-        "gc PolarBlunk (Apple) Dojo Force 1,000, Stamina 800, Mastery 650, Discipline 900, Swiftness 420, Control 300, Tenacity 510"
+        "gc PolarBlunk (Apple) Dojo total 4,580, Force 1,000, Stamina 800, Mastery 650, Discipline 900, Swiftness 420, Control 300, Tenacity 510"
     );
     assert_eq!(
         post,
-        "**PolarBlunk** (Apple) Dojo Force **1,000**, Stamina **800**, Mastery **650**, Discipline **900**, Swiftness **420**, Control **300**, Tenacity **510**"
+        "**PolarBlunk** (Apple) Dojo total **4,580**, Force 1,000, Stamina 800, Mastery 650, Discipline 900, Swiftness 420, Control 300, Tenacity 510"
     );
 }
 
@@ -56,7 +56,7 @@ fn a_test_of_the_dojo_without_a_score_shows_0() {
     })));
     assert_eq!(
         line,
-        "gc PolarBlunk (Apple) Dojo Force 1,000, Stamina 800, Mastery 650, Discipline 900, Swiftness 0, Control 300, Tenacity 510"
+        "gc PolarBlunk (Apple) Dojo total 4,160, Force 1,000, Stamina 800, Mastery 650, Discipline 900, Swiftness 0, Control 300, Tenacity 510"
     );
 }
 

@@ -124,7 +124,7 @@ fn a_named_guild(player: &str) -> Asked {
         ..Kept::default()
     });
     let wide = "W".repeat(32);
-    let body = named(&wide, &wide, 100_000_000_000, 1_400_000_000_000, 125).to_string();
+    let body = named(&wide, &wide, 1_400_000_000_000, 125).to_string();
     let body = body.replace(STEVE.as_str(), uuid_for(player).as_str());
     let answer = fetched(Fetch::GuildByName(wide.clone()), &body);
     let asks = types("Steve", &format!("!guild {wide}"));
@@ -350,20 +350,20 @@ pub(super) const ROWS: &[Row] = &[
     (
         "commissions",
         commissions,
-        &["{player} has done 123,456,789 commissions."],
+        &["{player} has done 123,456,789 mining commissions."],
     ),
     (
         "guild",
         a_named_guild,
         &[
-            "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW [WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW] is level 33,340 with 125 members, led by {player}, created 9 years ago.",
+            "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW [WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW] has 125 members, led by {player}, created 9 years ago.",
         ],
     ),
     (
         "garden",
         a_garden,
         &[
-            "{player} (Pomegranate) Garden level 1,000,008, 123,456,789 visitors served, 1,234,567 of them unique",
+            "{player} (Pomegranate) Garden level 1,000,008, 123,456,789 visitors served, 1,234,567 unique",
         ],
     ),
     ("boop", boop, &["Booped {player}."]),

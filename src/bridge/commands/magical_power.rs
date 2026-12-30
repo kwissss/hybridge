@@ -1,3 +1,7 @@
+use std::cmp::Reverse;
+
+use serde_json::Value;
+
 use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
@@ -10,7 +14,7 @@ pub const MAGICAL_POWER: Definition = lookup(
     "mp",
     &[],
     "Magical Power",
-    "Show a player's Magical Power and the selected power",
+    "Show a player's Magical Power, the selected power, and the tuning points",
     |core, invocation, now| {
         core.start_lookup(
             Lookup::line(&MAGICAL_POWER, magical_power_answer),
@@ -19,6 +23,18 @@ pub const MAGICAL_POWER: Definition = lookup(
         )
     },
 );
+
+// In the order of the wiki, page Accessory Bag.
+const TUNED_STATS: [(&str, &str); 8] = [
+    ("health", "Health"),
+    ("defense", "Defense"),
+    ("walk_speed", "Speed"),
+    ("strength", "Strength"),
+    ("critical_damage", "Crit Damage"),
+    ("critical_chance", "Crit Chance"),
+    ("attack_speed", "Attack Speed"),
+    ("intelligence", "Intelligence"),
+];
 
 fn magical_power_answer(profile: &MemberProfile) -> Answer {
     let (player, name) = (&profile.player, &profile.profile);
@@ -32,8 +48,25 @@ fn magical_power_answer(profile: &MemberProfile) -> Answer {
         .and_then(item_names::from_id)
         .map_or_else(String::new, |power| format!(", with the power {power}"));
     Ok(format!(
-        "{} ({name}) has {} Magical Power{power}.",
+        "{} ({name}) has {} Magical Power{power}{}.",
         bold(player),
-        bold(thousands(magical_power))
+        bold(thousands(magical_power)),
+        tuning(&storage["tuning"]["slot_0"])
     ))
+}
+
+// Hypixel does not document the slots. The others hold only the templates that the player bought.
+fn tuning(slot: &Value) -> String {
+    let mut points: Vec<(&str, u64)> = (TUNED_STATS.into_iter())
+        .map(|(key, stat)| (stat, experience(&slot[key])))
+        .filter(|(_, points)| *points > 0)
+        .collect();
+    if points.is_empty() {
+        return String::new();
+    }
+    points.sort_by_key(|(_, points)| Reverse(*points));
+    let listed: Vec<String> = (points.into_iter())
+        .map(|(stat, points)| format!("{stat} {}", thousands(points)))
+        .collect();
+    format!(", tuning {}", listed.join(", "))
 }

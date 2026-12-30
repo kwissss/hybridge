@@ -67,6 +67,7 @@ mod magical_power;
 pub(super) mod mayor;
 mod member;
 mod minions;
+mod mob_kills;
 pub(super) mod moderation;
 pub(super) mod museum;
 pub(super) mod mute;

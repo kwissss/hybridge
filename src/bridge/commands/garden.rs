@@ -51,7 +51,7 @@ fn garden_answer(player: &str, profile: &str, garden: Option<&Garden>) -> String
         return format!("{player} ({profile}) has no Garden.");
     };
     format!(
-        "{} ({profile}) Garden level {}, {} {} served, {} of them unique",
+        "{} ({profile}) Garden level {}, {} {} served, {} unique",
         bold(player),
         bold(thousands(level(garden.experience))),
         bold(thousands(garden.visitors)),

@@ -35,26 +35,26 @@ fn each_answer_shows_in_the_game_and_in_the_bridge_channel() {
         (
             "a count",
             did(2340),
-            "PolarBlunk has done 2,340 commissions.",
-            "**PolarBlunk** has done **2,340** commissions.",
+            "PolarBlunk has done 2,340 mining commissions.",
+            "**PolarBlunk** has done **2,340** mining commissions.",
         ),
         (
             "one",
             did(1),
-            "PolarBlunk has done 1 commission.",
-            "**PolarBlunk** has done **1** commission.",
+            "PolarBlunk has done 1 mining commission.",
+            "**PolarBlunk** has done **1** mining commission.",
         ),
         (
             "without the field",
             r#"{"success":true,"player":{"achievements":{}}}"#.into(),
-            "PolarBlunk has done no commissions.",
-            "PolarBlunk has done no commissions.",
+            "PolarBlunk has done no mining commissions.",
+            "PolarBlunk has done no mining commissions.",
         ),
         (
             "never on Hypixel",
             r#"{"success":true,"player":null}"#.into(),
-            "PolarBlunk has done no commissions.",
-            "PolarBlunk has done no commissions.",
+            "PolarBlunk has done no mining commissions.",
+            "PolarBlunk has done no mining commissions.",
         ),
     ] {
         for command in ["!commissions PolarBlunk", "!comms PolarBlunk"] {
@@ -71,8 +71,8 @@ fn each_answer_shows_in_the_game_and_in_the_bridge_channel() {
 
 #[test]
 fn an_answer_counts_for_3_hours_and_says_how_old_it_is() {
-    let line = "PolarBlunk has done 2,340 commissions.";
-    let post = "**PolarBlunk** has done **2,340** commissions.";
+    let line = "PolarBlunk has done 2,340 mining commissions.";
+    let post = "**PolarBlunk** has done **2,340** mining commissions.";
     let old = "\n-# Updated <t:1700000003:R>.";
     for (later, age) in [
         (Duration::from_secs(60), ""),
@@ -137,7 +137,7 @@ fn an_answer_that_link_reads_ends_the_minute_of_a_failed_one() {
     core.handle(fetched(POLARBLUNKS, &did(2340)), at(10));
     let actions = core.handle(asks(9), at(20));
     assert_eq!(fetches(&actions), [] as [&Fetch; 0]);
-    let line = gc("PolarBlunk has done 2,340 commissions.");
+    let line = gc("PolarBlunk has done 2,340 mining commissions.");
     assert_eq!(answers(&mut core, actions, at(20)), [line]);
 }
 
@@ -182,7 +182,7 @@ fn a_question_during_a_read_of_seen_shares_its_request() {
     let logout = "PolarBlunk was last logged out 22h 24m ago on 2023-11-13 23:49 UTC";
     assert_eq!(
         answers(&mut core, actions, now),
-        [gc(logout), gc("PolarBlunk has done 5 commissions.")]
+        [gc(logout), gc("PolarBlunk has done 5 mining commissions.")]
     );
     let again = core.handle(asks(9), now + Duration::from_secs(60));
     assert_eq!(fetches(&again), [] as [&Fetch; 0]);

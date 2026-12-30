@@ -23,18 +23,18 @@ fn faction_shows_the_faction_and_the_reputation_with_both() {
     for (data, game, discord) in [
         (
             json!({"selected_faction": "mages", "mages_reputation": 4200.0, "barbarians_reputation": -1300.0}),
-            "gc PolarBlunk (Apple) is with the Mages, reputation 4,200 with the Mages and -1,300 with the Barbarians.",
-            "**PolarBlunk** (Apple) is with the **Mages**, reputation **4,200** with the Mages and **-1,300** with the Barbarians.",
+            "gc PolarBlunk (Apple) is with the Mages, Mage reputation 4,200, Barbarian reputation -1,300.",
+            "**PolarBlunk** (Apple) is with the **Mages**, Mage reputation **4,200**, Barbarian reputation **-1,300**.",
         ),
         (
             json!({"selected_faction": "barbarians", "mages_reputation": -1.5, "barbarians_reputation": 12_000.9}),
-            "gc PolarBlunk (Apple) is with the Barbarians, reputation -1 with the Mages and 12,000 with the Barbarians.",
-            "**PolarBlunk** (Apple) is with the **Barbarians**, reputation **-1** with the Mages and **12,000** with the Barbarians.",
+            "gc PolarBlunk (Apple) is with the Barbarians, Mage reputation -1, Barbarian reputation 12,000.",
+            "**PolarBlunk** (Apple) is with the **Barbarians**, Mage reputation **-1**, Barbarian reputation **12,000**.",
         ),
         (
             json!({"selected_faction": "mages", "barbarians_reputation": -0.5}),
-            "gc PolarBlunk (Apple) is with the Mages, reputation 0 with the Mages and 0 with the Barbarians.",
-            "**PolarBlunk** (Apple) is with the **Mages**, reputation **0** with the Mages and **0** with the Barbarians.",
+            "gc PolarBlunk (Apple) is with the Mages, Mage reputation 0, Barbarian reputation 0.",
+            "**PolarBlunk** (Apple) is with the **Mages**, Mage reputation **0**, Barbarian reputation **0**.",
         ),
     ] {
         let (line, post) = shown(data);

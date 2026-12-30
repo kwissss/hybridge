@@ -222,7 +222,7 @@ fn only_guild_has_the_name_of_a_category() {
 
 #[test]
 fn the_prefix_picks_the_command_that_has_the_name_of_a_category() {
-    let explained = "!guild <name>. Show the level, the members, and the Guild Master of a guild.";
+    let explained = "!guild <name>. Show the members and the Guild Master of a guild.";
     for (typed, expected) in [
         ("!help guild", GUILD),
         ("!help !guild", explained),
