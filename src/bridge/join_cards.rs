@@ -1,22 +1,18 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::answer_style::{decimals, thousands};
-use super::cards::{GREEN, RED, YELLOW, hypixel_read};
-use super::commands::skyblock::levels_line;
+use super::cards::{GREEN, RED, YELLOW};
 use super::commands::{ModerationCommand, invite};
 use super::directory::{Player, Unknown};
 use super::discord_text::OutsideText;
 use super::editable_post::EditablePost;
+use super::join_card_facts::{COLEWEIGHT_WAITS, Facts, Lines, coleweight_line};
 use super::join_checks::{FoundColeweight, FoundLevel, Wanted};
 use super::joining::JoinFinding;
-use super::lookup_answers::needed;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
-use super::player_api::Profile;
 use super::posts::Owner;
 use super::runner::Outcome;
-use super::waitlist::waiting;
 use super::{
     Action, Button, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag, Press, commands,
 };
@@ -36,24 +32,6 @@ pub(super) fn accept_button(id: &str) -> Option<&str> {
 // The player whom the Invite button of an expired request invites.
 pub(super) fn invite_button(id: &str) -> Option<&str> {
     id.strip_prefix(INVITE)
-}
-
-const COLEWEIGHT_WAITS: &str = "⛏️ Still looking up the coleweight.";
-
-fn coleweight_line(read: &FoundColeweight) -> String {
-    match read {
-        Ok(Some(read)) => format!(
-            "⛏️ {} coleweight ({}), place {}.",
-            decimals(read.weight),
-            OutsideText::from(&read.profile),
-            thousands(u64::from(read.place))
-        ),
-        Ok(None) => "⛏️ No coleweight, because the SkyBlock API is hidden.".into(),
-        Err(text) => format!(
-            "⛏️ Couldn't check the coleweight. {}",
-            OutsideText::from(text)
-        ),
-    }
 }
 
 fn button(prefix: &str, label: &'static str, player: &str) -> Button {
@@ -86,23 +64,6 @@ impl JoinCheck {
     }
 }
 
-// What the card shows of the player's best profile.
-#[derive(Clone)]
-pub struct Progress {
-    pub level: u64,
-    // The skill average, Catacombs, and the slayers.
-    levels: String,
-}
-
-impl Progress {
-    pub(super) fn of(profile: &Profile) -> Self {
-        Self {
-            level: profile.level,
-            levels: levels_line(&profile.member),
-        }
-    }
-}
-
 #[derive(Clone, Copy)]
 enum Shown {
     Open,
@@ -110,60 +71,6 @@ enum Shown {
     Expired,
     // Expired, with the Invite button.
     Invitable,
-}
-
-// The lines about one part of the card.
-struct Lines {
-    text: Option<String>,
-    // The answer is still on its way.
-    waits: bool,
-}
-
-impl Lines {
-    fn found(text: String) -> Self {
-        Self {
-            text: Some(text),
-            waits: false,
-        }
-    }
-
-    fn of<T>(part: Wanted<T>, waiting: String, text: impl FnOnce(T) -> String) -> Self {
-        match part {
-            Wanted::NotLookedUp => Self {
-                text: None,
-                waits: false,
-            },
-            Wanted::ToAsk | Wanted::Asked => Self {
-                text: Some(waiting),
-                waits: true,
-            },
-            Wanted::Found(found) => Self::found(text(found)),
-        }
-    }
-}
-
-struct Facts {
-    // The link and the ban.
-    first: String,
-    level: Lines,
-    coleweight: Lines,
-    waitlist: Option<String>,
-    // The sections after the facts.
-    rest: Vec<String>,
-}
-
-impl Facts {
-    // A card that ended does not say that an answer is on its way.
-    fn sections(&self, ended: bool) -> Vec<String> {
-        let mut lines = vec![self.first.as_str()];
-        for part in [&self.level, &self.coleweight] {
-            lines.extend(part.text.as_deref().filter(|_| !(ended && part.waits)));
-        }
-        lines.extend(self.waitlist.as_deref());
-        let mut sections = vec![lines.join("\n")];
-        sections.extend(self.rest.iter().cloned());
-        sections
-    }
 }
 
 // A card that changes with a late answer, once the player joins or the request expires, and
@@ -356,29 +263,6 @@ impl Core {
         actions
     }
 
-    fn level_waits(&self) -> String {
-        format!(
-            "{} Still looking up the SkyBlock level.",
-            self.mark(Mark::SkyBlockLevel)
-        )
-    }
-
-    fn level_lines(&self, player: &str, level: &FoundLevel) -> String {
-        let mark = self.mark(Mark::SkyBlockLevel);
-        let mut lines = match needed(level, player) {
-            Ok(Progress { level, levels }) => format!("{mark} SkyBlock level {level}.\n{levels}"),
-            Err(text) => format!(
-                "{mark} Couldn't check the SkyBlock level. {}",
-                OutsideText::from(&text)
-            ),
-        };
-        if let Ok(read) = level {
-            let age = hypixel_read(self.wall_time(read.at));
-            lines.push_str(&format!("\n-# {age}"));
-        }
-        lines
-    }
-
     pub(super) fn late_join_level(&mut self, uuid: PlayerUuid, level: &FoundLevel) -> Vec<Action> {
         self.late_answer(uuid, |core, card| {
             let waits = card.facts.level.waits;
@@ -427,48 +311,6 @@ impl Core {
         }
         self.join_cards.posted = posted;
         actions
-    }
-
-    fn link_and_ban(
-        &self,
-        uuid: Option<PlayerUuid>,
-        ban: &Result<Option<String>, String>,
-    ) -> String {
-        let link = self.mark(Mark::Link);
-        let mut lines = vec![match uuid.and_then(|uuid| self.link_of_uuid(uuid)) {
-            Some(linked) => format!("{link} Linked to <@{}>.", linked.discord),
-            None => format!("{link} Not linked to a Discord account."),
-        }];
-        lines.push(match ban {
-            Ok(None) => format!("{} Not banned.", self.mark(Mark::Success)),
-            Ok(Some(reason)) => {
-                let banned = self.mark(Mark::Banned);
-                format!("{banned} Banned: {}", OutsideText::from(reason))
-            }
-            Err(text) => {
-                let warning = self.mark(Mark::Warning);
-                format!(
-                    "{warning} Couldn't check the bans. {}",
-                    OutsideText::from(text)
-                )
-            }
-        });
-        lines.join("\n")
-    }
-
-    fn waitlist_line(&self, uuid: Option<PlayerUuid>) -> Option<String> {
-        if !self.waitlist_open() {
-            return None;
-        }
-        let queue = self.queued_members().len();
-        Some(match uuid.and_then(|uuid| self.queue_place(uuid)) {
-            Some(place) => format!("⏳ Number {place} on the waitlist."),
-            None if queue > 0 => format!("⏳ Not on the waitlist, and {}", waiting(queue)),
-            None if self.offers_hold_slots() => {
-                "⏳ Not on the waitlist. Offers hold the free slots.".into()
-            }
-            None => "⏳ Not on the waitlist.".into(),
-        })
     }
 
     pub(super) fn join_card_posted(
