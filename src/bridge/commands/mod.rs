@@ -2,12 +2,15 @@ pub(super) mod accept;
 pub(super) mod approvals;
 mod auctions;
 mod back;
+mod balance;
 pub(super) mod ban;
 mod bazaar;
 pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
+mod bets;
 pub(super) mod boop;
 pub(super) mod catacombs;
+mod chips;
 mod coinflip;
 pub(super) mod coleweight;
 mod coleweight_top;
@@ -15,6 +18,7 @@ pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
 mod corpses;
+mod daily;
 mod deaths;
 mod definition;
 pub(super) mod demote;
@@ -65,6 +69,7 @@ mod next_rank_text;
 mod nucleus;
 pub(super) mod online;
 mod ores;
+mod pay;
 mod pick;
 pub(super) mod player_commands;
 mod powder;
@@ -156,6 +161,12 @@ const COMMANDS: &[Definition] = &[
     pick::PICK,
     dice_stats::DICE_STATS,
     dice_top::DICE_TOP,
+    balance::BALANCE,
+    daily::DAILY,
+    balance::BALTOP,
+    pay::PAY,
+    bets::BET,
+    bets::SLOTS,
     status::STATUS,
     help::HELP,
     reconnect::RECONNECT,

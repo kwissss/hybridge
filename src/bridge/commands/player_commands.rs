@@ -13,6 +13,12 @@ pub(in crate::bridge) enum PlayerCommand {
     // With whoever asked, as the audit entry of a promotion names them.
     NextRank(Caller),
     DiceStats,
+    Balance,
+    // The player of the command gets the chips.
+    Pay {
+        from: Player,
+        chips: u64,
+    },
     Seen,
     GuildOf,
     // With the name of the profile, or None for the selected one.
@@ -117,6 +123,10 @@ impl Core {
             PlayerCommand::Coleweight => self.coleweight_of(requester, player, now),
             PlayerCommand::NextRank(by) => self.next_rank_of(requester, player, by, now),
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
+            PlayerCommand::Balance => self.balance_of(requester, &player),
+            PlayerCommand::Pay { from, chips } => {
+                self.pay_player(requester, &from, &player, chips)
+            }
             PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
             PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
             PlayerCommand::Networth(profile) => {

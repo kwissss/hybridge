@@ -41,7 +41,12 @@ pub const HELP: Definition = Definition {
 // The commands that !help names. None has a switch, so none of them is ever off.
 const COMMON: [&Definition; 5] = [&LEVEL, &SKILLS, &CATACOMBS, &ONLINE, &LINK];
 
-const CATEGORIES: [Category; 3] = [Category::SkyBlock, Category::Guild, Category::Fun];
+const CATEGORIES: [Category; 4] = [
+    Category::SkyBlock,
+    Category::Guild,
+    Category::Fun,
+    Category::Chips,
+];
 
 // Soopy commands have no definition, so they are a word of help, but no category.
 const SOOPY: &str = "soopy";
