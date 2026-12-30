@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use super::board_lines::longest_name;
 use super::fire_sale::FIRE_SALE_ROWS;
+use super::museums::MUSEUM_ROWS;
 use super::profile_facts::FACT_ROWS;
 use super::repeat_endings::tries_of;
 use super::worst_name_profiles::PROFILE_ROWS;
@@ -86,8 +87,10 @@ const EXCEPTIONS: &[(&str, &str)] = &[
 ];
 
 fn rows() -> impl Iterator<Item = &'static Row> {
-    (PROFILE_ROWS.iter())
+    PROFILE_ROWS
+        .iter()
         .chain(FACT_ROWS)
+        .chain(MUSEUM_ROWS)
         .chain(FIRE_SALE_ROWS)
         .chain(ROWS)
 }

@@ -21,6 +21,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!lastrun [player] [profile]`                                                                                        | shows a player's [last](#last-run) dungeon or Kuudra run, who was with them, and when it ended                                          |
 | `!purse [player] [profile]`                                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `!networth [player] [profile]`                                                                                       | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
+| `!museum [player] [profile]`                                                                                         | shows how many items a player donated to the museum, and what they are worth                                                            |
 | `!collection <player> <item>`                                                                                        | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
 | `!sack <player> <item>`                                                                                              | shows how much of an item a player has in their [sacks](#sacks)                                                                         |
 | `!deaths [player] [profile]`                                                                                         | shows how often a player died, and the five most frequent causes                                                                        |
@@ -210,7 +211,7 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 A player can hide parts of the profile in the game, and the line says what is missing:
 
-- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden.
+- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden, also with `!museum`.
 - `museum not available` means that Hypixel didn't answer, so the total leaves the museum out.
 - Without the Inventory API, there is no total.
 

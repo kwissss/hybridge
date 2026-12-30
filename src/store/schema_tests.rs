@@ -229,6 +229,7 @@ fn the_stored_words_stay_as_released() {
             "essence",
             "purse",
             "networth",
+            "museum",
             "collection",
             "sack",
             "deaths",
