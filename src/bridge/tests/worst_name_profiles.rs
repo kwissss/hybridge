@@ -14,7 +14,7 @@ use super::*;
 // The longest of the 21 names that Hypixel gives to profiles, as the list of the community wiki has
 // them (hypixelskyblock.minecraft.wiki/w/Profile, read on 2026-12-29).
 const PROFILE: &str = "Pomegranate";
-const PROFILE_ID: &str = "22222222-2222-2222-2222-222222222222";
+pub(super) const PROFILE_ID: &str = "22222222-2222-2222-2222-222222222222";
 const EXPERIENCE: u64 = 9_999_999_999;
 
 fn set_longest_values(member: &mut Value) {
@@ -151,7 +151,7 @@ fn longest_item() -> Event {
     fetched(Fetch::ItemNames, &json!([["UMBER_SAND", name]]).to_string())
 }
 
-fn profiles() -> Event {
+pub(super) fn profiles() -> Event {
     let mut body: Value = serde_json::from_str(&apple_with(set_longest_values)).unwrap();
     let apple = &mut body["profiles"][1];
     apple["cute_name"] = PROFILE.into();

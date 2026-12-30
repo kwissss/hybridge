@@ -37,6 +37,7 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         | Fetch::Election
         | Fetch::FireSales
         | Fetch::Museum(_)
+        | Fetch::Garden(_)
         | Fetch::NetworthPrices
         | Fetch::NetworthItems
         | Fetch::Coleweight(_)
