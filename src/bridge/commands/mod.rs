@@ -22,9 +22,11 @@ mod dice;
 mod dice_stats;
 mod dice_text;
 mod dice_top;
+mod dojo;
 mod eight_ball;
 pub(super) mod essence;
 mod events;
+mod faction;
 mod fetchur;
 mod fishing;
 pub(super) mod floor;
@@ -65,6 +67,8 @@ mod next_rank_text;
 mod nucleus;
 pub(super) mod online;
 mod ores;
+mod pet;
+pub(super) mod pet_levels;
 mod pick;
 pub(super) mod player_commands;
 mod powder;
@@ -127,6 +131,9 @@ const COMMANDS: &[Definition] = &[
     collection::COLLECTION,
     sack::SACK,
     deaths::DEATHS,
+    pet::PET,
+    dojo::DOJO,
+    faction::FACTION,
     fishing::FISHING,
     minions::MINIONS,
     safari::SAFARI,
