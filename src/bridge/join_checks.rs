@@ -2,7 +2,8 @@ use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
 use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
-use super::join_cards::{JoinCheck, Progress};
+use super::join_card_facts::Progress;
+use super::join_cards::JoinCheck;
 use super::joining::Decision;
 use super::lookups::{Question, Read};
 use super::player_api::ActiveProfiles;

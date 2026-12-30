@@ -7,10 +7,10 @@ use super::chat_line::ClassifiedLine;
 use super::commands::replies;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
+use super::guild_commands::{GuildCommand, NO_ANSWER, Outcome, ReplyLine};
 use super::guild_reads::{Answer, GuildRead};
 use super::in_game::{GameLine, TooLong};
 use super::line_parser::{self, MotdReply};
-use super::runner::{GuildCommand, NO_ANSWER, Outcome, ReplyLine};
 use super::{Action, Card, Core, Mark, MotdSchedule};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".

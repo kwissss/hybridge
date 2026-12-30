@@ -4,11 +4,8 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::Notification;
 use super::directory::{Missing, Player, Waiting};
-use super::discord_text::OutsideText;
 use super::guild_ranks::{GuildRanks, NamedRanks, Place, Rank};
-use super::guild_reads::Answer;
-use super::new_members::{Joined, NewMembers};
-use super::rejections::{self, Rejection};
+use super::new_members::NewMembers;
 use super::shown_name::ShownName;
 use super::{Action, Core, Part, PlayerUuid};
 
@@ -16,11 +13,8 @@ mod old_names;
 mod pending;
 mod read;
 
-use read::MemberListRead;
-
 // A full look at the member list catches changes that guild notifications missed.
 const REFRESH: Duration = Duration::from_secs(6 * 3600);
-const RETRY: Duration = Duration::from_secs(60);
 // Guild notifications keep the members and ranks current between reads, but not the online
 // dots, which change most often. A page that shows them reads the list again after a minute,
 // so a burst of page opens sends one /g members.
@@ -175,128 +169,6 @@ impl Core {
         if read && !list.reading {
             self.read_member_list();
         }
-    }
-
-    fn read_member_list(&mut self) {
-        self.member_list.read_sent();
-        let leaves = self.bridge_account.leaves();
-        self.read_in_game(MemberListRead { leaves });
-    }
-
-    // After a login or the bridge account's join, the list goes ahead of the lines that wait.
-    // A read that went out before shows the account as it stood then, so this one goes too.
-    pub(super) fn member_list_joined(&mut self) {
-        self.member_list.read_sent();
-        let leaves = self.bridge_account.leaves();
-        self.read_first(MemberListRead { leaves });
-    }
-
-    // A refusal or a cut list would look like a guild without members, so the old list stays.
-    pub(super) fn member_list_failed(&mut self, now: Instant) -> Vec<Action> {
-        self.member_list.reading = false;
-        self.member_list.next_refresh = Some(now + RETRY);
-        self.member_list.new_members.read_failed(now + RETRY);
-        self.list_announced(ListAnnouncement::Failed, now)
-    }
-
-    fn member_list_read(
-        &mut self,
-        answer: &Answer,
-        before_leave: bool,
-        now: Instant,
-    ) -> Vec<Action> {
-        let shown = answer.list();
-        if shown.total.is_none() {
-            let mut actions = Vec::new();
-            if let [reply] = answer.lines().as_slice()
-                && rejections::rejection(reply) == Some(Rejection::OutsideGuild)
-            {
-                actions = self.account_listed(false, &OutsideText::from(*reply), now);
-            }
-            actions.extend(self.member_list_failed(now));
-            return actions;
-        }
-        if !shown.adds_up(answer.online()) {
-            let mut actions = Vec::new();
-            if !self.member_list.cut_logged {
-                self.member_list.cut_logged = true;
-                let lines = answer.lines().into_iter().map(String::from).collect();
-                actions.push(Action::LogCutList(lines));
-            }
-            actions.extend(self.member_list_failed(now));
-            return actions;
-        }
-        self.shown_guild.listed(&shown);
-        let mut members = HashMap::new();
-        let mut pending = HashMap::new();
-        let unranked = (None, &shown.unranked);
-        let ranked = (shown.groups.iter()).map(|(rank, names)| (Some(rank), names));
-        for (rank, names) in [unranked].into_iter().chain(ranked) {
-            for named in names {
-                let name = named.rsplit(' ').next().unwrap_or(named).to_string();
-                match self.uuid_of(&name) {
-                    Some(uuid) => {
-                        members.insert(uuid, rank.cloned());
-                    }
-                    None => {
-                        pending.insert(name.to_ascii_lowercase(), (name, rank.cloned()));
-                    }
-                }
-            }
-        }
-        let ranks = shown.groups.iter().map(|(rank, _)| rank.clone()).collect();
-        let account = self.bridge_account.uuid();
-        let rank_of = |members: &HashMap<PlayerUuid, Option<Rank>>| {
-            account.and_then(|uuid| members.get(&uuid).cloned().flatten())
-        };
-        let account_rank_changed =
-            self.member_list.known && rank_of(&self.member_list.members) != rank_of(&members);
-        let list = &mut self.member_list;
-        // The bridge did not see these members join. After a start, every listed member.
-        let unseen: Vec<PlayerUuid> = (members.keys())
-            .filter(|uuid| !list.members.contains_key(uuid))
-            .copied()
-            .collect();
-        list.members = members;
-        list.left.clear();
-        list.ranks.listed(ranks);
-        list.known = true;
-        list.cut_logged = false;
-        list.reading = false;
-        list.read_at = Some(now);
-        let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
-        names.sort_by_key(|name| name.to_ascii_lowercase());
-        list.pending = pending;
-        let (members, pending) = (&list.members, &list.pending);
-        list.new_members.listed(|joined| match joined {
-            Joined::Player(uuid) => members.get(uuid).is_some_and(Option::is_some),
-            Joined::Pending(name) => pending.get(name).is_some_and(|(_, rank)| rank.is_some()),
-        });
-        list.failed.clear();
-        let mut actions = Vec::from_iter(self.forget_other_guilds_ranks());
-        // Before the announcement, because its readers can ask for the guild.
-        actions.extend(self.joins_missed(&unseen, now));
-        // All names wait before the first lookup, because a name that is not valid has its answer
-        // at once, which would end the wait before the other names join it.
-        for name in &names {
-            self.member_list.finding.push(name, ());
-        }
-        for name in names {
-            actions.extend(self.find_uuid_in_background(&name, now));
-        }
-        let listed = ListAnnouncement::Listed {
-            online: answer.online().to_vec(),
-            account_rank_changed,
-            before_leave,
-        };
-        actions.extend(self.list_announced(listed, now));
-        if !before_leave {
-            // After the list's guild name, which the join alert shows.
-            actions.extend(self.account_listed(true, &OutsideText::default(), now));
-        }
-        // After the reads that the account's standing sends, which a kick would delay.
-        actions.extend(self.banned_listed(&unseen, now));
-        actions
     }
 
     // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists,

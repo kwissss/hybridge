@@ -20,6 +20,7 @@ SCOPE = [
     "src/api.rs",
     "src/heads.rs",
     "src/effects.rs",
+    "src/effects/run.rs",
     "src/minecraft.rs",
     "src/minecraft",
     "src/networth.rs",

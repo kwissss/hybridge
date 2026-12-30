@@ -3,8 +3,9 @@ use std::time::Instant;
 use super::{RankRecords, sorted, written};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::coleweight::top;
+use crate::bridge::guild_commands::Outcome;
 use crate::bridge::member_list::{ListWanted, Membership};
-use crate::bridge::runner::{Outcome, STOPPED};
+use crate::bridge::runner::STOPPED;
 use crate::bridge::send_queue::LineId;
 use crate::bridge::{Action, Core, Part, PlayerUuid, Rank, RowChanges};
 

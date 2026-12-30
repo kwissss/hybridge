@@ -1,6 +1,6 @@
 use super::guild::Reply;
+use crate::bridge::guild_commands::ReplyLine;
 use crate::bridge::rejections;
-use crate::bridge::runner::ReplyLine;
 
 const NO_SUCH_RANK: &str = "I couldn't find a rank by the name of";
 

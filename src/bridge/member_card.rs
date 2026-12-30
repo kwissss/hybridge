@@ -1,19 +1,15 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::answer_style::and_list;
 use super::bans::Ban;
 use super::cards::{YELLOW, head, unix};
 use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
-use super::commands::{
-    Definition, ModerationCommand, Run, ban, demote, kick, mute, promote, set_rank, unmute,
-};
+use super::commands::{Definition, ModerationCommand};
 use super::components::BUTTONS_IN_A_ROW;
-use super::disabled::{WHO_GRANTS_IT, WHO_GRANTS_THEM};
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
-use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
+use super::member_card_buttons::{ACTIONS, Grey, footnote};
 use super::member_card_control::CardControl;
 use super::members_page::MembersView;
 use super::officer_actions::Asker;
@@ -29,138 +25,12 @@ pub(super) struct ShownCard {
     id: NonZeroU64,
     uuid: PlayerUuid,
     // The member who last used the card, and their roles, which grey its buttons.
-    user: NonZeroU64,
-    roles: Vec<NonZeroU64>,
+    pub(super) user: NonZeroU64,
+    pub(super) roles: Vec<NonZeroU64>,
     // The answer to the last action from the card.
     line: Option<String>,
     // The confirmation that the card asks for, and the title of its action.
     asks: Option<(NonZeroU64, &'static str)>,
-}
-
-// A button of the member card, which runs the command of the same name.
-struct CardAction {
-    definition: &'static Definition,
-    label: &'static str,
-    emoji: &'static str,
-    danger: bool,
-}
-
-impl CardAction {
-    // The bridge account's guild permission for the command in the game. None for a ban, which
-    // only Hybridge keeps.
-    fn permission(&self) -> Option<GamePermission> {
-        match &self.definition.run {
-            Run::Guild(guild) => guild.permission,
-            _ => None,
-        }
-    }
-
-    // A form asks for the arguments after the player, with these labels.
-    fn fields(&self) -> &'static [&'static str] {
-        match &self.definition.run {
-            Run::Guild(guild) => guild.second.labels(),
-            // A ban, the one button that runs no guild command.
-            _ => &["Reason", "Duration, such as 30d. Empty for forever"],
-        }
-    }
-}
-
-const ACTIONS: [CardAction; 7] = [
-    CardAction {
-        definition: &promote::PROMOTE,
-        label: "Promote",
-        emoji: "⬆️",
-        danger: false,
-    },
-    CardAction {
-        definition: &demote::DEMOTE,
-        label: "Demote",
-        emoji: "⬇️",
-        danger: false,
-    },
-    CardAction {
-        definition: &set_rank::SETRANK,
-        label: "Set rank",
-        emoji: "🎖️",
-        danger: false,
-    },
-    CardAction {
-        definition: &mute::MUTE,
-        label: "Mute",
-        emoji: "🔇",
-        danger: false,
-    },
-    CardAction {
-        definition: &unmute::UNMUTE,
-        label: "Unmute",
-        emoji: "🔊",
-        danger: false,
-    },
-    CardAction {
-        definition: &kick::KICK,
-        label: "Kick",
-        emoji: "👢",
-        danger: true,
-    },
-    CardAction {
-        definition: &ban::BAN,
-        label: "Ban",
-        emoji: "🔨",
-        danger: true,
-    },
-];
-
-// Why a button of the card is grey, in the order that a button gives its reason.
-#[derive(Clone, Copy, PartialEq)]
-enum Grey {
-    Level,
-    TurnedOff,
-    BridgeAccount,
-    Rank,
-    Permission(GamePermission),
-}
-
-// The line under the buttons, with each reason once.
-fn footnote(greys: &[(&CardAction, Grey)]) -> Option<String> {
-    let mut lines = Vec::new();
-    let has = |reason| greys.iter().any(|&(_, grey)| grey == reason);
-    if has(Grey::Level) {
-        lines.push("You need an officer role for the grey buttons.".to_string());
-    }
-    if has(Grey::TurnedOff) {
-        lines.push("Your roles can't use the grey buttons.".into());
-    }
-    if has(Grey::BridgeAccount) {
-        let text = "This is the bridge account, so the grey buttons don't work on it.";
-        lines.push(text.into());
-    }
-    if has(Grey::Rank) {
-        lines.push("Their rank is too high for the bridge account.".into());
-    }
-    let mut labels = Vec::new();
-    let mut permissions = Vec::new();
-    for &(action, grey) in greys {
-        if let Grey::Permission(permission) = grey {
-            labels.push(action.label);
-            if !permissions.contains(&permission.name()) {
-                permissions.push(permission.name());
-            }
-        }
-    }
-    if !labels.is_empty() {
-        let verb = if labels.len() == 1 { "is" } else { "are" };
-        let hint = if permissions.len() == 1 {
-            WHO_GRANTS_IT
-        } else {
-            WHO_GRANTS_THEM
-        };
-        lines.push(format!(
-            "{} {verb} off until the bridge account's rank has {}. {hint}",
-            and_list(&labels),
-            and_list(&permissions)
-        ));
-    }
-    (!lines.is_empty()).then(|| format!("-# {}", lines.join(" ")))
 }
 
 fn ban_text(ban: &Ban, banned: &str) -> String {
@@ -527,44 +397,5 @@ impl Core {
                 _ => None,
             })
             .collect()
-    }
-
-    // The card keeps to the admin users and the roles, so Manage Server, which opens the panel, counts for nothing.
-    fn grey(
-        &self,
-        action: &CardAction,
-        &ShownCard {
-            user, ref roles, ..
-        }: &ShownCard,
-        beyond_reach: Option<Grey>,
-    ) -> Option<Grey> {
-        if self.level_for(user, roles, action.definition) < action.definition.level {
-            return Some(if self.level_of(user, roles) < action.definition.level {
-                Grey::Level
-            } else {
-                Grey::TurnedOff
-            });
-        }
-        if beyond_reach == Some(Grey::BridgeAccount) {
-            return beyond_reach;
-        }
-        let permission = action.permission()?;
-        if beyond_reach.is_some() {
-            return beyond_reach;
-        }
-        (!self.may_in_game(permission)).then_some(Grey::Permission(permission))
-    }
-
-    // Hypixel acts on no member at or above the bridge account's rank, and on no Guild Master.
-    // A member or a bridge account of an unknown rank is in reach until the gates find out.
-    fn beyond_reach(&self, uuid: PlayerUuid) -> Option<Grey> {
-        if self.bridge_account.is(uuid) {
-            return Some(Grey::BridgeAccount);
-        }
-        let place = self.member_place(uuid)?;
-        let reach = self.rank_reach();
-        let too_high = reach.account().is_some() && !reach.reaches(place)
-            || self.listed_rank(uuid) == Some(&GUILD_MASTER.into());
-        too_high.then_some(Grey::Rank)
     }
 }
