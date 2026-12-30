@@ -247,6 +247,7 @@ fn the_stored_words_stay_as_released() {
             "hotm",
             "nucleus",
             "corpses",
+            "commissions",
             "ores",
             "fossils",
             "hotf",

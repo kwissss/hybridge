@@ -113,6 +113,17 @@ pub(super) fn discord_name_of(body: &str) -> Result<Option<String>, ()> {
     Ok(named.map(String::from))
 }
 
+// Err for a body that is no player data. A player who did no commission has no count.
+pub(super) fn commissions_of(body: &str) -> Result<u64, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
+    let player = json.get("player").ok_or(())?;
+    if json["success"] != Value::Bool(true) {
+        return Err(());
+    }
+    let count = &player["achievements"]["skyblock_hard_working_miner"];
+    Ok(count.as_u64().unwrap_or(0))
+}
+
 // The museum of each member of a profile, by the member's UUID.
 pub(super) fn museums_of(body: &str) -> Option<Map<String, Value>> {
     let mut json: Value = serde_json::from_str(body).ok()?;
