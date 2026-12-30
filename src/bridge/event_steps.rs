@@ -72,6 +72,7 @@ impl Core {
             actions.extend(self.link_message_tick());
             actions.extend(self.join_links_tick(now));
             actions.extend(self.alive_tick(now));
+            actions.extend(self.chips_tick(now));
             actions.extend(self.backup_tick(now));
         }
         actions.extend(self.close_idle_panels(now));

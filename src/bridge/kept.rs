@@ -2,8 +2,8 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
-    CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
+    Action, Art, Ban, BanCard, Change, ChipAccount, ColeweightChange, ColeweightHistory,
+    Competition, CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
     InactivityGrace, InactivityNotice, Invite, JoinDate, JoinLink, LimitUse, Link, MessageRef,
     MotdSchedule, NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule,
     Recommended, RolePermissions, Seen, WaitingRemovals, WaitlistState,
@@ -138,6 +138,8 @@ kept_state! {
     HeadArt head_art: Vec<HeadArt>,
     // A row for each player and each of the dice, so a save holds only the changed row.
     DiceStats dice_stats: Vec<DiceCount> => RowChanges<DiceCount>,
+    // The play money of each player who used it or was paid for time online.
+    Chips chips: Vec<ChipAccount> => RowChanges<ChipAccount>,
     // The last daily read of the coleweight leaderboards and what the reads measured, so a save
     // holds only one change.
     Coleweight coleweight: ColeweightHistory => ColeweightChange,

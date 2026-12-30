@@ -21,6 +21,7 @@ impl Key {
             Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
             Key::DemoteLostPlace => (Key::AutoRanks, |s, _| s.auto_ranks()),
             Key::SoopyPrefix => (Key::SoopyCommands, |_, _| true),
+            Key::ChipsPerHour | Key::DailyChips => (Key::Chips, |s, _| s.chips()),
             Key::CardHead
             | Key::PlayerPost
             | Key::ChatTime

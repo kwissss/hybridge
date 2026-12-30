@@ -31,6 +31,7 @@ mod chat_authors;
 mod chat_line;
 mod chat_look;
 mod chat_posts;
+mod chips;
 mod closed;
 mod coleweight;
 mod coleweight_gains;
@@ -236,6 +237,8 @@ use chat_line::ChatLine;
 pub use chat_look::{ChatColor, ChatLook, HeadSize, PlayerPost};
 pub use chat_posts::{AsPlayer, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
+pub use chips::ChipAccount;
+use chips::Chips;
 pub use closed::stop_reason;
 use coleweight::ColeweightReads;
 use coleweight_gains::ColeweightGains;
@@ -434,6 +437,7 @@ pub struct Core {
     last_seen: LastSeen,
     directory: Directory,
     dice_stats: DiceStats,
+    chips: Chips,
     guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
@@ -511,6 +515,7 @@ impl Core {
             mark_art,
             head_art,
             dice_stats,
+            chips,
             coleweight,
             competitions,
             history,
@@ -536,6 +541,7 @@ impl Core {
             last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),
             dice_stats: DiceStats::new(dice_stats),
+            chips: Chips::new(chips),
             ban_cards: BanCards::new(ban_cards, &bans),
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),

@@ -82,6 +82,11 @@ impl LastSeen {
         self.rows.keys().copied()
     }
 
+    // The bridge may have missed their logout, which sees_online checks.
+    pub fn online_uuids(&self) -> impl Iterator<Item = PlayerUuid> {
+        self.online.keys().copied()
+    }
+
     pub fn has(&self, uuid: PlayerUuid) -> bool {
         self.rows.contains_key(&uuid)
     }
