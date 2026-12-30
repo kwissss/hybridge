@@ -45,6 +45,15 @@ fn cw_top_names_the_first_members_by_weight_in_the_game() {
 }
 
 #[test]
+fn cwtop_is_a_short_name_of_cw_top() {
+    let (mut core, now) = first_round(&WEIGHTS);
+    assert_eq!(
+        in_game(&mut core, "!cwtop", now),
+        "Top coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
+    );
+}
+
+#[test]
 fn coleweighttop_on_discord_shows_the_card_with_shared_places() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
