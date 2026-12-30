@@ -1,6 +1,7 @@
 // What the commands for chips share.
 use std::time::Instant;
 
+use super::daily::DAILY;
 use super::fun::{Random, answered, fun, refused};
 use super::{Argument, Category, Definition, Invocation, Kind, Switch};
 use crate::bridge::answer_style::thousands;
@@ -40,12 +41,18 @@ pub(super) const fn chips(
     }
 }
 
+fn noun(chips: u64) -> &'static str {
+    if chips == 1 { "chip" } else { "chips" }
+}
+
 // "1 chip" or "1,300 chips".
 pub(super) fn count(chips: u64) -> String {
-    match chips {
-        1 => "1 chip".into(),
-        _ => format!("{} chips", thousands(chips)),
-    }
+    format!("{} {}", thousands(chips), noun(chips))
+}
+
+// The same with the number in bold, for a result.
+pub(super) fn bold_count(chips: u64) -> String {
+    format!("{} {}", bold(thousands(chips)), noun(chips))
 }
 
 // The player whose chips the command uses, or None for a member without a link.
@@ -66,7 +73,7 @@ pub(super) fn same_answer(title: &str, line: String) -> CommandAnswer {
 pub(super) enum NoStake {
     NoLink,
     NoAmount,
-    TooFew(u64),
+    TooFew { balance: u64, daily: bool },
 }
 
 impl NoStake {
@@ -77,9 +84,14 @@ impl NoStake {
             NoStake::NoAmount => {
                 format!(", say how many chips, such as {prefix}{usage} 100 or {prefix}{usage} all.")
             }
-            NoStake::TooFew(balance) => {
+            NoStake::TooFew { balance, daily } => {
                 let has = count(*balance);
-                format!(", you only have {has}. Get more with {prefix}daily.")
+                let more = if *daily {
+                    format!(" Get more with {prefix}daily.")
+                } else {
+                    String::new()
+                };
+                format!(", you only have {has}.{more}")
             }
         }
     }
@@ -102,7 +114,8 @@ pub(super) fn stake(
     };
     // All of an empty balance is no stake.
     if chips > balance || chips == 0 {
-        return Err(NoStake::TooFew(balance));
+        let daily = DAILY.is_on(&core.settings);
+        return Err(NoStake::TooFew { balance, daily });
     }
     Ok((player, chips))
 }
@@ -129,9 +142,9 @@ pub(super) fn play(
     let returned = stake.saturating_mul(times);
     let (balance, save) = core.settle_bet(player.uuid, stake, returned);
     let result = match times {
-        0 => format!("lost {}", bold(count(stake))),
+        0 => format!("lost {}", bold_count(stake)),
         1 => "got the bet back".into(),
-        _ => format!("won {}", bold(count(returned - stake))),
+        _ => format!("won {}", bold_count(returned - stake)),
     };
     let rest = format!(" {did} and {result}, and now has {}.", thousands(balance));
     let mut actions = vec![save];

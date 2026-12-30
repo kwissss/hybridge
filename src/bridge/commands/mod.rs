@@ -3,11 +3,12 @@ pub(super) mod approvals;
 mod auctions;
 mod back;
 mod balance;
+mod baltop;
 pub(super) mod ban;
 mod bazaar;
 pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
-mod bets;
+mod bet;
 pub(super) mod boop;
 pub(super) mod catacombs;
 mod chips;
@@ -90,6 +91,7 @@ pub(super) mod set_rank;
 pub(super) mod skills;
 pub(super) mod skyblock;
 pub(super) mod slayer;
+mod slots;
 mod slow;
 mod status;
 mod top;
@@ -163,10 +165,10 @@ const COMMANDS: &[Definition] = &[
     dice_top::DICE_TOP,
     balance::BALANCE,
     daily::DAILY,
-    balance::BALTOP,
+    baltop::BALTOP,
     pay::PAY,
-    bets::BET,
-    bets::SLOTS,
+    bet::BET,
+    slots::SLOTS,
     status::STATUS,
     help::HELP,
     reconnect::RECONNECT,

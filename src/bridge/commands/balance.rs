@@ -1,36 +1,25 @@
 use std::time::Instant;
 
-use super::chips::{NO_LINK, chips, count, same_answer};
+use super::chips::{NO_LINK, bold_count, chips, same_answer};
 use super::fun::refused;
 use super::player_commands::PlayerCommand;
-use super::{Definition, Invocation, OPTIONAL_PLAYER};
-use crate::bridge::answer_style::shortened;
+use super::{CORRECTION_COOLDOWN, Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::bold::bold;
-use crate::bridge::cards::GREEN;
 use crate::bridge::directory::Player;
 use crate::bridge::lookup_answers::AskedPlayer;
-use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, Requester};
+use crate::bridge::{Action, Cause, Core, Requester};
 
-pub const BALANCE: Definition = chips(
-    "balance",
-    &["bal"],
-    "Balance",
-    "Show how many chips a player has",
-    &[OPTIONAL_PLAYER],
-    balance,
-);
-
-pub const BALTOP: Definition = chips(
-    "baltop",
-    &[],
-    "Most chips",
-    "Show who has the most chips",
-    &[],
-    baltop,
-);
-
-const SHOWN: usize = 10;
-const SHOWN_IN_GAME: usize = 5;
+pub const BALANCE: Definition = Definition {
+    cooldown: CORRECTION_COOLDOWN,
+    ..chips(
+        "balance",
+        &["bal"],
+        "Balance",
+        "Show how many chips a player has",
+        &[OPTIONAL_PLAYER],
+        balance,
+    )
+};
 
 fn balance(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let caller = invocation.caller.clone();
@@ -51,40 +40,10 @@ fn balance(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action>
     )
 }
 
-fn baltop(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
-    let board = core.chip_board();
-    if board.is_empty() {
-        let text = |prefix: &str| format!("Nobody has used chips yet. Start with {prefix}daily.");
-        let line = text(core.settings.command_prefix());
-        let card = Card::titled(BALTOP.title, &text("/"), GREEN);
-        return core.answer(invocation.requester, CommandAnswer::new(line, card));
-    }
-    let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
-        .map(|placed| {
-            let name = core.shown_name(&placed.uuid);
-            let (place, chips) = (placed.place, shortened(placed.balance));
-            // With a name of digits, the numbers side by side would look like an IP address.
-            let digits = name.plain().bytes().all(|byte| byte.is_ascii_digit());
-            let at = if digits { "at " } else { "" };
-            format!("#{place} {} {at}{chips}", bold(name.plain()))
-        })
-        .collect();
-    let line = format!("Most chips, {}", first.join(", "));
-    // Discord counts a list such as "1." itself, so it would hide a shared place.
-    let lines: Vec<String> = (board.iter().take(SHOWN))
-        .map(|placed| {
-            let name = core.shown_name(&placed.uuid);
-            format!("#{} {name} · {}", placed.place, count(placed.balance))
-        })
-        .collect();
-    let card = Card::titled(BALTOP.title, &lines.join("\n"), GREEN);
-    core.answer(invocation.requester, CommandAnswer::new(line, card))
-}
-
 impl Core {
     pub(super) fn balance_of(&mut self, requester: Requester, player: &Player) -> Vec<Action> {
-        let chips = count(self.chips.balance(player.uuid));
-        let line = format!("{} has {}.", bold(player.name.plain()), bold(chips));
+        let chips = bold_count(self.chips.balance(player.uuid));
+        let line = format!("{} has {chips}.", bold(player.name.plain()));
         self.answer(requester, same_answer(BALANCE.title, line))
     }
 }

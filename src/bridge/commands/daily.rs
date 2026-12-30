@@ -1,25 +1,29 @@
 use std::time::Instant;
 
-use super::chips::{NO_LINK, chips, count, owner};
+use super::chips::{NO_LINK, bold_count, chips, owner};
 use super::fun::{answered, refused};
-use super::{Definition, Invocation};
+use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::{duration, thousands};
-use crate::bridge::bold::bold;
-use crate::bridge::{Action, Core};
+use crate::bridge::{Action, Core, Key};
 
-pub const DAILY: Definition = chips(
-    "daily",
-    &[],
-    "Daily chips",
-    "Get chips once a day, and more for each day in a row",
-    &[],
-    daily,
-);
+pub const DAILY: Definition = Definition {
+    switch: Some(Switch {
+        key: Key::DailyChips,
+        is_on: |settings| settings.chips() && settings.daily_chips().is_some(),
+    }),
+    ..chips(
+        "daily",
+        &[],
+        "Daily chips",
+        "Get chips once a day, and more for each day in a row",
+        &[],
+        daily,
+    )
+};
 
 fn daily(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let Some(base) = core.settings.daily_chips() else {
-        return refused(core, invocation, |_| ", daily chips are off.".into());
-    };
+    // The switch keeps the command off without an amount.
+    let base = core.settings.daily_chips().unwrap_or_default();
     let Some(player) = owner(core, &invocation) else {
         return refused(core, invocation, |_| NO_LINK.into());
     };
@@ -36,7 +40,7 @@ fn daily(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     };
     let rest = format!(
         " got {}{streak}, and now has {}.",
-        bold(count(daily.chips)),
+        bold_count(daily.chips),
         thousands(daily.balance)
     );
     let mut actions = vec![daily.save];
