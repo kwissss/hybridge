@@ -104,6 +104,7 @@ mod fun_text;
 mod game_commands;
 mod game_lines;
 mod global_places;
+mod grey_card_buttons;
 mod grouped_notices;
 mod guild_data;
 mod guild_info;

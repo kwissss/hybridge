@@ -1,10 +1,11 @@
 // Cards and panel pages as the core makes them, for the render tests of the Discord adapter in
 // src/discord/render_tests.rs.
 use super::competition_full_standings::{ended_with, pressed, result_of};
+use super::grey_card_buttons::{KICKER_ROLE, account_an_officer, card_picked};
 use super::link_members::{each_source, page_core, press};
 use super::logout::admin_slash;
 use super::marks::list_marks;
-use super::member_card::{KICKER_ROLE, account_an_officer, card_picked, page_open_with};
+use super::member_card::page_open_with;
 use super::member_list::{full_guild, full_guild_core};
 use super::nickname_previews::{edit_of, nickname_core, read_answered, turn_on};
 use super::panel::{open, panel_press};

@@ -113,6 +113,7 @@ mod lost_ranks;
 mod market_prices;
 mod marks;
 mod member_card;
+mod member_card_buttons;
 mod member_card_control;
 mod member_facts;
 mod member_list;

@@ -1,5 +1,5 @@
 use super::approvals::{SECOND_OFFICER, kick_with_name_check, press_by, with_approval};
-use super::member_card::{card_picked, grey};
+use super::grey_card_buttons::{card_picked, grey};
 use super::members_page::{feed, four_members, officer_opens};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::*;
