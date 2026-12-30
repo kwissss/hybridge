@@ -230,6 +230,7 @@ fn the_stored_words_stay_as_released() {
             "purse",
             "networth",
             "collection",
+            "sack",
             "deaths",
             "fishing",
             "minions",

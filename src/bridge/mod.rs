@@ -173,6 +173,7 @@ mod role_sync_pages;
 mod roles;
 mod routes;
 mod runner;
+mod sack_items;
 mod send_queue;
 mod server_moves;
 mod setting;
@@ -359,6 +360,7 @@ use role_records::RoleRecords;
 pub use role_records::WaitingRemovals;
 use roles::RoleSync;
 use runner::Runner;
+use sack_items::SackItems;
 pub use send_queue::SEND_INTERVAL;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
@@ -410,6 +412,7 @@ pub struct Core {
     soopy: Soopy,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
+    sack_items: ListLookups<SackItems>,
     market_prices: MarketPrices,
     networths: Networths,
     coleweight: ColeweightReads,
@@ -583,6 +586,7 @@ impl Core {
             soopy: Soopy::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
+            sack_items: ListLookups::default(),
             market_prices: MarketPrices::default(),
             networths: Networths::default(),
             coleweight: ColeweightReads::default(),
