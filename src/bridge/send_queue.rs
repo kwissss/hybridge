@@ -17,7 +17,7 @@ pub const SEND_INTERVAL: Duration = Duration::from_millis(500);
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
 // answer at all.
-const ANSWER_WAIT: Duration = Duration::from_secs(3);
+const ANSWER_WAIT: Duration = Duration::from_secs(4);
 
 // Hypixel drops lines of guild chat for a moment after a login, also while the account is still in
 // the lobby. Measured live over 13 logins: 12 lost no line that went out later than 1.3 s after

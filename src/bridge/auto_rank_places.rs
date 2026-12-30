@@ -1,6 +1,8 @@
 use std::time::{Instant, SystemTime};
 
 use super::cards::{YELLOW, alert};
+use super::shown_name::ShownName;
+use super::sync_runs::first_named;
 use super::{Action, AlertKind, Core, PlayerUuid};
 
 impl Core {
@@ -41,17 +43,14 @@ impl Core {
     }
 
     // One alert until a run goes through without a failed read.
-    pub(super) fn places_checked(&mut self, failed: usize) -> Option<Action> {
-        let alerted = std::mem::replace(&mut self.auto_ranks.places_alerted, failed > 0);
-        if failed == 0 || alerted {
+    pub(super) fn places_checked(&mut self, failed: &[ShownName]) -> Option<Action> {
+        let alerted = std::mem::replace(&mut self.auto_ranks.places_alerted, !failed.is_empty());
+        if failed.is_empty() || alerted {
             return None;
         }
-        let members = match failed {
-            1 => "1 member".into(),
-            count => format!("{count} members"),
-        };
+        let names = first_named(failed.iter().map(ToString::to_string).collect());
         let text = format!(
-            "Automatic ranks couldn't check the coleweight of {members}, so they stay at their \
+            "Automatic ranks couldn't check the coleweight of {names}, so they stay at their \
              rank. The next daily run tries again."
         );
         Some(Action::alert(

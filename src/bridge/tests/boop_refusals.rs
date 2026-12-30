@@ -103,7 +103,7 @@ fn a_repeat_refusal_of_a_boop_leaves_the_message_after_it() {
     run(&mut core, now, steps);
 }
 
-// The answer to a boop comes within the answer wait of 3 seconds or not at all.
+// The answer to a boop comes within the answer wait of 4 seconds or not at all.
 #[test]
 fn a_repeat_refusal_of_a_message_leaves_the_boop_before_it() {
     let (mut core, now) = settled_core();

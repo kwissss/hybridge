@@ -181,7 +181,7 @@ fn a_question_during_a_read_of_seen_shares_its_request() {
     actions.extend(core.handle(fetched(POLARBLUNKS, body), now));
     let logout = "PolarBlunk was last logged out 22h 24m ago on 2023-11-13 23:49 UTC";
     assert_eq!(
-        answers(&mut core, actions, now),
+        answers(&mut core, actions, now + Duration::from_secs(1)),
         [gc(logout), gc("PolarBlunk has done 5 mining commissions.")]
     );
     let again = core.handle(asks(9), now + Duration::from_secs(60));

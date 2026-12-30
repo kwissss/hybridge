@@ -139,8 +139,8 @@ fn each_end_of_the_game_line_posts_the_answer_once() {
         ),
         (
             "no answer, and then a late one",
-            vec![(3000, Event::Tick), (3500, echo(answer))],
-            3000,
+            vec![(4000, Event::Tick), (4500, echo(answer))],
+            4000,
         ),
         (
             "too old",
