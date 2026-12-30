@@ -20,8 +20,13 @@ impl<T> Asking<T> {
     }
 
     pub fn collect(&mut self, uuid: PlayerUuid) -> Vec<T> {
+        self.collect_if(uuid, |_| true)
+    }
+
+    // For an answer about a part of the player's data, such as one profile.
+    pub fn collect_if(&mut self, uuid: PlayerUuid, answered: impl Fn(&T) -> bool) -> Vec<T> {
         self.0
-            .extract_if(.., |(asked, _)| *asked == uuid)
+            .extract_if(.., |(asked, entry)| *asked == uuid && answered(entry))
             .map(|(_, entry)| entry)
             .collect()
     }

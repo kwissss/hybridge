@@ -149,11 +149,8 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        for ask in self.museums.museum_asks.collect(uuid) {
-            if ask.profile_id != profile {
-                self.museums.museum_asks.push(uuid, ask);
-                continue;
-            }
+        let asks = (self.museums.museum_asks).collect_if(uuid, |ask| ask.profile_id == profile);
+        for ask in asks {
             let answer = match read {
                 Ok(read) => {
                     let found = read.found.as_ref();

@@ -41,7 +41,6 @@ struct ProfileAsk {
 }
 
 struct WaitsForGarden {
-    uuid: PlayerUuid,
     id: ProfileId,
     requester: Requester,
     player: String,
@@ -53,7 +52,7 @@ struct WaitsForGarden {
 #[derive(Default)]
 pub(in crate::bridge) struct GardenCommands {
     asking: Asking<ProfileAsk>,
-    waiting: Vec<WaitsForGarden>,
+    waiting: Asking<WaitsForGarden>,
     failed: FailedReads<ProfileId>,
 }
 
@@ -114,14 +113,14 @@ impl Core {
             actions.extend(match found {
                 Ok(found) => match found.id {
                     Some(id) => {
-                        self.garden_commands.waiting.push(WaitsForGarden {
-                            uuid,
+                        let waits = WaitsForGarden {
                             id,
                             requester: ask.requester,
                             player: ask.player,
                             profile: found.name.clone(),
                             read_at,
-                        });
+                        };
+                        self.garden_commands.waiting.push(uuid, waits);
                         self.ask_garden(uuid, id, ask.cause, now)
                     }
                     None => {
@@ -172,9 +171,7 @@ impl Core {
         read: &Result<Read<Option<Garden>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let waiting: Vec<WaitsForGarden> = (self.garden_commands.waiting)
-            .extract_if(.., |one| one.uuid == uuid && one.id == id)
-            .collect();
+        let waiting = (self.garden_commands.waiting).collect_if(uuid, |one| one.id == id);
         let mut actions = Vec::new();
         for one in waiting {
             actions.extend(match read {
