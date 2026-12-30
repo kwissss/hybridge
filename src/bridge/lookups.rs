@@ -1,16 +1,13 @@
 use std::collections::HashMap;
-use std::io::{Read as _, Write as _};
 use std::time::{Duration, Instant};
 
-use flate2::Compression;
-use flate2::read::ZlibDecoder;
-use flate2::write::ZlibEncoder;
 use serde_json::Value;
 
 use super::fetches::{Fetch, Fetched, unavailable};
 use super::guild_api::{NamedGuild, PlayerGuild, guild_of, named_guild_of, player_guild_of};
 use super::guild_data::GuildRead;
 use super::hypixel_keys::KeyState;
+use super::kept_answers::KeptAnswers;
 use super::online_status::{LastLogout, Session};
 use super::player_api::{
     ActiveProfiles, Profiles, commissions_of, discord_name_of, museums_of, profiles_of,
@@ -20,11 +17,6 @@ use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
 // Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level
 // or another profile shows after this long.
 pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3 * 3600);
-
-// Of the compressed answers about players. The pod has 128 MiB in all, and one answer has 2 MB on
-// average and up to 5 before the compression. The profiles of one player, measured on 2026-12-29,
-// took 1.06 MB after it, so 15 of that size fit.
-const KEPT_BYTES: usize = 16 << 20;
 
 // Hypixel's API policy asks for one read of the guild for each sync of the roles, and names no time.
 // Within an hour, all questions about the guild share one read, however often members ask, and a new
@@ -230,7 +222,7 @@ pub struct Lookups {
     // The Guild key does not read the guild of the bridge account. Not a KeyState, because a good
     // answer about a player sets that to Working.
     pub guild_key_elsewhere: bool,
-    cache: HashMap<Fetch, Cached>,
+    cache: KeptAnswers,
     // The fetches that wait for their answer.
     waiting: HashMap<Fetch, OpenFetch>,
 }
@@ -240,13 +232,6 @@ struct OpenFetch {
     questions: Vec<Question>,
     // It stays through each try of the fetch.
     cause: Cause,
-}
-
-struct Cached {
-    at: Instant,
-    expires: Instant,
-    // Compressed.
-    body: Vec<u8>,
 }
 
 impl Lookups {
@@ -284,10 +269,8 @@ impl Lookups {
         if matches!(question, Question::LastLogout(_)) {
             return None;
         }
-        let cached = (self.cache.get(&question.fetch())).filter(|cached| now < cached.expires)?;
-        let answer = question
-            .clone()
-            .answer(&decompressed(&cached.body), cached.at);
+        let (body, at) = self.cache.get(&question.fetch(), now)?;
+        let answer = question.clone().answer(&body, at);
         Some(Outcome::Answer(Box::new(answer)))
     }
 
@@ -375,11 +358,11 @@ impl Lookups {
                 {
                     self.guild_key_elsewhere = false;
                 }
-                self.cache.retain(|_, cached| now < cached.expires);
+                self.cache.drop_expired(now);
                 // Two members of a co-op can ask for the same museum, which is kept once.
                 let ttl = (questions.iter()).find_map(|asked| asked.counts_for(&response.body));
                 if let Some(ttl) = ttl {
-                    self.keep(fetch, &response.body, now, ttl);
+                    self.cache.keep(fetch, &response.body, now, ttl);
                 }
                 (questions.into_iter())
                     .map(|asked| {
@@ -430,51 +413,8 @@ impl Lookups {
 
     // The next question about the guild sends a request.
     pub fn forget_guild(&mut self) {
-        (self.cache).retain(|fetch, _| !matches!(fetch, Fetch::Guild(_)));
+        self.cache.forget_guild();
     }
-
-    // The oldest answers go first. A new one that is too large alone still counts for its time. The
-    // guild's answer stays, because it is what limits the reads of the guild.
-    fn make_room(&mut self, bytes: usize) {
-        let about_player = |(fetch, _): &(&Fetch, &Cached)| !matches!(fetch, Fetch::Guild(_));
-        let mut kept: usize = (self.cache.iter().filter(about_player))
-            .map(|(_, cached)| cached.body.len())
-            .sum();
-        while kept + bytes > KEPT_BYTES
-            && let Some(oldest) = (self.cache.iter().filter(about_player))
-                .min_by_key(|(_, cached)| cached.at)
-                .map(|(fetch, _)| fetch.clone())
-        {
-            let gone = self.cache.remove(&oldest);
-            kept -= gone.map_or(0, |cached| cached.body.len());
-        }
-    }
-
-    fn keep(&mut self, fetch: Fetch, body: &str, now: Instant, ttl: Duration) {
-        let cached = Cached {
-            at: now,
-            expires: now + ttl,
-            body: compressed(body),
-        };
-        self.make_room(cached.body.len());
-        self.cache.insert(fetch, cached);
-    }
-}
-
-// The core waits for this, so the speed counts more than the last few percent of the size.
-fn compressed(body: &str) -> Vec<u8> {
-    let mut zlib = ZlibEncoder::new(Vec::new(), Compression::fast());
-    zlib.write_all(body.as_bytes())
-        .expect("writing to a Vec does not fail");
-    zlib.finish().expect("writing to a Vec does not fail")
-}
-
-fn decompressed(body: &[u8]) -> String {
-    let mut text = String::new();
-    ZlibDecoder::new(body)
-        .read_to_string(&mut text)
-        .expect("the cache holds what compressed gave");
-    text
 }
 
 fn refusal_reason(body: &str) -> String {
