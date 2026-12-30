@@ -5,7 +5,6 @@ use crate::bridge::{Fetch, HypixelKey};
 pub(super) const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
 const STATUS: &str = "status.hypixel.net";
-const SOOPY: &str = "soopy.dev";
 const COLEWEIGHT: &str = "ninjune.dev";
 const GITHUB: &str = "raw.githubusercontent.com";
 
@@ -89,14 +88,6 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
         ),
         Fetch::SkyBlockVersion => fixed(HYPIXEL, "/v2/resources/skyblock/skills", Carries::Neither),
         Fetch::Election => fixed(HYPIXEL, "/v2/resources/skyblock/election", Carries::Neither),
-        // A member typed the command, so it is encoded.
-        Fetch::Soopy { user, command } => {
-            let template = "/api/guildBot/runCommand";
-            let query = [("user", user), ("cmd", command)];
-            let url = Url::parse_with_params(address(SOOPY, template).as_str(), query)
-                .expect("the URL is valid");
-            get(url, template, Carries::UserAgent)
-        }
         Fetch::ItemNames | Fetch::NetworthItems => {
             fixed(HYPIXEL, "/v2/resources/skyblock/items", Carries::Neither)
         }
@@ -173,21 +164,20 @@ mod tests {
             Fetch::HypixelMaintenance => 8,
             Fetch::SkyBlockVersion => 9,
             Fetch::Election => 10,
-            Fetch::Soopy { .. } => 11,
-            Fetch::ItemNames => 12,
-            Fetch::Bazaar => 13,
-            Fetch::LowestBins => 14,
-            Fetch::Coleweight(_) => 15,
-            Fetch::ColeweightLeaderboard => 16,
-            Fetch::ColeweightCosts => 17,
-            Fetch::OnlineStatus(_) => 18,
-            Fetch::BestiaryFamilies => 19,
-            Fetch::Collections => 20,
-            Fetch::Museum(_) => 21,
-            Fetch::NetworthPrices => 22,
-            Fetch::NetworthItems => 23,
-            Fetch::GuildKeyCheck => 24,
-            Fetch::GuildOf(_) => 25,
+            Fetch::ItemNames => 11,
+            Fetch::Bazaar => 12,
+            Fetch::LowestBins => 13,
+            Fetch::Coleweight(_) => 14,
+            Fetch::ColeweightLeaderboard => 15,
+            Fetch::ColeweightCosts => 16,
+            Fetch::OnlineStatus(_) => 17,
+            Fetch::BestiaryFamilies => 18,
+            Fetch::Collections => 19,
+            Fetch::Museum(_) => 20,
+            Fetch::NetworthPrices => 21,
+            Fetch::NetworthItems => 22,
+            Fetch::GuildKeyCheck => 23,
+            Fetch::GuildOf(_) => 24,
         }
     }
 
@@ -271,16 +261,6 @@ mod tests {
                 "https://api.hypixel.net/v2/resources/skyblock/election",
                 "/v2/resources/skyblock/election",
                 Carries::Neither,
-            ),
-            (
-                Fetch::Soopy {
-                    user: "Steve".into(),
-                    command: "skills a&b".into(),
-                },
-                Method::Get,
-                "https://soopy.dev/api/guildBot/runCommand?user=Steve&cmd=skills+a%26b",
-                "/api/guildBot/runCommand",
-                Carries::UserAgent,
             ),
             (
                 Fetch::ItemNames,

@@ -1,7 +1,6 @@
 use super::interaction_answers::slash_with;
 use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, card_reads_guild};
 use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, game_answer};
-use super::soopy::{asked, soopy_core, steve_types};
 use super::*;
 
 #[test]
@@ -21,43 +20,6 @@ fn what_makes_a_repeated_command_new_is_no_argument() {
     ] {
         let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
         assert_eq!(answer, expected, "{command}");
-    }
-}
-
-#[test]
-fn what_makes_a_repeated_command_new_does_not_go_to_soopy() {
-    for (text, expected) in [
-        ("-nw Refraction .........", "Steve: nw Refraction"),
-        ("-nw Refraction . !!! ...", "Steve: nw Refraction"),
-        ("-nw Refraction.........", "Steve: nw Refraction"),
-        ("-nw Refraction!?.", "Steve: nw Refraction"),
-        ("-nw .........", "Steve: nw"),
-        ("-nw.........", "Steve: nw"),
-        ("-nw _Foo_", "Steve: nw _Foo_"),
-        ("-nw Refraction x7f !a 9", "Steve: nw Refraction"),
-        ("-nw Refraction current x7f", "Steve: nw Refraction current"),
-        (
-            "-floorstats Refraction current f7 x7f",
-            "Steve: floorstats Refraction current f7",
-        ),
-        ("-mayor x7f", "Steve: mayor"),
-        ("-mayor! 9", "Steve: mayor"),
-        ("-nw! Refraction", "Steve: nw Refraction"),
-        ("-nw Refraction! x7f", "Steve: nw Refraction"),
-        (
-            "-nw Refraction... current! 9",
-            "Steve: nw Refraction current",
-        ),
-        (
-            "-kills Refraction! zombie",
-            "Steve: kills Refraction zombie",
-        ),
-        // The name of an item or a guild can have any number of words.
-        ("-guild Skyblock Gods II", "Steve: guild Skyblock Gods II"),
-    ] {
-        let (mut core, now) = soopy_core();
-        let actions = core.handle(steve_types(text), now);
-        assert_eq!(asked(&actions), [expected], "{text}");
     }
 }
 

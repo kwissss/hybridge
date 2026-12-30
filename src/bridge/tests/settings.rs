@@ -126,8 +126,6 @@ fn each_page_shows_each_of_its_settings() {
         (Key::Networth, "commands"),
         (Key::Coleweight, "commands"),
         (Key::ColeweightLeaderboards, "commands"),
-        (Key::SoopyCommands, "commands"),
-        (Key::SoopyPrefix, "commands"),
         (Key::ChatLook, "chat_look"),
         (Key::CardHead, "chat_look"),
         (Key::PlayerPost, "chat_look"),

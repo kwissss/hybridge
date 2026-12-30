@@ -4,8 +4,8 @@ use super::auto_ranks::members;
 use super::coleweight::{asked, changed, coleweight, hidden};
 use super::coleweight_gains::gained;
 use super::coleweight_rounds::leaderboards_on;
+use super::fun::{alex_types, steve_types};
 use super::interaction_answers::slash_with;
-use super::soopy::{alex_types, steve_types};
 use super::*;
 
 const PLAIN: &str = "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%).";

@@ -4,9 +4,9 @@ A command with a `!` in the table works only with the prefix, in the game and in
 
 Each other command is a slash command on Discord. One without a `/` in the table also works with the prefix, in the same places, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
-While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only. A Soopy command gets none then.
+While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 `help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page.
 
@@ -247,14 +247,6 @@ Hybridge counts the rolls of `dice` for each Minecraft account and works out wha
 A 6 or a 7 is a win. When the roll counts, the line of a 6 says how it came: on the player's first roll, right after other wins, or after how many rolls without a win. The line of a 7 says which Archfiend Dye of the player it is and how many rolls on both dice it took, and also when it came right after other wins.
 
 The fun commands are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
-
-## Soopy commands
-
-[Soopy](https://soopy.dev/commands) answers more SkyBlock commands, such as `-nw Refraction` for a networth. Soopy is a service of someone else, and not a part of Hybridge. The commands are off until an admin turns on Soopy commands on the Commands page of `/config`.
-
-They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. A command without a player is about the player who types it. On Discord that needs a linked account, and a member without one names the player. `/help` lists them while they are on.
-
-Only the first line of a message counts, and a line longer than 100 characters is only chat.
 
 ## Raw commands
 

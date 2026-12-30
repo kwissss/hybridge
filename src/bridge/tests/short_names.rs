@@ -63,7 +63,7 @@ const TROPHY_FISH: &str = "Trophy fish for PolarBlunk (Apple): Total: 23515 | Br
 const PURSE: &str = "PolarBlunk (Apple) purse 3.9B coins, bank 1B, personal bank 1.1B";
 
 #[test]
-fn a_name_of_soopy_runs_the_lookup_that_answers_it() {
+fn another_short_name_runs_the_lookup_that_answers_it() {
     for (name, expected) in [
         ("dungeon", CATACOMBS),
         ("catacomb", CATACOMBS),
@@ -88,7 +88,7 @@ fn a_name_of_soopy_runs_the_lookup_that_answers_it() {
 }
 
 #[test]
-fn a_name_of_soopy_shows_the_price_of_an_item() {
+fn a_short_name_shows_the_price_of_an_item() {
     for (command, expected) in [
         (
             "!bazzar booster cookie",
@@ -102,7 +102,7 @@ fn a_name_of_soopy_shows_the_price_of_an_item() {
 }
 
 #[test]
-fn a_name_of_soopy_shows_where_a_player_is() {
+fn a_short_name_shows_where_a_player_is() {
     for name in ["stalk", "whatdoing"] {
         let (mut core, now) = settled_core_with(directory());
         let asks = line(&format!("Guild > [VIP] Alex [Member]: !{name} Steve"));

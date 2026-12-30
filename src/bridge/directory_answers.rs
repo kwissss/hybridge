@@ -66,9 +66,6 @@ impl Core {
         for (pending, found) in self.player_commands.finding.collect(announcement) {
             actions.extend(self.command_player_found(pending, found, now));
         }
-        for ((fetch, _), found) in self.soopy.finding.collect(announcement) {
-            actions.extend(self.soopy_player_found(fetch, found, now));
-        }
         actions
     }
 }

@@ -137,16 +137,6 @@ settings! {
             "Coleweight leaderboards",
             "cw top, cw week, cw month, and competitions.",
         );
-    SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
-        "soopy.enabled", "Soopy commands", Commands, None,
-        on_button(
-            "Soopy commands",
-            "More SkyBlock commands, such as nw. The answers come from soopy.dev.",
-        );
-    SoopyPrefix soopy_prefix with_soopy_prefix: Prefix(String) -> &str = "-".into(),
-        "soopy.prefix", "Soopy prefix", Commands,
-        short_form("Soopy prefix", "One of ! ? . - + $ % & = * _ ~ >", 1),
-        on_button("Soopy prefix", "goes before each one in chat.");
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
         "relay.filtered_words", "filtered words", Messages,
         Some(Form {
