@@ -1,5 +1,6 @@
 use super::accounts::forcelink;
 use super::auto_ranks::profile;
+use super::best_levels::new_profile_selected;
 use super::lookups::{HYPIXEL_NO_PROFILES, answered, profiles};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::player_links::{id, press};
@@ -176,6 +177,15 @@ fn a_player_at_the_minimum_level_joins_the_queue() {
         core.handle(steve_has(20_000), now),
         steve_joins("b1").as_slice()
     );
+}
+
+// The selected profile has level 12, and the best one 539.
+#[test]
+fn the_best_profile_counts_for_the_minimum_level() {
+    let (mut core, now) = connected_core_with(level_200());
+    steve_waits(&mut core, now);
+    let read = fetched(profiles(STEVE), &new_profile_selected(STEVE));
+    assert_eq!(core.handle(read, now), steve_joins("b1").as_slice());
 }
 
 #[test]

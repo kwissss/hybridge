@@ -10,52 +10,60 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 `help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page.
 
-| Command                                                                                | What it does                                                                                                                            |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `!level [player]`                                                                      | shows a SkyBlock level                                                                                                                  |
-| `!skills <player> [skill]`, `!catacombs <player> [class]`, `!slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels                                                                                               |
-| `!bestiary [player]`, `!bestiary <player> <family>`                                    | shows the last bestiary milestone whose reward the player claimed, or the kills and deaths of a [family or area](#bestiary)             |
-| `!f1 [player]` to `!f7 [player]`, `!m1 [player]` to `!m7 [player]`                     | shows the completions and the fastest times of a dungeon floor                                                                          |
-| `!kuudra [player]`, `!trophyfish [player]`, `!essence [player]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
-| `!purse [player]`                                                                      | shows the coins in the purse, the bank, and the personal bank                                                                           |
-| `!networth [player]`                                                                   | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
-| `!collection <player> <item>`                                                          | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
-| `!powder [player]`, `!powder <player> <type>`                                          | shows how much [powder](#mining) a player has in all, or one type                                                                       |
-| `!hotm [player]`                                                                       | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
-| `!nucleus [player]`, `!corpses [player]`                                               | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
-| `!forge [player]`                                                                      | shows what a player has in the [Forge](#mining), and when each item is ready                                                            |
-| `!fetchur`                                                                             | shows which item Fetchur wants today, and when the next one comes                                                                       |
-| `coleweight [player]`                                                                  | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
-| `coleweighttop [period]`                                                               | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
-| `competition [action]`                                                                 | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
-| `online [rank] [count]`                                                                | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
-| `!seen <player>`                                                                       | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
-| `!guildof <player>`                                                                    | shows which guild a player is in, with their rank there, the number of members, and when they joined                                    |
-| `/list`                                                                                | lists every guild member by rank                                                                                                        |
-| `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
-| `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
-| `!nextmayor`                                                                           | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
-| `!events`                                                                              | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
-| `boop <player>`                                                                        | boops a player on Hypixel                                                                                                               |
-| `8ball <question>`                                                                     | answers a question like a magic 8ball                                                                                                   |
-| `coinflip`                                                                             | flips a coin                                                                                                                            |
-| `dice [high]`                                                                          | rolls SkyBlock's Archfiend Dice, or the High Class one                                                                                  |
-| `pick <options>`                                                                       | picks one of your options                                                                                                               |
-| `dicestats [player]`, `dicetop`                                                        | shows a player's dice stats, or who won the most coins with the dice                                                                    |
-| `status`                                                                               | shows the connections, the uptime, and the version                                                                                      |
-| `help [command]`                                                                       | lists the commands, or explains one command or one category, such as `!help bz` or `!help fun`                                          |
-| `/config [area]`                                                                       | opens the settings panel, for officers, admins, and members with Manage Server                                                          |
-| `/reconnect`, `/logout`                                                                | starts a new Minecraft session, or logs the bridge account out, for admins                                                              |
-| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`              | runs the guild command, for officers                                                                                                    |
-| `/accept <player>`                                                                     | accepts a join request, for officers                                                                                                    |
-| `/ban <player> <reason> [duration]`, `/unban <player>`                                 | bans or unbans a player, for officers                                                                                                   |
-| `/join <guild>`, `/leave`                                                              | joins or leaves a guild, for admins                                                                                                     |
-| `/guildinfo`, `/quest`, `/top [period]`, `/member <player>`                            | shows guild information                                                                                                                 |
-| `/history`, `/log`, `/slow`                                                            | shows the guild history or the audit log, or turns slow chat on or off, for officers                                                    |
-| `/link [player]`, `/unlink`                                                            | links or unlinks your Minecraft account; an admin can unlink another player                                                             |
-| `inactivity <duration> [reason]`, `back [player]`                                      | starts or ends an inactivity notice                                                                                                     |
-| `!bz <item>`, `!ah <item>`                                                             | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
-| `/forcelink <member> <player>`                                                         | links a member without proof, for admins                                                                                                |
+| Command                                                                                                              | What it does                                                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `!level [player] [profile]`                                                                                          | shows a SkyBlock level                                                                                                                  |
+| `!profiles [player]`                                                                                                 | lists a player's [profiles](#profiles) with their SkyBlock levels                                                                       |
+| `!skills <player> [skill] [profile]`, `!catacombs <player> [class] [profile]`, `!slayer <player> [slayer] [profile]` | shows skills, Catacombs, or slayer levels                                                                                               |
+| `!bestiary [player]`, `!bestiary <player> <family>`                                                                  | shows the last bestiary milestone whose reward the player claimed, or the kills and deaths of a [family or area](#bestiary)             |
+| `!f1 [player] [profile]` to `!f7 [player] [profile]`, `!m1 [player] [profile]` to `!m7 [player] [profile]`           | shows the completions and the fastest times of a dungeon floor                                                                          |
+| `!kuudra [player] [profile]`, `!trophyfish [player] [profile]`, `!essence [player] [profile]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
+| `!lastrun [player] [profile]`                                                                                        | shows a player's [last](#last-run) dungeon or Kuudra run, who was with them, and when it ended                                          |
+| `!purse [player] [profile]`                                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
+| `!networth [player] [profile]`                                                                                       | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
+| `!collection <player> <item>`                                                                                        | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
+| `!deaths [player] [profile]`                                                                                         | shows how often a player died, and the five most frequent causes                                                                        |
+| `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasures, and trophy frogs, or the critters caught in the Critter Safari                                 |
+| `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, and the minion slots that it bought                                          |
+| `!powder [player] [profile]`, `!powder <player> <type> [profile]`                                                    | shows how much [powder](#mining) a player has in all, or one type                                                                       |
+| `!hotm [player] [profile]`                                                                                           | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
+| `!nucleus [player] [profile]`, `!corpses [player] [profile]`                                                         | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
+| `!ores [player] [profile]`, `!fossils [player] [profile]`                                                            | shows the [mined ores](#mining), or the donated fossils, the missing ones, and the fossil dust                                          |
+| `!hotf [player] [profile]`                                                                                           | shows the Heart of the Forest level and Center of the Forest                                                                            |
+| `!forge [player] [profile]`                                                                                          | shows what a player has in the [Forge](#mining), and when each item is ready                                                            |
+| `!fetchur`                                                                                                           | shows which item Fetchur wants today, and when the next one comes                                                                       |
+| `coleweight [player]`                                                                                                | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
+| `coleweighttop [period]`                                                                                             | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
+| `competition [action]`                                                                                               | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
+| `online [rank] [count]`                                                                                              | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
+| `!seen <player>`                                                                                                     | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
+| `!guildof <player>`                                                                                                  | shows which guild a player is in, with their rank there, the number of members, and when they joined                                    |
+| `/list`                                                                                                              | lists every guild member by rank                                                                                                        |
+| `nextrank [player]`                                                                                                  | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
+| `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
+| `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
+| `!events`                                                                                                            | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
+| `!weather [island]`                                                                                                  | shows when mild and extreme [weather](#weather) comes, or its bonuses on an island                                                      |
+| `boop <player>`                                                                                                      | boops a player on Hypixel                                                                                                               |
+| `8ball <question>`                                                                                                   | answers a question like a magic 8ball                                                                                                   |
+| `coinflip`                                                                                                           | flips a coin                                                                                                                            |
+| `dice [high]`                                                                                                        | rolls SkyBlock's Archfiend Dice, or the High Class one                                                                                  |
+| `pick <options>`                                                                                                     | picks one of your options                                                                                                               |
+| `dicestats [player]`, `dicetop`                                                                                      | shows a player's dice stats, or who won the most coins with the dice                                                                    |
+| `status`                                                                                                             | shows the connections, the uptime, and the version                                                                                      |
+| `help [command]`                                                                                                     | lists the commands, or explains one command or one category, such as `!help bz` or `!help fun`                                          |
+| `/config [area]`                                                                                                     | opens the settings panel, for officers, admins, and members with Manage Server                                                          |
+| `/reconnect`, `/logout`                                                                                              | starts a new Minecraft session, or logs the bridge account out, for admins                                                              |
+| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`                                            | runs the guild command, for officers                                                                                                    |
+| `/accept <player>`                                                                                                   | accepts a join request, for officers                                                                                                    |
+| `/ban <player> <reason> [duration]`, `/unban <player>`                                                               | bans or unbans a player, for officers                                                                                                   |
+| `/join <guild>`, `/leave`                                                                                            | joins or leaves a guild, for admins                                                                                                     |
+| `/guildinfo`, `/quest`, `/top [period]`, `/member <player>`                                                          | shows guild information                                                                                                                 |
+| `/history`, `/log`, `/slow`                                                                                          | shows the guild history or the audit log, or turns slow chat on or off, for officers                                                    |
+| `/link [player]`, `/unlink`                                                                                          | links or unlinks your Minecraft account; an admin can unlink another player                                                             |
+| `inactivity <duration> [reason]`, `back [player]`                                                                    | starts or ends an inactivity notice                                                                                                     |
+| `!bz <item>`, `!ah <item>`                                                                                           | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
+| `/forcelink <member> <player>`                                                                                       | links a member without proof, for admins                                                                                                |
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
 
@@ -83,6 +91,26 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
 
+## Profiles
+
+`!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
+
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, and `coleweight` take no profile.
+
+## Skills
+
+For one skill at its highest level, such as `!skills PolarBlunk mining`, the level counts on with the overflow XP, such as 64.6. So Fishing can show level 55. The levels past 60 are not Hypixel's. The SkyBlock community agreed on the XP that each of them needs.
+
+Farming and Taming stay at the level that the player unlocked until every level up to 60 is unlocked.
+
+## Last run
+
+`!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve (Apple) ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`. When the profile doesn't name each of the other players, the answer counts the rest, such as `with Sam (Tank 48) and 1 more`. When it names none of them, the answer leaves them out.
+
+Hypixel can add a kind of run or a Kuudra tier that Hybridge doesn't know. When the last run is one of these, the answer says so and doesn't show an older run.
+
+Hypixel removes runs from a profile at some point, so a player who played before can have no recent run.
+
 ## Bestiary
 
 `!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one. The first word is always the player, also when you ask about yourself.
@@ -109,11 +137,25 @@ The names and the tiers come from Hypixel. Hybridge reads them at most once a da
 
 `!nucleus` counts a run once all five crystals are placed.
 
+In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
+
 `!forge` starts with the items that are ready. When not all of them fit in the line of the game, it ends with how many are left, and a bridge channel shows them all. Quick Forge counts, and so does Molten Forge, the perk of Cole, for each item that started while the mayor or the minister had it.
 
 `in at most` means that the item can be ready sooner. Hybridge knows the perks of the current mayor only, so an item from before their term shows this way. So does an item while Hypixel gives no mayor, while Jerry is the mayor, and on a profile from before the skill tree slots.
 
 The times come from the item list of [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO), as Hybridge's version has them. For an item that is newer, the answer says when it started.
+
+## Foraging
+
+`!hotf` shows Center of the Forest of the skill tree slot that the player uses.
+
+## Weather
+
+Some public islands have weather for 20 minutes of each hour. Every third weather is extreme, with higher bonuses.
+
+`!weather dwarven mines` answers with the weather that runs there now, or else the next extreme one, and its bonuses. A bridge channel shows the mild and the extreme one. The search for the island is the one of [`bz`](#prices), so `!weather dw` works too.
+
+The times and the bonuses come from the [SkyBlock wiki](https://hypixelskyblock.minecraft.wiki/w/Weather), as Hybridge's version has them. Items that make weather stronger don't count.
 
 ## Prices
 
@@ -133,7 +175,7 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 ## Networth
 
-`!networth [player]` (or `!nw`) answers with what everything on the player's selected profile is worth, for example `PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B`. The total counts the items, the pets, the sacks, the essence, the museum, the purse, the bank, and the personal bank. Soulbound items and cosmetics count too. An item without a price counts as 0.
+`!networth [player] [profile]` (or `!nw`) answers with what everything on the player's selected profile, or on the named one, is worth, for example `PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B`. The total counts the items, the pets, the sacks, the essence, the museum, the purse, the bank, and the personal bank. Soulbound items and cosmetics count too. An item without a price counts as 0.
 
 A player can hide parts of the profile in the game, and the line says what is missing:
 

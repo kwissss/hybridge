@@ -15,6 +15,7 @@ pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
 mod corpses;
+mod deaths;
 mod definition;
 pub(super) mod demote;
 mod dice;
@@ -25,16 +26,19 @@ mod eight_ball;
 pub(super) mod essence;
 mod events;
 mod fetchur;
+mod fishing;
 pub(super) mod floor;
 pub(super) mod force_link;
 pub(super) mod forge;
 mod forge_recipes;
+mod fossils;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_info;
 pub(super) mod guild_of;
 mod help;
 mod history;
+mod hotf;
 mod hotm;
 pub(super) mod inactivity;
 pub(super) mod invitation;
@@ -42,6 +46,7 @@ pub(super) mod invite;
 mod join;
 pub(super) mod kick;
 pub(super) mod kuudra;
+mod last_run;
 mod leave;
 pub(super) mod level;
 pub(super) mod link;
@@ -50,6 +55,7 @@ mod log;
 pub(super) mod logout;
 pub(super) mod mayor;
 mod member;
+mod minions;
 pub(super) mod moderation;
 pub(super) mod mute;
 pub(super) mod networth;
@@ -58,11 +64,13 @@ pub(super) mod next_rank;
 mod next_rank_text;
 mod nucleus;
 pub(super) mod online;
+mod ores;
 mod pick;
 pub(super) mod player_commands;
 mod powder;
 pub(super) mod prices;
 mod profile_lookups;
+mod profiles;
 pub(super) mod promote;
 pub(super) mod purse;
 mod queries;
@@ -71,6 +79,7 @@ pub(super) mod raw;
 mod reconnect;
 pub(super) mod replies;
 pub(super) mod run;
+mod safari;
 pub(super) mod seen;
 pub(super) mod set_rank;
 pub(super) mod skills;
@@ -84,6 +93,8 @@ pub(super) mod trophy_fish;
 pub(super) mod unban;
 pub(super) mod unlink;
 pub(super) mod unmute;
+mod weather;
+mod weather_islands;
 
 use std::num::NonZeroU64;
 
@@ -100,21 +111,30 @@ use definition::{GUILD_MEMBER, OPTIONAL_PLAYER, PLAYER, PLAYER_OR_EVERYONE};
 // Every command but /raw, in the order in which help shows them.
 const COMMANDS: &[Definition] = &[
     level::LEVEL,
+    profiles::PROFILES,
     skills::SKILLS,
     catacombs::CATACOMBS,
     slayer::SLAYER,
     bestiary::BESTIARY,
     floor::FLOOR,
     kuudra::KUUDRA,
+    last_run::LAST_RUN,
     trophy_fish::TROPHY_FISH,
     essence::ESSENCE,
     purse::PURSE,
     networth::NETWORTH,
     collection::COLLECTION,
+    deaths::DEATHS,
+    fishing::FISHING,
+    minions::MINIONS,
+    safari::SAFARI,
     powder::POWDER,
     hotm::HOTM,
     nucleus::NUCLEUS,
     corpses::CORPSES,
+    ores::ORES,
+    fossils::FOSSILS,
+    hotf::HOTF,
     forge::FORGE,
     fetchur::FETCHUR,
     coleweight::COLEWEIGHT,
@@ -128,6 +148,7 @@ const COMMANDS: &[Definition] = &[
     mayor::MAYOR,
     next_mayor::NEXT_MAYOR,
     events::EVENTS,
+    weather::WEATHER,
     boop::BOOP,
     eight_ball::EIGHT_BALL,
     coinflip::COINFLIP,

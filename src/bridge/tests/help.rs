@@ -9,8 +9,8 @@ use super::*;
 pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online, or !link. For more, use !help skyblock, !help guild, or !help fun.";
 
 // Each command that works in the game, with the first and the last floor of each kind.
-pub(super) const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse networth collection powder hotm nucleus corpses forge fetchur coleweight coleweighttop competition online seen guildof nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
+pub(super) const IN_THE_GAME: &str = "level profiles skills catacombs slayer bestiary f1 f7 m1 m7 kuudra lastrun trophyfish \
+    essence purse networth collection deaths fishing minions safari powder hotm nucleus corpses ores fossils hotf forge fetchur coleweight coleweighttop competition online seen guildof nextrank mayor nextmayor events weather boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -117,9 +117,9 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
         "`/help level` explains one command, and `/help guild` all commands of a category.\n\
          -# Commands with `!` work in the bridge channels, and `!help level` does too.\n\
          **SkyBlock**\n\
-         `!level`, `!skills`, `!catacombs`, `!slayer`, `!bestiary`, `!f1 to !f7, !m1 to !m7`, \
-         `!kuudra`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!collection`, `!powder`, `!hotm`, `!nucleus`, `!corpses`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
-         `!events`, `!bz`, `!ah`\n\
+         `!level`, `!profiles`, `!skills`, `!catacombs`, `!slayer`, `!bestiary`, `!f1 to !f7, !m1 to !m7`, \
+         `!kuudra`, `!lastrun`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!collection`, `!deaths`, `!fishing`, `!minions`, `!safari`, `!powder`, `!hotm`, `!nucleus`, `!corpses`, `!ores`, `!fossils`, `!hotf`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
+         `!events`, `!weather`, `!bz`, `!ah`\n\
          **Guild**\n\
          `/online`, `!seen`, `!guildof`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
          `/top`, `/member`, `/link`, `/unlink`, `/inactivity`, `/back`\n\

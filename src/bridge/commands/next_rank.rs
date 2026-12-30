@@ -12,11 +12,12 @@ use crate::bridge::directory::Player;
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::lookups::{Question, Read};
 use crate::bridge::member_list::Membership;
-use crate::bridge::player_api::Profile;
+use crate::bridge::player_api::ActiveProfiles;
 use crate::bridge::requester::Caller;
 use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
+    aliases: &["nr"],
     category: Some(Category::Guild),
     arguments: &[OPTIONAL_PLAYER],
     ..Definition::new(
@@ -33,9 +34,13 @@ const OFF: &str = "Officers give the ranks in this guild.";
 const NO_KEY: &str = "Automatic ranks need a Hypixel key. Ask an admin to set one.";
 
 // A player without a SkyBlock profile has level 0.
-fn level_of(read: &Result<Read<Option<Profile>>, String>) -> Option<u64> {
+fn level_of(read: &Result<Read<Option<ActiveProfiles>>, String>) -> Option<u64> {
     let read = read.as_ref().ok()?;
-    Some(read.found.as_ref().map_or(0, |profile| profile.best_level))
+    Some(
+        read.found
+            .as_ref()
+            .map_or(0, |profiles| profiles.best().level),
+    )
 }
 
 #[derive(Default)]
@@ -141,7 +146,7 @@ impl Core {
     pub(in crate::bridge) fn next_rank_profile(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Option<Profile>>, String>,
+        read: &Result<Read<Option<ActiveProfiles>>, String>,
         now: Instant,
     ) -> Vec<Action> {
         for asked in &mut self.next_ranks.asking {

@@ -15,7 +15,8 @@ pub(in crate::bridge) enum PlayerCommand {
     DiceStats,
     Seen,
     GuildOf,
-    Networth,
+    // With the name of the profile, or None for the selected one.
+    Networth(Option<&'static str>),
 }
 
 pub(in crate::bridge) struct PendingCommand {
@@ -118,7 +119,9 @@ impl Core {
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
             PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
             PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
-            PlayerCommand::Networth => self.networth_of(requester, player, cause, now),
+            PlayerCommand::Networth(profile) => {
+                self.networth_of(requester, player, profile, cause, now)
+            }
         }
     }
 }

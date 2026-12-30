@@ -100,7 +100,7 @@ fn perk(json: &Value) -> Option<Perk> {
 }
 
 // Hypixel's text has color codes, each a section sign and one character.
-fn without_colors(text: &str) -> String {
+pub(super) fn without_colors(text: &str) -> String {
     let mut parts = text.split('§');
     let first = parts.next().unwrap_or_default();
     let rest = parts.flat_map(|part| part.chars().skip(1));

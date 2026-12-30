@@ -1,11 +1,10 @@
 use super::Definition;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, experience, level_of};
-use crate::bridge::answer_style::thousands;
+use super::skyblock::{Answer, experience};
 use crate::bridge::bold::bold;
-use crate::bridge::item_names;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
-use crate::bridge::mining_tree;
+use crate::bridge::skill_tree::{self, level_text};
+use crate::bridge::{item_names, mining_tree};
 
 pub const HOTM: Definition = lookup(
     "hotm",
@@ -30,18 +29,13 @@ fn hotm_answer(profile: &MemberProfile) -> Answer {
     else {
         return Ok(format!("No HotM experience found for {player} ({name})."));
     };
-    let total = experience(found);
-    let level = level_of(total, &TOTALS);
-    let mut line = format!("{} ({name}) HotM {}", bold(player), bold(level));
-    if let Some(next) = TOTALS.get(level) {
-        let left = thousands(next - total);
-        line.push_str(&format!(", {left} XP to level {}", level + 1));
-    }
-    let slot = mining_tree::slot(&profile.member);
+    let level = level_text("HotM", experience(found), &TOTALS);
+    let mut line = format!("{} ({name}) {level}", bold(player));
+    let slot = skill_tree::slot(&profile.member, "mining");
     let core = if mining_tree::is_old(&profile.member) {
         &old["nodes"]["special_0"]
     } else {
-        &mining_tree::perks(&profile.member)["core_of_the_mountain"]
+        &skill_tree::perks(&profile.member, "mining")["core_of_the_mountain"]
     };
     let core = experience(core);
     if core > 0 {

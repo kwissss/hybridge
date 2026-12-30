@@ -2,12 +2,13 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
+use super::answer_style::and_list;
 use super::commands::player_commands::PlayerCommand;
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
 use super::lookups::{Asking, Question, Read};
-use super::player_api::{OtherMember, Profile};
+use super::player_api::{ActiveProfiles, ListedProfile, OtherMember, Profile};
 use super::{Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, Requester, Settings};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
@@ -15,8 +16,9 @@ pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to
 // An answer shows the time of its data from this age on.
 pub(super) const OLD_READ: Duration = Duration::from_secs(5 * 60);
 
-// A player's data on their selected profile, for a lookup.
+// A player's data on one profile, for a lookup.
 pub struct MemberProfile {
+    pub uuid: PlayerUuid,
     // As Mojang writes the name.
     pub player: String,
     pub profile: String,
@@ -24,7 +26,10 @@ pub struct MemberProfile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
+    pub bought_minion_slots: u64,
     pub others: Vec<OtherMember>,
+    // All the player's profiles, in the order in which a list shows them.
+    pub listed: Vec<ListedProfile>,
 }
 
 #[derive(Default)]
@@ -51,13 +56,31 @@ pub(super) fn needed<'a, T>(
     }
 }
 
+// The profile with this name, or the selected one without a name.
+pub(super) fn asked_profile<'a>(
+    active: &'a ActiveProfiles,
+    player: &str,
+    name: Option<&str>,
+) -> Result<&'a Profile, String> {
+    let Some(name) = name else {
+        return Ok(active.selected_or_first());
+    };
+    active.named(name).ok_or_else(|| {
+        let others = active.listed().into_iter().map(|profile| profile.name);
+        let others = and_list(&others.collect::<Vec<_>>());
+        format!("{player} has no profile {name}, only {others}.")
+    })
+}
+
 type AnswerOf =
     dyn Fn(&MemberProfile, &Settings, SystemTime) -> Result<CommandAnswer, String> + Send;
 
-// A command's question about a player's selected profile. The command's module gives the answer.
+// A command's question about a player's profile. The command's module gives the answer.
 pub struct Lookup {
     definition: &'static Definition,
     answer: Box<AnswerOf>,
+    // The name of the profile, or None for the selected one.
+    profile: Option<&'static str>,
 }
 
 impl Lookup {
@@ -71,6 +94,7 @@ impl Lookup {
         Self {
             definition,
             answer: Box::new(answer),
+            profile: None,
         }
     }
 
@@ -124,10 +148,11 @@ impl Core {
 
     pub(super) fn start_lookup(
         &mut self,
-        lookup: Lookup,
+        mut lookup: Lookup,
         invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
+        lookup.profile = invocation.profile;
         let definition = lookup.definition;
         self.start_player_command(
             definition,
@@ -169,19 +194,25 @@ impl Core {
     pub(super) fn lookup_answered(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Option<Profile>>, String>,
+        read: &Result<Read<Option<ActiveProfiles>>, String>,
         now: Instant,
     ) -> Vec<Action> {
         let at = (read.as_ref().ok()).and_then(|read| self.old_read(read.at, now));
         let wall = self.wall_time(now);
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
-            let profile = needed(read, &player).map(|found| MemberProfile {
-                player,
-                profile: found.name.clone(),
-                member: found.member.clone(),
-                bank: found.bank,
-                others: found.others.clone(),
+            let profile = needed(read, &player).and_then(|active| {
+                let found = asked_profile(active, &player, lookup.profile)?;
+                Ok(MemberProfile {
+                    uuid,
+                    player,
+                    profile: found.name.clone(),
+                    member: found.member.clone(),
+                    bank: found.bank,
+                    bought_minion_slots: found.bought_minion_slots,
+                    others: found.others.clone(),
+                    listed: active.listed(),
+                })
             });
             let answer = (profile
                 .and_then(|profile| (lookup.answer)(&profile, &self.settings, wall)))

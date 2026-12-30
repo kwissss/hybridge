@@ -5,6 +5,7 @@ use super::catacombs::CATACOMBS;
 use super::level::LEVEL;
 use super::link::LINK;
 use super::online::ONLINE;
+use super::profile_lookups::PROFILE;
 use super::skills::SKILLS;
 use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, all,
@@ -245,15 +246,16 @@ fn usage<'a>(name: String, arguments: impl Iterator<Item = &'a Argument>) -> Str
 }
 
 // A name such as !f7 is the first argument already.
-fn prefix_arguments(definition: &Definition) -> &[Argument] {
+fn prefix_arguments(definition: &Definition) -> impl Iterator<Item = &Argument> {
     let named = usize::from(!definition.prefix_names.is_empty());
-    &definition.arguments[named..]
+    let profile = definition.takes_profile.then_some(&PROFILE);
+    definition.arguments[named..].iter().chain(profile)
 }
 
-// "!f1 to !f7, !m1 to !m7 [player]"
+// "!f1 to !f7, !m1 to !m7 [player] [profile]"
 fn prefix_usage(definition: &Definition, prefix: &str) -> String {
-    let arguments = (prefix_arguments(definition).iter())
-        .take_while(|argument| argument.kind.works_with_prefix());
+    let arguments =
+        prefix_arguments(definition).take_while(|argument| argument.kind.works_with_prefix());
     usage(game_name(definition, prefix), arguments)
 }
 
@@ -303,9 +305,12 @@ fn card_short_names(definition: &Definition, prefix: &str) -> Vec<String> {
 }
 
 fn command_text(definition: &Definition, prefix: &str) -> String {
-    let (place, arguments) = match has_slash(definition) {
-        true => ("", definition.arguments),
-        false => (", in the bridge channels", prefix_arguments(definition)),
+    let (place, arguments): (_, Vec<&Argument>) = match has_slash(definition) {
+        true => ("", definition.arguments.iter().collect()),
+        false => (
+            ", in the bridge channels",
+            prefix_arguments(definition).collect(),
+        ),
     };
     let mut text = format!(
         "{} · For {}{place}\n{}\n",

@@ -6,6 +6,7 @@ use super::board_lines::{DAY, gains};
 use super::coleweight::{changed, coleweight};
 use super::coleweight_top::guild_of_13_named;
 use super::collections::collections;
+use super::profiles::most_profiles;
 use super::skyblock_lookups::apple_with;
 use super::worst_names::{Asked, Row, members_of, types};
 use super::*;
@@ -72,9 +73,16 @@ fn set_longest_values(member: &mut Value) {
         member["mining_core"]["crystals"][format!("{crystal}_crystal")] =
             json!({"total_placed": 1_234_567});
     }
+    // The day of wall(0).
+    member["mining_core"]["daily_ores_mined_day"] = 19_675.into();
+    member["mining_core"]["daily_ores_mined"] = 123_456_789.into();
+    member["player_stats"]["pets"]["milestone"]["ores_mined"] = 9_999_999_999_u64.into();
     member["skill_tree"] = json!({
-        "experience": {"mining": 847_000},
-        "nodes": {"mining": {"core_of_the_mountain": 10}},
+        "experience": {"mining": 847_000, "foraging": 347_000},
+        "nodes": {
+            "mining": {"core_of_the_mountain": 10},
+            "foraging": {"center_of_the_forest": 10},
+        },
         "selected_ability": {"mining": "mining_speed_boost"},
     });
     member["glacite_player_data"] = json!({
@@ -82,12 +90,34 @@ fn set_longest_values(member: &mut Value) {
             "lapis": 1_234_567, "umber": 1_234_567, "tungsten": 1_234_567, "vanguard": 1_234_567,
         },
         "mineshafts_entered": 1_234_567,
+        "fossils_donated": [],
+        "fossil_dust": 1_234_567_890,
     });
     // The item with the longest name, in each of the 7 slots.
     for slot in ["1", "2", "3", "4", "5", "6", "7"] {
         member["forge"]["forge_processes"]["forge_1"][slot] =
             json!({"id": "CRYSTAL_HOLLOWS_TRAVEL_SCROLL", "startTime": 1_699_999_000_000_u64});
     }
+    member["player_stats"]["deaths"] = json!({
+        "total": 1_234_567,
+        "charging_mushroom_cow": 123_456,
+        "voidling_extremist": 123_456,
+        "gaia_construct": 123_456,
+        "zealot_bruiser": 123_456,
+        "wither_skeleton": 123_456,
+    });
+    member["player_stats"]["items_fished"] = json!({
+        "total": 1_234_567, "treasure": 1_234_567, "large_treasure": 1_234_567, "trophy_frog": 1_234_567,
+    });
+    member["player_stats"]["pets"]["milestone"]["sea_creatures_killed"] = 1_234_567.into();
+    let minions: Vec<String> = (0..1_234).map(|tier| format!("SLIME_{tier}")).collect();
+    member["player_data"]["crafted_generators"] = minions.into();
+    member["safari"] = json!({
+        "biome_captures": {
+            "cavern": 1_234_567, "forest": 1_234_567, "icy": 1_234_567, "haunted": 1_234_567,
+        },
+        "total_captured_sparkling_critters": 1_234_567,
+    });
     member["collection"] = json!({"LOTUS": 249_999, "MITHRIL_ORE": EXPERIENCE});
 }
 
@@ -97,6 +127,7 @@ fn profiles() -> Event {
     apple["cute_name"] = PROFILE.into();
     apple["profile_id"] = PROFILE_ID.into();
     apple["banking"]["balance"] = 999_900_000_000_u64.into();
+    apple["community_upgrades"]["upgrade_states"] = json!([{"upgrade": "minion_slots", "tier": 5}]);
     fetched(Fetch::Profiles(POLARBLUNK), &body.to_string())
 }
 
@@ -129,10 +160,33 @@ fn networth(player: &str) -> Asked {
         fetched_with_limit(museum, 500, "", None),
         Event::NetworthCalculated {
             player: POLARBLUNK,
+            profile: PROFILE.into(),
             total: Ok(999_900_000_000.0),
         },
     ];
     asks(player, "!networth", answers)
+}
+
+// The players 9 to 12 were in the last run, which ended 23 hours and 59 minutes ago.
+fn last_run(player: &str, run: Value, role: &str) -> Asked {
+    let name = members_of(player);
+    let team: Vec<Value> = (9..=12)
+        .rev()
+        .map(|index| {
+            let display_name = format!("§6{}§f: {role}", name(index));
+            json!({"player_uuid": format!("{index:032x}"), "display_name": display_name})
+        })
+        .collect();
+    let mut run = run;
+    run["completion_ts"] = (unix(wall(0)) - 86_340).saturating_mul(1000).into();
+    run["participants"] = team.into();
+    let profiles = apple_with(|member| member["dungeons"]["treasures"]["runs"] = json!([run]));
+    let profiles = profiles.replace("\"Apple\"", &format!("\"{PROFILE}\""));
+    asks(
+        player,
+        "!lastrun",
+        vec![fetched(Fetch::Profiles(POLARBLUNK), &profiles)],
+    )
 }
 
 fn own_coleweight(player: &str) -> Asked {
@@ -160,6 +214,21 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         ],
     ),
     (
+        "profiles",
+        |player| {
+            let answer = fetched(Fetch::Profiles(POLARBLUNK), &most_profiles());
+            asks(player, "!profiles", vec![answer])
+        },
+        &[
+            "{player} has Pomegranate 999 (selected, Ironman), Strawberry 998 (Stranded), Watermelon 997 (Stranded), Blueberry 996 (Stranded), Pineapple 995 (Stranded), Raspberry 994 (Bingo)",
+        ],
+    ),
+    (
+        "level",
+        |player| lookup(player, "!level {player} zucchini"),
+        &["{player} has no profile Zucchini, only Pomegranate"],
+    ),
+    (
         "skills",
         |player| lookup(player, "!skills"),
         &[
@@ -170,7 +239,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "skills",
         |player| lookup(player, "!skills {player} farming"),
         &[
-            "Farming level for {player} (Pomegranate): 60 | Total XP: 9,999,999,999 | Overflow XP: 9,888,327,574",
+            "Farming level for {player} (Pomegranate): 128.2 | Total XP: 9,999,999,999 | Overflow XP: 9,888,327,574",
         ],
     ),
     (
@@ -245,6 +314,28 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         ],
     ),
     (
+        "lastrun",
+        |player| {
+            let run = json!({
+                "type": "DUNGEON", "dungeon_type": "master_catacombs", "dungeon_tier": 7,
+            });
+            last_run(player, run, "§eBerserk§b (§e50§b)")
+        },
+        &[
+            "{player} (Pomegranate) ran M7 with {12} (Berserk 50), {11} (Berserk 50), {10} (Berserk 50), {9} (Berserk 50), 23h 59m ago",
+        ],
+    ),
+    (
+        "lastrun",
+        |player| {
+            let run = json!({"type": "KUUDRA", "tier_id": "INFERNAL"});
+            last_run(player, run, "§cCrowd Control")
+        },
+        &[
+            "{player} (Pomegranate) ran Infernal Kuudra with {12} (Crowd Control), {11} (Crowd Control), {10} (Crowd Control), {9} (Crowd Control), 23h 59m ago",
+        ],
+    ),
+    (
         "trophyfish",
         |player| lookup(player, "!trophyfish"),
         &[
@@ -302,6 +393,32 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         &["{player} (Pomegranate) has 9,999,999,999 Mithril."],
     ),
     (
+        "deaths",
+        |player| lookup(player, "!deaths"),
+        &[
+            "{player} (Pomegranate) died 1,234,567 times, Charging Mushroom Cow 123,456, Voidling Extremist 123,456, Gaia Construct 123,456, Zealot Bruiser 123,456, Wither Skeleton 123,456",
+        ],
+    ),
+    (
+        "fishing",
+        |player| lookup(player, "!fishing"),
+        &[
+            "{player} (Pomegranate) 1,234,567 catches, 1,234,567 sea creatures, 1,234,567 treasures, 1,234,567 large treasures, 1,234,567 trophy frogs",
+        ],
+    ),
+    (
+        "minions",
+        |player| lookup(player, "!minions"),
+        &["{player} (Pomegranate) 1,234 unique minions, 5 bought slots"],
+    ),
+    (
+        "safari",
+        |player| lookup(player, "!safari"),
+        &[
+            "{player} (Pomegranate) 4,938,268 critters, Cavern 1,234,567, Forest 1,234,567, Icy 1,234,567, Haunted 1,234,567, 1,234,567 sparkling",
+        ],
+    ),
+    (
         "powder",
         |player| lookup(player, "!powder"),
         &["{player} (Pomegranate) total powder, Mithril 999.9B, Gemstone 999.9B, Glacite 999.9B"],
@@ -324,6 +441,23 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         &[
             "{player} (Pomegranate) 4,938,268 corpses, Lapis 1,234,567, Umber 1,234,567, Tungsten 1,234,567, Vanguard 1,234,567, from 1,234,567 mineshafts",
         ],
+    ),
+    (
+        "ores",
+        |player| lookup(player, "!ores"),
+        &["{player} (Pomegranate) 9,999,999,999 ores mined, 123,456,789 today"],
+    ),
+    (
+        "fossils",
+        |player| lookup(player, "!fossils"),
+        &[
+            "{player} (Pomegranate) 0 of 8 fossils donated, missing Helix, Claw, Clubbed, Footprint, Spine, Tusk, Ugly, and Webbed, 1,234,567,890 dust",
+        ],
+    ),
+    (
+        "hotf",
+        |player| lookup(player, "!hotf"),
+        &["{player} (Pomegranate) HotF 7, 200,000 XP to level 8, Center of the Forest 10"],
     ),
     (
         "forge",

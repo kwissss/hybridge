@@ -8,7 +8,7 @@ use crate::bridge::setting_fields::capitalized;
 
 pub const ESSENCE: Definition = lookup(
     "essence",
-    &[],
+    &["ess"],
     "Essence",
     "Show a player's essence",
     |core, invocation, now| {

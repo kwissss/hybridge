@@ -106,7 +106,7 @@ impl Core {
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
             Answer::GuildOf(uuid, guild) => self.guild_of_read(uuid, guild, now),
-            Answer::Museum(uuid, read) => self.museum_read(uuid, read, now),
+            Answer::Museum(uuid, profile, read) => self.museum_read(uuid, profile, read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);

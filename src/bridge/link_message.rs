@@ -210,6 +210,7 @@ impl Core {
             username: press.username,
             display_name: press.name,
             names: MentionNames::default(),
+            profile: None,
         };
         self.run_command(invocation, now)
     }

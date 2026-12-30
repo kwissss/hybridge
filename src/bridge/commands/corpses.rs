@@ -7,7 +7,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const CORPSES: Definition = lookup(
     "corpses",
-    &[],
+    &["corpse"],
     "Corpses",
     "Show the Glacite corpses that a player looted",
     |core, invocation, now| {

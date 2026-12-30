@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::profile_lookups::take_profile;
 use super::{Invocation, ModerationCommand, Run};
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
@@ -91,7 +92,11 @@ impl Core {
         &self,
         text: &str,
         works: fn(&commands::Definition) -> bool,
-    ) -> Option<(&'static commands::Definition, Vec<String>)> {
+    ) -> Option<(
+        &'static commands::Definition,
+        Vec<String>,
+        Option<&'static str>,
+    )> {
         let mut words =
             without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
         let (first, mut named) = commands::typed(without_signs(words.next()?))?;
@@ -106,6 +111,11 @@ impl Core {
         if !works(definition) || !definition.is_on(&self.settings) {
             return None;
         }
+        let mut words: Vec<&str> = words.collect();
+        let profile = (definition.takes_profile)
+            .then(|| take_profile(&mut words))
+            .flatten();
+        let mut words = words.into_iter();
         // Only text arguments can be written in chat, and the first other kind ends them.
         let mut arguments: Vec<String> = named.into_iter().map(String::from).collect();
         for argument in &definition.arguments[arguments.len()..] {
@@ -137,7 +147,7 @@ impl Core {
             let Some(word) = word else { break };
             arguments.push(word);
         }
-        Some((definition, arguments))
+        Some((definition, arguments, profile))
     }
 
     // Why the command does not run while its setting is off.
@@ -340,6 +350,7 @@ impl Core {
             username,
             display_name,
             names: MentionNames::default(),
+            profile: None,
         };
         self.run_command(invocation, now)
     }

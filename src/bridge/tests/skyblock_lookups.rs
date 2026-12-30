@@ -1,3 +1,4 @@
+use super::live_answers::told;
 use super::*;
 
 // Recorded from Hypixel's /v2/skyblock/profiles on 2026-12-18, with only the fields that
@@ -51,6 +52,23 @@ pub(super) fn game_answer_about(name: &str, mojang: &str, command: &str, profile
     answer.strip_prefix("gc ").unwrap().to_string()
 }
 
+// The line in the game and the text in the bridge channel, for a lookup of PolarBlunk with the
+// profiles in this body.
+pub(super) fn told_lookup(
+    core: &mut Core,
+    asks: Event,
+    profiles: &str,
+    now: Instant,
+) -> (String, String) {
+    let mut actions = core.handle(asks, now);
+    let name = Fetch::UuidOfName("polarblunk".into());
+    if actions.contains(&Action::Fetch(name.clone())) {
+        actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
+    }
+    actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), profiles), now));
+    told(shown_over_time(core, actions, now))
+}
+
 #[test]
 fn skills_show_the_skill_average_and_each_skill_level() {
     let answer = game_answer("!skills PolarBlunk", HYPIXEL_MEMBER_PROFILES);
@@ -79,22 +97,22 @@ fn level_answers_take_the_shape_of_pridge_level_rules() {
         (
             "!skills PolarBlunk farming",
             HYPIXEL_MEMBER_PROFILES,
-            "Farming level for PolarBlunk (Apple): 60 | Total XP: 637,484,361 | Overflow XP: 525,811,936",
+            "Farming level for PolarBlunk (Apple): 87 | Total XP: 637,484,361 | Overflow XP: 525,811,936",
         ),
         (
             "!skills PolarBlunk FORAGING",
             HYPIXEL_MEMBER_PROFILES,
-            "Foraging level for PolarBlunk (Apple): 57 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
+            "Foraging level for PolarBlunk (Apple): 63.7 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
         ),
         (
             "!skills PolarBlunk taming",
             HYPIXEL_MEMBER_PROFILES,
-            "Taming level for PolarBlunk (Apple): 60 | Total XP: 1,500,997,547 | Overflow XP: 1,389,325,122",
+            "Taming level for PolarBlunk (Apple): 100.2 | Total XP: 1,500,997,547 | Overflow XP: 1,389,325,122",
         ),
         (
             "!skills PolarBlunk alchemy",
             HYPIXEL_MEMBER_PROFILES,
-            "Alchemy level for PolarBlunk (Apple): 50 | Total XP: 56,889,493 | Overflow XP: 1,717,068",
+            "Alchemy level for PolarBlunk (Apple): 50.3 | Total XP: 56,889,493 | Overflow XP: 1,717,068",
         ),
         (
             "!catacombs PolarBlunk mage",
@@ -205,7 +223,7 @@ fn skills_above_50_need_the_players_cap_unlocks() {
         (
             "!skills PolarBlunk foraging",
             &without,
-            "Foraging level for PolarBlunk (Apple): 57 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
+            "Foraging level for PolarBlunk (Apple): 63.7 | Total XP: 143,473,324 | Overflow XP: 51,900,899",
         ),
         (
             "!skills PolarBlunk farming",

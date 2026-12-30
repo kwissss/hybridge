@@ -1,28 +1,27 @@
 use std::time::Instant;
 
+use super::profile_lookups::lookup;
 use super::skyblock::{
     Answer, Levels, api_off, average_level, choice, experience, level_answer, level_list, level_of,
-    names, pick,
+    names, pick, pridge_level,
 };
-use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
+use super::{Definition, Invocation, OPTIONAL_PLAYER};
+use crate::bridge::answer_style::decimals;
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const SKILLS: Definition = Definition {
-    aliases: &["skill", "sa"],
-    category: Some(Category::SkyBlock),
     arguments: &[
         OPTIONAL_PLAYER,
         choice("skill", "One skill, such as farming", &SKILL_NAMES),
     ],
-    ..Definition::new(
+    ..lookup(
         "skills",
+        &["skill", "sa"],
         "Skills",
         "Show a player's skill average, or one skill",
-        Level::Everyone,
-        CORRECTION_COOLDOWN,
-        Run::Chat(skills),
+        skills,
     )
 };
 
@@ -31,6 +30,8 @@ const SKILL_NAMES: [&str; SKILL_LIST.len()] = names!(SKILL_LIST);
 struct Skill {
     name: &'static str,
     max_level: usize,
+    // The highest level that any player can have.
+    highest: usize,
     // The levels above max_level that the member unlocked.
     unlocked: fn(&serde_json::Value) -> usize,
 }
@@ -65,7 +66,12 @@ fn level_count(value: &serde_json::Value) -> usize {
 }
 
 const fn skill(name: &'static str, max_level: usize) -> Skill {
-    capped(name, max_level, |_| 0)
+    Skill {
+        name,
+        max_level,
+        highest: max_level,
+        unlocked: |_| 0,
+    }
 }
 
 const fn capped(
@@ -76,6 +82,7 @@ const fn capped(
     Skill {
         name,
         max_level,
+        highest: SKILL_XP.len(),
         unlocked,
     }
 }
@@ -121,6 +128,30 @@ pub(super) fn skill_levels(member: &serde_json::Value, all: &serde_json::Value) 
         .collect()
 }
 
+// The level that this experience gives on a table without a cap. Hypixel's levels end at 60, so the
+// steps past it are a convention of the community. It is cut and not rounded, so that it shows a
+// level only once the player has it. The skill is at its cap, so the level is never 0.
+fn level_with_overflow(experience: u64) -> String {
+    let mut level = level_of(experience, &SKILL_XP);
+    let start = SKILL_XP[level - 1];
+    let mut rest = experience - start;
+    let mut growth = 600_000;
+    let mut step = match SKILL_XP.get(level) {
+        Some(next) => next - start,
+        None => 7_600_000,
+    };
+    while level >= SKILL_XP.len() && rest >= step {
+        rest -= step;
+        level += 1;
+        // Level 72, 82, and so on.
+        if level > 70 && level % 10 == 1 {
+            growth *= 2;
+        }
+        step += growth;
+    }
+    decimals(level as f64 + (rest / (step / 10)) as f64 / 10.0)
+}
+
 fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     let member = &profile.member;
     let Some(all) = skill_experience(member) else {
@@ -128,7 +159,15 @@ fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     };
     if let Some(skill) = skill {
         let totals = skill_totals(member, skill);
-        return level_answer(skill.name, profile, skill_xp(all, skill), totals);
+        let experience = skill_xp(all, skill);
+        // With levels left to unlock, the game shows the cap and not a level with overflow.
+        if level_of(experience, totals) < skill.highest {
+            return level_answer(skill.name, profile, experience, totals);
+        }
+        let level = level_with_overflow(experience);
+        let overflow = experience - totals[totals.len() - 1];
+        let label = "Overflow XP".into();
+        return pridge_level(skill.name, profile, level, experience, label, overflow);
     }
     let levels = skill_levels(member, all);
     let average = average_level(&levels);
