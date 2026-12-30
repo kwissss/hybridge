@@ -66,6 +66,7 @@ mod game_text;
 mod global_places;
 mod grouped_notices;
 mod guild_api;
+mod guild_commands;
 mod guild_data;
 mod guild_info;
 mod guild_notifications;

@@ -6,13 +6,13 @@ use super::answer_style::{decimals, plural, thousands};
 use super::cards::unix;
 use super::coleweight_gains::MONTH;
 use super::commands::kick::KICK;
+use super::guild_commands::Outcome;
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Officer, OfficerAction};
 use super::officer_replies::Reply;
 use super::purge_page::PurgeView;
 use super::rank_reach::RANK_UNKNOWN;
-use super::runner::Outcome;
 use super::{Action, Core, PlayerUuid};
 
 const REASON: &str = "Did not meet the stay conditions";

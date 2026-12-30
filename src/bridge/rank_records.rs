@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
 use super::chat_line::Notification;
+use super::guild_commands::Outcome;
 use super::member_list::Membership;
-use super::runner::Outcome;
 use super::send_queue::LineId;
 use super::{Action, Core, Part, PlayerUuid, Rank, RowChanges};
 

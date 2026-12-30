@@ -8,11 +8,11 @@ use super::commands::kick::KICK;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
 use super::discord_text::OutsideText;
+use super::guild_commands::{EntryCommand, Outcome};
 use super::in_game::GameLine;
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
-use super::runner::{EntryCommand, Outcome};
 use super::{Action, Card, Core, Kick, PlayerUuid, Press, Rank};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
