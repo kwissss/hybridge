@@ -11,7 +11,7 @@ use crate::bridge::{Action, Core};
 
 pub const LEVEL: Definition = lookup(
     "level",
-    &["lvl"],
+    &["lvl", "sblvl", "sblevel", "skyblocklevel"],
     "SkyBlock Level",
     "Show a player's SkyBlock level",
     level,

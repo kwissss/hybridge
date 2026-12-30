@@ -6,7 +6,7 @@ use crate::bridge::market_prices::Market;
 use crate::bridge::{Action, Core, Key, Settings};
 
 pub const AUCTIONS: Definition = Definition {
-    aliases: &["lbin"],
+    aliases: &["lbin", "bin", "lowestbin"],
     category: Some(Category::SkyBlock),
     arguments: &[ITEM],
     switch: Some(Switch {

@@ -6,7 +6,7 @@ use crate::bridge::market_prices::Market;
 use crate::bridge::{Action, Core};
 
 pub const BAZAAR: Definition = Definition {
-    aliases: &["bazaar"],
+    aliases: &["bazaar", "bazzar"],
     category: Some(Category::SkyBlock),
     arguments: &[ITEM],
     ..Definition::new(
