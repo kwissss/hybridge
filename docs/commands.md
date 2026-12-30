@@ -159,9 +159,9 @@ The times and the bonuses come from the [SkyBlock wiki](https://hypixelskyblock.
 
 ## Prices
 
-`bz` (or `bazaar`) answers with the price of an instant buy and of an instant sale, as the first orders on the bazaar give them. Hypixel's tax is not taken off a sale. `none` stands for a side without orders.
+`bz` (or `bazaar`, `bazzar`) answers with the price of an instant buy and of an instant sale, as the first orders on the bazaar give them. Hypixel's tax is not taken off a sale. `none` stands for a side without orders.
 
-`ah` (or `lbin`) answers with the lowest BIN, the cheapest "Buy It Now" auction of an item. The price is that of the cheapest one, so stars, reforges, and enchantments don't count.
+`ah` (or `lbin`, `bin`, `lowestbin`) answers with the lowest BIN, the cheapest "Buy It Now" auction of an item. The price is that of the cheapest one, so stars, reforges, and enchantments don't count.
 
 An item needs only the starts of the words of its name, in their order: `!bz e dia block` finds the Enchanted Diamond Block. A small typo, `VII` for `7`, and a few nicknames such as `hype` work too. The answer always shows the full name.
 
