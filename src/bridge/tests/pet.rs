@@ -272,6 +272,43 @@ fn pet_takes_a_profile_name() {
 }
 
 #[test]
+fn a_named_pet_shows_the_best_one_that_the_player_owns() {
+    let away = |kind: &str, tier: &str, exp: f64| {
+        let mut pet = pet(kind, tier, exp, json!(null));
+        pet["active"] = false.into();
+        pet
+    };
+    let profiles = polarblunk_profiles(with_pets(json!([
+        pet("TIGER", "LEGENDARY", 573_730.0, json!("PET_ITEM_EXP_SHARE")),
+        away("GOLDEN_DRAGON", "LEGENDARY", 119_688_230.0),
+        away("GOLDEN_DRAGON", "LEGENDARY", 0.0),
+        away("ENDER_DRAGON", "EPIC", 0.0),
+        away("TYRANNOSAURUS", "EPIC", 0.0),
+    ])));
+    let tiger = "a level 50 Legendary Tiger out, with an Exp Share";
+    let golden = "a level 150 Legendary Golden Dragon";
+    let none = "no pet with that name";
+    for (typed, expected) in [
+        ("golden dragon", golden),
+        ("GoldenDragon", golden),
+        ("golden dragon apple x7f ....", golden),
+        ("ender dragon", "a level 1 Epic Ender Dragon"),
+        ("t-rex", "a level 1 Epic Tyrannosaurus"),
+        ("tyrannosaurus", "a level 1 Epic Tyrannosaurus"),
+        ("tiger", tiger),
+        ("....", tiger),
+        ("dragon", none),
+        ("bee", none),
+    ] {
+        let (mut core, now) = settled_core_with(knows_steve());
+        let asks = steve_types(&format!("!pet PolarBlunk {typed}"));
+        let (actions, _) = answered(&mut core, asks, now, &profiles, items);
+        let expected = gc(&format!("PolarBlunk (Apple) has {expected}."));
+        assert_eq!(answers(&mut core, actions, now), [expected], "{typed}");
+    }
+}
+
+#[test]
 fn without_an_api_key_pet_asks_for_no_list_of_items() {
     let (mut core, now) = settled_core_with((settings().with_lookups(false), knows_steve()));
     let command = steve_types("!pet PolarBlunk");

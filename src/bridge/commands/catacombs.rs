@@ -58,6 +58,16 @@ pub(super) fn catacombs_level(member: &serde_json::Value) -> usize {
     level_of(experience(&catacombs["experience"]), &DUNGEON_XP)
 }
 
+// Hypixel's own total can be far below the sum of the floors.
+fn completed_runs(dungeons: &serde_json::Value) -> u64 {
+    (["catacombs", "master_catacombs"].iter())
+        .filter_map(|kind| dungeons["dungeon_types"][kind]["tier_completions"].as_object())
+        .flatten()
+        .filter(|(floor, _)| *floor != "total")
+        .map(|(_, runs)| experience(runs))
+        .sum()
+}
+
 fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
     let dungeons = &profile.member["dungeons"];
     let class_xp =
@@ -75,7 +85,13 @@ fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
     if dungeons["secrets"].is_number() {
         let secrets = experience(&dungeons["secrets"]);
         let noun = if secrets == 1 { "secret" } else { "secrets" };
-        found = format!("{} {noun}, ", thousands(secrets));
+        let runs = completed_runs(dungeons);
+        let rate = if runs > 0 {
+            format!(" ({:.1} per run)", secrets as f64 / runs as f64)
+        } else {
+            String::new()
+        };
+        found = format!("{} {noun}{rate}, ", thousands(secrets));
     }
     Ok(format!(
         "{} ({}) Catacombs {}, {found}class average {average:.1}, {}",

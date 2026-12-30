@@ -107,7 +107,11 @@ impl Core {
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
-            Answer::Commissions(uuid, read) => self.commissions_read(uuid, &read, now),
+            Answer::Achievements(uuid, read) => {
+                let mut actions = self.commissions_read(uuid, &read, now);
+                actions.extend(self.nucleus_read(uuid, &read, now));
+                actions
+            }
             Answer::GuildOf(uuid, guild) => self.guild_of_read(uuid, guild, now),
             Answer::GuildByName(name, guild) => self.guild_by_name_read(&name, guild, now),
             Answer::Museum(uuid, profile, read) => {

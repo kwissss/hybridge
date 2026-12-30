@@ -21,7 +21,10 @@ fn catacombs_leave_out_the_secrets_of_a_profile_without_them() {
 fn catacombs_count_one_secret() {
     let one = apple_with(|member| member["dungeons"]["secrets"] = 1.into());
     let answer = game_answer("!catacombs PolarBlunk", &one);
-    assert!(answer.contains(" 40, 1 secret, class"), "{answer}");
+    assert!(
+        answer.contains(" 40, 1 secret (0.0 per run), class"),
+        "{answer}"
+    );
 }
 
 #[test]
@@ -105,7 +108,7 @@ fn both_overviews_fit_one_message_with_the_longest_name_and_high_numbers() {
     let cases = [
         (
             "!catacombs WWWWWWWWWWWWWWWW",
-            "WWWWWWWWWWWWWWWW (Pomegranate) Catacombs 50, 1,234,567 secrets, class average 50.0, \
+            "WWWWWWWWWWWWWWWW (Pomegranate) Catacombs 50, 1,234,567 secrets (189.4 per run), class average 50.0, \
              Healer 50, Mage 50, Berserk 50, Archer 50, Tank 50",
         ),
         (

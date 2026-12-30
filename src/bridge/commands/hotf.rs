@@ -1,6 +1,7 @@
 use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
+use crate::bridge::answer_style::{and_list, shortened};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::skill_tree::{self, level_text};
@@ -28,6 +29,17 @@ fn hotf_answer(profile: &MemberProfile) -> Answer {
     let center = experience(&perks["center_of_the_forest"]);
     if center > 0 {
         line.push_str(&format!(", Center of the Forest {center}"));
+    }
+    let whispers: Vec<String> = ["Forest", "Desert"]
+        .into_iter()
+        .filter_map(|kind| {
+            let total = &profile.member["foraging_core"]["whispers"][kind.to_lowercase()]["total"];
+            let total = experience(total);
+            (total > 0).then(|| format!("{} {kind}", shortened(total)))
+        })
+        .collect();
+    if !whispers.is_empty() {
+        line.push_str(&format!(", {} Whispers", and_list(&whispers)));
     }
     Ok(line)
 }

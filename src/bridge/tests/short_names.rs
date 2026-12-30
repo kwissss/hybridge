@@ -50,7 +50,7 @@ fn a_short_name_runs_its_command() {
     }
 }
 
-const CATACOMBS: &str = "PolarBlunk (Apple) Catacombs 40, 8,322 secrets, class average 34.2, \
+const CATACOMBS: &str = "PolarBlunk (Apple) Catacombs 40, 8,322 secrets (1.3 per run), class average 34.2, \
                          Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37";
 const LAST_RUN: &str = "No recent run found for PolarBlunk (Apple).";
 const LEVEL: &str =
@@ -118,16 +118,25 @@ fn a_short_name_shows_where_a_player_is() {
 #[test]
 fn help_explains_the_command_of_a_short_name() {
     for (short, usage) in [
-        ("pets", "!pet [player] [profile]."),
+        ("pets", "!pet [player] [pet] [profile]."),
         ("kill", "!kills [player] [profile]."),
         ("dmg", "!damage [player] [profile]."),
         ("commission", "!commissions [player]."),
         ("comm", "!commissions [player]."),
         ("firesales", "!firesale."),
         ("fs", "!firesale."),
+        ("choc", "!chocolate [player] [profile]."),
+        ("dragon", "!dragons [player] [profile]."),
+        ("shard", "!shards [player] [profile]."),
+        ("attributes", "!shards [player] [profile]."),
+        ("trap", "!traps [player] [profile]."),
+        ("huntraps", "!traps [player] [profile]."),
+        ("scathas", "!scatha [player] [profile]."),
+        ("tree", "!trees [player] [profile]."),
+        ("treegifts", "!trees [player] [profile]."),
         ("rep", "!faction [player] [profile]."),
         ("burrows", "!diana [player] [profile]."),
-        ("visitors", "!garden [player] [profile]."),
+        ("visitors", "!garden [player] [crop] [profile]."),
     ] {
         let (mut core, now) = ready_core_with(knows_steve());
         let asks = line(&format!("Guild > [VIP] Steve [Member]: !help {short}"));

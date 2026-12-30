@@ -54,7 +54,7 @@ fn a_lookup_shows_the_player_and_the_result_in_bold() {
         (
             "catacombs",
             HYPIXEL_MEMBER_PROFILES,
-            "**PolarBlunk** (Apple) Catacombs **40**, 8,322 secrets, class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
+            "**PolarBlunk** (Apple) Catacombs **40**, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
         ),
         (
             "slayer",
@@ -74,7 +74,7 @@ fn a_lookup_shows_the_player_and_the_result_in_bold() {
         (
             "kuudra",
             HYPIXEL_MEMBER_PROFILES,
-            "**PolarBlunk** (Apple) Kuudra runs, Basic **34**, Hot **133**, Burning **2**, Fiery **50**, Infernal **420**",
+            "**PolarBlunk** (Apple) **639** Kuudra runs, Basic 34, Hot 133, Burning 2, Fiery 50, Infernal 420",
         ),
         (
             "trophyfish",

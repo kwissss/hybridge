@@ -9,6 +9,7 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
 use crate::bridge::lookups::{Question, Read};
+use crate::bridge::player_api::Achievements;
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
@@ -41,7 +42,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let question = Question::Commissions(uuid);
+        let question = Question::Achievements(uuid);
         // Another feature reads the same data, so a good answer can come after the failed one.
         if let Some(text) = self.commissions_commands.failed.get(&uuid, now)
             && self.lookups.kept(&question, now).is_none()
@@ -55,7 +56,7 @@ impl Core {
     pub(in crate::bridge) fn commissions_read(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<u64>, String>,
+        read: &Result<Read<Achievements>, String>,
         now: Instant,
     ) -> Vec<Action> {
         if let Err(text) = read {
@@ -65,7 +66,8 @@ impl Core {
         for (requester, name) in self.commissions_commands.asking.collect(uuid) {
             actions.extend(match read {
                 Ok(read) => {
-                    let answer = CommandAnswer::in_game(commissions_line(&name, read.found));
+                    let answer =
+                        CommandAnswer::in_game(commissions_line(&name, read.found.commissions));
                     let at = self.old_read(read.at, now);
                     self.answer(requester, answer.read_at(at))
                 }

@@ -171,6 +171,11 @@ pub(super) fn from_id(id: &str) -> Option<String> {
     readable(named(id))
 }
 
+// The name of a pet in the game, without its rarity.
+pub(super) fn pet_name(kind: &str) -> String {
+    table_or_words(PETS, kind)
+}
+
 fn readable(name: String) -> Option<String> {
     let has_letter = name.chars().any(char::is_alphanumeric);
     (has_letter && name.chars().count() <= MAX_NAME).then_some(name)

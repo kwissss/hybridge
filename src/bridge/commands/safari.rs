@@ -17,6 +17,9 @@ pub const SAFARI: Definition = lookup(
     },
 );
 
+// From the wiki page Critter Safari.
+const KINDS: usize = 37;
+
 const BIOMES: [&str; 4] = ["Cavern", "Forest", "Icy", "Haunted"];
 
 fn safari_answer(profile: &MemberProfile) -> Answer {
@@ -31,8 +34,11 @@ fn safari_answer(profile: &MemberProfile) -> Answer {
     biomes.sort_by_key(|(_, count)| Reverse(*count));
     let critters = noun(total, "critter", "critters");
     let biomes = biomes.map(|(biome, count)| format!("{biome} {}", thousands(count)));
+    let kinds = (safari["discovered_critters"].as_array())
+        .map(|found| format!(", {} of {KINDS} kinds", found.len()))
+        .unwrap_or_default();
     let mut line = format!(
-        "{} ({name}) {} {critters}, {}",
+        "{} ({name}) {} {critters}{kinds}, {}",
         bold(player),
         bold(thousands(total)),
         biomes.join(", ")

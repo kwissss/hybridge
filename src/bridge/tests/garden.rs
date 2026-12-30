@@ -198,6 +198,54 @@ fn the_level_follows_the_table_and_goes_on_above_15() {
 }
 
 #[test]
+fn a_crop_shows_its_harvest_and_its_upgrade() {
+    let mut world = World::new();
+    world.apple.1 = json!({"success": true, "garden": {
+        "resources_collected": {"WHEAT": 12_400_000, "INK_SACK:3": 950, "DOUBLE_PLANT": 1_000},
+        "crop_upgrade_levels": {"WHEAT": 7, "DOUBLE_PLANT": 0},
+    }})
+    .to_string();
+    let wheat = "harvested 12.4M Wheat in the Garden, crop upgrade 7.";
+    let level = "Garden level 1, 0 visitors served, 0 unique";
+    let cases = [
+        ("wheat", wheat),
+        ("WHEAT apple", wheat),
+        ("apple wheat x7f ....", wheat),
+        ("cocoa beans", "harvested 950 Cocoa Beans in the Garden."),
+        ("sunflowers", "harvested 1K Sunflower in the Garden."),
+        ("sugar cane", "has harvested no Sugar Cane in the Garden."),
+        ("wart", "has harvested no Nether Wart in the Garden."),
+        ("x7f", level),
+        ("....", level),
+    ];
+    for (seconds, (typed, expected)) in (0..).step_by(10).zip(cases) {
+        assert_eq!(
+            world
+                .asks(&format!("!garden PolarBlunk {typed}"), seconds)
+                .0,
+            format!("PolarBlunk (Apple) {expected}"),
+            "{typed}"
+        );
+    }
+}
+
+#[test]
+fn the_bridge_channel_shows_the_harvest_of_a_crop_in_bold() {
+    let mut world = World::new();
+    world.apple.1 = json!({"success": true, "garden": {
+        "resources_collected": {"WHEAT": 12_400_000}, "crop_upgrade_levels": {"WHEAT": 7},
+    }})
+    .to_string();
+    let now = world.start;
+    let actions = world.run(discord("Alice", "!garden PolarBlunk wheat"), now);
+    let (_, post) = told(shown_over_time(&mut world.core, actions, now));
+    assert_eq!(
+        post,
+        "**PolarBlunk** (Apple) harvested **12.4M** Wheat in the Garden, crop upgrade **7**."
+    );
+}
+
+#[test]
 fn a_new_garden_without_visitors_is_level_1() {
     let mut world = World::new();
     world.apple.1 = r#"{"success":true,"garden":{"unlocked_plots_ids":[]}}"#.into();

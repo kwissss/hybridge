@@ -82,6 +82,8 @@ pub struct Lookup {
     answer: Box<AnswerOf>,
     // The name of the profile, or None for the selected one.
     profile: Option<&'static str>,
+    // When Hypixel gave other data that the answer shows too.
+    other_read: Option<Instant>,
 }
 
 impl Lookup {
@@ -96,7 +98,18 @@ impl Lookup {
             definition,
             answer: Box::new(answer),
             profile: None,
+            other_read: None,
         }
+    }
+
+    pub(super) fn with_profile(mut self, name: Option<&'static str>) -> Self {
+        self.profile = name;
+        self
+    }
+
+    pub(super) fn with_other_read(mut self, at: Option<Instant>) -> Self {
+        self.other_read = at;
+        self
     }
 
     // For an answer that is only a line in the game.
@@ -198,7 +211,7 @@ impl Core {
         read: &Result<Read<Option<ActiveProfiles>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let at = (read.as_ref().ok()).and_then(|read| self.old_read(read.at, now));
+        let read_at = read.as_ref().ok().map(|read| read.at);
         let wall = self.wall_time(now);
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
@@ -215,6 +228,9 @@ impl Core {
                     listed: active.listed(),
                 })
             });
+            // An answer is as old as its oldest data.
+            let at = read_at.map(|at| lookup.other_read.map_or(at, |other| at.min(other)));
+            let at = at.and_then(|at| self.old_read(at, now));
             let answer = (profile
                 .and_then(|profile| (lookup.answer)(&profile, &self.settings, wall)))
             .unwrap_or_else(|text| failure(lookup.definition, text));
