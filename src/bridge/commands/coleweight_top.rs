@@ -13,6 +13,7 @@ use crate::bridge::full_standings::{Board, Standings, full_button};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Key, PlayerUuid, Settings};
 
 pub const COLEWEIGHT_TOP: Definition = Definition {
+    aliases: &["cwtop"],
     category: Some(Category::SkyBlock),
     arguments: &[Argument {
         name: "period",

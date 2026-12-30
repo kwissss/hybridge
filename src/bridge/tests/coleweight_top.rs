@@ -120,7 +120,7 @@ fn help_names_the_switch_that_is_off() {
     );
     assert_eq!(
         line(leaderboards_on()),
-        "!coleweighttop [period]. Show the guild by coleweight, or by the gain of 7 or 30 days."
+        "!coleweighttop [period]. Show the guild by coleweight, or by the gain of 7 or 30 days. The short name is !cwtop."
     );
 }
 

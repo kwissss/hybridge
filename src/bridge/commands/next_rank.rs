@@ -17,6 +17,7 @@ use crate::bridge::requester::Caller;
 use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
+    aliases: &["nr"],
     category: Some(Category::Guild),
     arguments: &[OPTIONAL_PLAYER],
     ..Definition::new(
