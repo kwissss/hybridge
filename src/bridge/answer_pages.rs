@@ -1,8 +1,8 @@
-// An answer in the game with more entries than one line holds, cut into pages.
+// An answer with more entries than one line of the game or one card holds, cut into pages.
 use std::ops::Range;
 
 // The entries of each page, where a page holds as many as fit. A page always holds an entry, also
-// one that is too long for a line.
+// one that is too long for it.
 pub(super) fn cut(entries: usize, fits: impl Fn(Range<usize>) -> bool) -> Vec<Range<usize>> {
     let mut pages = Vec::new();
     let mut start = 0;

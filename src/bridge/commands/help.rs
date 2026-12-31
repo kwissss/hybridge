@@ -15,6 +15,7 @@ use crate::bridge::answer_pages::page_number;
 use crate::bridge::answer_style::{and_list, or_list};
 use crate::bridge::cards::GREEN;
 use crate::bridge::commands::run::without_signs;
+use crate::bridge::components::TEXT;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::{Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, answer_pages};
 
@@ -43,7 +44,7 @@ const CATEGORIES: [Category; 3] = [Category::SkyBlock, Category::Guild, Category
 
 enum Topic {
     Everything,
-    // With the page that the game shows.
+    // With the number of the page, whose commands differ between the game and Discord.
     Category(Category, usize),
     Command(&'static Definition),
     Config,
@@ -168,13 +169,7 @@ impl Core {
         let card = |title: &str, text: &str| Card::titled(title, text.trim_end(), GREEN);
         match topic {
             Topic::Everything => everything(settings),
-            Topic::Category(category, _) => {
-                let mut text = rows(category.commands(), settings);
-                if !category.commands().all(has_slash) {
-                    text.push_str(&prefix_note(settings.command_prefix()));
-                }
-                card(category.name(), &text)
-            }
+            Topic::Category(category, page) => category_card(*category, *page, settings),
             Topic::Command(definition) => card(
                 definition.title,
                 &command_text(definition, settings.command_prefix()),
@@ -311,7 +306,38 @@ fn prefix_note(prefix: &str) -> String {
     format!("-# Commands with `{prefix}` work in the bridge channels.\n")
 }
 
-fn rows(definitions: impl Iterator<Item = &'static Definition>, settings: &Settings) -> String {
+// The page of the commands, or the last one for a page after it.
+fn category_card(category: Category, page: usize, settings: &Settings) -> Card {
+    let rows = rows(category.commands(), settings);
+    let note = if category.commands().all(has_slash) {
+        String::new()
+    } else {
+        prefix_note(settings.command_prefix())
+    };
+    // The number of the next page takes a digit, as no list has ten pages.
+    let card = |shown: Range<usize>, next: usize| {
+        let mut text = rows[shown.clone()].concat() + &note;
+        if shown.end < rows.len() {
+            let (help, word) = (HELP.name, category.name().to_lowercase());
+            text.push_str(&format!("For more, use `/{help} {word} {next}`."));
+        }
+        Card::titled(category.name(), text.trim_end(), GREEN)
+    };
+    let pages = answer_pages::cut(rows.len(), |shown| {
+        let sections = card(shown, 2).sections;
+        let size: usize = (sections.iter())
+            .map(|section| section.chars().count())
+            .sum();
+        size <= TEXT
+    });
+    let page = page.min(pages.len());
+    card(pages[page - 1].clone(), page + 1)
+}
+
+fn rows(
+    definitions: impl Iterator<Item = &'static Definition>,
+    settings: &Settings,
+) -> Vec<String> {
     let prefix = settings.command_prefix();
     definitions
         .filter(|definition| definition.is_on(settings))

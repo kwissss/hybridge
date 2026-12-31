@@ -13,7 +13,7 @@ pub(super) const MENU_OPTIONS: usize = 25;
 pub(super) const COMPONENTS: usize = 40;
 // Discord allows 4000 characters of text in a message with layout components. A byte count is
 // never below the character count.
-const TEXT: usize = 4000;
+pub(super) const TEXT: usize = 4000;
 
 // The components that the adapter in src/discord/panel_components.rs draws for the blocks.
 // Discord counts each one toward COMPONENTS, also those inside a container or a section, so this
