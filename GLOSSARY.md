@@ -205,6 +205,10 @@ _Avoid_: History alone (the guild history of `/history`, or the changed settings
 How much a number of a stat command went up in the last 7 days, or since the oldest record of these days in the player history. A coleweight gain has a name of its own, because it counts from the daily rounds.
 _Avoid_: Progress, change (of a setting)
 
+**Chips**:
+The play money of the bridge, which everyone who can use a bridge channel can get and bet for fun. It is worth nothing outside the bridge.
+_Avoid_: Coins (SkyBlock's own money), points, credits
+
 **Coleweight place**:
 A player's place on ninjune.dev's public leaderboard, not the guild's.
 _Avoid_: Global place, global rank, position

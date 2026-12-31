@@ -16,6 +16,7 @@ mod ban_cards;
 mod bans;
 mod been_in_guild;
 mod bridge_server;
+mod chips;
 mod coleweight;
 mod competitions;
 mod departures;
@@ -129,6 +130,7 @@ impl Store {
             mark_art: self.mark_art()?,
             head_art: self.head_art()?,
             dice_stats: self.dice_stats()?,
+            chips: self.chips()?,
             coleweight: self.coleweight()?,
             competitions: self.competitions()?,
             history: self.history(5)?,
@@ -177,6 +179,7 @@ impl Store {
             Part::MarkArt(marks) => self.save_mark_art(marks),
             Part::HeadArt(heads) => self.save_head_art(heads),
             Part::DiceStats(changes) => self.save_dice_stats(changes),
+            Part::Chips(changes) => self.save_chips(changes),
             Part::Coleweight(change) => self.save_coleweight(change, now),
             Part::Competitions(change) => self.save_competitions(change),
         }
@@ -258,6 +261,8 @@ fn time(seconds: i64) -> SystemTime {
 
 #[cfg(test)]
 mod backup_tests;
+#[cfg(test)]
+mod chips_tests;
 #[cfg(test)]
 mod coleweight_tests;
 #[cfg(test)]
