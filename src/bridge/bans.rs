@@ -42,8 +42,9 @@ pub struct Bans {
     pub(super) finding: Waiting<(NonZeroU64, Requester)>,
     // A join line and a member list can both find the same banned player, who gets one kick.
     pub(super) kicking: HashSet<PlayerUuid>,
-    // A kick didn't go out while the bridge could be in another guild. The next list that counts
-    // then checks each member, because the kept members can have the banned player already.
+    // A kick didn't go out while the bridge could be in another guild or in none. The next list
+    // that counts then checks each member, because the kept members can have the banned player
+    // already.
     pub(super) kick_missed: bool,
 }
 

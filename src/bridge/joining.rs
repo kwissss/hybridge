@@ -238,6 +238,11 @@ impl Core {
         actions
     }
 
+    // The bridge account can be in another guild than the kept one, or is in none.
+    fn kick_waits_for_guild(&self) -> bool {
+        self.guild_refusal().is_some() || self.bridge_account.outside_guild()
+    }
+
     fn kick_banned(
         &mut self,
         player: &str,
@@ -245,7 +250,7 @@ impl Core {
         seen: BannedSeen,
         now: Instant,
     ) -> Vec<Action> {
-        if self.guild_refusal().is_some() {
+        if self.kick_waits_for_guild() {
             self.bans.kick_missed = true;
             return vec![];
         }
@@ -409,7 +414,7 @@ impl EntryCommand for BannedKick {
         if let Some(uuid) = self.0.uuid {
             core.bans.kicking.remove(&uuid);
         }
-        core.bans.kick_missed |= core.guild_refusal().is_some();
+        core.bans.kick_missed |= core.kick_waits_for_guild();
         Box::new(self.0).answered(core, outcome, now)
     }
 }

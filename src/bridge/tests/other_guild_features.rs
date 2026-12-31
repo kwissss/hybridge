@@ -2,15 +2,14 @@
 use super::account_leaves::KICKED;
 use super::auto_ranks::rule;
 use super::bans::ban;
-use super::join_dates::mojang_finds;
 use super::join_requests::polarblunk_request;
 use super::members_page::{BRIDGE_ACCOUNT, fetches, four_members};
 use super::offers::offer;
 use super::old_name_bridge::guild_named;
 use super::old_name_roles::NOTHING;
 use super::other_guild::{
-    CONFIRM, World, all_records, changes, confirmed, cut, list_of_guild, moved, no_records,
-    other_guild, role_syncs, sent,
+    CONFIRM, World, all_records, changes, confirmed, cut, moved, no_records, other_guild,
+    role_syncs, sent,
 };
 use super::other_guild_commands::{MUST_CONFIRM, NOT_WHOLE, answers};
 use super::panel::member_press;
@@ -71,7 +70,7 @@ fn an_old_member_who_joins_the_other_guild_and_is_kicked_there_loses_nothing() {
 const DAY: u64 = 86_400;
 
 // Whether one of the lines goes to Hypixel.
-fn sends(actions: &[Action], start: &str) -> bool {
+pub(super) fn sends(actions: &[Action], start: &str) -> bool {
     sent(actions).iter().any(|line| line.starts_with(start))
 }
 
@@ -165,12 +164,18 @@ fn a_free_slot_of_the_other_guild_goes_to_nobody_before_the_confirmation() {
     assert!(sends(&actions, "g invite "), "{actions:?}");
 }
 
-// Hypixel left the last read without an answer, and answers the next one.
-fn next_read(world: &mut World, list: Vec<Event>) -> Vec<Action> {
+// The read of the member list goes out, and has no answer yet.
+pub(super) fn until_read(world: &mut World) -> Vec<Action> {
     let mut actions = Vec::new();
     while !sends(&actions, "g members") {
         actions.extend(world.wait(1));
     }
+    actions
+}
+
+// Hypixel left the last read without an answer, and answers the next one.
+pub(super) fn next_read(world: &mut World, list: Vec<Event>) -> Vec<Action> {
+    let mut actions = until_read(world);
     actions.extend(world.list(list));
     actions
 }
@@ -294,8 +299,7 @@ fn guild_data_read(world: &mut World) -> Vec<Action> {
     let opened = world.handle(member_press("open:purge", &[], &[ADMIN_ROLE], false, "t1"));
     assert!(
         fetches(&opened).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)),
-        "{:?} {opened:?}",
-        world.now
+        "{opened:?}"
     );
     world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, STEVE, CARL]))
 }
@@ -393,67 +397,6 @@ fn a_banned_player_who_joined_before_the_move_is_not_kicked_after_it() {
     let actions = world.handle(mojang);
     let alerts = |action: &Action| matches!(action, Action::Alert { .. });
     assert!(!actions.iter().any(alerts), "{actions:?}");
-}
-
-#[test]
-fn a_banned_player_whom_a_failed_list_saved_is_kicked_by_the_next_one() {
-    let members = ["Steve", "Alex", "Bob", "PolarBlunk"];
-    let listed = || list_of_guild("Quiet Harbor Lanterns", &members);
-    for (case, before, after, cut_first) in [
-        ("the lookup ends before the list fails", 0, 12, false),
-        ("the lookup ends after it", 12, 0, false),
-        ("the next list is cut", 12, 0, true),
-    ] {
-        let bans = Part::Bans(vec![Ban {
-            uuid: POLARBLUNK,
-            ..ban("griefing", None)
-        }]);
-        let mut world = World::keeping(synced_settings().0, vec![bans], "other-guild-saved-ban");
-        world.line("[MVP+] PolarBlunk joined the guild!");
-        world.reconnect();
-        let mut actions = world.wait(before);
-        actions.extend(world.handle(mojang_finds("PolarBlunk", POLARBLUNK)));
-        actions.extend(world.wait(after));
-        if cut_first {
-            actions.extend(next_read(&mut world, cut(listed())));
-        }
-        assert!(!sends(&actions, "g kick "), "{case}: {actions:?}");
-        let actions = next_read(&mut world, listed());
-        assert!(sends(&actions, "g kick "), "{case}: {actions:?}");
-        world.line("You do not have permission to do this!");
-        let actions = world.next_list(listed());
-        assert!(!sends(&actions, "g kick "), "{case}: {actions:?}");
-    }
-}
-
-// The list was on its way when the account was kicked.
-#[test]
-fn a_list_from_before_a_leave_kicks_nobody_and_the_next_one_does() {
-    let listed = || {
-        list_of_guild(
-            "Quiet Harbor Lanterns",
-            &["Steve", "Alex", "Bob", "PolarBlunk"],
-        )
-    };
-    let bans = Part::Bans(vec![Ban {
-        uuid: POLARBLUNK,
-        ..ban("griefing", None)
-    }]);
-    let mut world = World::keeping(synced_settings().0, vec![bans], "other-guild-leave-ban");
-    world.line("[MVP+] PolarBlunk joined the guild!");
-    world.reconnect();
-    world.wait(12);
-    world.handle(mojang_finds("PolarBlunk", POLARBLUNK));
-    let mut actions = Vec::new();
-    while !sends(&actions, "g members") {
-        actions.extend(world.wait(1));
-    }
-    actions.extend(world.line(KICKED));
-    actions.extend(world.list(listed()));
-    assert!(!sends(&actions, "g kick "), "{actions:?}");
-    let mut actions = world.line(ACCOUNT_JOINED);
-    actions.extend(world.list(listed()));
-    assert!(sends(&actions, "g kick "), "{actions:?}");
 }
 
 // The line between the join of the account and its first member list can be of either guild.
