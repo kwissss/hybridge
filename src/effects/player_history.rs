@@ -89,6 +89,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_question_that_no_worker_gets_answers_as_failed_at_once() {
+        let (exporter, _guard) = exporting();
         let (mut effects, mut queues) = effects();
         let (jobs, waiting) = mpsc::channel(1);
         effects.player_history = jobs;
@@ -98,12 +99,17 @@ mod tests {
         };
         handle_one(&effects, Action::ReadPlayerHistory(question())).await;
         assert!(queues.priority.try_recv().is_err(), "the first one waits");
+        exporter.reset();
         handle_one(&effects, Action::ReadPlayerHistory(question())).await;
         let (answer, _) = queues.priority.try_recv().expect("the queue is full");
         assert_eq!(answer, failed);
+        let full = Status::error("the queue of the player history is full");
+        assert_eq!(statuses(&exporter), [("tick".into(), full)]);
         drop(waiting);
+        exporter.reset();
         handle_one(&effects, Action::ReadPlayerHistory(question())).await;
         let (answer, _) = queues.priority.try_recv().expect("no file");
         assert_eq!(answer, failed);
+        assert_eq!(statuses(&exporter), [("tick".into(), Status::Unset)]);
     }
 }

@@ -1,5 +1,6 @@
 // player-history.db. It has one record for each state of a player that a request found, with the
 // first and the last time that Hypixel gave it, and the networths that the bridge calculated.
+use std::iter::from_fn;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -158,8 +159,13 @@ impl PlayerHistory {
         })
     }
 
-    // What the numbers of an answer were. A failed read logs a warning.
-    pub fn earlier(&self, question: &GainQuestion) -> rusqlite::Result<Numbers> {
+    // What the numbers of an answer were. It reads no more records once the answer does not wait. A
+    // failed read logs a warning.
+    pub fn earlier(
+        &self,
+        question: &GainQuestion,
+        waits: impl Fn() -> bool,
+    ) -> rusqlite::Result<Numbers> {
         let read = || {
             let mut statement = self.connection.prepare(
                 "SELECT data FROM player_reads
@@ -167,11 +173,11 @@ impl PlayerHistory {
                  ORDER BY last_at, id",
             )?;
             let profile = question.profile.to_string();
-            let records = statement.query_map(
+            let mut records = statement.query_map(
                 params![profile, question.player, unix(question.since)],
                 |row| Ok(decompressed(&row.get::<_, Vec<u8>>(0)?)),
             )?;
-            question.earlier(records)
+            question.earlier(from_fn(|| waits().then(|| records.next()).flatten()))
         };
         read().inspect_err(|err| {
             if !interrupted(err) {

@@ -99,7 +99,7 @@ impl World {
     fn read(&self, question: &GainQuestion) -> Event {
         Event::PlayerHistoryRead {
             question: question.id,
-            earlier: Some(self.history.earlier(question).unwrap()),
+            earlier: Some(self.history.earlier(question, || true).unwrap()),
         }
     }
 
@@ -177,11 +177,11 @@ pub fn stoneworms(count: u64) -> String {
     answer_with(&[kills(&json!({"worm_5": count}))])
 }
 
-// What the core asks the player history about PolarBlunk when it reads 380 Stoneworms at wall(3).
+// What the core asks the player history about PolarBlunk when it reads 412 Stoneworms at wall(3).
 pub fn question() -> GainQuestion {
     let mut world = World::new();
     let start = world.start;
-    let answer = |fetch| fetched(fetch, &stoneworms(380));
+    let answer = |fetch| fetched(fetch, &stoneworms(412));
     let actions = world.run(prefix_from(1, "!scatha PolarBlunk"), &answer, start);
     questions(&actions)[0].clone()
 }
@@ -212,33 +212,33 @@ fn line_after(before: &[(u64, Value)], command: &str, now: &Value) -> String {
 
 #[test]
 fn a_number_shows_what_it_gained_since_the_oldest_record_of_7_days() {
-    let worms = |worms: u64| kills(&json!({"worm_5": worms, "scatha_10": 101}));
+    let worms = |worms: u64| kills(&json!({"worm_5": worms, "scatha_10": 98}));
     for (label, before, expected) in [
-        ("no record", vec![], "380"),
-        ("no change", vec![(DAY, worms(380))], "380"),
-        ("a number that fell", vec![(DAY, worms(381))], "380"),
-        ("a gain", vec![(DAY, worms(379))], "380 (+1)"),
+        ("no record", vec![], "412"),
+        ("no change", vec![(DAY, worms(412))], "412"),
+        ("a number that fell", vec![(DAY, worms(413))], "412"),
+        ("a gain", vec![(DAY, worms(411))], "412 (+1)"),
         (
             "the oldest of three records",
-            vec![(6 * DAY, worms(100)), (DAY, worms(379)), (HOUR, worms(90))],
-            "380 (+280)",
+            vec![(6 * DAY, worms(100)), (DAY, worms(411)), (HOUR, worms(90))],
+            "412 (+312)",
         ),
-        ("7 days", vec![(7 * DAY, worms(379))], "380 (+1)"),
-        ("a second more", vec![(7 * DAY + 1, worms(379))], "380"),
+        ("7 days", vec![(7 * DAY, worms(411))], "412 (+1)"),
+        ("a second more", vec![(7 * DAY + 1, worms(411))], "412"),
         (
             "a record that is 8 days old",
-            vec![(8 * DAY, worms(100)), (DAY, worms(379))],
-            "380 (+1)",
+            vec![(8 * DAY, worms(100)), (DAY, worms(411))],
+            "412 (+1)",
         ),
         (
             "an old record that was still unchanged 6 days ago",
-            vec![(20 * DAY, worms(379)), (6 * DAY, worms(379))],
-            "380 (+1)",
+            vec![(20 * DAY, worms(411)), (6 * DAY, worms(411))],
+            "412 (+1)",
         ),
     ] {
         assert_eq!(
-            line_after(&before, "!scatha PolarBlunk", &worms(380)),
-            format!("PolarBlunk (Apple) killed {expected} Stoneworms and 101 Scathas (21%)."),
+            line_after(&before, "!scatha PolarBlunk", &worms(412)),
+            format!("PolarBlunk (Apple) killed {expected} Stoneworms and 98 Scathas (19%)."),
             "{label}"
         );
     }
@@ -346,15 +346,15 @@ fn a_profile_counts_from_its_own_records_also_after_a_new_name() {
     }
 }
 
-// With 379 Stoneworms a day before the question, and 380 now.
+// With 411 Stoneworms a day before the question, and 412 now.
 fn a_gain_of_one() -> (World, impl Fn(Fetch) -> Event) {
     let mut world = World::new();
-    world.read_before(DAY, &[kills(&json!({"worm_5": 379}))]);
-    (world, found(&[kills(&json!({"worm_5": 380}))]))
+    world.read_before(DAY, &[kills(&json!({"worm_5": 411}))]);
+    (world, found(&[kills(&json!({"worm_5": 412}))]))
 }
 
-const WITHOUT_GAIN: &str = "PolarBlunk (Apple) killed 380 Stoneworms and 0 Scathas (0%).";
-const WITH_GAIN: &str = "PolarBlunk (Apple) killed 380 (+1) Stoneworms and 0 Scathas (0%).";
+const WITHOUT_GAIN: &str = "PolarBlunk (Apple) killed 412 Stoneworms and 0 Scathas (0%).";
+const WITH_GAIN: &str = "PolarBlunk (Apple) killed 412 (+1) Stoneworms and 0 Scathas (0%).";
 
 #[test]
 fn a_failed_read_of_the_history_answers_at_once_without_gain() {
@@ -406,8 +406,8 @@ fn two_questions_about_a_player_at_the_same_time_each_get_their_answer() {
     };
     let mut world = World::new();
     world.history_answers = false;
-    world.read_before(DAY, &[of(5, 379)]);
-    let (start, now) = (world.start, found(&[of(7, 380)]));
+    world.read_before(DAY, &[of(5, 411)]);
+    let (start, now) = (world.start, found(&[of(7, 412)]));
     let first = world
         .core
         .handle(prefix_from(1, "!scatha PolarBlunk"), start);
@@ -443,8 +443,8 @@ fn the_gain_of_data_that_the_bridge_kept_counts_back_from_the_time_of_the_data()
     let mut world = World::new();
     let worms = |count: u64| kills(&json!({"worm_5": count}));
     world.read_before(7 * DAY + 1, &[worms(1)]);
-    world.read_before(7 * DAY, &[worms(379)]);
-    let now = found(&[worms(380)]);
+    world.read_before(7 * DAY, &[worms(411)]);
+    let now = found(&[worms(412)]);
     assert_eq!(world.asks(0, "!scatha PolarBlunk", &now).line, WITH_GAIN);
     let no_request = |fetch| panic!("{fetch:?}");
     let from_memory = world.asks(1_800, "!scatha PolarBlunk", &no_request);
@@ -452,7 +452,7 @@ fn the_gain_of_data_that_the_bridge_kept_counts_back_from_the_time_of_the_data()
     let failed = |fetch| failed(&fetch);
     let old = world.asks(5 * HOUR, "!scatha PolarBlunk", &failed);
     assert_eq!(old.line, format!("{WITH_GAIN} (5h old)"));
-    let post = "**PolarBlunk** (Apple) killed **380** (+1) Stoneworms and **0** Scathas (0%).\n\
+    let post = "**PolarBlunk** (Apple) killed **412** (+1) Stoneworms and **0** Scathas (0%).\n\
                 -# Updated <t:1700000003:R>.";
     assert_eq!(old.post, post);
 }

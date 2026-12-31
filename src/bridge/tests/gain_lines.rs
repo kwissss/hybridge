@@ -77,9 +77,9 @@ fn commands() -> [(&'static str, Value, Value, &'static str); 10] {
     [
         (
             "!scatha",
-            worms(json!({"worm_5": 379, "scatha_10": 100})),
-            worms(json!({"worm_5": 380, "scatha_10": 101})),
-            "**PolarBlunk** (Apple) killed **380** (+1) Stoneworms and **101** (+1) Scathas (21%).",
+            worms(json!({"worm_5": 411, "scatha_10": 97})),
+            worms(json!({"worm_5": 412, "scatha_10": 98})),
+            "**PolarBlunk** (Apple) killed **412** (+1) Stoneworms and **98** (+1) Scathas (19%).",
         ),
         (
             "!trees",

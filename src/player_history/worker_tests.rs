@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
 use tokio::sync::mpsc::error::TrySendError;
@@ -110,7 +110,7 @@ async fn a_question_reads_what_the_worker_wrote_before_it_and_a_failed_read_says
     let (jobs, _worker) = spawn(file(&folder), FOREVER, priority);
     let profiles = Fetch::Profiles(POLARBLUNK);
     let day_after = question().since + Duration::from_secs(86_400);
-    let entry = answer(profiles, &stoneworms(379), day_after);
+    let entry = answer(profiles, &stoneworms(411), day_after);
     let read = |earlier| Event::PlayerHistoryRead {
         question: question().id,
         earlier,
@@ -119,7 +119,7 @@ async fn a_question_reads_what_the_worker_wrote_before_it_and_a_failed_read_says
     let ask = || Traced::current(Job::Read(question()));
     jobs.send(ask()).await.unwrap();
     let (event, _) = events.recv().await.unwrap();
-    assert_eq!(event, read(Some(vec![Some(379), Some(0)])));
+    assert_eq!(event, read(Some(vec![Some(411), Some(0)])));
     let connection = Connection::open(file(&folder)).unwrap();
     // A damaged record is no failure while another one has the numbers.
     let damaged = "INSERT INTO player_reads (kind, player, profile, first_at, last_at, data)
@@ -128,7 +128,15 @@ async fn a_question_reads_what_the_worker_wrote_before_it_and_a_failed_read_says
     connection.execute_batch(damaged).unwrap();
     jobs.send(ask()).await.unwrap();
     let (event, _) = events.recv().await.unwrap();
-    assert_eq!(event, read(Some(vec![Some(379), Some(0)])));
+    assert_eq!(event, read(Some(vec![Some(411), Some(0)])));
+    // The answer went out without gains, so the worker has other jobs to do.
+    let mut nobody_waits = question();
+    nobody_waits.until = Instant::now();
+    jobs.send(Traced::current(Job::Read(nobody_waits)))
+        .await
+        .unwrap();
+    let (event, _) = events.recv().await.unwrap();
+    assert_eq!(event, read(Some(vec![None, None])));
     let without_table = "ALTER TABLE player_reads RENAME TO moved";
     connection.execute_batch(without_table).unwrap();
     jobs.send(ask()).await.unwrap();

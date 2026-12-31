@@ -18,7 +18,7 @@ If the variable is not set and the file holds more than 30 days, Hybridge delete
 
 One lookup can add about 100 to 150 KB, so 30 lookups a day can take 1 to 2 GB in a year. When the volume is full, Hybridge can't save to `hybridge.db` either, and an update that has to copy the database doesn't start. Make the volume larger before you keep the history for longer than `7d`.
 
-If Hybridge cannot use the file, for example because it is damaged, it works without the history until the next start, so its answers show no gains, and posts an alert in the log channel. An older version of Hybridge does not use a file that a newer one updated.
+If Hybridge cannot use the file, for example because it is damaged, it works without the history until the next start and posts an alert in the log channel. Until then, answers show no gains. An older version of Hybridge does not use a file that a newer one updated.
 
 ## Upgrades
 

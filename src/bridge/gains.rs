@@ -106,6 +106,8 @@ pub struct GainQuestion {
     pub profile: ProfileId,
     // A record counts when Hypixel still gave it then or later.
     pub since: SystemTime,
+    // The answer goes out then without gains.
+    pub until: Instant,
     reader: NumberReader,
     // Those of the answer.
     numbers: Numbers,
@@ -189,6 +191,7 @@ impl Core {
             player,
             profile: id,
             since: self.wall_time(read_at) - WEEK,
+            until: now + WAIT,
             reader,
             numbers,
         })]

@@ -23,10 +23,7 @@ const CORPSE_KINDS: [&str; 4] = ["Lapis", "Umber", "Tungsten", "Vanguard"];
 // The mineshafts come last.
 fn corpses_numbers(member: &Value) -> [Option<u64>; 5] {
     let data = &member["glacite_player_data"];
-    let looted = kinds(
-        &data["corpses_looted"],
-        ["lapis", "umber", "tungsten", "vanguard"],
-    );
+    let looted = kinds(&data["corpses_looted"], CORPSE_KINDS.map(str::to_lowercase));
     let [lapis, umber, tungsten, vanguard] = looted;
     let mineshafts = amount(&data["mineshafts_entered"]);
     [lapis, umber, tungsten, vanguard, mineshafts]

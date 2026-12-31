@@ -101,7 +101,7 @@ What an answer says about a player can be an hour old, so a new level or another
 
 Hybridge also stores what it read about a player, for 7 days if the host sets no other time. [Player history](operations.md#player-history) says what is in it.
 
-A `(+N)` after a number says how much it went up in the last 7 days: `PolarBlunk (Apple) killed 380 (+1) Stoneworms`. It counts from the oldest answer of those days that Hybridge stored about the same profile. So for a player whom nobody looked up in that time, no number shows a gain, and after one lookup 2 days ago the gain covers 2 days.
+A `(+N)` after a number says how much it went up in the last 7 days: `PolarBlunk (Apple) killed 412 (+1) Stoneworms`. It counts from the oldest answer of those days that Hybridge stored about the same profile. So for a player whom nobody looked up in that time, no number shows a gain, and after one lookup 2 days ago the gain covers 2 days.
 
 When the line gets too long for the game, only a bridge channel shows the gains. The commands with such gains are `!scatha`, `!trees`, `!nucleus`, `!corpses`, `!ores`, `!diana`, `!fishing`, `!kuudra`, `!gifts`, and `!safari`.
 
