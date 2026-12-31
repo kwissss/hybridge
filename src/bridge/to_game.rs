@@ -86,8 +86,8 @@ impl Core {
         }
     }
 
-    // Whether the member has to link before anything of theirs goes into the game. The guild
-    // membership does not count.
+    // Without a link, no message, answer, or reaction of the member goes into the game. A former
+    // member of the guild who has one can still write.
     pub(super) fn lacks_link(&self, member: NonZeroU64) -> bool {
         self.settings.only_linked() && self.links.of_discord(member).is_none()
     }
@@ -131,7 +131,7 @@ impl Core {
     }
 
     // The answer to a message that a ban, a mute, or the missing link of its author keeps out of the
-    // game. None while the answer to its command says why already.
+    // game. The refusal is None when the answer to the message's command says why already.
     fn keep_out(
         &mut self,
         message: &DiscordMessage,

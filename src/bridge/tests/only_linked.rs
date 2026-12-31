@@ -102,9 +102,13 @@ fn a_linked_member_outside_the_guild_can_write_also_while_the_name_is_not_known(
 }
 
 #[test]
-fn a_reply_of_a_member_without_a_link_stays_out() {
-    for (member, expected) in [(9, vec![gc("Alice [to] Bob: hi")]), (8, vec![])] {
-        let (mut core, now) = settled_core_with((only_linked(true), linked(member)));
+fn a_reply_of_a_member_without_a_link_stays_out_with_the_setting() {
+    for (on, member, expected) in [
+        (true, 9, vec![gc("Alice [to] Bob: hi")]),
+        (true, 8, vec![]),
+        (false, 8, vec![gc("Alice [to] Bob: hi")]),
+    ] {
+        let (mut core, now) = settled_core_with((only_linked(on), linked(member)));
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
             reply_to: Some(Reply {
                 author: user("Bob"),
