@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
@@ -17,7 +17,7 @@ use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
 use super::typed_uuids::{UuidCommand, typed_uuid};
-use super::{Action, Card, CommandAnswer, Core, Part, PlayerUuid, Requester, durations};
+use super::{Action, Card, CommandAnswer, Core, Link, Part, PlayerUuid, Requester, durations};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,6 +31,8 @@ pub struct Ban {
     // The ban found the player in the guild and asked the officer whether to kick them, so a
     // member list kicks nobody until the bridge sees the player outside the guild.
     pub left_to_officer: bool,
+    // The Discord accounts that were linked to the player while the ban ran. An unlink keeps them.
+    pub accounts: BTreeSet<NonZeroU64>,
 }
 
 #[derive(Default)]
@@ -56,6 +58,11 @@ impl Bans {
 
     pub(super) fn of(&self, uuid: PlayerUuid) -> Option<&Ban> {
         self.list.iter().find(|ban| ban.uuid == uuid)
+    }
+
+    // Whether a ban holds for the Discord account, whatever its current link.
+    pub(super) fn hold_for(&self, account: NonZeroU64) -> bool {
+        self.list.iter().any(|ban| ban.accounts.contains(&account))
     }
 
     pub(super) fn left_to_officer(&self, uuid: PlayerUuid) -> Option<&Ban> {
@@ -190,14 +197,26 @@ impl Core {
         }
     }
 
-    // The running ban of the player linked to a Discord member.
+    // The running ban that counts for a Discord member: the one of their linked player, or else the
+    // last one to end of those that hold for their account.
     pub(super) fn ban_of(&self, member: NonZeroU64, now: Instant) -> Option<&Ban> {
-        let ban = self.bans.of(self.links.of_discord(member)?.uuid)?;
-        // A message or a command can come before the event that removes an ended ban.
-        (ban.until.is_none_or(|until| self.wall_time(now) < until)).then_some(ban)
+        let linked = self.links.of_discord(member).map(|link| link.uuid);
+        let wall = self.wall_time(now);
+        (self.bans.list.iter())
+            .filter(|ban| Some(ban.uuid) == linked || ban.accounts.contains(&member))
+            // A message or a command can come before the event that removes an ended ban.
+            .filter(|ban| ban.until.is_none_or(|until| wall < until))
+            .max_by_key(|ban| (Some(ban.uuid) == linked, ban.until.is_none(), ban.until))
     }
 
-    // The answer to a message of a Discord member whose linked player is banned.
+    pub(super) fn linked_during_ban(&mut self, link: &Link) -> Option<Action> {
+        let mut bans = self.bans.list.iter_mut();
+        let ban = bans.find(|ban| ban.uuid == link.uuid)?;
+        let added = ban.accounts.insert(link.discord);
+        added.then(|| Action::Save(Part::Bans(self.bans.list.clone())))
+    }
+
+    // The answer to a message of a Discord member whom a ban keeps out.
     pub(super) fn banned_reply(
         &self,
         member: NonZeroU64,
@@ -250,6 +269,9 @@ impl Core {
             at,
             until: length.map(|length| at + length),
             left_to_officer: in_guild,
+            accounts: (self.link_of_uuid(uuid).into_iter())
+                .map(|link| link.discord)
+                .collect(),
         };
         let until = until_text(&ban);
         let shown = OutsideText::from(&player);

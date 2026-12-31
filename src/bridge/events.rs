@@ -31,6 +31,13 @@ pub enum Event {
     KeepAlive,
     // Whether the bridge account is in Limbo. Nothing comes when Hypixel sends no location events.
     InLimbo(bool),
+    // Hypixel opened this menu for the bridge account.
+    GameMenuOpened(GameMenu),
+    // The menu of the bridge account closed, and not by Action::CloseGameMenu.
+    GameMenuClosed,
+    // Action::ClickInGameMenu named a menu that is no longer open, or an item that changed since
+    // the menu opened, so no click went out.
+    GameMenuNotOpen,
     // Why the bridge stops, for its trace.
     ShuttingDown(StopReason),
     // Something an admin needs to know, such as a kick reason or a login error.
@@ -147,6 +154,23 @@ pub enum Event {
         mark: Mark,
         emoji: Option<NonZeroU64>,
     },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct GameMenu {
+    // Hypixel's number of this opening of the menu, which a click and a close name.
+    pub container: i32,
+    pub title: String,
+    // In the order of the slots, without the items that have no name of their own.
+    pub items: Vec<GameMenuItem>,
+}
+
+// The texts are plain, without colors.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GameMenuItem {
+    pub slot: u16,
+    pub name: String,
+    pub lines: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -1,5 +1,4 @@
 use std::num::NonZeroU64;
-use std::time::Instant;
 
 use super::commands::accept::ACCEPT;
 use super::commands::invite::INVITE;
@@ -7,13 +6,12 @@ use super::commands::kick::KICK;
 use super::commands::set_rank::SETRANK;
 use super::commands::{Definition, guild};
 use super::discord_access::{Access, ChannelPermission};
+use super::feature_starts::Start;
 use super::game_permissions::GamePermission;
-use super::link_message::LinkMessage;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
-use super::setting::{KEYS, Key, Settings};
-use super::waitlist::Waitlist;
-use super::{Action, AlertKind, Core, Mark, RankRule};
+use super::setting::Key;
+use super::{Core, Mark};
 
 // A feature that the bridge runs only while it has what the feature needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +56,7 @@ impl Feature {
 // clears with a read of the permissions that lists it, a day after Hypixel or a read refused it,
 // on Check again, or when the bridge account's rank changes. The need for a key clears only with a
 // restart, because only the host sets the keys.
-enum Need {
+pub(super) enum Need {
     // A channel that the bot can view and post in.
     Post(Option<NonZeroU64>),
     // A permission of the bot on the Discord server, by its name.
@@ -71,32 +69,19 @@ enum Need {
     HypixelKey,
 }
 
-// What a feature does when it can start. Starts run in this order, each once.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Start {
-    StatusCard,
-    SignUp,
-    LinkMessage,
-    ForgetWebhookRefusals,
-    ForgetNicknameRefusals,
-    Resync,
-    CheckSlots,
-    RunRanksAgain,
-}
-
-struct Row {
+pub(super) struct Row {
     feature: Feature,
     area: Area,
     // Whether an admin has the feature on, so that its page shows it as disabled.
     on: bool,
-    need: Need,
+    pub(super) need: Need,
     // The feature and its verb, such as "Role sync is".
     what: &'static str,
     // The settings that the feature runs with. A new value starts it again.
-    keys: fn(Key) -> bool,
+    pub(super) keys: fn(Key) -> bool,
     // Whether the feature runs with the rank rules, so that confirmed rules start it again.
-    rules: bool,
-    starts: &'static [Start],
+    pub(super) rules: bool,
+    pub(super) starts: &'static [Start],
 }
 
 fn row(feature: Feature, area: Area, on: bool, need: Need, what: &'static str) -> Row {
@@ -137,15 +122,8 @@ pub(super) struct Disabled {
     pub(super) permission: Option<GamePermission>,
 }
 
-// What each feature had before a change, so that the features that it lets run can start.
-pub(super) struct Able {
-    settings: Settings,
-    rules: Vec<RankRule>,
-    met: Vec<bool>,
-}
-
 impl Core {
-    fn rows(&self) -> Vec<Row> {
+    pub(super) fn rows(&self) -> Vec<Row> {
         use Feature::*;
         let settings = &self.settings;
         let guild = settings.guild_channel();
@@ -274,7 +252,7 @@ impl Core {
         ]
     }
 
-    fn met(&self, need: &Need) -> bool {
+    pub(super) fn met(&self, need: &Need) -> bool {
         match need {
             Need::Post(channel) => channel.is_some_and(|channel| self.access().can_post(channel)),
             Need::Discord(_, held) => held(&self.access()),
@@ -364,79 +342,6 @@ impl Core {
                 _ => None,
             })
             .collect()
-    }
-
-    pub(super) fn able(&self) -> Able {
-        Able {
-            settings: self.settings.clone(),
-            rules: self.auto_ranks.rules.clone(),
-            met: self.rows().iter().map(|row| self.met(&row.need)).collect(),
-        }
-    }
-
-    // A feature starts once it has what it needs, and again when a setting or the rank rules
-    // that it runs with change. A granted permission, a new setting, new rules, and a game
-    // permission tried again are the same change.
-    pub(super) fn start_able(&mut self, before: Able, now: Instant) -> Vec<Action> {
-        let mut starts: Vec<Start> = self
-            .rows()
-            .into_iter()
-            .zip(before.met)
-            .filter(|(row, met)| {
-                (!met && self.met(&row.need))
-                    || (row.rules && before.rules != self.auto_ranks.rules)
-                    || KEYS.into_iter().any(|key| {
-                        (row.keys)(key) && before.settings.get(key) != self.settings.get(key)
-                    })
-            })
-            .flat_map(|(row, _)| row.starts.iter().copied())
-            .collect();
-        starts.sort();
-        starts.dedup();
-        starts
-            .into_iter()
-            .flat_map(|start| self.start(start, &before.settings, now))
-            .collect()
-    }
-
-    fn start(&mut self, start: Start, before: &Settings, now: Instant) -> Vec<Action> {
-        match start {
-            Start::StatusCard if self.settings.log_channel().is_some() => {
-                vec![Action::alert(AlertKind::BridgeStatus, self.status_card())]
-            }
-            Start::SignUp if self.waitlist_sign_up() != self.settings.waitlist_channel() => {
-                let actions = self.move_standing::<Waitlist>(now);
-                self.read_slots(now);
-                actions
-            }
-            Start::LinkMessage => self.start_standing::<LinkMessage>(now),
-            Start::ForgetWebhookRefusals => {
-                let bridge = [
-                    self.settings.guild_channel(),
-                    self.settings.officer_channel(),
-                ];
-                for channel in bridge.into_iter().flatten() {
-                    self.forget_webhook_refusal(channel);
-                }
-                vec![]
-            }
-            // Without Manage Nicknames, Discord refused every rename, so the refusals say
-            // nothing.
-            Start::ForgetNicknameRefusals => {
-                self.forget_nickname_refusals();
-                vec![]
-            }
-            Start::Resync => self.resync(before),
-            Start::CheckSlots => {
-                self.check_slots(now);
-                vec![]
-            }
-            Start::RunRanksAgain => {
-                self.run_ranks_again();
-                vec![]
-            }
-            Start::StatusCard | Start::SignUp => vec![],
-        }
     }
 
     // The disabled features whose lines show under the setting's row.

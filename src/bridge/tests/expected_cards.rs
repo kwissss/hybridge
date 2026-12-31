@@ -184,3 +184,92 @@ pub(super) fn login_card(head: &str, player: &str, event: &str, color: u32) -> C
         ..notification("", color)
     }
 }
+
+// A relayed line in the look of the tests' settings: the name without the rank or the head.
+pub(super) fn said_card(name: &str, color: u32, lines: &[&str]) -> Card {
+    Card {
+        color: Some(color),
+        head: None,
+        waits: None,
+        sections: vec![
+            format!("**{}**", name.replace('_', "\\_")),
+            lines.join("\n"),
+        ],
+        buttons: Vec::new(),
+        footnote: None,
+        spaced: true,
+    }
+}
+
+pub(super) fn line_card_to(channel: NonZeroU64, card: Card) -> Action {
+    Action::PostChat(ChatPost {
+        channel,
+        lines: RelayedLines::Card(card),
+        pings: Vec::new(),
+        relayed: Vec::new(),
+    })
+}
+
+// A post of chat lines from the game, which count for the metric of relayed messages.
+pub(super) fn chat_post(channel: NonZeroU64, card: Card, chat: Chat, messages: u32) -> Action {
+    untagged_post(Post::Chat(ChatPost {
+        channel,
+        lines: RelayedLines::Card(card),
+        pings: Vec::new(),
+        relayed: vec![Relayed { chat, messages }],
+    }))
+}
+
+pub(super) fn join_card(section: &str) -> Action {
+    Action::PostCard {
+        channel: GUILD_CHANNEL,
+        card: Card {
+            footnote: None,
+            spaced: false,
+            color: Some(GREEN),
+            head: None,
+            waits: None,
+            sections: vec![section.into()],
+            buttons: Vec::new(),
+        },
+    }
+}
+
+// A card whose player the player directory knows, so it shows the player's head large.
+pub(super) fn known(mut action: Action, uuid: PlayerUuid) -> Action {
+    match &mut action {
+        Action::PostCard { card, .. }
+        | Action::Post {
+            post: Post::Card { card, .. },
+            ..
+        }
+        | Action::EditMessage { card, .. }
+        | Action::DirectMessage { card, .. }
+        | Action::Respond {
+            response: Response::UpdateCard(card) | Response::PrivateCard(card),
+            ..
+        } => card.head = Some(CardHead::Thumbnail(uuid)),
+        _ => panic!("{action:?} has no card"),
+    }
+    action
+}
+
+// The card for the line "[VIP] Steve joined the guild!".
+pub(super) fn steve_joined() -> Action {
+    join_card("### 👋 [VIP] Steve joined the guild!")
+}
+
+pub(super) fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
+    Action::Respond {
+        interaction: interaction(token),
+        response: if ephemeral {
+            Response::PrivateCard(card)
+        } else {
+            Response::Card(card)
+        },
+    }
+}
+
+pub(super) fn answer(title: &str, text: &str, color: u32) -> Card {
+    titled(title, text, color, &[])
+}
