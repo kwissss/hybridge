@@ -12,13 +12,14 @@ mod otel;
 mod values;
 
 pub use otel::Otlp;
-pub use values::Secret;
 use values::Show;
 use values::Value;
+pub use values::{PlayerHistoryKeep, Secret};
 
 pub const HEALTH_PORT: u16 = 8080;
 const DEFAULT_METRICS_PORT: u16 = 9090;
 const DEFAULT_BACKUPS: u32 = 7;
+const DEFAULT_PLAYER_HISTORY: PlayerHistoryKeep = PlayerHistoryKeep::Days(7);
 
 #[derive(Debug)]
 pub struct Config {
@@ -28,6 +29,8 @@ pub struct Config {
     // The scheduled backups to keep. It is no panel setting, because the disk belongs to the
     // operator. 0 turns the backups off.
     pub backups: Setting<u32>,
+    // Not a panel setting either, for the same reason.
+    pub player_history: Setting<PlayerHistoryKeep>,
     // Whether to look for new releases. It is no panel setting, because the operator does the
     // update.
     pub update_check: Setting<bool>,
@@ -70,6 +73,7 @@ impl Config {
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
             row("backups.keep", &self.backups),
+            row("player_history.keep", &self.player_history),
             row("updates.check", &self.update_check),
             row("lowest_bins.url", &self.lowest_bins),
             row("debug.raw_commands", &self.raw_commands),
@@ -388,6 +392,7 @@ pub fn resolve(
         });
     }
     let backups = r.optional("backups", "keep", DEFAULT_BACKUPS);
+    let player_history = r.optional("player_history", "keep", DEFAULT_PLAYER_HISTORY);
     let update_check = r.optional("updates", "check", true);
     let lowest_bins = Url::parse(LOWEST_BINS).expect("the default address is a URL");
     let lowest_bins = r.optional("lowest_bins", "url", lowest_bins);
@@ -407,6 +412,7 @@ pub fn resolve(
             hypixel,
             metrics,
             backups,
+            player_history,
             update_check,
             lowest_bins,
             raw_commands,

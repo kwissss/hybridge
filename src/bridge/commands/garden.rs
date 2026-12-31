@@ -3,16 +3,18 @@ use std::time::Instant;
 use super::player_commands::PlayerCommand;
 use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
-use super::skyblock::{experience, level_of, with_overflow};
+use super::skyblock::{experience, kinds, level_of, with_overflow};
 use super::{Argument, Definition, Invocation, Kind, OPTIONAL_PLAYER};
-use crate::bridge::answer_style::{noun, shortened, thousands};
+use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::player_api::{ActiveProfiles, Garden};
+use crate::bridge::gains::{Count, Records};
+use crate::bridge::lookup_answers::OtherCount;
+use crate::bridge::player_api::{ActiveProfiles, Garden, garden_of};
 use crate::bridge::questions::{PlayerRead, Question};
-use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
+use crate::bridge::{Action, Cause, Core, PlayerUuid, ProfileId, Requester};
 
 pub const GARDEN: Definition = Definition {
     arguments: &[
@@ -95,17 +97,27 @@ fn level(xp: u64) -> u64 {
     1 + level_of(xp, &LEVEL_XP) as u64 + above
 }
 
+// The harvest of the crop, or the visitors without one. Hypixel leaves out a crop that nobody
+// harvested.
+fn shown_total(garden: &Garden, crop: Option<&Crop>) -> Option<u64> {
+    match crop {
+        Some(crop) => kinds(&garden.harvested, [crop.id])[0],
+        None => garden.visitors,
+    }
+}
+
 fn garden_answer(
     player: &str,
     profile: &str,
     garden: Option<&Garden>,
     crop: Option<&'static Crop>,
+    total: Count,
 ) -> String {
     let Some(garden) = garden else {
         return format!("{player} ({profile}) has no Garden.");
     };
     if let Some(crop) = crop {
-        return crop_answer(player, profile, garden, crop);
+        return crop_answer(player, profile, garden, crop, total);
     }
     let level = level(garden.experience);
     format!(
@@ -113,23 +125,28 @@ fn garden_answer(
         bold(player),
         bold(level.min(LAST_LEVEL)),
         with_overflow(level, LAST_LEVEL),
-        bold(thousands(garden.visitors)),
-        noun(garden.visitors, "visitor", "visitors"),
+        total.bold(),
+        noun(total.number, "visitor", "visitors"),
         bold(thousands(garden.unique_visitors)),
         noun(garden.unique_visitors, "visitor", "visitors"),
     )
 }
 
-fn crop_answer(player: &str, profile: &str, garden: &Garden, crop: &Crop) -> String {
+fn crop_answer(
+    player: &str,
+    profile: &str,
+    garden: &Garden,
+    crop: &Crop,
+    harvested: Count,
+) -> String {
     let name = crop.name;
-    let harvested = experience(&garden.harvested[crop.id]);
-    if harvested == 0 {
+    if harvested.number == 0 {
         return format!("{player} ({profile}) has harvested no {name} in the Garden.");
     }
     let mut line = format!(
         "{} ({profile}) harvested {} {name} in the Garden",
         bold(player),
-        bold(shortened(harvested))
+        harvested.bold_short()
     );
     let upgrade = experience(&garden.crop_upgrades[crop.id]);
     if upgrade > 0 {
@@ -188,9 +205,28 @@ impl Core {
         for (one, crop) in waiting {
             actions.extend(match or_old(read) {
                 Ok((found, time)) => {
-                    let line = garden_answer(&one.player, &one.profile, found.as_ref(), crop);
                     let age = self.data_age(one.read_at.older(time), now);
-                    self.answer(one.requester, CommandAnswer::in_game(line).read_at(age))
+                    let garden = found.clone();
+                    let total = (garden.as_ref()).and_then(|garden| shown_total(garden, crop));
+                    let data = OtherCount {
+                        player: uuid,
+                        number: total,
+                        records: Records::Garden(id),
+                        read_at: time.at,
+                        age,
+                    };
+                    let earlier = move |record: &str| shown_total(&garden_of(record).ok()??, crop);
+                    let line = move |total| {
+                        let garden = garden.as_ref();
+                        Ok(garden_answer(
+                            &one.player,
+                            &one.profile,
+                            garden,
+                            crop,
+                            total,
+                        ))
+                    };
+                    self.answer_other_count(one.requester, &GARDEN, data, earlier, now, line)
                 }
                 Err(text) => self.lookup_failure(&GARDEN, one.requester, text.into()),
             });

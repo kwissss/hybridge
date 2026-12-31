@@ -167,6 +167,14 @@ impl Fetch {
         }
     }
 
+    // Whether the answer holds data about a player for the player history.
+    pub(super) fn reads_player_data(&self) -> bool {
+        matches!(
+            self,
+            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::Museum(_) | Fetch::Garden(_)
+        )
+    }
+
     pub fn source(&self) -> Source {
         match self {
             Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => Source::Mojang,

@@ -192,6 +192,12 @@ settings! {
     Reactions reactions with_reactions: Flag(bool) = true,
         "relay.reactions", "reactions", Messages, None,
         on_button("Reactions", "Players see in the game who reacts to them on Discord.");
+    MinecraftNames minecraft_names with_minecraft_names: Flag(bool) = false,
+        "relay.minecraft_names", "Minecraft names in the game", Messages, None,
+        on_button(
+            "Minecraft names in the game",
+            "Shows linked members by their Minecraft name.",
+        );
     LoginNotices login_notices with_login_notices: Pick(LoginNotices) = LoginNotices::Grouped,
         "guild_notifications.logins", "login notices", Notifications, None,
         field(

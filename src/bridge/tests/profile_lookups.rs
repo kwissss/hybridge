@@ -6,7 +6,7 @@ use super::skyblock_lookups::{
 use super::*;
 
 // The pattern from formats_default.json of shrimple-guild/pridge at commit 480d447.
-const PRIDGE_TROPHY_FISH: &str = r"^Trophy fish for (.+) \((.+)\): Total: (\d+) \| Bronze: (\d+)\/18 \| Silver: (\d+)\/18 \| Gold: (\d+)\/18 \| Diamond: (\d+)\/18$";
+pub(super) const PRIDGE_TROPHY_FISH: &str = r"^Trophy fish for (.+) \((.+)\): Total: (\d+) \| Bronze: (\d+)\/18 \| Silver: (\d+)\/18 \| Gold: (\d+)\/18 \| Diamond: (\d+)\/18$";
 
 #[test]
 fn bestiary_shows_the_last_claimed_milestone() {
@@ -275,7 +275,7 @@ fn each_line_fits_in_the_game_with_the_longest_name_and_high_numbers() {
 #[test]
 fn two_lookups_of_a_player_within_the_hour_send_one_request() {
     let (mut core, now) = ready_core_with(knows_steve());
-    let mut actions = core.handle(steve_types("!purse PolarBlunk"), now);
+    let mut actions = core.handle(steve_types("!essence PolarBlunk"), now);
     let name = Fetch::UuidOfName("polarblunk".into());
     actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
     let profiles = Fetch::Profiles(POLARBLUNK);

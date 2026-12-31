@@ -36,6 +36,7 @@ Where a row lists several values, the first one is the default.
 | `relay.chat_color`              | `HYBRIDGE__RELAY__CHAT_COLOR`              | `rank`, `plus`, `guild_rank`, or `none`                                                  |
 | `relay.link_encoder`            | `HYBRIDGE__RELAY__LINK_ENCODER`            | `pridge` or `none`                                                                       |
 | `relay.reactions`               | `HYBRIDGE__RELAY__REACTIONS`               | `true`                                                                                   |
+| `relay.minecraft_names`         | `HYBRIDGE__RELAY__MINECRAFT_NAMES`         | `false`                                                                                  |
 | `relay.filtered_words`          | `HYBRIDGE__RELAY__FILTERED_WORDS`          | none, as `word,two words`                                                                |
 | `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `grouped`, `on`, or `off`                                                                |
 | `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                                  |
@@ -81,6 +82,7 @@ Where a row lists several values, the first one is the default.
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`, only with the variable                                                           |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`, only with the variable                                                           |
 | `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                               |
+| `player_history.keep`           | `HYBRIDGE__PLAYER_HISTORY__KEEP`           | `7d`, or a longer time such as `365d` or `forever`, only with the variable               |
 | `updates.check`                 | `HYBRIDGE__UPDATES__CHECK`                 | `true`, only with the variable                                                           |
 | `debug.raw_commands`            | `HYBRIDGE__DEBUG__RAW_COMMANDS`            | `false`, only with the variable                                                          |
 | `debug.test_webhook`            | `HYBRIDGE__DEBUG__TEST_WEBHOOK`            | none, only with the variable                                                             |
@@ -117,6 +119,8 @@ If you clear the setting or pick another channel, Hybridge closes the old messag
 With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod/pridge) mod joins the parts of a long Discord message in the game again.
 
 With `relay.reactions`, a member's reaction on Discord to a player's line shows in the same chat in the game.
+
+With `relay.minecraft_names`, guild chat and officer chat show a [linked](commands.md#commands) member by their Minecraft name, also in a reply, a mention, and a reaction. A member without a link shows by their name on Discord, so they can still use the name of a player.
 
 With `chips.enabled`, everyone who can use a bridge channel can get and bet [chips](commands.md#chips), which are play money. `chips.per_hour` is what an hour online pays a guild member, and `chips.daily` is what `daily` gives on the first day.
 

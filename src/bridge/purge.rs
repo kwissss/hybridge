@@ -13,6 +13,7 @@ use super::officer_actions::{Asker, Officer, OfficerAction};
 use super::officer_replies::Reply;
 use super::purge_page::PurgeView;
 use super::rank_reach::RANK_UNKNOWN;
+use super::send_queue::LineId;
 use super::{Action, Core, PlayerUuid};
 
 const REASON: &str = "Did not meet the stay conditions";
@@ -49,8 +50,10 @@ pub(super) struct PurgeRun {
     panel: NonZeroU64,
     admin: Officer,
     left: VecDeque<PlayerUuid>,
-    // The member whose kick waits for Hypixel's reply.
+    // The member whose kick waits to go out or for Hypixel's reply.
     pub(super) current: Option<PlayerUuid>,
+    // The line of that kick.
+    line: Option<LineId>,
     pub(super) total: usize,
     pub(super) kicked: usize,
     pub(super) failed: Vec<PlayerUuid>,
@@ -59,12 +62,22 @@ pub(super) struct PurgeRun {
     // The members whom a new list would not hold when their kick was next.
     pub(super) unlisted: Vec<PlayerUuid>,
     pub(super) stopped: Option<&'static str>,
+    // An admin pressed Stop, so a kick that Hypixel refuses for speed gets no second try.
+    stop_pressed: bool,
 }
 
 impl PurgeRun {
     pub(super) fn done(&self) -> bool {
         self.current.is_none() && self.left.is_empty()
     }
+}
+
+// Why a member of the run gets no kick.
+enum NoKick {
+    Away,
+    Unlisted,
+    // The run ends, for every member who is left.
+    Stopped(&'static str),
 }
 
 fn days(count: u32) -> Duration {
@@ -217,67 +230,136 @@ impl Core {
             total: left.len(),
             left,
             current: None,
+            line: None,
             kicked: 0,
             failed: Vec::new(),
             away: Vec::new(),
             unlisted: Vec::new(),
             stopped: None,
+            stop_pressed: false,
         });
         self.purge_next(now)
     }
 
     fn purge_next(&mut self, now: Instant) -> Vec<Action> {
-        let stopped = if !self.connections.minecraft() {
-            Some("Stopped, because the bridge disconnected from Hypixel.")
-        } else if self.guild_asked_about().is_some() {
-            Some("Stopped, because the bridge account is in another guild.")
-        } else if self.guild_list_cut() {
-            Some("Stopped, because Hybridge can't read the whole member list of the guild.")
-        } else {
-            self.guild_unconfirmed().then_some(
-                "Stopped, because Hybridge doesn't know which guild the bridge account is in.",
-            )
-        };
         let Some(run) = self.purge.run.as_mut().filter(|run| run.current.is_none()) else {
             return vec![];
         };
-        if stopped.is_some() && !run.left.is_empty() {
-            run.left.clear();
-            run.stopped = stopped;
-        }
         let Some(uuid) = run.left.pop_front() else {
             return vec![];
         };
-        // The review can be minutes old, and a kick can't be undone.
-        let away = self.has_notice_or_grace(uuid);
-        let in_gap = self.last_seen.in_gap();
-        let listed = (self.purge_list(now))
-            .map(|review| review.members.iter().any(|(member, _)| *member == uuid));
+        if let Err(why) = self.may_kick(uuid, now) {
+            self.left_out(uuid, why);
+            return self.purge_next(now);
+        }
         let Some(run) = self.purge.run.as_mut() else {
             return vec![];
         };
-        if away {
-            run.away.push(uuid);
-            return self.purge_next(now);
-        }
-        match listed {
-            Ok(true) if !in_gap => {}
-            Ok(false) => {
-                run.unlisted.push(uuid);
-                return self.purge_next(now);
-            }
-            Ok(true) | Err(_) => {
-                run.left.clear();
-                run.stopped = Some(UNCHECKED);
-                return vec![];
-            }
-        }
         run.current = Some(uuid);
         let admin = run.admin.clone();
         let player = self.shown_name(&uuid);
         let line = self.cut_kick_line(player.plain(), uuid, REASON);
         let kick = OfficerAction::kick(player.plain(), uuid, REASON, line, admin);
         self.pass_gates(kick, Reply::Purge, now)
+    }
+
+    // The review can be minutes old, and a kick can't be undone.
+    fn may_kick(&self, uuid: PlayerUuid, now: Instant) -> Result<(), NoKick> {
+        if !self.connections.minecraft() {
+            return Err(NoKick::Stopped(
+                "Stopped, because the bridge disconnected from Hypixel.",
+            ));
+        }
+        if self.guild_asked_about().is_some() {
+            return Err(NoKick::Stopped(
+                "Stopped, because the bridge account is in another guild.",
+            ));
+        }
+        if self.guild_list_cut() {
+            return Err(NoKick::Stopped(
+                "Stopped, because Hybridge can't read the whole member list of the guild.",
+            ));
+        }
+        if self.guild_unconfirmed() {
+            return Err(NoKick::Stopped(
+                "Stopped, because Hybridge doesn't know which guild the bridge account is in.",
+            ));
+        }
+        if self.has_notice_or_grace(uuid) {
+            return Err(NoKick::Away);
+        }
+        let review = (self.purge_list(now)).map_err(|_| NoKick::Stopped(UNCHECKED))?;
+        if !review.members.iter().any(|(member, _)| *member == uuid) {
+            return Err(NoKick::Unlisted);
+        }
+        if self.last_seen.in_gap() {
+            return Err(NoKick::Stopped(UNCHECKED));
+        }
+        Ok(())
+    }
+
+    fn left_out(&mut self, uuid: PlayerUuid, why: NoKick) {
+        let Some(run) = &mut self.purge.run else {
+            return;
+        };
+        match why {
+            NoKick::Away => run.away.push(uuid),
+            NoKick::Unlisted => run.unlisted.push(uuid),
+            NoKick::Stopped(why) => {
+                run.left.clear();
+                run.stopped = Some(why);
+            }
+        }
+    }
+
+    pub(super) fn purge_kick_queued(&mut self, line: LineId) {
+        if let Some(run) = &mut self.purge.run {
+            run.line = Some(line);
+        }
+    }
+
+    // The event can change the answer for the member whose kick waits in the send queue, so this
+    // runs right before the queue sends a line.
+    pub(super) fn recheck_waiting_kick(&mut self, now: Instant) -> Vec<Action> {
+        let Some((uuid, _)) = self.waiting_kick() else {
+            return vec![];
+        };
+        if self.purge.run.as_ref().is_some_and(|run| run.stop_pressed) {
+            self.take_back_kick();
+            return vec![];
+        }
+        let Err(why) = self.may_kick(uuid, now) else {
+            return vec![];
+        };
+        self.take_back_kick();
+        self.left_out(uuid, why);
+        self.purge_next(now)
+    }
+
+    fn waiting_kick(&self) -> Option<(PlayerUuid, LineId)> {
+        let run = self.purge.run.as_ref()?;
+        let line = run.line.filter(|line| self.runner.waits_to_go_out(*line))?;
+        Some((run.current?, line))
+    }
+
+    // A kick that went out stays, because Hypixel still answers it.
+    fn take_back_kick(&mut self) {
+        let Some((_, line)) = self.waiting_kick() else {
+            return;
+        };
+        self.withdraw(line);
+        if let Some(run) = &mut self.purge.run {
+            run.current = None;
+            run.line = None;
+        }
+    }
+
+    pub(super) fn stop_pressed(&mut self) {
+        self.stop_purge("Stopped.");
+        if let Some(run) = &mut self.purge.run {
+            run.stop_pressed = true;
+        }
+        self.take_back_kick();
     }
 
     pub(super) fn purge_answered(
@@ -301,7 +383,7 @@ impl Core {
         actions
     }
 
-    pub(super) fn stop_purge(&mut self, why: &'static str) {
+    fn stop_purge(&mut self, why: &'static str) {
         if let Some(run) = self.purge.run.as_mut().filter(|run| !run.done()) {
             run.left.clear();
             run.stopped = Some(why);
