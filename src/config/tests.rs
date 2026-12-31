@@ -9,6 +9,7 @@ mod eight_ball_answers;
 mod errors;
 mod otel;
 mod secrets;
+mod setting_sources;
 mod settings;
 mod start_log;
 
