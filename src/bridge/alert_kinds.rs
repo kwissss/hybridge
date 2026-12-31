@@ -47,6 +47,7 @@ alert_kinds! {
     Muted,
     OfferDmFailed,
     OfferInviteFailed,
+    OtherGuild,
     OutsideGuild,
     PlayerHistoryFailing,
     PlayerHistoryGrows,
@@ -111,6 +112,7 @@ impl AlertKind {
             | AlertKind::DatabaseFailing
             | AlertKind::GuildMaster
             | AlertKind::LinkMessageNotPosted
+            | AlertKind::OtherGuild
             | AlertKind::OutsideGuild
             | AlertKind::PlayerHistoryFailing
             | AlertKind::PlayerHistoryGrows
@@ -157,6 +159,7 @@ impl AlertKind {
             AlertKind::Muted => "muted",
             AlertKind::OfferDmFailed => "offer_dm_failed",
             AlertKind::OfferInviteFailed => "offer_invite_failed",
+            AlertKind::OtherGuild => "other_guild",
             AlertKind::OutsideGuild => "outside_guild",
             AlertKind::PlayerHistoryFailing => "player_history_failing",
             AlertKind::PlayerHistoryGrows => "player_history_grows",

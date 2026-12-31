@@ -21,6 +21,7 @@ pub const LEAVE: Definition = Definition {
                 doing: "Leaving",
             }),
             names_guild: true,
+            changes_guild: false,
             ..plain("g leave", leave_line, left)
         },
     )

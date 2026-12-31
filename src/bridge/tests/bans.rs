@@ -3,6 +3,7 @@ use super::moderation::{
     KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
     result, slash_interaction, submit,
 };
+use super::other_guild::guild_saved;
 use super::panel::{PANEL, member_press, panel_of};
 use super::player_links::{MOJANG_STEVE, steve_stored};
 use super::*;
@@ -96,6 +97,10 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             }])),
             ban_audit("griefing", "No end"),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
+            guild_saved(&[
+                (members_page::BRIDGE_ACCOUNT, Some("Guild Master")),
+                (STEVE, Some("Member")),
+            ]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
             super::own_permissions::read_sent(),

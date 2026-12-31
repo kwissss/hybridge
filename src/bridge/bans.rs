@@ -42,6 +42,10 @@ pub struct Bans {
     pub(super) finding: Waiting<(NonZeroU64, Requester)>,
     // A join line and a member list can both find the same banned player, who gets one kick.
     pub(super) kicking: HashSet<PlayerUuid>,
+    // A kick didn't go out while the bridge could be in another guild or in none. The next list
+    // that counts then checks each member, because the kept members can have the banned player
+    // already.
+    pub(super) kick_missed: bool,
 }
 
 impl Bans {
@@ -292,8 +296,14 @@ impl Core {
                 Approval::By(approver) => Approval::By(approver),
                 _ => self.approval(&KICK, level),
             };
-            kick.question = Some(format!("{text}\nKick {shown} now?"));
-            actions.extend(self.pass_gates(kick, reply, now));
+            if let Some(why) = self.guild_refusal() {
+                self.left_open(&kick);
+                let text = format!("{text}\nNo kick yet. {why}");
+                actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
+            } else {
+                kick.question = Some(format!("{text}\nKick {shown} now?"));
+                actions.extend(self.pass_gates(kick, reply, now));
+            }
         }
         let audit = ban_audit(&ban, &player, action.approval);
         let uuid = ban.uuid;

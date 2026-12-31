@@ -93,6 +93,10 @@ impl Core {
             .insert((cooldown_owner(caller), command), now + cooldown);
     }
 
+    pub(super) fn end_cooldown(&mut self, caller: &Caller, command: &'static str) {
+        self.cooldowns.remove(&(cooldown_owner(caller), command));
+    }
+
     pub(in crate::bridge) fn prefix_command(
         &self,
         text: &str,
@@ -299,6 +303,12 @@ impl Core {
         if let Run::Private(run) = definition.run {
             let invocation =
                 Invocation::on_discord(definition, arguments, user, &author, interaction, level);
+            if !definition.starts_own_cooldown
+                && let Some(refusal) =
+                    self.start_use(definition, &invocation.caller, &invocation.requester, now)
+            {
+                return refusal;
+            }
             return run(self, invocation, now);
         }
         let caller = Caller::Discord(user);

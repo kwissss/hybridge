@@ -28,6 +28,11 @@ pub(super) trait GuildCommand: Send + 'static {
         None
     }
 
+    // Whether the game line changes the guild that the bridge account is in.
+    fn changes_guild(&self) -> bool {
+        false
+    }
+
     // The guild notification of the same line names the officer instead of the bridge account.
     fn credit(&self, _outcome: &Outcome) -> Option<Credit> {
         None
@@ -112,6 +117,10 @@ impl<T: EntryCommand> GuildCommand for T {
 
     fn permission(&self) -> Option<GamePermission> {
         guild::of(self.definition()).permission
+    }
+
+    fn changes_guild(&self) -> bool {
+        guild::of(self.definition()).changes_guild
     }
 
     fn credit(&self, outcome: &Outcome) -> Option<Credit> {
