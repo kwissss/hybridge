@@ -31,7 +31,7 @@ fn linked(age: Duration) -> Kept {
     }
 }
 
-fn prefix(content: &str, names: &[(u64, &str)], roles: &[u64]) -> Event {
+pub(super) fn prefix(content: &str, names: &[(u64, &str)], roles: &[u64]) -> Event {
     let Event::DiscordMessage(mut asked) = mentions(content, names) else {
         unreachable!("a message")
     };

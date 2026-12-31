@@ -1,7 +1,7 @@
 use super::guild::{
     Guild, GuildInput, LineError, RankChange, Reply, in_guild, names_player, officer, plain, player,
 };
-use super::{Definition, GUILD_MEMBER};
+use super::{Definition, MEMBER_OR_UUID};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::line_parser::Subject;
@@ -10,7 +10,7 @@ pub const PROMOTE: Definition = officer(
     "promote",
     "Promote",
     "Promote a guild member by one rank",
-    &[GUILD_MEMBER],
+    &[MEMBER_OR_UUID],
     Guild {
         rank: Some(RankChange::Up),
         player_check: Some(in_guild),

@@ -151,7 +151,7 @@ impl Core {
                 id: Control::Page(Area::Bans, "save".into()).id(panel),
                 title: "Ban a player".into(),
                 fields: vec![
-                    field("Player", 16, true),
+                    field("Player", 36, true),
                     field("Reason", 100, true),
                     field("Duration, such as 30d. Empty for forever", 32, false),
                 ],

@@ -20,6 +20,13 @@ impl PlayerUuid {
         Some(Self(*digits))
     }
 
+    // As a person writes it: with or without dashes, in any case.
+    pub fn typed(text: &str) -> Option<Self> {
+        let text = text.trim().to_ascii_lowercase();
+        let uuid = Self::parse(&text.replace('-', ""))?;
+        (text == uuid.as_str() || text == uuid.with_dashes()).then_some(uuid)
+    }
+
     pub fn as_str(&self) -> &str {
         str::from_utf8(&self.0).expect("hex digits are ASCII")
     }

@@ -8,14 +8,16 @@ use super::commands::approvals::Approval;
 use super::commands::ban::BAN;
 use super::commands::guild::{LineError, RankChange};
 use super::commands::kick::KICK;
+use super::commands::moderation::PassedCommand;
 use super::commands::{self, Level, failure_card};
-use super::directory::{INVALID_NAME, Player, Unknown, Waiting};
+use super::directory::{INVALID_NAME, Player, Waiting};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
 use super::member_list::Membership;
 use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
+use super::typed_uuids::{UuidCommand, typed_uuid};
 use super::{Action, Card, CommandAnswer, Core, Part, PlayerUuid, Requester, durations};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
@@ -103,6 +105,50 @@ impl Core {
             Ok(passed) => passed,
             Err(refused) => return Ok(refused),
         };
+        let mut command = PassedCommand {
+            definition: &BAN,
+            arguments: arguments.to_vec(),
+            officer,
+            reply,
+        };
+        let Some(uuid) = typed_uuid(&BAN, arguments) else {
+            return self.start_passed_ban(command, uuid, now);
+        };
+        let Some(player) = self.player_with(uuid) else {
+            return Ok(self.wait_for_name(uuid, UuidCommand::Ban(command), now));
+        };
+        command.arguments[0] = player.name.plain().into();
+        self.start_passed_ban(command, Some(uuid), now)
+    }
+
+    // The ban of a player whose UUID the officer typed, once Mojang gave the name.
+    pub(super) fn ban_with_name(
+        &mut self,
+        mut command: PassedCommand,
+        player: Player,
+        now: Instant,
+    ) -> Vec<Action> {
+        command.arguments[0] = player.name.plain().into();
+        let reply = command.reply.clone();
+        let started = self.start_passed_ban(command, Some(player.uuid), now);
+        started.unwrap_or_else(|text| {
+            let answer = self.answer_officer(reply, failure_card(BAN.title, &text));
+            answer.into_iter().collect()
+        })
+    }
+
+    fn start_passed_ban(
+        &mut self,
+        command: PassedCommand,
+        uuid: Option<PlayerUuid>,
+        now: Instant,
+    ) -> Result<Vec<Action>, String> {
+        let PassedCommand {
+            arguments,
+            officer,
+            reply,
+            ..
+        } = command;
         let argument = |index: usize| arguments.get(index).map_or("", |text| text.trim());
         let (player, reason, duration) = (argument(0), argument(1), argument(2));
         if !commands::valid_player_name(player) {
@@ -128,7 +174,7 @@ impl Core {
                 change: &RankChange::Kept,
                 named: String::new(),
             }),
-            ..self.asked(&BAN, arguments, officer, Work::Ban { length })
+            ..self.asked(&BAN, &arguments, officer, Work::Ban { length })
         };
         Ok(self.pass_gates(action, reply, now))
     }
@@ -242,18 +288,16 @@ impl Core {
         &mut self,
         officer: NonZeroU64,
         requester: Requester,
-        found: Result<Player, Unknown>,
+        found: Result<Player, String>,
     ) -> Vec<Action> {
-        let found = found
-            .map_err(|unknown| unknown.text().to_string())
-            .and_then(|player| {
-                let index = self
-                    .bans
-                    .list
-                    .iter()
-                    .position(|ban| ban.uuid == player.uuid);
-                index.ok_or_else(|| format!("{} is not banned.", player.name))
-            });
+        let found = found.and_then(|player| {
+            let index = self
+                .bans
+                .list
+                .iter()
+                .position(|ban| ban.uuid == player.uuid);
+            index.ok_or_else(|| format!("{} is not banned.", player.name))
+        });
         let index = match found {
             Ok(index) => index,
             Err(text) => {

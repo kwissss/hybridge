@@ -2,7 +2,7 @@ use super::guild::{
     Credited, Guild, GuildInput, LineError, NameCheck, RankChange, Reply, Second, in_guild,
     names_player, officer, plain, player,
 };
-use super::{Argument, Definition, GUILD_MEMBER, Kind};
+use super::{Argument, Definition, Kind, MEMBER_OR_UUID};
 use crate::bridge::Settings;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
@@ -21,7 +21,7 @@ pub const KICK: Definition = Definition {
         "Kick",
         "Kick a member from the guild",
         &[
-            GUILD_MEMBER,
+            MEMBER_OR_UUID,
             Argument {
                 name: "reason",
                 description: "The reason",

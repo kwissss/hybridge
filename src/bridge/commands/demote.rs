@@ -1,7 +1,7 @@
 use super::guild::{
     Guild, GuildInput, LineError, RankChange, Reply, in_guild, names_player, officer, plain, player,
 };
-use super::{Definition, GUILD_MEMBER};
+use super::{Definition, MEMBER_OR_UUID};
 use crate::bridge::Settings;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
@@ -13,7 +13,7 @@ pub const DEMOTE: Definition = Definition {
         "demote",
         "Demote",
         "Demote a guild member by one rank",
-        &[GUILD_MEMBER],
+        &[MEMBER_OR_UUID],
         Guild {
             rank: Some(RankChange::Down),
             player_check: Some(in_guild),

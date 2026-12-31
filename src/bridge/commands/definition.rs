@@ -356,11 +356,14 @@ pub(super) const PLAYER: Argument = Argument {
     kind: Kind::Player,
 };
 
+// The characters of a UUID with dashes, which staff can type for a player.
+const UUID_LENGTH: u16 = 36;
+
 // Hypixel reads everyone as the whole guild chat.
 pub(super) const PLAYER_OR_EVERYONE: Argument = Argument {
     name: "player",
     description: "Minecraft name, or everyone for all of guild chat",
-    max_length: 16,
+    max_length: UUID_LENGTH,
     required: true,
     kind: Kind::GuildMember,
 };
@@ -370,20 +373,26 @@ pub(super) const GUILD_MEMBER: Argument = Argument {
     ..PLAYER
 };
 
+pub(super) const MEMBER_OR_UUID: Argument = Argument {
+    max_length: UUID_LENGTH,
+    ..GUILD_MEMBER
+};
+
 pub(super) const OPTIONAL_PLAYER: Argument = Argument {
     required: false,
     ..PLAYER
 };
 
-// A mention with `!` and an ID of 20 digits, the longest that Discord can have, has 24 characters.
+// For staff, who can type a UUID too.
 pub(super) const PLAYER_OR_MENTION: Argument = Argument {
-    max_length: 24,
+    max_length: UUID_LENGTH,
     ..PLAYER
 };
 
+// A mention with `!` and an ID of 20 digits, the longest that Discord can have, has 24 characters.
 pub(super) const OPTIONAL_PLAYER_OR_MENTION: Argument = Argument {
-    required: false,
-    ..PLAYER_OR_MENTION
+    max_length: 24,
+    ..OPTIONAL_PLAYER
 };
 
 // The cooldown of a command whose answer can show that the player's name was wrong, so that the

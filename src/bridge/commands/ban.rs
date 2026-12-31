@@ -1,14 +1,14 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    Argument, Definition, GUILD_MEMBER, Kind, Level, ModerationCommand, Run, failure_card,
+    Argument, Definition, Kind, Level, MEMBER_OR_UUID, ModerationCommand, Run, failure_card,
 };
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::{Action, Core, Settings};
 
 pub const BAN: Definition = Definition {
     arguments: &[
-        GUILD_MEMBER,
+        MEMBER_OR_UUID,
         Argument {
             name: "reason",
             description: "The reason",

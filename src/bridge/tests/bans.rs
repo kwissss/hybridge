@@ -181,7 +181,7 @@ pub(super) fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
     )
 }
 
-fn press_interaction(token: &str) -> Interaction {
+pub(super) fn press_interaction(token: &str) -> Interaction {
     Interaction {
         id: NonZeroU64::new(901).unwrap(),
         token: token.into(),
@@ -232,7 +232,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
                 id: format!("cfg:{PANEL}:bans:save"),
                 title: "Ban a player".into(),
                 fields: vec![
-                    form_field("Player", 16, true),
+                    form_field("Player", 36, true),
                     form_field("Reason", 100, true),
                     form_field("Duration, such as 30d. Empty for forever", 32, false),
                 ],

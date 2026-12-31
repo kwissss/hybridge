@@ -10,7 +10,9 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 `me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank` and `dice stats`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `/link`, and the commands of officers and admins don't take it.
 
-On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/back`, and `/unlink`. The other slash commands take only a name. Discord notifies the member whom you tag.
+On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
+
+Officers and admins can also type a player's UUID in place of the name, with or without dashes. It works in `invite`, `/accept`, `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/promote`, `/demote`, and `/setrank`, and in the form of the Bans page. The answers and the audit entries show the player's name.
 
 `help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page. `!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
 
