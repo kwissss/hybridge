@@ -78,7 +78,7 @@ impl Core {
         match event {
             // A move forgets the searches, so an answer that a feature still waits for while the
             // bridge has no server is no answer from before the move.
-            Event::MemberFound { server, .. } => {
+            Event::MemberFound { server, .. } | Event::MembersSearched { server, .. } => {
                 server.is_some_and(|server| self.is_other_server(server))
             }
             Event::Nicknames { server, .. }

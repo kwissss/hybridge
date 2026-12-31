@@ -7,8 +7,8 @@ use super::posts::{card_of, count_relayed};
 use super::queue::Owed;
 use super::{Effects, game_lines, key_requests, player_log, reactions};
 use crate::bridge::{
-    Action, AlertKind, AlertLevel, Event, HeadUpload, HypixelKey, MemberSearch, PanelResponse,
-    PostOutcome, Response, ServerMemberRead, Side,
+    Action, AlertKind, AlertLevel, Event, HeadUpload, HypixelKey, MemberSearch, NameSearch,
+    PanelResponse, PostOutcome, Response, ServerMemberRead, Side,
 };
 use crate::discord::panel::Dm;
 use crate::discord::role_sync::{QueuedJob, RoleJob};
@@ -314,6 +314,20 @@ impl Effects {
                         }
                     },
                 );
+            }
+            Action::SearchMembers { server, name } => {
+                let finder = self.member_finder.clone();
+                let answer = {
+                    let name = name.clone();
+                    move |search| Event::MembersSearched {
+                        server,
+                        name,
+                        search,
+                    }
+                };
+                self.reply(answer.clone()(NameSearch::Failed), async move {
+                    answer(finder.search(server, &name).await)
+                });
             }
             Action::ReadServerMembers { server } => {
                 let finder = self.member_finder.clone();

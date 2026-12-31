@@ -123,6 +123,12 @@ pub enum Action {
         server: Option<NonZeroU64>,
         username: String,
     },
+    // Looks for the Discord members whose username or nickname on the bridge's Discord server starts
+    // with this name. Event::MembersSearched answers.
+    SearchMembers {
+        server: Option<NonZeroU64>,
+        name: String,
+    },
     // Event::MemberSynced answers.
     SyncRoles(MemberSync),
     // Reads the roles and nicknames of these members with one request, ahead of their role syncs.
@@ -137,7 +143,8 @@ pub enum Action {
         server: Option<NonZeroU64>,
         members: Vec<NonZeroU64>,
     },
-    // Reads every member of the bridge's Discord server. Event::ServerMembers answers.
+    // Reads every member of the bridge's Discord server, unless the server is too large.
+    // Event::ServerMembers answers.
     ReadServerMembers {
         server: Option<NonZeroU64>,
     },
