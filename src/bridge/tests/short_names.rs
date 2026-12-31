@@ -2,8 +2,10 @@
 use serde_json::json;
 
 use super::answer_ages::polarblunk_profiles;
-use super::lookups::answers;
+use super::fun::{fun_core, steve_types};
+use super::lookups::{answers, prefix_from};
 use super::seen::{HIDDEN, directory, in_skyblock, run};
+use super::skyblock_events::ELECTION;
 use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, game_answer};
 use super::*;
 
@@ -148,4 +150,76 @@ fn help_explains_the_command_of_a_short_name() {
         };
         assert!(line.starts_with(&format!("gc {usage}")), "{short}: {line}");
     }
+}
+
+#[test]
+fn a_name_that_help_leaves_out_runs_its_lookup() {
+    let profiles = polarblunk_profiles(json!({}));
+    for (name, expected) in [
+        (
+            "trophy",
+            "Trophy fish for PolarBlunk (Apple): Total: 0 | Bronze: 0/18 | Silver: 0/18 | Gold: 0/18 | Diamond: 0/18",
+        ),
+        ("acc", "PolarBlunk (Apple) has no Accessory Power."),
+        ("factions", "PolarBlunk (Apple) has joined no faction."),
+        (
+            "jacobs",
+            "PolarBlunk (Apple) has joined no Jacob's Contests.",
+        ),
+        ("mining", "No HotM experience found for PolarBlunk (Apple)."),
+        ("factory", "PolarBlunk (Apple) has no Chocolate Factory."),
+        ("osk", "PolarBlunk turned off the Skills API on Apple."),
+        (
+            "currentkuudra",
+            "No recent run found for PolarBlunk (Apple).",
+        ),
+        ("mineshaft", "No corpses found for PolarBlunk (Apple)."),
+        (
+            "col",
+            "Name a player and a collection, for example !collection me Mithril.",
+        ),
+        ("motes", "No Rift progress found for PolarBlunk (Apple)."),
+        ("critter", "No critters found for PolarBlunk (Apple)."),
+    ] {
+        let answer = game_answer(&format!("!{name} PolarBlunk"), &profiles);
+        assert_eq!(answer, expected, "{name}");
+    }
+}
+
+#[test]
+fn a_name_that_help_leaves_out_runs_its_command() {
+    for (typed, script, expected) in [
+        ("math 2 + 3", &[][..], "2 + 3 = 5"),
+        ("g", &[], "Name a guild, for example !guild Stone Masons."),
+        (
+            "gof",
+            &[],
+            "Name a player, for example !guildof PolarBlunk.",
+        ),
+        ("commands", &[], super::help::HELP),
+        ("flip", &[(2, 0)], "Steve flipped heads."),
+        (
+            "eightball Will it drop?",
+            &[(12, 4)],
+            "Steve, signs point to yes.",
+        ),
+        ("rank", &[], "Officers give the ranks in this guild."),
+        (
+            "darkauction",
+            &[],
+            "Jacob's Contest in 1m 37s, Dark Auction in 41m 37s, Cult of the Fallen Star in 1h 41m",
+        ),
+    ] {
+        let (mut core, now) = fun_core(settings(), script);
+        let actions = core.handle(steve_types(&format!("!{typed}")), now);
+        assert_eq!(answers(&mut core, actions, now), [gc(expected)], "{typed}");
+    }
+    // 2 hours and 10 minutes before voting for the mayor of SkyBlock year 534 opens.
+    let time = 1_798_424_100 - 7_800;
+    let asks = prefix_from(7, "!election");
+    let (line, _) = next_mayor::asked(settings(), time, ELECTION, asks);
+    assert!(
+        line.starts_with("Voting for the next mayor opens in 2h 10m."),
+        "{line}"
+    );
 }

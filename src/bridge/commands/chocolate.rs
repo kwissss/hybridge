@@ -5,15 +5,18 @@ use crate::bridge::answer_style::{noun, shortened, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const CHOCOLATE: Definition = lookup(
-    "chocolate",
-    &["choc", "cf"],
-    "Chocolate Factory",
-    "Show a player's Chocolate Factory and rabbits",
-    |core, invocation, now| {
-        core.start_lookup(Lookup::line(&CHOCOLATE, chocolate_answer), invocation, now)
-    },
-);
+pub const CHOCOLATE: Definition = Definition {
+    other_names: &["chocolatefactory", "factory"],
+    ..lookup(
+        "chocolate",
+        &["choc", "cf"],
+        "Chocolate Factory",
+        "Show a player's Chocolate Factory and rabbits",
+        |core, invocation, now| {
+            core.start_lookup(Lookup::line(&CHOCOLATE, chocolate_answer), invocation, now)
+        },
+    )
+};
 
 fn chocolate_answer(profile: &MemberProfile) -> Answer {
     let (player, name) = (&profile.player, &profile.profile);

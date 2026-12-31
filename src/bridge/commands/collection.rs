@@ -12,6 +12,7 @@ use crate::bridge::lookup_answers::MemberProfile;
 use crate::bridge::{Action, CommandAnswer, Core};
 
 pub const COLLECTION: Definition = Definition {
+    other_names: &["collections", "col"],
     arguments: &[
         PLAYER,
         Argument {

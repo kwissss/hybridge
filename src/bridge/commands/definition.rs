@@ -156,6 +156,9 @@ pub struct Definition {
     pub name: &'static str,
     // Short names for the prefix only, because Discord lists each slash command by one name.
     pub aliases: &'static [&'static str],
+    // Names that players know from other guilds. They work as the short names do, but no help text
+    // shows them.
+    pub other_names: &'static [&'static str],
     pub title: &'static str,
     pub description: &'static str,
     // The group in help, for each command for everyone except help itself.
@@ -250,6 +253,7 @@ impl Definition {
         Self {
             name,
             aliases: &[],
+            other_names: &[],
             title,
             description,
             category: None,

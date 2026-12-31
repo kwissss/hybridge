@@ -284,6 +284,7 @@ pub fn find(name: &str) -> Option<&'static Definition> {
     all().find(|definition| {
         std::iter::once(&definition.name)
             .chain(definition.aliases)
+            .chain(definition.other_names)
             .any(|known| known.eq_ignore_ascii_case(name))
     })
 }
