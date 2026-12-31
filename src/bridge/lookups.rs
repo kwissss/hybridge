@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::failed_reads::FailedReads;
 use super::fetches::{Fetch, Fetched, unavailable};
 use super::guild_api::{NamedGuild, PlayerGuild, guild_of, named_guild_of, player_guild_of};
 use super::guild_data::GuildRead;
@@ -185,8 +186,19 @@ impl Question {
         }
     }
 
-    // How long the cache keeps the body. None for one that cannot answer the question, so the next
-    // lookup asks again.
+    // Whether a failed read holds back the next one. The features that ask the other questions have
+    // rules of their own.
+    fn pauses(&self) -> bool {
+        matches!(
+            self,
+            Question::Profile(_)
+                | Question::Achievements(_)
+                | Question::Museum(..)
+                | Question::Garden(..)
+        )
+    }
+
+    // How long the cache keeps the body. None for one that cannot answer the question.
     fn counts_for(&self, body: &str) -> Option<Duration> {
         let (ttl, usable) = match *self {
             Question::Profile(uuid) => (
@@ -239,6 +251,8 @@ pub struct Lookups {
     // answer about a player sets that to Working.
     pub guild_key_elsewhere: bool,
     cache: KeptAnswers,
+    // Only the reads for a question that pauses.
+    failed_reads: FailedReads,
     // The fetches that wait for their answer.
     waiting: HashMap<Fetch, OpenFetch>,
 }
@@ -260,6 +274,24 @@ impl Lookups {
         cause: Cause,
         now: Instant,
     ) -> Vec<Outcome> {
+        let fetch = question.fetch();
+        if question.pauses()
+            && !self.waiting.contains_key(&fetch)
+            && self.failed_reads.counts(&fetch, now)
+        {
+            return self.failed(&[question], &unavailable(&fetch), now);
+        }
+        self.ask_despite_failure(question, key, cause, now)
+    }
+
+    // Sends a request also within the minute after a failed read.
+    pub fn ask_despite_failure(
+        &mut self,
+        question: Question,
+        key: Option<HypixelKey>,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Outcome> {
         if let Some(kept) = self.kept(&question, now) {
             return vec![kept];
         }
@@ -275,12 +307,12 @@ impl Lookups {
         now: Instant,
     ) -> Vec<Outcome> {
         if key.is_none() {
-            return self.ask(question, key, cause, now);
+            return self.ask_despite_failure(question, key, cause, now);
         }
         self.request(question, key, cause, now)
     }
 
-    pub fn kept(&self, question: &Question, now: Instant) -> Option<Outcome> {
+    fn kept(&self, question: &Question, now: Instant) -> Option<Outcome> {
         // The kept answer of a Discord name holds a logout too, but the player can have logged out
         // again since.
         if matches!(question, Question::LastLogout(_)) {
@@ -299,6 +331,19 @@ impl Lookups {
                 self.kept(asked, now).unwrap_or_else(failed)
             })
             .collect()
+    }
+
+    // Hypixel did not answer the request for these questions.
+    fn read_failed(&mut self, fetch: Fetch, questions: &[Question], now: Instant) -> Vec<Outcome> {
+        let text = unavailable(&fetch);
+        self.pause(fetch, questions, now);
+        self.failed(questions, &text, now)
+    }
+
+    fn pause(&mut self, fetch: Fetch, questions: &[Question], now: Instant) {
+        if questions.iter().any(Question::pauses) {
+            self.failed_reads.insert(fetch, now);
+        }
     }
 
     fn request(
@@ -360,10 +405,9 @@ impl Lookups {
         let questions: Vec<Question> = (waiting.iter())
             .flat_map(|waiting| waiting.questions.clone())
             .collect();
-        let not_available = unavailable(&fetch);
         let response = match result {
             Ok(response) => response,
-            Err(_) => return self.failed(&questions, &not_available, now),
+            Err(_) => return self.read_failed(fetch, &questions, now),
         };
         match response.status {
             _ if response.answers(&fetch) => {
@@ -378,8 +422,9 @@ impl Lookups {
                 self.cache.drop_expired(now);
                 // Two members of a co-op can ask for the same museum, which is kept once.
                 let ttl = (questions.iter()).find_map(|asked| asked.counts_for(&response.body));
-                if let Some(ttl) = ttl {
-                    self.cache.keep(fetch, &response.body, now, ttl);
+                match ttl {
+                    Some(ttl) => self.cache.keep(fetch, &response.body, now, ttl),
+                    None => self.pause(fetch, &questions, now),
                 }
                 (questions.into_iter())
                     .map(|asked| {
@@ -402,8 +447,8 @@ impl Lookups {
                         };
                         return waiting.into_iter().flat_map(outside).collect();
                     }
-                    let mut outcomes = vec![Outcome::Refused(fetch, reason)];
-                    outcomes.extend(self.failed(&questions, &not_available, now));
+                    let mut outcomes = vec![Outcome::Refused(fetch.clone(), reason)];
+                    outcomes.extend(self.read_failed(fetch, &questions, now));
                     return outcomes;
                 }
                 // One alert for each time the key stops working, not one for each lookup.
@@ -419,7 +464,7 @@ impl Lookups {
                 outcomes.extend(self.failed(&questions, &key.rejected_text(), now));
                 outcomes
             }
-            _ => self.failed(&questions, &not_available, now),
+            _ => self.read_failed(fetch, &questions, now),
         }
     }
 
