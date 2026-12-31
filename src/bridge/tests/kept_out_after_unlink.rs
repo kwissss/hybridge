@@ -315,6 +315,27 @@ fn the_member_stays_out_after_a_restart() {
     }
 }
 
+// The bridge stopped between the save of the links and the one of the mutes.
+#[test]
+fn an_account_that_was_linked_right_before_a_crash_stays_out() {
+    for (result, block) in BLOCKS {
+        let folder = Folder::new(&format!("linked-before-crash-{result:?}"));
+        let mut bridge = linked_alex();
+        let mut actions = block(&mut bridge);
+        let linked = bridge.handle(1000, forcelink(3, &[ADMIN_ROLE], "8", "Alex"));
+        let links = |action: &Action| matches!(action, Action::Save(Part::Links(_)));
+        let saved = linked.iter().position(links).unwrap();
+        actions.extend(linked.into_iter().take(saved + 1));
+        let mut bridge = Bridge::new(Kept {
+            player_names: directory_knows(&["Steve", "Alex"]),
+            ..stored(&folder, actions)
+        });
+        bridge.steve_says(0, Chat::Guild, POST);
+        bridge.handle(1000, unlink_slash(8, "", &[]));
+        assert_eq!(in_the_game(&mut bridge, 2000, 8), [], "{result:?}");
+    }
+}
+
 const ALT_NOTE: &str = "Their Discord account is also linked to a ban of Alex.";
 
 fn accepts_steve(bridge: &mut Bridge, ms: u64) -> (bool, Vec<Action>) {

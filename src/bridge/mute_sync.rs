@@ -89,6 +89,10 @@ impl Core {
             };
             self.mutes.running.insert(mute.uuid, running);
         }
+        // The links are saved before the mutes, so a crash can leave an account out of its mute.
+        for link in self.links.all().to_vec() {
+            self.linked_during_mute(&link);
+        }
     }
 
     // A player mute in guild chat holds for their linked Discord account too, from the time of
