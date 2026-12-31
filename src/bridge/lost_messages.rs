@@ -125,7 +125,6 @@ impl LostReason {
     }
 }
 
-// The text for the author of a message that Hypixel refused.
 pub(super) fn refusal_reply(rejection: Rejection) -> Option<&'static str> {
     match rejection {
         Rejection::Advertising => Some(
