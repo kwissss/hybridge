@@ -1,7 +1,9 @@
 // The rows of worst_names.rs for the other commands.
 use super::accounts::{code_of, link_slash};
+use super::auto_ranks::rule;
 use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
 use super::chips::{account, chips_core, on};
+use super::coleweight_next_ranks::{climbing, level_and_place_read};
 use super::coleweight_top::guild_of_13_named;
 use super::commissions::did;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
@@ -9,6 +11,7 @@ use super::fun::numbers;
 use super::garden::{garden, garden_of};
 use super::guild_by_name::named;
 use super::guild_of::guild;
+use super::next_rank_old_names::list_shows_old_steve;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
 use super::worst_name_profiles::{PROFILE_ID, asks, profiles};
@@ -210,7 +213,36 @@ fn competes(
     (core, now, vec![types(player, command)])
 }
 
+// The next rank asks for all four conditions, and the player meets none.
+fn next_rank(player: &str) -> Asked {
+    let elite = RankRule {
+        global_place: Some(5),
+        ..rule("Elite", Some(1_000_000), Some(1_000), Some(400))
+    };
+    let (core, now) = climbing(player, "Elite", vec![elite]);
+    let mut events = vec![types(player, "!nextrank")];
+    events.extend(level_and_place_read());
+    (core, now, events)
+}
+
+fn next_rank_behind_an_old_name(player: &str) -> Asked {
+    let (core, now) = list_shows_old_steve(player);
+    (
+        core,
+        now,
+        vec![types("Bob", &format!("!nextrank {player}"))],
+    )
+}
+
 pub(super) const ROWS: &[Row] = &[
+    ("nextrank", next_rank, &["{player}'s next rank is Elite, "]),
+    (
+        "nextrank",
+        next_rank_behind_an_old_name,
+        &[
+            "Hybridge can't tell yet whether {player} is in the guild. Try again after their next login to Hypixel.",
+        ],
+    ),
     (
         "coleweighttop",
         weights,
@@ -237,9 +269,62 @@ pub(super) const ROWS: &[Row] = &[
             "Top coleweight (30d), #1 {player} +130,003.25 (29d), #2 {12} +120,003 (29d), #3 {11} +110,002.75 (29d), #4 {10} +100,002.5 (29d), #5 {9} +90,002.25 (29d)",
         ],
     ),
-    // #549: four more kinds of answer lose their end: before the start, while nobody has signed up
-    // or gained coleweight, and after a member leaves once the sign-ups are closed. Their rows come
-    // with the fix.
+    // The longest name of a competition does not fit in the next five, so they show its start.
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp", |_, one, _| {
+                one.first += DAY * 30;
+                one.last += DAY * 30;
+                one.stage = Stage::Planned;
+                one.sign_up_until = Some(one.last);
+            })
+        },
+        &[
+            "🎄… starts in 29d 1h. 13 members have signed up. Sign up with !comp join by the end of 2024-01-12 UTC.",
+        ],
+    ),
+    (
+        "competition",
+        |player| competes(player, "!comp", |_, one, _| one.sign_ups.clear()),
+        &[
+            "Nobody has signed up for 🎄",
+            "🎄… yet. It ends in 29d 1h. Sign up with !comp join.",
+        ],
+    ),
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp", |_, one, _| {
+                one.sign_ups.clear();
+                one.sign_up_until = Some(one.last);
+            })
+        },
+        &[
+            "Nobody has signed up for 🎄",
+            "🎄… yet. It ends in 29d 1h. Sign up with !comp join by the end of 2023-12-13 UTC.",
+        ],
+    ),
+    (
+        "competition",
+        |player| competes(player, "!comp", |_, _, _| {}),
+        &[
+            "Nobody who signed up for 🎄",
+            "🎄… has gained coleweight yet. It ends in 29d 1h.",
+        ],
+    ),
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp leave", |_, one, _| {
+                one.sign_up_until = Some(one.first - DAY)
+            })
+        },
+        &[
+            "{player} is no longer signed up for 🎄",
+            "🎄…, and can't sign up again, because sign-ups are closed.",
+        ],
+    ),
     (
         "competition",
         |player| {
