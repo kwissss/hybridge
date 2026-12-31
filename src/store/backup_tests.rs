@@ -31,6 +31,7 @@ fn ban(uuid: PlayerUuid) -> Ban {
         at: UNIX_EPOCH,
         until: None,
         left_to_officer: false,
+        accounts: [].into(),
     }
 }
 

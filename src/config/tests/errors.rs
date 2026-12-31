@@ -79,7 +79,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__DISCORD__TOKEN"),
-                expected: "a string that is not empty",
+                expected: "a string that is not empty and has no line break or other control character",
             }],
         ),
         (

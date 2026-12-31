@@ -345,6 +345,7 @@ fn ban_of(uuid: PlayerUuid) -> Ban {
         at: wall(0),
         until: None,
         left_to_officer: false,
+        accounts: [].into(),
     }
 }
 
