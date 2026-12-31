@@ -117,7 +117,7 @@ fn a_member_whose_period_ended_sees_none() {
     );
 }
 
-// A member who lost the place of the rank and misses all four conditions of the next one.
+// A member who lost the place of the rank and misses the conditions of the next one.
 struct Falling<'a> {
     name: &'a str,
     rank: &'a str,
@@ -125,7 +125,7 @@ struct Falling<'a> {
     days: u64,
     experience: u64,
     // The conditions of the next rank: level, days, guild experience, and place.
-    needs: [u32; 4],
+    needs: [Option<u32>; 4],
     // Seconds after the wall clock.
     until: u64,
     // Without a holder, the place of the start rank in the guild is not known.
@@ -138,7 +138,7 @@ const CARL_FALLS: Falling = Falling {
     next: "Officer",
     days: 231,
     experience: 90_000,
-    needs: [200, 300, 100_000, 100],
+    needs: [Some(200), Some(300), Some(100_000), Some(100)],
     until: 536_408,
     start_held: true,
 };
@@ -166,8 +166,8 @@ impl Falling<'_> {
     fn answers(&self, question: Event) -> (Core, Instant, Vec<Action>) {
         let [level, days, experience, place] = self.needs;
         let next = RankRule {
-            global_place: Some(place),
-            ..rule(self.next, Some(experience), Some(days), Some(level))
+            global_place: place,
+            ..rule(self.next, experience, days, level)
         };
         let (settings, kept) = demoting(vec![member_start(), placed(self.rank, 5_000), next]);
         let names = [(CARL, self.name, LONG_AGO), (STEVE, "Steve", LONG_AGO)];
@@ -233,26 +233,27 @@ fn a_game_line_that_is_too_long_shortens_the_loss_and_the_card_keeps_it_whole() 
     );
 }
 
-// The whole line takes 255 bytes with "gc " for a next rank of 5 letters, and 256 for one of 6.
+// The second try of a repeated line has room for 211 characters and its ending. The whole line
+// takes 211 with a next rank of 10 letters, and 212 with one of 11.
 #[test]
-fn the_longest_game_line_that_fits_keeps_the_whole_loss() {
+fn the_longest_game_line_that_fits_twice_keeps_the_whole_loss() {
     for (next, loss) in [
         (
-            "Baron",
+            "Cdefghijkl",
             "Without a coleweight place in the top 5,000, they lose Elite in 6d 5h.",
         ),
-        ("Barons", "They may lose Elite in 6d 5h."),
+        ("Cdefghijklm", "They may lose Elite in 6d 5h."),
     ] {
         let (line, _) = Falling {
             next,
-            needs: [200, 300, 100_000, 5],
+            needs: [Some(200), Some(300), None, Some(5)],
             ..CARL_FALLS
         }
         .asks();
         assert_eq!(
             line,
             format!(
-                "Carl's next rank is {next}, with SkyBlock level 188 of 200, 231 of 300 days in the guild, 90,000 of 100,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 5). {loss}"
+                "Carl's next rank is {next}, with SkyBlock level 188 of 200, 231 of 300 days in the guild, and coleweight place 17,745 (needs the top 5). {loss}"
             )
         );
     }
@@ -266,7 +267,7 @@ fn the_shortened_loss_fits_with_large_values() {
         next: "Cdefghijklmnopqr",
         days: 1_234,
         experience: 1_234_567,
-        needs: [500, 2_000, 2_500_000, 1_000],
+        needs: [Some(500), Some(2_000), Some(2_500_000), Some(1_000)],
         until: 601_208,
         ..CARL_FALLS
     }

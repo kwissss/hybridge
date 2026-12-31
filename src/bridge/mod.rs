@@ -11,6 +11,7 @@ mod asking;
 mod audit_entries;
 mod auto_rank_checks;
 mod auto_rank_moves;
+mod auto_rank_old_names;
 mod auto_rank_places;
 mod auto_rank_preview;
 mod auto_ranks;
