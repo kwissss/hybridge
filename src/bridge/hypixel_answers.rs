@@ -133,6 +133,7 @@ impl Core {
                 actions.extend(self.networth_profile(uuid, &read, now));
                 actions.extend(self.museum_profile(uuid, &read, now));
                 actions.extend(self.garden_profile(uuid, &read, now));
+                actions.extend(self.requirements_level_found(uuid, &read, now));
                 if everybody {
                     actions.extend(self.join_level_found(uuid, &read, now));
                 }

@@ -112,7 +112,7 @@ impl Core {
             (Err(refused), _) => Some(refused),
             (Ok(_), LevelAnswer::NoMinimum) => None,
             (Ok(uuid), _) if uuid != asked => Some((NOT_CHECKED.into(), RED)),
-            (Ok(_), LevelAnswer::Failed) => Some((NOT_CHECKED.into(), RED)),
+            (Ok(_), LevelAnswer::Failed { .. }) => Some((NOT_CHECKED.into(), RED)),
             (Ok(_), LevelAnswer::NoProfile { min }) => Some((
                 format!(
                     "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED} {next_read}"
@@ -181,8 +181,8 @@ impl Core {
                 thousands(u64::from(place)),
                 top(lowest)
             )),
-            PlaceAnswer::HiddenApi => Some(HIDDEN_API.into()),
-            PlaceAnswer::Failed => Some(PLACE_NOT_CHECKED.into()),
+            PlaceAnswer::HiddenApi { .. } => Some(HIDDEN_API.into()),
+            PlaceAnswer::Failed { .. } => Some(PLACE_NOT_CHECKED.into()),
         }
     }
 

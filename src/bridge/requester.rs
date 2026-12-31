@@ -197,11 +197,14 @@ impl Requester {
 
     // Only the member sees each answer, also one that the command shows to everybody.
     pub(super) fn private_press(interaction: Interaction) -> Self {
-        let mut requester = Self::press(interaction);
-        if let Origin::Slash { private, .. } = &mut requester.0 {
+        Self::press(interaction).private()
+    }
+
+    pub(super) fn private(mut self) -> Self {
+        if let Origin::Slash { private, .. } = &mut self.0 {
             *private = true;
         }
-        requester
+        self
     }
 
     // The ID that the buttons of the answer's card name it by. None where the answer is a line.

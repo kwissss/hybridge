@@ -25,13 +25,11 @@ impl Core {
             return refusal;
         }
         match &definition.run {
-            Run::Answer(run) | Run::Chat(run) | Run::Discord(run) => {
-                match self.with_mentioned(invocation) {
-                    Ok(invocation) => run(self, invocation, now),
-                    Err(refusal) => refusal,
-                }
-            }
-            Run::Private(run) => run(self, invocation, now),
+            Run::Answer(run) | Run::Chat(run) => match self.with_mentioned(invocation) {
+                Ok(invocation) => run(self, invocation, now),
+                Err(refusal) => refusal,
+            },
+            Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
             Run::Query(_) => {
                 let argument = invocation.arguments.into_iter().next();
