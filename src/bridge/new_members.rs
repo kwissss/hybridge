@@ -46,13 +46,16 @@ impl NewMembers {
         self.unranked.remove(&Joined::new(key, uuid));
     }
 
-    pub(super) fn named(&mut self, key: &str, uuid: PlayerUuid) {
+    // Whether the name is of a player who joined.
+    pub(super) fn named(&mut self, key: &str, uuid: PlayerUuid) -> bool {
         if let Some(read_at) = self.unranked.remove(&Joined::new(key, None)) {
             self.unranked.insert(Joined::Player(uuid), read_at);
         }
-        if let Some(at) = self.joined_at.remove(&Joined::new(key, None)) {
+        let joined = self.joined_at.remove(&Joined::new(key, None));
+        if let Some(at) = joined {
             self.joined_at.insert(Joined::Player(uuid), at);
         }
+        joined.is_some()
     }
 
     pub(super) fn saw_join_since(&self, uuid: PlayerUuid, since: Instant) -> bool {
