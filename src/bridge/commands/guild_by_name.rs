@@ -71,7 +71,7 @@ fn guild_by_name(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<A
     let cause = Cause::command(&GUILD_BY_NAME, &invocation.caller);
     let key = name.to_lowercase();
     let limited = core.is_limited(&Question::GuildByName(name.clone()), now);
-    let commands = &mut core.guild_by_name_commands;
+    let commands = &mut core.lookup_commands.guild_by_name;
     if let Some((at, found)) = commands.answers.get(&key)
         && counts(*at, found, now)
         && (found.is_ok() || !limited)
@@ -105,7 +105,7 @@ impl Core {
         found: Found,
         now: Instant,
     ) -> Vec<Action> {
-        let commands = &mut self.guild_by_name_commands;
+        let commands = &mut self.lookup_commands.guild_by_name;
         let key = name.to_lowercase();
         (commands.answers).retain(|_, (at, found)| counts(*at, found, now));
         let kept = (now, found);
@@ -119,7 +119,7 @@ impl Core {
         kept: &(Instant, Found),
         now: Instant,
     ) -> Vec<Action> {
-        let asking = &mut self.guild_by_name_commands.asking;
+        let asking = &mut self.lookup_commands.guild_by_name.asking;
         let asking = asking.remove(&name.to_lowercase()).unwrap_or_default();
         let mut actions = Vec::new();
         for requester in asking {
@@ -149,7 +149,7 @@ impl Core {
         else {
             return self.show_named_guild(requester, read, &guild, now);
         };
-        let commands = &mut self.guild_by_name_commands;
+        let commands = &mut self.lookup_commands.guild_by_name;
         (commands.names_asked).retain(|_, at| now.duration_since(*at) < FAILURE_COUNTS);
         let asked = commands.names_asked.get(&master).copied();
         commands.waiting.push(WaitsForName {
@@ -169,12 +169,12 @@ impl Core {
     // An answer goes out once the name came, its lookup failed, or the wait is over.
     pub(in crate::bridge) fn guild_masters_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        for waits in std::mem::take(&mut self.guild_by_name_commands.waiting) {
+        for waits in std::mem::take(&mut self.lookup_commands.guild_by_name.waiting) {
             if now < waits.until
                 && self.name_of(waits.master).is_none()
                 && self.fetches.already_asked(&Fetch::NameOfUuid(waits.master))
             {
-                self.guild_by_name_commands.waiting.push(waits);
+                self.lookup_commands.guild_by_name.waiting.push(waits);
                 continue;
             }
             actions.extend(self.show_waiting_guild(waits, now));
@@ -183,7 +183,7 @@ impl Core {
     }
 
     pub(in crate::bridge) fn guild_waits_for_name(&self, master: PlayerUuid) -> bool {
-        (self.guild_by_name_commands.waiting.iter()).any(|waits| waits.master == master)
+        (self.lookup_commands.guild_by_name.waiting.iter()).any(|waits| waits.master == master)
     }
 
     // A limit of Mojang holds the lookup of the name back, so the next question asks again.
@@ -192,7 +192,7 @@ impl Core {
         master: PlayerUuid,
         now: Instant,
     ) -> Vec<Action> {
-        let commands = &mut self.guild_by_name_commands;
+        let commands = &mut self.lookup_commands.guild_by_name;
         commands.names_asked.remove(&master);
         let waiting: Vec<_> = (commands.waiting)
             .extract_if(.., |waits| waits.master == master)

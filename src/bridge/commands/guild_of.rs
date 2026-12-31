@@ -67,15 +67,18 @@ impl Core {
         if !self.settings.lookups() {
             return self.lookup_failure(&GUILD_OF, requester, NO_API_KEY.into());
         }
-        if let Some((at, found)) = self.guild_of_commands.answers.get(&uuid)
+        if let Some((at, found)) = self.lookup_commands.guild_of.answers.get(&uuid)
             && counts(*at, found, now)
             && (found.is_ok() || !self.is_limited(&Question::GuildOf(uuid), now))
         {
             let kept = (*at, found.clone());
             return self.show_guild_of(requester, &name, &kept, now);
         }
-        let on_its_way = self.guild_of_commands.asking.has(uuid);
-        self.guild_of_commands.asking.push(uuid, (requester, name));
+        let on_its_way = self.lookup_commands.guild_of.asking.has(uuid);
+        self.lookup_commands
+            .guild_of
+            .asking
+            .push(uuid, (requester, name));
         if on_its_way {
             return vec![];
         }
@@ -102,7 +105,7 @@ impl Core {
         found: Found,
         now: Instant,
     ) -> Vec<Action> {
-        let answers = &mut self.guild_of_commands.answers;
+        let answers = &mut self.lookup_commands.guild_of.answers;
         answers.retain(|_, (at, found)| counts(*at, found, now));
         let kept = (now, found);
         answers.insert(uuid, kept.clone());
@@ -116,7 +119,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (requester, name) in self.guild_of_commands.asking.collect(uuid) {
+        for (requester, name) in self.lookup_commands.guild_of.asking.collect(uuid) {
             actions.extend(self.show_guild_of(requester, &name, kept, now));
         }
         actions
