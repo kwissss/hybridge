@@ -446,17 +446,60 @@ fn mossy_behind_an_old_name(core: &mut Core, now: Instant) -> Instant {
 }
 
 #[test]
-fn a_pick_skips_a_member_whom_the_list_can_show_by_an_old_name() {
+fn a_pick_links_a_member_whom_the_list_can_show_by_an_old_name_and_leaves_the_guild_roles() {
     let (mut core, now) = page_core(&each_source());
+    core.handle(super::starting_cores::bot_has_role_sync_permissions(), now);
+    let set = super::panel::panel_press("set:discord.guild_member_roles", &["900"], "b1");
+    core.handle(set, now);
+    // The end of the sync that the new setting started.
+    core.handle(Event::RoleJobDone, now);
     press(&mut core, "pick", &[uuid_for("Mossy").as_str()], now);
     let later = mossy_behind_an_old_name(&mut core, now);
-    let skipped = press(&mut core, "member", &["105"], later);
-    assert_eq!(links_made(&skipped), 0, "{skipped:?}");
-    let shown = card(&skipped);
-    assert!(
-        shown.contains("Mossy isn't in the guild anymore, so they weren't linked."),
-        "{shown}"
+    let linked = press(&mut core, "member", &["105"], later);
+    assert_eq!(links_made(&linked), 1, "{linked:?}");
+    let saved = Action::Save(Part::Links(vec![link(109, "OldFern"), link(105, "Mossy")]));
+    assert!(linked.contains(&saved), "{linked:?}");
+    let shown = card(&linked);
+    assert!(shown.contains("· 4 of 5"), "{shown}");
+    assert!(shown.ends_with("-# 1 linked · 0 skipped"), "{shown}");
+    assert!(!shown.contains("weren't linked"), "{shown}");
+    // The verified role goes to everyone with a link.
+    assert_eq!(role_changes(&linked), [(vec![id(31)], vec![])]);
+    core.handle(Event::RoleJobDone, later);
+
+    let named = [
+        "Fern_Glade",
+        "Lanternmoth",
+        "Pebble_Miner",
+        "Quill",
+        "NewMossy",
+    ];
+    let mut later = later;
+    super::name_changes::reconnect(&mut core, &mut later);
+    feed(&mut core, guild_list(&named), later);
+    let mossy = format!(r#"{{"id":"{}","name":"NewMossy"}}"#, uuid_for("Mossy"));
+    let mut answered = core.handle(fetched(Fetch::UuidOfName("newmossy".into()), &mossy), later);
+    // The syncs wait while an earlier read of the linked members runs.
+    for _ in 0..2 {
+        answered.extend(core.handle(Event::RoleJobDone, later));
+    }
+    assert_eq!(
+        role_changes(&answered),
+        [(vec![id(31), id(900)], vec![])],
+        "{answered:?}"
     );
+}
+
+// The roles that the member with ID 105 gets and loses.
+fn role_changes(actions: &[Action]) -> Vec<(Vec<NonZeroU64>, Vec<NonZeroU64>)> {
+    (actions.iter())
+        .filter_map(|action| match action {
+            Action::SyncRoles(sync) if sync.member == id(105) => {
+                Some((sync.add.clone(), sync.remove.clone()))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 #[test]
