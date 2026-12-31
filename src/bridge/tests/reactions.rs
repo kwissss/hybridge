@@ -1,5 +1,6 @@
 use super::bans::ban;
 use super::blank_marks::blank_core;
+use super::mute_sync::mute;
 use super::player_links::{id, link, mojang};
 use super::reaction_bridge::{
     Bridge, POST, WAIT, channel_of, chat_text, reaction, results, seen, steve_known,
@@ -298,7 +299,7 @@ fn a_banned_or_muted_member_gets_no_line_and_no_reply() {
         ..kept
     };
     let muted = |kept| Kept {
-        mutes: vec![(ALEX, Duration::from_secs(3600))],
+        mutes: vec![mute(ALEX, 3600, &[])],
         ..kept
     };
     let cases: [(ReactionResult, Bridge); 2] = [

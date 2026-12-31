@@ -1,5 +1,6 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
+use crate::bridge::tests::mute_sync::mute;
 use crate::bridge::tests::player_uuid;
 use crate::bridge::{
     Ban, DailyLimit, Departure, Invite, JoinDate, LimitUse, MessageRef, PendingApproval, RankRule,
@@ -42,10 +43,7 @@ fn renumber(folder: &Folder) {
 fn rows_load_in_their_saved_order_whatever_their_rowids() {
     let folder = Folder::new("order");
     let store = Store::open(&folder.database()).unwrap();
-    let mutes = vec![
-        (uuid(2), Duration::from_secs(60)),
-        (uuid(1), Duration::from_secs(60)),
-    ];
+    let mutes = vec![mute(uuid(2), 60, &[]), mute(uuid(1), 60, &[])];
     let seen: Vec<Seen> = [1, 2]
         .map(|n| Seen {
             uuid: uuid(n),
@@ -60,6 +58,7 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
             at: at(n),
             until: None,
             left_to_officer: false,
+            accounts: [].into(),
         })
         .into();
     let uses: Vec<LimitUse> = [DailyLimit::Mute, DailyLimit::Kick]
