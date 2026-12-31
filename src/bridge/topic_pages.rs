@@ -175,7 +175,7 @@ impl Core {
                 let connected = if self.connections.minecraft() {
                     "Connected to Hypixel"
                 } else {
-                    "Not connected to Hypixel"
+                    self.connections.disconnected()
                 };
                 let guild = self
                     .current_guild()
@@ -191,7 +191,9 @@ impl Core {
             )),
             Block::Divider { big: false },
             self.key_block(),
+            Block::Divider { big: false },
         ]);
+        parts.extend(self.message_privacy_blocks(panel));
         let moves = self.move_blocks(panel);
         if !moves.is_empty() {
             parts.push(Block::Divider { big: false });

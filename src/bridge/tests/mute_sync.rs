@@ -10,6 +10,16 @@ fn linked_settings() -> Kept {
     }
 }
 
+pub(crate) fn mute(uuid: PlayerUuid, seconds: u64, accounts: &[u64]) -> Mute {
+    Mute {
+        uuid,
+        left: Duration::from_secs(seconds),
+        accounts: (accounts.iter())
+            .map(|account| NonZeroU64::new(*account).unwrap())
+            .collect(),
+    }
+}
+
 fn blocked(actions: &[Action]) -> bool {
     actions.contains(&rejected(MESSAGE_ID))
         && !actions
@@ -98,7 +108,7 @@ fn only_a_linked_player_mute_blocks() {
 #[test]
 fn mutes_from_the_store_hold_after_a_restart() {
     let (mut core, now) = connected_core_with(Kept {
-        mutes: vec![(STEVE, Duration::from_secs(600))],
+        mutes: vec![mute(STEVE, 600, &[])],
         ..linked_settings()
     });
     assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
@@ -121,7 +131,7 @@ fn a_mute_is_stored_by_uuid() {
         ..linked_settings()
     });
     let actions = core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
-    let saved = Action::Save(Part::Mutes(vec![(STEVE, Duration::from_secs(3600))]));
+    let saved = Action::Save(Part::Mutes(vec![mute(STEVE, 3600, &[9])]));
     assert_eq!(actions[0], saved, "{actions:?}");
     assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
 }
@@ -140,10 +150,7 @@ fn a_mute_of_a_player_whom_the_directory_does_not_know_waits_for_it() {
     );
     let actions = core.handle(super::player_links::mojang("Steve"), now);
     assert!(
-        actions.contains(&Action::Save(Part::Mutes(vec![(
-            STEVE,
-            Duration::from_secs(3600)
-        )]))),
+        actions.contains(&Action::Save(Part::Mutes(vec![mute(STEVE, 3600, &[9])]))),
         "{actions:?}"
     );
     assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
