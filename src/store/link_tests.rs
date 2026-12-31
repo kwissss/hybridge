@@ -1,9 +1,11 @@
 use std::io::{Read, pipe};
 
+use super::migration_tests::database_at;
 use super::tests::{Folder, kept, member, save};
 use super::*;
+use crate::bridge::tests::mute_sync::mute;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
-use crate::bridge::{Invite, Link, Rank, WaitingRemovals};
+use crate::bridge::{Ban, Invite, Link, Rank, WaitingRemovals};
 
 fn link(discord: u64) -> Link {
     Link {
@@ -99,10 +101,7 @@ fn mutes_keep_their_end_across_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     store
         .save(
-            &Part::Mutes(vec![
-                (STEVE, Duration::from_secs(3600)),
-                (ALEX, Duration::from_secs(60)),
-            ]),
+            &Part::Mutes(vec![mute(STEVE, 3600, &[9, 7]), mute(ALEX, 60, &[8])]),
             start,
         )
         .unwrap();
@@ -111,7 +110,7 @@ fn mutes_keep_their_end_across_a_restart() {
     let later = start + Duration::from_secs(600);
     assert_eq!(
         store.kept(later).unwrap().mutes,
-        [(STEVE, Duration::from_secs(3000))]
+        [mute(STEVE, 3000, &[7, 9])]
     );
 }
 
@@ -191,4 +190,36 @@ fn invites_keep_their_officer_rank_and_end_across_a_restart() {
         store.kept(later).unwrap().invites,
         [invite(STEVE, Some("Senior Member"), 85_800)]
     );
+}
+
+#[test]
+fn a_database_from_before_the_accounts_gives_the_bans_and_mutes_their_links() {
+    let folder = Folder::new("migrate-accounts");
+    let entry = (MIGRATIONS.iter())
+        .position(|entry| entry.contains("CREATE TABLE ban_accounts"))
+        .expect("the entry that adds the accounts");
+    let [unmuted, unlinked] = [9, 10].map(|account| link(account).uuid);
+    let connection = database_at(&folder, entry);
+    connection
+        .execute_batch(&format!(
+            "INSERT INTO links (discord, uuid) VALUES (7, '{STEVE}'), (8, '{ALEX}'), (9, '{unmuted}');
+             INSERT INTO bans (uuid, reason, officer, at, left_to_officer, place)
+             VALUES ('{STEVE}', 'griefing', 3, 0, 0, 0), ('{unlinked}', 'griefing', 3, 0, 0, 1);
+             INSERT INTO mutes (uuid, until, place) VALUES ('{ALEX}', 60, 0), ('{unlinked}', 60, 1);"
+        ))
+        .unwrap();
+    drop(connection);
+    let state = kept(&Store::open(&folder.database()).unwrap());
+    let banned = |uuid: PlayerUuid, accounts: &[u64]| Ban {
+        uuid,
+        reason: "griefing".into(),
+        officer: member(3),
+        at: UNIX_EPOCH,
+        until: None,
+        left_to_officer: false,
+        accounts: accounts.iter().map(|&account| member(account)).collect(),
+    };
+    assert_eq!(state.bans, [banned(STEVE, &[7]), banned(unlinked, &[])]);
+    assert_eq!(state.mutes, [mute(ALEX, 60, &[8]), mute(unlinked, 60, &[])]);
+    assert_eq!(state.links.len(), 3);
 }
