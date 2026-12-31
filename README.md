@@ -39,7 +39,7 @@ You need a Discord bot, a separate Minecraft account, and a host that runs conta
    docker compose up -d
    ```
 
-4. Run `/config` on your Discord server, press Log in to connect the Minecraft account, and then invite the account to your guild.
+4. Run `/config` on your Discord server, press Log in to connect the Minecraft account, invite the account to your guild, and pick the guild channel.
 
 ### Kubernetes
 
@@ -48,7 +48,7 @@ kubectl create secret generic hybridge-discord --from-literal=HYBRIDGE__DISCORD_
 helm install hybridge oci://ghcr.io/kwissss/charts/hybridge --set discord.existingSecret=hybridge-discord
 ```
 
-Then run `/config` on your Discord server, press Log in, and invite the account to your guild. The [README of the chart](charts/hybridge/README.md) lists its values.
+Then run `/config` on your Discord server, press Log in, invite the account to your guild, and pick the guild channel. The [README of the chart](charts/hybridge/README.md) lists its values.
 
 ## Documentation
 

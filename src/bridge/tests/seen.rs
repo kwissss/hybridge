@@ -411,7 +411,7 @@ fn seen_and_a_link_by_profile_about_one_player_both_get_their_answer() {
 
 #[test]
 fn a_question_that_cannot_be_asked_says_why() {
-    let no_key = "Lookups need a Hypixel key. Ask an admin to set one.";
+    let no_key = "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
     for (settings, command, expected) in [
         (
             settings(),
