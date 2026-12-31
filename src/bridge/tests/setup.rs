@@ -38,7 +38,7 @@ fn officer_opens(core: &mut Core, now: Instant) -> Panel {
 }
 
 // The panels that the core edited, by their token.
-fn redrawn(actions: &[Action]) -> Vec<(&str, &Panel)> {
+pub(super) fn redrawn(actions: &[Action]) -> Vec<(&str, &Panel)> {
     actions
         .iter()
         .filter_map(|action| match action {

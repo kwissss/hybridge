@@ -90,8 +90,14 @@ impl Core {
             }
             Event::InLimbo(in_limbo) => {
                 self.in_limbo(in_limbo, now);
+                self.message_privacy_moved(in_limbo, now)
+            }
+            Event::GameMenuOpened(menu) => self.game_menu_opened(&menu, now),
+            Event::GameMenuClosed => {
+                self.message_privacy.menu_closed();
                 vec![]
             }
+            Event::GameMenuNotOpen => self.game_menu_not_open(now),
             Event::Press(press) => self.pressed(press, now),
             Event::BotAccess { server, access } => self.bot_access(server, access, now),
             Event::RemovedFromServer(server) => self.removed_from_server(server),
@@ -136,6 +142,7 @@ impl Core {
                 actions.push(stops::stopping(reason));
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
+                actions.extend(self.message_privacy_stopping(now));
                 actions.extend(self.in_flight_stopped(now));
                 actions.extend(self.post_grace_notice());
                 actions.extend(self.raw_lines_stopped());
