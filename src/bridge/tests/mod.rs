@@ -121,6 +121,7 @@ mod guild_info;
 mod guild_key_refusals;
 mod guild_keys;
 mod guild_master;
+mod guild_minimums;
 mod guild_notifications;
 mod guild_of;
 mod guild_settings;
