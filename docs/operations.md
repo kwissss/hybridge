@@ -28,6 +28,21 @@ Before an update, Hybridge writes a copy of the database next to it, named after
 
 Hybridge never deletes these copies, and each one holds the login of the bridge account. Delete a copy when you no longer need it.
 
+The [releases](https://github.com/kwissss/hybridge/releases) list each version and its changes. Read them before an update.
+
+With Docker Compose, change the version of `image` in `compose.yaml`, and then run:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+With Helm, this command installs the newest version and keeps your values:
+
+```sh
+helm upgrade hybridge oci://ghcr.io/kwissss/charts/hybridge --reset-then-reuse-values
+```
+
 ## Backups
 
 Hybridge backs up the database once a day, at midnight UTC. If the day has no backup yet, it makes one at the start. The backups are in `/config/backups`, with the date in the name, for example `hybridge-2026-12-24.db`.

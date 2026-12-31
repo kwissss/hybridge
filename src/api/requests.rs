@@ -76,6 +76,11 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
             "/v2/skyblock/garden",
             Carries::ApiKey(key),
         ),
+        Fetch::Bingo(uuid) => get(
+            address(HYPIXEL, &format!("/v2/skyblock/bingo?uuid={uuid}")),
+            "/v2/skyblock/bingo",
+            Carries::ApiKey(key),
+        ),
         // The smallest Hypixel endpoint that needs a key.
         Fetch::KeyCheck | Fetch::GuildKeyCheck => {
             fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey(key))
@@ -95,6 +100,7 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
         Fetch::SkyBlockVersion => fixed(HYPIXEL, "/v2/resources/skyblock/skills", Carries::Neither),
         Fetch::Election => fixed(HYPIXEL, "/v2/resources/skyblock/election", Carries::Neither),
         Fetch::FireSales => fixed(HYPIXEL, "/v2/skyblock/firesales", Carries::Neither),
+        Fetch::BingoEvent => fixed(HYPIXEL, "/v2/resources/skyblock/bingo", Carries::Neither),
         Fetch::ItemNames | Fetch::NetworthItems => {
             fixed(HYPIXEL, "/v2/resources/skyblock/items", Carries::Neither)
         }
@@ -198,6 +204,8 @@ mod tests {
             Fetch::GuildByName(_) => 25,
             Fetch::Garden(_) => 26,
             Fetch::FireSales => 27,
+            Fetch::Bingo(_) => 28,
+            Fetch::BingoEvent => 29,
         }
     }
 
@@ -399,6 +407,20 @@ mod tests {
                 Method::Get,
                 "https://api.hypixel.net/v2/skyblock/firesales",
                 "/v2/skyblock/firesales",
+                Carries::Neither,
+            ),
+            (
+                Fetch::Bingo(STEVE),
+                Method::Get,
+                "https://api.hypixel.net/v2/skyblock/bingo?uuid=8667ba71b85a4004af54457a9734eed7",
+                "/v2/skyblock/bingo",
+                Carries::ApiKey(HypixelKey::Application),
+            ),
+            (
+                Fetch::BingoEvent,
+                Method::Get,
+                "https://api.hypixel.net/v2/resources/skyblock/bingo",
+                "/v2/resources/skyblock/bingo",
                 Carries::Neither,
             ),
         ];

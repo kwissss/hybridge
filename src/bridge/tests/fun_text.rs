@@ -5,6 +5,7 @@ use proptest::test_runner::FileFailurePersistence;
 
 use super::fun::{fun_core, steve_types};
 use super::interaction_answers::slash_with;
+use super::links::PRIDGE_VECTORS;
 use super::*;
 
 // The answer after the relayed command.

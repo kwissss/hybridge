@@ -19,6 +19,7 @@ pub(super) fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
         at: wall(2),
         until,
         left_to_officer: false,
+        accounts: [].into(),
     }
 }
 

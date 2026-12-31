@@ -95,6 +95,10 @@ line_kinds! {
         LEFT,
         vec![Action::SetAccountState(AccountState::OutsideGuild)],
     ),
+    Some(ChatLine::MessagePrivacySet { .. }) => dropped(
+        "Private Message Privacy is now set to Max!",
+        "the answer to a click of a run that is over",
+    ),
     Some(ChatLine::List(
         ListLine::Name(_)
         | ListLine::Rank(_)

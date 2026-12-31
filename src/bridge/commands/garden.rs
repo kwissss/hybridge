@@ -164,7 +164,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let ask = ProfileAsk::new(requester, &name, profile, cause.clone());
-        self.garden_commands.asking.push(uuid, (ask, crop));
+        self.lookup_commands.garden.asking.push(uuid, (ask, crop));
         self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
 
@@ -175,11 +175,14 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (ask, crop) in self.garden_commands.asking.collect(uuid) {
+        for (ask, crop) in self.lookup_commands.garden.asking.collect(uuid) {
             match self.found_profile(&GARDEN, uuid, ask, read, now) {
                 Ok((found, cause)) => {
                     let id = found.id;
-                    self.garden_commands.waiting.push(uuid, (found, crop));
+                    self.lookup_commands
+                        .garden
+                        .waiting
+                        .push(uuid, (found, crop));
                     actions.extend(self.ask_hypixel(Question::Garden(uuid, id), cause, now));
                 }
                 Err(answer) => actions.extend(answer),
@@ -195,7 +198,8 @@ impl Core {
         read: &PlayerRead<Option<Garden>>,
         now: Instant,
     ) -> Vec<Action> {
-        let waiting = (self.garden_commands.waiting).collect_if(uuid, |(one, _)| one.id == id);
+        let waiting =
+            (self.lookup_commands.garden.waiting).collect_if(uuid, |(one, _)| one.id == id);
         let mut actions = Vec::new();
         for (one, crop) in waiting {
             actions.extend(match or_old(read) {

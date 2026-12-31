@@ -5,7 +5,7 @@ use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{
-    Ban, BanCard, ColeweightChange, ColeweightGain, Dice, DiceCount, GracePeriod, InactivityGrace,
+    Ban, BanCard, ColeweightChange, Dice, DiceCount, GracePeriod, InactivityGrace,
     InactivityNotice, MessageRef, RankRule,
 };
 
@@ -21,13 +21,13 @@ pub(super) fn database_at(folder: &Folder, version: usize) -> Connection {
     connection
 }
 
-fn version_of(connection: &Connection) -> i64 {
+pub(super) fn version_of(connection: &Connection) -> i64 {
     connection
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap()
 }
 
-fn token_of(connection: &Connection) -> String {
+pub(super) fn token_of(connection: &Connection) -> String {
     connection
         .query_row("SELECT token FROM microsoft_token", [], |row| row.get(0))
         .unwrap()
@@ -67,6 +67,7 @@ fn a_database_of_the_starting_schema_keeps_its_values_and_has_no_announced_versi
             at: UNIX_EPOCH,
             until: None,
             left_to_officer: false,
+            accounts: [].into(),
         }]
     );
     assert_eq!(state.announced_version, None);
@@ -165,6 +166,7 @@ fn a_database_of_version_4_keeps_its_bans_and_has_no_ban_cards() {
             at: UNIX_EPOCH,
             until: None,
             left_to_officer: true,
+            accounts: [].into(),
         }]
     );
     assert_eq!(state.ban_cards, []);
@@ -361,111 +363,6 @@ fn a_database_of_version_8_keeps_its_values_and_has_no_coleweight_history() {
     assert_eq!(backups(&folder), ["hybridge.db.v8.bak"]);
 }
 
-#[test]
-fn a_database_of_version_10_keeps_its_gains_and_has_no_competitions() {
-    let folder = Folder::new("migrate-competitions");
-    let connection = database_at(&folder, 10);
-    connection
-        .execute_batch(&format!(
-            "{TOKEN};
-             INSERT INTO gains (uuid, measure, at, gain)
-             VALUES ('{0}', 'coleweight', 1700000000, 2.5);
-             INSERT INTO given_ranks (uuid, rank) VALUES ('{0}', 'Elite');",
-            STEVE.as_str()
-        ))
-        .unwrap();
-    drop(connection);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
-    let state = kept(&store);
-    let gain = ColeweightGain {
-        uuid: STEVE,
-        at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
-        since: None,
-        gain: 2.5,
-    };
-    assert_eq!(state.coleweight.gains, [gain]);
-    assert_eq!(state.given_ranks.len(), 1);
-    assert_eq!(state.competitions, []);
-    assert_eq!(backups(&folder), ["hybridge.db.v10.bak"]);
-}
-
-#[test]
-fn a_database_of_version_11_keeps_its_competitions_and_has_no_removed_players() {
-    let folder = Folder::new("migrate-removed-players");
-    let connection = database_at(&folder, 11);
-    connection
-        .execute_batch(&format!(
-            "{TOKEN};
-             INSERT INTO competitions (id, name, measure, first, last, first_set, stage,
-             post_due, line_due, unread)
-             VALUES (5, 'Winter Rush', 'coleweight', 0, 0, 0, 'running', 0, 0, 0);
-             INSERT INTO competition_sign_ups (competition, uuid) VALUES (5, '{}');",
-            STEVE.as_str()
-        ))
-        .unwrap();
-    drop(connection);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
-    let [competition] = &kept(&store).competitions[..] else {
-        panic!("one competition");
-    };
-    assert_eq!(competition.name, "Winter Rush");
-    assert_eq!(competition.sign_ups, [STEVE].into());
-    assert_eq!(competition.removed_players, [].into());
-    assert_eq!(backups(&folder), ["hybridge.db.v11.bak"]);
-}
-
-#[test]
-fn a_database_of_version_12_keeps_its_competitions_and_their_sign_ups_stay_open() {
-    let folder = Folder::new("migrate-sign-up-until");
-    let connection = database_at(&folder, 12);
-    connection
-        .execute_batch(&format!(
-            "{TOKEN};
-             INSERT INTO competitions (id, name, measure, first, last, first_set, stage,
-             post_due, line_due, unread)
-             VALUES (5, 'Winter Rush', 'coleweight', 0, 0, 0, 'running', 0, 0, 3);
-             INSERT INTO competition_removed_players (competition, uuid) VALUES (5, '{}');",
-            STEVE.as_str()
-        ))
-        .unwrap();
-    drop(connection);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
-    let [competition] = &kept(&store).competitions[..] else {
-        panic!("one competition");
-    };
-    assert_eq!(competition.name, "Winter Rush");
-    assert_eq!(competition.unread, 3);
-    assert_eq!(competition.removed_players, [STEVE].into());
-    assert_eq!(competition.sign_up_until, None);
-    assert_eq!(backups(&folder), ["hybridge.db.v12.bak"]);
-}
-
-#[test]
-fn a_failed_copy_stops_the_start_before_the_migration() {
-    let folder = Folder::new("backup-fails");
-    let connection = database_at(&folder, 1);
-    connection.execute_batch(TOKEN).unwrap();
-    drop(connection);
-    std::fs::create_dir(folder.0.join("hybridge.db.v1.bak")).unwrap();
-    let Err(err) = Store::open(&folder.database()) else {
-        panic!("the migration ran without a copy");
-    };
-    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
-    assert!(
-        err.to_string().starts_with(
-            "cannot copy /config/hybridge.db to /config/hybridge.db.v1.bak before its schema \
-             changes, so Hybridge did not change it: "
-        ),
-        "{err}"
-    );
-    let connection = Connection::open(folder.database()).unwrap();
-    assert_eq!(version_of(&connection), 1);
-    assert_eq!(token_of(&connection), "kept");
-}
-
 // Version 8 is the one of release 0.1.8.
 #[test]
 fn a_database_of_version_9_keeps_its_rank_rules_and_has_no_grace_periods() {
@@ -506,41 +403,4 @@ fn a_database_of_version_9_keeps_its_rank_rules_and_has_no_grace_periods() {
     save(&store, Part::GracePeriods(changes));
     assert_eq!(kept(&store).grace_periods, [grace]);
     assert_eq!(backups(&folder), ["hybridge.db.v9.bak"]);
-}
-
-// Both entries are pending. The first one runs, and the second one fails over a table that it
-// creates.
-#[test]
-fn a_failed_second_entry_also_takes_back_the_first() {
-    let folder = Folder::new("failed-second-entry");
-    let connection = database_at(&folder, 0);
-    connection
-        .execute_batch(
-            "CREATE TABLE announced_version (text TEXT);
-             INSERT INTO announced_version VALUES ('kept');",
-        )
-        .unwrap();
-    drop(connection);
-    let Err(err) = Store::open(&folder.database()) else {
-        panic!("the migration ran over a table that it creates");
-    };
-    assert!(
-        err.to_string()
-            .contains("table announced_version already exists"),
-        "{err}"
-    );
-    let connection = Connection::open(folder.database()).unwrap();
-    assert_eq!(version_of(&connection), 0);
-    let tables: Vec<String> = connection
-        .prepare("SELECT name FROM sqlite_schema")
-        .unwrap()
-        .query_map([], |row| row.get(0))
-        .unwrap()
-        .collect::<rusqlite::Result<_>>()
-        .unwrap();
-    assert_eq!(tables, ["announced_version"]);
-    let text: String = connection
-        .query_row("SELECT text FROM announced_version", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(text, "kept");
 }
