@@ -8,10 +8,16 @@ use tracing::info;
 
 use crate::bridge::Event;
 
-// A wait that the running client asks for before it connects again.
+pub(super) enum NextTry {
+    After(Duration),
+    // Hypixel gave a stop reason.
+    Never,
+}
+
+// What the running client does after its connection ended.
 pub(super) struct Wait {
     pub(super) client: Client,
-    pub(super) delay: Duration,
+    pub(super) next_try: NextTry,
 }
 
 // The wait before the next try, which /reconnect ends early.
@@ -31,18 +37,30 @@ pub(super) async fn reconnects(
     try_now: &Notify,
     mut waits: mpsc::Receiver<Wait>,
 ) -> Option<Infallible> {
-    let mut next = waits.recv().await?;
     loop {
-        next = tokio::select! {
-            // One disconnect that comes as two must not connect twice.
-            newer = waits.recv() => newer?,
-            () = wait(events, try_now, next.delay) => {
-                // The core gets it before the events of the try itself.
-                let _ = events.send(Event::TryStarted).await;
-                connect_again(&next.client);
-                waits.recv().await?
+        let Wait { client, next_try } = waits.recv().await?;
+        let NextTry::After(delay) = next_try else {
+            continue;
+        };
+        let waited = wait(events, try_now, delay);
+        tokio::pin!(waited);
+        // The end of one connection can come as two disconnects. The second one changes neither the
+        // length of the wait nor connects a second time, but its stop reason counts.
+        let stopped = loop {
+            tokio::select! {
+                newer = waits.recv() => {
+                    if matches!(newer?.next_try, NextTry::Never) {
+                        break true;
+                    }
+                }
+                () = &mut waited => break false,
             }
         };
+        if !stopped {
+            // The core gets it before the events of the try itself.
+            let _ = events.send(Event::TryStarted).await;
+            connect_again(&client);
+        }
     }
 }
 

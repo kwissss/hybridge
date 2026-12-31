@@ -29,7 +29,7 @@ use location::{LocationEvents, NewLocation, registration};
 pub use menu::MenuInput;
 use menu::{GameMenus, Menus};
 use new_login::after_disconnect;
-use waits::{Wait, reconnects, wait};
+use waits::{NextTry, Wait, reconnects, wait};
 
 const SERVER: &str = "mc.hypixel.net";
 
@@ -283,7 +283,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
     else {
         return;
     };
-    let mut delay = None;
+    let mut next_try = None;
     // The next handler needs the lock, so it is released before a send waits for room.
     let events_in_order = {
         let mut session = state
@@ -386,7 +386,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 if !short {
                     session.failures = 0;
                 }
-                let next_try = if std::mem::take(&mut session.forced) {
+                let delay = if std::mem::take(&mut session.forced) {
                     FORCED_DELAY
                 } else {
                     let wait = backoff(session.failures);
@@ -405,8 +405,11 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 if log_in {
                     session.relogin = true;
                     client.exit();
-                } else if stop_reason(&reason).is_none() {
-                    delay = Some(next_try);
+                } else {
+                    next_try = Some(match stop_reason(&reason) {
+                        Some(_) => NextTry::Never,
+                        None => NextTry::After(delay),
+                    });
                 }
                 if !reason.is_empty() {
                     news.push(Event::Closed(reason));
@@ -416,7 +419,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             GameEvent::KeepAlive(_) => Event::KeepAlive,
             GameEvent::ConnectionFailed(err) => {
                 warn!(error = %err, "cannot connect to Minecraft");
-                delay = Some(backoff(session.failures));
+                next_try = Some(NextTry::After(backoff(session.failures)));
                 session.failures += 1;
                 Event::Problem(format!("Cannot connect to Hypixel: {err}"))
             }
@@ -431,7 +434,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         let _ = events.send(event).await;
     }
     // Last, because the core learns of the wait after its reason.
-    if let Some(delay) = delay {
-        let _ = waits.send(Wait { client, delay }).await;
+    if let Some(next_try) = next_try {
+        let _ = waits.send(Wait { client, next_try }).await;
     }
 }
