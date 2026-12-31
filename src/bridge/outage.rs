@@ -15,6 +15,11 @@ impl Outage {
         self.failed_tries += 1;
     }
 
+    // A post from right before the connection to Discord ended can be lost.
+    pub(super) fn discord_back(&mut self) {
+        self.posted.clear();
+    }
+
     // What the alert about the new connection adds.
     pub(super) fn after_tries(&self) -> String {
         match self.failed_tries {
@@ -40,8 +45,10 @@ impl Core {
     // was in the game is no try, so its alert always posts and keeps no later one back.
     pub(super) fn failure_alert(&mut self, kind: AlertKind, text: String) -> Option<Action> {
         if !self.connections.minecraft() {
-            // Without a working log channel, nobody sees the alert.
-            let posts = self.access().log_channel().is_some();
+            // Without Discord or a working log channel, nobody sees the alert.
+            let log_channel = self.access().log_channel();
+            let posts = self.connections.discord()
+                && log_channel.is_some_and(|channel| self.access().can_post_known(channel));
             let posted = &mut self.connections.outage.posted;
             if posted.contains(&text) {
                 return None;

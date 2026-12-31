@@ -47,6 +47,7 @@ fn full() -> [Event; 2] {
 // The bridge was in the game as Steve_1, and the connection ended.
 fn outage() -> (Core, Instant) {
     let (mut core, now) = ready_core();
+    core.handle(bot_access(BotAccess::default()), now);
     core.handle(account_login("Steve_1"), now);
     assert_eq!(
         alerts(&mut core, now, [LOST]),
@@ -141,6 +142,7 @@ fn a_failed_login_posts_once_and_still_answers_each_admin() {
 #[test]
 fn the_first_failure_after_a_lost_session_posts() {
     let (mut core, now) = ready_core();
+    core.handle(bot_access(BotAccess::default()), now);
     core.handle(account_login("Steve_1"), now);
     assert_eq!(
         alerts(&mut core, now, full()),
@@ -256,6 +258,7 @@ fn a_removed_saved_login_starts_the_count_and_the_alerts_again() {
     let mut core = core_from(settings());
     let now = Instant::now();
     alerts(&mut core, now, [Event::Connected(Side::Discord)]);
+    core.handle(bot_access(BotAccess::default()), now);
     let failed = "The Minecraft login failed: timed out\nIf you used the wrong account, run `/logout` to get a new link.";
     assert_eq!(
         alerts(&mut core, now, [login_failed(true), login_failed(true)]),
@@ -275,6 +278,7 @@ fn an_outage_from_the_start_ends_with_the_same_back_online_alert() {
     let mut core = core_from(settings());
     let now = Instant::now();
     alerts(&mut core, now, [Event::Connected(Side::Discord)]);
+    core.handle(bot_access(BotAccess::default()), now);
     assert_eq!(
         alerts(&mut core, now, [connect_failed(), connect_failed()]),
         [REFUSED]
@@ -309,4 +313,38 @@ fn a_failure_that_nobody_saw_posts_once_the_log_channel_works() {
     core.handle(log_channel(true), now);
     assert_eq!(posted(&mut core), [Some(LOG_CHANNEL)]);
     assert_eq!(posted(&mut core), []);
+}
+
+// The post of the first alert is lost, so a later one has to reach the log channel.
+#[test]
+fn a_failure_posts_again_once_discord_is_back() {
+    for discord_first in [true, false] {
+        let (mut core, now) = outage();
+        let lost = Event::Disconnected(Side::Discord);
+        let events = match discord_first {
+            true => [lost, connect_failed()],
+            false => [connect_failed(), lost],
+        };
+        assert_eq!(alerts(&mut core, now, events), [REFUSED]);
+        core.handle(Event::Connected(Side::Discord), now);
+        let events = (0..3).map(|_| connect_failed());
+        assert_eq!(alerts(&mut core, now, events), [REFUSED], "{discord_first}");
+    }
+}
+
+#[test]
+fn a_failure_before_the_bot_access_is_known_posts_again_once_the_channel_works() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    alerts(&mut core, now, [login_failed(true)]);
+    core.handle(Event::Connected(Side::Discord), now);
+    alerts(&mut core, now, [login_failed(true)]);
+    let closed = BotAccess {
+        channels: HashMap::from([(LOG_CHANNEL, false)]),
+        ..BotAccess::default()
+    };
+    core.handle(bot_access(closed), now);
+    core.handle(bot_access(BotAccess::default()), now);
+    let events = (0..3).map(|_| login_failed(true));
+    assert_eq!(alerts(&mut core, now, events).len(), 1);
 }
