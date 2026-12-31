@@ -8,7 +8,7 @@ use twilight_model::channel::{Attachment as File, Message};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, UserMarker};
 
-use super::{discord_user, guild_member_roles};
+use super::{discord_user, guild_member_roles, shown_name};
 use crate::bridge::{Attachment, DiscordMessage, DiscordUser, MentionNames, Reply, VoiceMessage};
 
 pub(super) fn discord_message(
@@ -43,10 +43,12 @@ pub(super) fn discord_message(
             .member
             .as_ref()
             .and_then(|member| member.nick.clone());
-        (
-            mention.id.get(),
-            nick.unwrap_or_else(|| mention.name.clone()),
-        )
+        // A mention has no display name, so it comes from the cache.
+        let name = match cache.user(mention.id) {
+            Some(user) => shown_name(&user, nick),
+            None => nick.unwrap_or_else(|| mention.name.clone()),
+        };
+        (mention.id.get(), name)
     });
     let roles = message.mention_roles.iter().filter_map(|&id| {
         let role = cache.role(id)?;
