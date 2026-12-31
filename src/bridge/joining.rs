@@ -238,6 +238,11 @@ impl Core {
         actions
     }
 
+    // The bridge account can be in another guild than the kept one, or is in none.
+    fn kick_waits_for_guild(&self) -> bool {
+        self.guild_refusal().is_some() || self.bridge_account.outside_guild()
+    }
+
     fn kick_banned(
         &mut self,
         player: &str,
@@ -245,6 +250,10 @@ impl Core {
         seen: BannedSeen,
         now: Instant,
     ) -> Vec<Action> {
+        if self.kick_waits_for_guild() {
+            self.bans.kick_missed = true;
+            return vec![];
+        }
         let seen = match seen {
             BannedSeen::Joined => "joined the guild",
             BannedSeen::Listed => "is in the guild",
@@ -296,6 +305,9 @@ impl Core {
             let player = self.shown_name(&ban.uuid);
             let note = format!("Their Discord account is also linked to a ban of {player}.");
             return Decision::Officers(JoinCheck::unbanned(uuid, note));
+        }
+        if self.guild_refusal().is_some() {
+            return Decision::Officers(JoinCheck::unbanned(uuid, ""));
         }
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.holds_offer(uuid) {
@@ -402,6 +414,7 @@ impl EntryCommand for BannedKick {
         if let Some(uuid) = self.0.uuid {
             core.bans.kicking.remove(&uuid);
         }
+        core.bans.kick_missed |= core.kick_waits_for_guild();
         Box::new(self.0).answered(core, outcome, now)
     }
 }

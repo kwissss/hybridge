@@ -48,6 +48,7 @@ const FLOOR: &str =
 const DICE: &str = "!dice [kind]. Roll SkyBlock's Archfiend Dice. The short name is !roll.";
 const DICE_STATS: &str = "!dicestats [player]. Show the dice stats of a player.";
 const NETWORTH: &str = "!networth [player] [profile]. Show what a player's items, pets, and coins are worth. The short name is !nw.";
+const TROPHY_FISH: &str = "!trophyfish [player] [profile]. Show a player's trophy fish. Short names are !tf and !trophyfishes.";
 const BAZAAR: &str =
     "!bz <item>. Show what an item costs on the bazaar. Short names are !bazaar and !bazzar.";
 const CONFIG: &str = "/config on Discord, for officers and admins. Open the settings panel.";
@@ -67,6 +68,7 @@ fn help_answers_a_word_in_one_line_in_the_game_and_in_a_bridge_channel() {
         (settings(), "!help level", LEVEL),
         (settings(), "!help xyz", UNKNOWN),
         (settings(), "!help nw", NETWORTH),
+        (settings(), "!help trophy", TROPHY_FISH),
     ] {
         assert_eq!(answer_in_game(given.clone(), typed), expected, "{typed}");
         assert_eq!(answer_in_channel(given, typed), expected, "{typed}");
@@ -227,6 +229,7 @@ fn only_guild_has_the_name_of_a_category() {
     let mut shared = Vec::new();
     for definition in all_commands() {
         let names = (definition.aliases.iter())
+            .chain(definition.other_names)
             .chain(definition.prefix_names.iter().copied().flatten())
             .chain([&definition.name]);
         for name in names {
@@ -260,11 +263,92 @@ fn no_two_commands_share_a_name_or_an_alias() {
     let mut seen = std::collections::HashMap::new();
     for definition in all_commands() {
         let names = (definition.aliases.iter())
+            .chain(definition.other_names)
             .chain(definition.prefix_names.iter().copied().flatten())
             .chain([&definition.name]);
         for name in names {
             if let Some(first) = seen.insert(name.to_lowercase(), definition.name) {
                 panic!("{name} is a name of {first} and of {}", definition.name);
+            }
+        }
+    }
+}
+
+// Each command with the names that work with the prefix, but that no help text shows.
+const OTHER_NAMES: [(&str, &[&str]); 21] = [
+    ("skills", &["oskill", "osk"]),
+    ("lastrun", &["currentdungeon", "currentkuudra"]),
+    ("trophyfish", &["trophy", "trophyfishing", "tfish"]),
+    ("collection", &["collections", "col"]),
+    (
+        "ap",
+        &[
+            "acc",
+            "accessories",
+            "talisman",
+            "talismans",
+            "magicpower",
+            "power",
+        ],
+    ),
+    ("chocolate", &["chocolatefactory", "factory"]),
+    ("faction", &["factions", "reputation"]),
+    ("rift", &["motes", "timecharms"]),
+    ("jacob", &["jacobs", "jacobcontest", "contest"]),
+    ("safari", &["critter", "critters"]),
+    ("hotm", &["mining"]),
+    ("corpses", &["mineshaft", "mineshafts"]),
+    ("guildof", &["gof"]),
+    ("guild", &["g"]),
+    ("nextrank", &["rank", "rankcheck"]),
+    ("nextmayor", &["specialmayor", "specmayor", "election"]),
+    ("events", &["da", "darkauction"]),
+    ("8ball", &["eightball"]),
+    ("coinflip", &["flip"]),
+    ("calc", &["calculate", "math"]),
+    ("help", &["commands", "cmds"]),
+];
+
+#[test]
+fn help_explains_a_command_by_each_name_that_it_leaves_out() {
+    let listed: Vec<(&str, &[&str])> = all_commands()
+        .filter(|definition| !definition.other_names.is_empty())
+        .map(|definition| (definition.name, definition.other_names))
+        .collect();
+    assert_eq!(listed, OTHER_NAMES);
+    for (command, names) in OTHER_NAMES {
+        for name in names {
+            let line = answer_in_game(settings(), &format!("!help {name}"));
+            let rest = line.strip_prefix(&format!("!{command}"));
+            assert!(
+                rest.is_some_and(|rest| rest.starts_with([' ', '.'])),
+                "{name}: {line}"
+            );
+        }
+    }
+}
+
+#[test]
+fn no_help_text_shows_a_name_that_help_leaves_out() {
+    let all_on = settings()
+        .with_coleweight(true)
+        .with_coleweight_leaderboards(true);
+    let pages = ["skyblock", "guild", "fun"]
+        .into_iter()
+        .flat_map(|category| (1..=4).map(move |page| format!("{category} {page}")));
+    let commands = all_commands().map(|definition| format!("!{}", definition.name));
+    for word in pages.chain(commands).chain([String::new()]) {
+        let line = answer_in_game(all_on.clone(), &format!("!help {word}"));
+        let card = card_text(&super::help_cards::card_for(all_on.clone(), &word));
+        for text in [line, card] {
+            let shown: Vec<&str> = (text
+                .split(|sign: char| !sign.is_alphanumeric() && sign != '!'))
+            .filter_map(|word| word.strip_prefix('!'))
+            .collect();
+            for (command, names) in OTHER_NAMES {
+                for name in names {
+                    assert!(!shown.contains(name), "{name} of {command}: {text}");
+                }
             }
         }
     }

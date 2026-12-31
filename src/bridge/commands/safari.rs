@@ -7,15 +7,18 @@ use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const SAFARI: Definition = lookup(
-    "safari",
-    &[],
-    "Critter Safari",
-    "Show the critters that a player caught",
-    |core, invocation, now| {
-        core.start_lookup(Lookup::line(&SAFARI, safari_answer), invocation, now)
-    },
-);
+pub const SAFARI: Definition = Definition {
+    other_names: &["critter", "critters"],
+    ..lookup(
+        "safari",
+        &[],
+        "Critter Safari",
+        "Show the critters that a player caught",
+        |core, invocation, now| {
+            core.start_lookup(Lookup::line(&SAFARI, safari_answer), invocation, now)
+        },
+    )
+};
 
 // The critters of the Critterdex, from the wiki page Critter Safari.
 const CRITTERDEX: usize = 37;

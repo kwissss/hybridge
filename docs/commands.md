@@ -4,13 +4,15 @@ A command with a `!` in the table works only with the prefix, in the game and in
 
 Each other command is a slash command on Discord. One without a `/` in the table also works with the prefix, in the same places, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
+With the prefix, many commands also take other names that players know, for example `!trophy` for `!trophyfish`.
+
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only.
 
 Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the pet of `pet`, the crop of `garden`, the item of `collection` or `sack`, the sum of `calc`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 `me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank`, `dice stats`, and `balance`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `pay`, `/link`, and the commands of officers and admins don't take it.
 
-On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
+On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/inactivity`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
 
 Officers and admins can also type a player's UUID in place of the name, with or without dashes. It works in `invite`, `/accept`, `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/promote`, `/demote`, and `/setrank`, and in the form of the Bans page. The answers and the audit entries show the player's name.
 
@@ -97,7 +99,7 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `/guildinfo`, `/quest`, `/top [period]`, `/member <player>`                                                          | shows guild information                                                                                                                 |
 | `/history`, `/log`, `/slow`                                                                                          | shows the guild history or the audit log, or turns slow chat on or off, for officers                                                    |
 | `/link [player]`, `/unlink`                                                                                          | links or unlinks your Minecraft account; an admin can unlink another player                                                             |
-| `inactivity <duration> [reason]`, `back [player]`                                                                    | starts or ends an inactivity notice                                                                                                     |
+| `inactivity <duration> [reason]`, `back [player]`                                                                    | starts or ends an [inactivity notice](#inactivity-notices); an officer can also do this for another player                              |
 | `!bz <item>`, `!ah <item>`                                                                                           | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                                                       | links a member without proof, for admins                                                                                                |
 
@@ -136,6 +138,8 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 ## Inactivity notices
 
 `inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
+
+An officer can set a notice for another player, by name or by tag, with the `player` of `/inactivity`. The player needs a linked account, and the longest time counts here too. The officer channel shows who set the notice, and the member can end it with `back`.
 
 ## Profiles
 

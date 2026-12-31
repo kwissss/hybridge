@@ -19,6 +19,7 @@ use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, PlayerUuid, Reques
 
 pub const NEXT_RANK: Definition = Definition {
     aliases: &["nr"],
+    other_names: &["rank", "rankcheck"],
     category: Some(Category::Guild),
     arguments: &[OPTIONAL_PLAYER],
     ..Definition::new(

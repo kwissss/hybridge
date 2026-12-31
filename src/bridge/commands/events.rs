@@ -9,6 +9,7 @@ use crate::bridge::{Action, CommandAnswer, Core};
 
 pub const EVENTS: Definition = Definition {
     aliases: &["event"],
+    other_names: &["da", "darkauction"],
     category: Some(Category::SkyBlock),
     ..Definition::new(
         "events",

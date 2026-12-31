@@ -156,6 +156,9 @@ pub struct Definition {
     pub name: &'static str,
     // Short names for the prefix only, because Discord lists each slash command by one name.
     pub aliases: &'static [&'static str],
+    // Names that players know from other guilds. They work as the short names do, but no help text
+    // shows them.
+    pub other_names: &'static [&'static str],
     pub title: &'static str,
     pub description: &'static str,
     // The group in help, for each command for everyone except help itself.
@@ -181,6 +184,8 @@ pub struct Definition {
     // With the prefix in the game, the command also runs while game commands are off, and then
     // it answers nothing there.
     pub always_in_game: bool,
+    // The slash command starts its cooldown in `run`, because not each use of it has one.
+    pub starts_own_cooldown: bool,
     // An admin command that the Permissions page can turn on for any role.
     pub grantable: bool,
     // The names that the prefix takes in place of the command's own name, which is then only chat.
@@ -250,6 +255,7 @@ impl Definition {
         Self {
             name,
             aliases: &[],
+            other_names: &[],
             title,
             description,
             category: None,
@@ -263,6 +269,7 @@ impl Definition {
             approval: None,
             link_hint: false,
             always_in_game: false,
+            starts_own_cooldown: false,
             grantable: false,
             prefix_names: &[],
             second_words: &[],

@@ -82,6 +82,10 @@ fn asks_about_steve() -> Vec<(&'static str, Event)> {
         ("a forced link", forcelink(3, &[ADMIN_ROLE], "7", "Steve")),
         ("a link", link_slash(7, "t1", &["Steve"])),
         ("an unlink", unlink_slash(3, "Steve", &[ADMIN_ROLE])),
+        (
+            "an inactivity notice",
+            officer_slash("inactivity", &["2 weeks", "exams", "Steve"], "t1"),
+        ),
         ("a line in the game", command_line("!help")),
     ]
 }

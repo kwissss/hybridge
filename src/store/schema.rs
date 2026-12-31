@@ -260,6 +260,14 @@ pub(super) const MIGRATIONS: &[&str] = &["
     INSERT INTO mute_accounts (uuid, discord)
         SELECT mutes.uuid, links.discord FROM mutes JOIN links ON links.uuid = mutes.uuid;
 ", "
+    CREATE TABLE kept_guild (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        name TEXT NOT NULL,
+        new_guild TEXT,
+        confirmed INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE kept_guild_members (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT) STRICT;
+", "
     CREATE TABLE chips (
         uuid TEXT NOT NULL PRIMARY KEY,
         balance INTEGER NOT NULL,

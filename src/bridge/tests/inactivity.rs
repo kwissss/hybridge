@@ -173,6 +173,22 @@ fn a_new_notice_replaces_the_old_one() {
 }
 
 #[test]
+fn a_second_notice_within_10_seconds_is_refused_and_changes_nothing() {
+    let (mut core, now) = ready_core_with(linked());
+    let asks = |reason| member_slash("inactivity", &["2 weeks", reason]);
+    core.handle(asks("vacation"), now);
+    assert_eq!(
+        core.handle(asks("exams"), now + Duration::from_millis(9999)),
+        [refused(
+            "Inactivity notice",
+            "Wait a few seconds before you use /inactivity again."
+        )]
+    );
+    let later = core.handle(asks("exams"), now + Duration::from_secs(10));
+    assert_eq!(officer_posts(&later).len(), 1, "{later:?}");
+}
+
+#[test]
 fn a_notice_over_the_limit_is_refused_with_the_limit() {
     let cases = [
         (Duration::from_secs(30 * 86_400), "31d", "30d"),

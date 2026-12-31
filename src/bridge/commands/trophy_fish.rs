@@ -4,19 +4,22 @@ use super::skyblock::{Answer, experience};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const TROPHY_FISH: Definition = lookup(
-    "trophyfish",
-    &["tf", "trophyfishes"],
-    "Trophy Fish",
-    "Show a player's trophy fish",
-    |core, invocation, now| {
-        core.start_lookup(
-            Lookup::line(&TROPHY_FISH, trophy_fish_answer),
-            invocation,
-            now,
-        )
-    },
-);
+pub const TROPHY_FISH: Definition = Definition {
+    other_names: &["trophy", "trophyfishing", "tfish"],
+    ..lookup(
+        "trophyfish",
+        &["tf", "trophyfishes"],
+        "Trophy Fish",
+        "Show a player's trophy fish",
+        |core, invocation, now| {
+            core.start_lookup(
+                Lookup::line(&TROPHY_FISH, trophy_fish_answer),
+                invocation,
+                now,
+            )
+        },
+    )
+};
 
 const TROPHY_FISH_KINDS: usize = 18;
 

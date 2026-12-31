@@ -10,6 +10,10 @@ use super::{AccountState, Action, AlertKind, Core, GREEN, Part, PlayerUuid, RED,
 // again after this long, and one outside a guild reads the member list again.
 const SPEAK_CHECK_INTERVAL: Duration = Duration::from_secs(300);
 
+// A toggle goes ahead of the lines that wait, so one that does not help must not go again and
+// again. After this many in a row, the next one waits for the next speak check.
+const TOGGLES_IN_A_ROW: u8 = 2;
+
 const NOT_KNOWN: &str =
     "Hybridge doesn't know yet if the bridge account is in a guild. Try again in a minute.";
 const NO_JOIN_REQUESTS: &str =
@@ -40,6 +44,8 @@ pub(super) struct BridgeAccount {
     // Hypixel's refusal of the account's own line while a mute lasts.
     mute: Option<OutsideText>,
     next_speak_check: Option<Instant>,
+    // The toggles in a row that did not help yet.
+    toggles: u8,
     // The Microsoft login link while the account is not logged in.
     login_link: Option<String>,
     pub(super) been_in_guild: bool,
@@ -90,6 +96,10 @@ impl BridgeAccount {
         self.login_link = None;
     }
 
+    pub(super) fn connected(&mut self) {
+        self.toggles = 0;
+    }
+
     pub(super) fn login_failed(&mut self) {
         self.login_link = None;
     }
@@ -107,7 +117,9 @@ impl BridgeAccount {
         }
     }
 
+    // A prompt can also come by itself, when Microsoft no longer accepts the stored login.
     pub(super) fn prompted(&mut self, link: String) {
+        self.logged_out();
         self.login_link = Some(link);
     }
 
@@ -169,12 +181,23 @@ impl BridgeAccount {
         }
     }
 
-    // Due every interval while the account is muted or outside a guild, whatever the checks
-    // showed, as a repeat refusal of the online line shows nothing.
+    fn may_toggle(&mut self, now: Instant) -> bool {
+        if self.toggles == TOGGLES_IN_A_ROW {
+            self.next_speak_check
+                .get_or_insert(now + SPEAK_CHECK_INTERVAL);
+            return false;
+        }
+        self.toggles += 1;
+        true
+    }
+
+    // Due every interval while the account is muted or outside a guild, or while its guild chat
+    // stays off, whatever the checks showed, as a repeat refusal of the online line shows nothing.
     fn speak_check_due(&mut self, now: Instant) -> bool {
         let due = self.next_speak_check.is_some_and(|check| now >= check);
         if due {
             self.next_speak_check = Some(now + SPEAK_CHECK_INTERVAL);
+            self.toggles = 0;
         }
         due
     }
@@ -207,6 +230,7 @@ impl BridgeAccount {
     ) -> Vec<Action> {
         let before = self.state();
         self.mute = mute;
+        self.toggles = 0;
         self.changed(before, &OutsideText::default(), guild, now)
     }
 
@@ -217,7 +241,7 @@ impl BridgeAccount {
         guild: Option<&OutsideText>,
         now: Instant,
     ) -> Vec<Action> {
-        if self.mute.is_some() || self.in_guild == Some(false) {
+        if self.mute.is_some() || self.in_guild == Some(false) || self.toggles == TOGGLES_IN_A_ROW {
             self.next_speak_check
                 .get_or_insert(now + SPEAK_CHECK_INTERVAL);
         } else {
@@ -305,11 +329,17 @@ impl Core {
                 self.want_member_list(ListWanted::Fresh, now);
                 vec![]
             }
+            // A second toggle would turn guild chat off again. The online line that waits shows
+            // whether the first one helped.
+            Rejection::GuildChatOff
+                if self.send_queue.probe_waits_first() || !self.bridge_account.may_toggle(now) =>
+            {
+                vec![]
+            }
             // The bridge reads and writes guild chat, so it turns guild chat on again, and the
             // online line after it shows whether it can speak.
             Rejection::GuildChatOff => {
-                self.send_queue.push_fixed("g toggle");
-                self.probe(Probe::Last);
+                self.send_queue.push_toggle_first();
                 vec![Action::alert(
                     AlertKind::GuildChatTurnedOn,
                     alert(
@@ -330,11 +360,13 @@ impl Core {
         reply: &OutsideText,
         now: Instant,
     ) -> Vec<Action> {
-        if !in_guild {
-            self.account_outside(now);
-        }
+        let closed = match in_guild {
+            true => None,
+            false => self.account_outside(now),
+        };
         let guild = self.shown_guild.name();
-        let actions = self.bridge_account.listed(in_guild, reply, guild, now);
+        let mut actions = self.bridge_account.listed(in_guild, reply, guild, now);
+        actions.extend(closed);
         self.send_reads_due();
         actions
     }
@@ -366,6 +398,7 @@ impl Core {
         let new = self.bridge_account.joined();
         self.shown_guild.joined(new, guild);
         if new {
+            self.guild_unchecked();
             self.probe(Probe::First);
             self.member_list_joined();
         }
@@ -376,16 +409,19 @@ impl Core {
     // roles from every member.
     pub(super) fn account_left(&mut self, reply: OutsideText, now: Instant) -> Vec<Action> {
         self.bridge_account.leaves += 1;
-        self.account_outside(now);
+        let closed = self.account_outside(now);
         let guild = self.shown_guild.name();
-        self.bridge_account.listed(false, &reply, guild, now)
+        let mut actions = self.bridge_account.listed(false, &reply, guild, now);
+        actions.extend(closed);
+        actions
     }
 
-    fn account_outside(&mut self, now: Instant) {
+    fn account_outside(&mut self, now: Instant) -> Option<Action> {
         self.start_gap(now);
         self.bridge_account.listed_rank = None;
         self.lookups.guild_key_elsewhere = false;
         self.join_links.wait_for_list();
+        self.guild_left()
     }
 
     pub(super) fn speak_check_tick(&mut self, now: Instant) {

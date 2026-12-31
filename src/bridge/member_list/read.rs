@@ -11,6 +11,7 @@ use crate::bridge::rejections::{self, Rejection};
 use crate::bridge::{Action, Core, PlayerUuid};
 
 const RETRY: Duration = Duration::from_secs(60);
+pub(super) const G_MEMBERS: &str = "g members";
 
 pub(super) struct MemberListRead {
     // How often the bridge account had left a guild when the read was asked for.
@@ -19,7 +20,7 @@ pub(super) struct MemberListRead {
 
 impl GuildRead for MemberListRead {
     fn kind(&self) -> &'static str {
-        "g members"
+        G_MEMBERS
     }
 
     fn answered(
@@ -30,8 +31,8 @@ impl GuildRead for MemberListRead {
     ) -> Vec<Action> {
         let before_leave = self.leaves != core.bridge_account.leaves();
         match answer {
-            Some(answer) => core.member_list_read(&answer, before_leave, now),
-            None => core.member_list_failed(now),
+            Some(answer) => core.member_list_read(answer, before_leave, now),
+            None => core.member_list_failed(before_leave, now),
         }
     }
 }
@@ -81,7 +82,10 @@ impl Core {
     }
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
-    pub(in crate::bridge) fn member_list_failed(&mut self, now: Instant) -> Vec<Action> {
+    fn member_list_failed(&mut self, before_leave: bool, now: Instant) -> Vec<Action> {
+        if !before_leave {
+            self.guild_not_read();
+        }
         self.member_list.reading = false;
         self.member_list.next_refresh = Some(now + RETRY);
         self.member_list.new_members.read_failed(now + RETRY);
@@ -90,31 +94,47 @@ impl Core {
 
     fn member_list_read(
         &mut self,
-        answer: &Answer,
+        answer: Answer,
         before_leave: bool,
         now: Instant,
     ) -> Vec<Action> {
         let shown = answer.list();
+        // Without its name, a whole list can be of another guild than the kept one.
+        let named = shown.name.is_some() || !self.member_list.guild.keeps_guild();
+        if named && shown.adds_up(answer.online()) {
+            return self.member_list_came(answer, before_leave, false, now);
+        }
+        let mut actions = Vec::new();
         if shown.total.is_none() {
-            let mut actions = Vec::new();
             if let [reply] = answer.lines().as_slice()
                 && rejections::rejection(reply) == Some(Rejection::OutsideGuild)
             {
                 actions = self.account_listed(false, &OutsideText::from(*reply), now);
             }
-            actions.extend(self.member_list_failed(now));
-            return actions;
+        } else if !self.member_list.cut_logged {
+            self.member_list.cut_logged = true;
+            let lines = answer.lines().into_iter().map(String::from).collect();
+            actions.push(Action::LogCutList(lines));
         }
-        if !shown.adds_up(answer.online()) {
-            let mut actions = Vec::new();
-            if !self.member_list.cut_logged {
-                self.member_list.cut_logged = true;
-                let lines = answer.lines().into_iter().map(String::from).collect();
-                actions.push(Action::LogCutList(lines));
-            }
-            actions.extend(self.member_list_failed(now));
-            return actions;
+        if let Some(name) = shown.name.filter(|_| !before_leave) {
+            actions.extend(self.guild_named(&name, now));
         }
+        actions.extend(self.member_list_failed(before_leave, now));
+        actions
+    }
+
+    pub(super) fn member_list_looked_up(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
+        self.member_list_came(answer, false, true, now)
+    }
+
+    fn member_list_came(
+        &mut self,
+        answer: Answer,
+        before_leave: bool,
+        looked_up: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        let shown = answer.list();
         self.shown_guild.listed(&shown);
         let mut members = HashMap::new();
         let mut pending = HashMap::new();
@@ -133,8 +153,24 @@ impl Core {
                 }
             }
         }
-        let ranks = shown.groups.iter().map(|(rank, _)| rank.clone()).collect();
+        let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
+        names.sort_by_key(|name| name.to_ascii_lowercase());
         let account = self.bridge_account.uuid();
+        if let Some(guild) = &shown.name
+            && self.member_list.guild.is_other(guild, account, &members)
+        {
+            return match (before_leave, looked_up) {
+                (true, _) => self.list_not_counted(now),
+                (false, true) => self.ask_about_guild(guild),
+                (false, false) => self.list_held(answer, guild, names, now),
+            };
+        }
+        self.member_list.guild.counted(shown.name, before_leave);
+        let mut actions = match looked_up {
+            true => vec![],
+            false => self.late_news_counted(now),
+        };
+        let ranks = shown.groups.iter().map(|(rank, _)| rank.clone()).collect();
         let rank_of = |members: &HashMap<PlayerUuid, Option<Rank>>| {
             account.and_then(|uuid| members.get(&uuid).cloned().flatten())
         };
@@ -154,8 +190,6 @@ impl Core {
         list.cut_logged = false;
         list.reading = false;
         list.read_at = Some(now);
-        let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
-        names.sort_by_key(|name| name.to_ascii_lowercase());
         list.pending = pending;
         let (members, pending) = (&list.members, &list.pending);
         list.new_members.listed(|joined| match joined {
@@ -163,7 +197,7 @@ impl Core {
             Joined::Pending(name) => pending.get(name).is_some_and(|(_, rank)| rank.is_some()),
         });
         list.failed.clear();
-        let mut actions = Vec::from_iter(self.forget_other_guilds_ranks());
+        actions.extend(self.forget_other_guilds_ranks());
         // Before the announcement, because its readers can ask for the guild.
         actions.extend(self.joins_missed(&unseen, now));
         // All names wait before the first lookup, because a name that is not valid has its answer
@@ -181,12 +215,19 @@ impl Core {
             before_leave,
         };
         actions.extend(self.list_announced(listed, now));
-        if !before_leave {
-            // After the list's guild name, which the join alert shows.
-            actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        // The account can be in no guild now. The next list checks every member.
+        if before_leave {
+            self.bans.kick_missed = true;
+            return actions;
         }
+        // After the list's guild name, which the join alert shows.
+        actions.extend(self.account_listed(true, &OutsideText::default(), now));
         // After the reads that the account's standing sends, which a kick would delay.
-        actions.extend(self.banned_listed(&unseen, now));
+        let checked = match std::mem::take(&mut self.bans.kick_missed) {
+            true => self.member_list.members.keys().copied().collect(),
+            false => unseen,
+        };
+        actions.extend(self.banned_listed(&checked, now));
         actions
     }
 }

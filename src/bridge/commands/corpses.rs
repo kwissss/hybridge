@@ -5,15 +5,18 @@ use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const CORPSES: Definition = lookup(
-    "corpses",
-    &["corpse"],
-    "Corpses",
-    "Show the Glacite corpses that a player looted",
-    |core, invocation, now| {
-        core.start_lookup(Lookup::line(&CORPSES, corpses_answer), invocation, now)
-    },
-);
+pub const CORPSES: Definition = Definition {
+    other_names: &["mineshaft", "mineshafts"],
+    ..lookup(
+        "corpses",
+        &["corpse"],
+        "Corpses",
+        "Show the Glacite corpses that a player looted",
+        |core, invocation, now| {
+            core.start_lookup(Lookup::line(&CORPSES, corpses_answer), invocation, now)
+        },
+    )
+};
 
 const CORPSE_KINDS: [&str; 4] = ["Lapis", "Umber", "Tungsten", "Vanguard"];
 

@@ -1,4 +1,6 @@
-use super::player_links::{link, mojang};
+use super::link_message_form::form;
+use super::next_rank_promotions::failed;
+use super::player_links::{link, mojang, press};
 use super::*;
 
 pub(super) fn link_slash(user: u64, token: &str, arguments: &[&str]) -> Event {
@@ -61,8 +63,80 @@ fn a_code_in_guild_chat_links_the_accounts() {
     assert!(actions.contains(&saved), "{actions:?}");
     assert_eq!(
         sends_over_time(&mut core, actions, now + Duration::from_secs(5)),
-        [gc("Steve is now linked to Discord.")]
+        [gc(
+            "Steve is now linked to alice on Discord. Not yours? Use !unlink."
+        )]
     );
+}
+
+// The lines in the game after the member with this username got a code from the events, and Steve
+// types it.
+fn steve_reads(username: &str, settings: Settings, events: Vec<Event>) -> Vec<Action> {
+    let typed = format!("{}link ", settings.command_prefix());
+    let (mut core, now) = settled_core_with((settings, knows_steve()));
+    let mut given = Vec::new();
+    for mut event in events {
+        match &mut event {
+            Event::SlashCommand(slash) => slash.author.username = username.into(),
+            Event::Press(press) => press.username = username.into(),
+            _ => {}
+        }
+        given = core.handle(event, now);
+    }
+    let shown = format!("{given:?}");
+    let start = shown.find(&typed).expect("a code") + typed.len();
+    let code = &shown[start..start + 6];
+    let linked = core.handle(line(&format!("Guild > Steve: {typed}{code}")), now);
+    sends_over_time(&mut core, linked, now)
+}
+
+#[test]
+fn the_player_reads_the_username_of_whoever_got_the_code() {
+    let without_key = settings().with_lookups(false);
+    let steve = Fetch::Player(STEVE);
+    let cases = [
+        ("/link", settings(), vec![link_slash(7, "t1", &[""])], "!"),
+        ("the hint", settings(), vec![press("link-code", 7)], "!"),
+        (
+            "the link message",
+            without_key,
+            vec![press("link-message:link", 7)],
+            "!",
+        ),
+        (
+            "the form",
+            settings(),
+            vec![form("Steve"), failed(&steve)],
+            "!",
+        ),
+        (
+            "another prefix",
+            settings().with_command_prefix("+".into()),
+            vec![link_slash(7, "t1", &[""])],
+            "+",
+        ),
+    ];
+    for (way, settings, events, prefix) in cases {
+        let text =
+            format!("Steve is now linked to alex_99 on Discord. Not yours? Use {prefix}unlink.");
+        assert_eq!(
+            steve_reads("alex_99", settings, events),
+            [gc(&text)],
+            "{way}"
+        );
+    }
+}
+
+#[test]
+fn a_filtered_word_in_the_username_stays_out_of_the_game() {
+    for (username, shown) in [("bad_99", "censored_99"), ("bad", "censored")] {
+        let settings = settings().with_filtered_words(vec!["bad".into()]);
+        let text = format!("Steve is now linked to {shown} on Discord. Not yours? Use !unlink.");
+        assert_eq!(
+            steve_reads(username, settings, vec![link_slash(7, "t1", &[""])]),
+            [gc(&text)]
+        );
+    }
 }
 
 #[test]
