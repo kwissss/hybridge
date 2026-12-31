@@ -8,8 +8,8 @@ use super::commands::player_commands::PlayerCommand;
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::lookups::{Question, Read};
 use super::player_api::{ActiveProfiles, ListedProfile, OtherMember, Profile};
+use super::questions::{Question, Read};
 use super::{Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, Requester, Settings};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";

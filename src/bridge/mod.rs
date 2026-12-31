@@ -157,6 +157,7 @@ mod profile_id;
 mod profile_links;
 mod purge;
 mod purge_page;
+mod questions;
 mod queued_line;
 mod rank_demotion_preview;
 mod rank_limits;

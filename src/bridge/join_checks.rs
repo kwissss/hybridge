@@ -5,8 +5,8 @@ use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
 use super::join_card_facts::Progress;
 use super::join_cards::JoinCheck;
 use super::joining::Decision;
-use super::lookups::{Question, Read};
 use super::player_api::ActiveProfiles;
+use super::questions::{Question, Read};
 use super::{Action, Cause, Core, PlayerUuid};
 
 // Officers see a request this long after it at the latest, and an answer that is still missing

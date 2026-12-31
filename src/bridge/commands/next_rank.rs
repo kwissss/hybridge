@@ -10,9 +10,9 @@ use crate::bridge::cards::{GREEN, hypixel_read};
 use crate::bridge::coleweight::{OwnWeight, Reading, meets_place};
 use crate::bridge::directory::Player;
 use crate::bridge::hypixel_answers::Asked;
-use crate::bridge::lookups::{Question, Read};
 use crate::bridge::member_list::Membership;
 use crate::bridge::player_api::ActiveProfiles;
+use crate::bridge::questions::{Question, Read};
 use crate::bridge::requester::Caller;
 use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 

@@ -6,8 +6,9 @@ use crate::bridge::answer_style::thousands;
 use crate::bridge::asking::Asking;
 use crate::bridge::cards::{GREEN, RED, unix};
 use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
-use crate::bridge::lookups::{PLAYER_TTL, Question, Read};
+use crate::bridge::lookups::PLAYER_TTL;
 use crate::bridge::player_api::ActiveProfiles;
+use crate::bridge::questions::{Question, Read};
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Cause, Core, PlayerUuid, Press};
 

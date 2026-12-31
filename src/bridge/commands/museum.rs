@@ -12,8 +12,8 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
 use crate::bridge::lookup_answers::failure;
-use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::ActiveProfiles;
+use crate::bridge::questions::{Question, Read};
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
 
 pub const MUSEUM: Definition = lookup(

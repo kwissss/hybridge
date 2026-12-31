@@ -4,8 +4,8 @@ use super::cards::unix;
 use super::guild_api::{ApiGuild, ApiMember};
 use super::guild_ranks::NamedRanks;
 use super::hypixel_answers::Asked;
-use super::lookups::Question;
 use super::member_list::ListWanted;
+use super::questions::Question;
 use super::{Action, Cause, Core, PlayerUuid};
 
 // The guild as the Hypixel API showed it at a read.

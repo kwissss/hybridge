@@ -9,8 +9,8 @@ use crate::bridge::answer_style::{noun, shortened, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
-use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::{ActiveProfiles, Garden};
+use crate::bridge::questions::{Question, Read};
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
 
 pub const GARDEN: Definition = Definition {

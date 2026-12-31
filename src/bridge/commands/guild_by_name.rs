@@ -9,7 +9,7 @@ use crate::bridge::calendar::date;
 use crate::bridge::failed_reads::FAILURE_COUNTS;
 use crate::bridge::guild_api::NamedGuild;
 use crate::bridge::lookup_answers::NO_API_KEY;
-use crate::bridge::lookups::Question;
+use crate::bridge::questions::Question;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, Requester, unix};
 
 pub const GUILD_BY_NAME: Definition = Definition {

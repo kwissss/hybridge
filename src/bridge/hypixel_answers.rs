@@ -2,7 +2,8 @@ use std::time::Instant;
 
 use super::cards::{RED, alert};
 use super::fetches::Fetch;
-use super::lookups::{Answer, OUTSIDE_GUILD, Outcome, Question};
+use super::lookups::{OUTSIDE_GUILD, Outcome};
+use super::questions::{Answer, Question};
 use super::{Action, AlertKind, Cause, Core};
 
 // Nobody waits for an answer asked in the background, so its fetch goes again after a short
