@@ -103,8 +103,8 @@ impl Core {
             ))
             .read_at(self.guild_data_age(state, now)),
             (None, Membership::Outside) => answer(format!("{name} isn't in the guild.")),
-            // A member who joined after the read, one whose kick the bridge missed, or a player
-            // whom the member list can show by an old name.
+            // Such as a member who joined after the read, one whose kick the bridge missed, or
+            // anyone before the first member list.
             (None, Membership::In | Membership::Unknown | Membership::MaybeRenamed) => {
                 answer(format!("Hypixel's guild data doesn't have {name}."))
                     .read_at(self.guild_data_age(state, now))

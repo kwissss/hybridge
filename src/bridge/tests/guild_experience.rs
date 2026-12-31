@@ -182,25 +182,39 @@ fn a_listed_member_whom_new_guild_data_lacks_gets_no_number() {
     assert_eq!(post, NO_BOB);
 }
 
-// Any of these names can be a new one of Bob.
-#[test]
-fn a_listed_name_without_a_known_player_leaves_open_who_is_in_the_guild() {
-    for (listed, outcome) in [
-        ("Zed", mojang_fails("zed")),
-        ("OldBob", no_player("oldbob")),
-    ] {
-        let (mut core, now) = gexp_core();
-        let later = now + 6 * 60 * MINUTE;
-        core.handle(Event::Tick, later);
-        for event in members_with_dots(&["TIDEWATERRRRRRRR", "Steve", listed], false) {
-            core.handle(event, later);
-        }
-        core.handle(outcome, later);
-        let mut actions = core.handle(prefix_from(7, "!gexp Bob"), later);
-        actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], later));
-        let (_, post) = told(shown_over_time(&mut core, actions, later));
-        assert_eq!(post, NO_BOB, "{listed}");
+fn list_shows(core: &mut Core, name: &str, outcome: Event, now: Instant) {
+    core.handle(Event::Tick, now);
+    for event in members_with_dots(&["TIDEWATERRRRRRRR", "Steve", name], false) {
+        core.handle(event, now);
     }
+    core.handle(outcome, now);
+}
+
+// Zed can be a new name of Bob.
+#[test]
+fn a_listed_name_whose_lookup_failed_leaves_open_who_is_in_the_guild() {
+    let (mut core, now) = gexp_core();
+    let later = now + 6 * 60 * MINUTE;
+    list_shows(&mut core, "Zed", mojang_fails("zed"), later);
+    let mut actions = core.handle(prefix_from(7, "!gexp Bob"), later);
+    actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], later));
+    let (_, post) = told(shown_over_time(&mut core, actions, later));
+    assert_eq!(post, NO_BOB);
+}
+
+// The guild data is from long before the list, so it doesn't show whose old name OldBob is.
+#[test]
+fn a_listed_old_name_leaves_open_who_is_in_the_guild() {
+    let (mut core, now) = gexp_core();
+    let mut actions = core.handle(prefix_from(7, "!gexp"), now);
+    actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], now));
+    answers(&mut core, actions, now);
+    let later = now + 6 * 60 * MINUTE;
+    list_shows(&mut core, "OldBob", no_player("oldbob"), later);
+    let mut actions = core.handle(prefix_from(7, "!gexp Bob"), later);
+    actions.extend(guild_fails(&mut core, later));
+    let (_, post) = told(shown_over_time(&mut core, actions, later));
+    assert_eq!(post, format!("{NO_BOB}\n-# Updated <t:1700000003:R>."));
 }
 
 #[test]
