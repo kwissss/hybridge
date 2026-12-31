@@ -5,12 +5,10 @@ use std::time::Instant;
 use super::commands::moderation::PassedCommand;
 use super::commands::{Definition, Kind};
 use super::directory::{Missing, Player};
-use super::discord_text::OutsideText;
 use super::fetches::unavailable;
 use super::shown_name::ShownName;
 use super::{Action, Core, Fetch, PlayerUuid, Requester};
 
-// A command that waits until Mojang names the player with the UUID.
 pub(super) enum UuidCommand {
     Guild(PassedCommand),
     Ban(PassedCommand),
@@ -89,11 +87,7 @@ impl Core {
                     self.run_with_name(command, player, now)
                 }
                 (UuidCommand::Ban(command), Ok(player)) => self.ban_with_name(command, player, now),
-                (UuidCommand::Guild(mut command) | UuidCommand::Ban(mut command), Err(text)) => {
-                    // The reason of a kick or a ban is free text.
-                    for argument in &mut command.arguments {
-                        *argument = OutsideText::from(&*argument).to_string();
-                    }
+                (UuidCommand::Guild(command) | UuidCommand::Ban(command), Err(text)) => {
                     self.refuse_moderation(command, &text)
                 }
                 (UuidCommand::Unban { officer, requester }, found) => {

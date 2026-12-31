@@ -147,7 +147,14 @@ impl Core {
         text: &str,
     ) -> Vec<Action> {
         let title = command.definition.title;
-        let written = commands::written(command.definition, &command.arguments);
+        let mut arguments: Vec<String> = (command.arguments.iter())
+            .map(|argument| OutsideText::from(argument).to_string())
+            .collect();
+        // Discord shows an escaped mention as an ID, not as the name of the member.
+        if let Some(member) = mentioned_in(command.definition, &command.arguments) {
+            arguments[0] = format!("<@{member}>");
+        }
+        let written = commands::written(command.definition, &arguments);
         let audit = audit_entry(title, command.officer.asker.id, &written, text, RED);
         let answer = self.answer_officer(command.reply, commands::failure_card(title, text));
         answer.into_iter().chain([Action::audit(audit)]).collect()
