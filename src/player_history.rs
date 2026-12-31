@@ -156,7 +156,7 @@ impl PlayerHistory {
                 self.change(now, free, |transaction, room| {
                     let mut changed = Vec::new();
                     for record in &records {
-                        if !still_newest(transaction, record, at)? {
+                        if !renew_if_unchanged(transaction, record, at)? {
                             changed.push(record);
                         }
                     }
@@ -259,7 +259,7 @@ fn free_pages(connection: &Connection) -> rusqlite::Result<i64> {
 }
 
 // Gives the newest record its new time when nothing changed since.
-fn still_newest(
+fn renew_if_unchanged(
     transaction: &Transaction<'_>,
     record: &PlayerRecord,
     at: i64,
