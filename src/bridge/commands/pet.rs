@@ -76,14 +76,25 @@ fn named<'a>(pets: &'a [Value], typed: &str) -> Option<&'a Value> {
     let words: Vec<&str> = typed.split_whitespace().collect();
     // The whole name of a pet finds no other one, so a Skeleton is no Skeleton Horse.
     let whole = letters(typed);
-    let known = (item_names::LONG_PETS.iter().chain(&WHOLE_NAMES))
+    let listed = || item_names::LONG_PETS.iter().chain(&WHOLE_NAMES);
+    let known = listed()
         .map(|pet| letters(pet))
         .filter(|pet| whole.starts_with(pet))
         .map(|pet| pet.len())
         .max()
         .unwrap_or(0);
-    (1..=words.len()).rev().find_map(|count| {
-        let typed = words[..count].join(" ");
+    let start = |count: usize| words[..count].join(" ");
+    // A word that goes on with the name of a pet is no text against the filter, so "ender drag" is
+    // no Enderman.
+    let shortest = (1..=words.len())
+        .rev()
+        .find(|count| {
+            let typed = Words::of(&start(*count));
+            listed().any(|pet| typed.start(&Words::of(pet)))
+        })
+        .unwrap_or(1);
+    (shortest..=words.len()).rev().find_map(|count| {
+        let typed = start(count);
         let length = letters(&typed).len();
         if length < known {
             return None;

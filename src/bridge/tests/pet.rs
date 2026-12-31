@@ -397,6 +397,30 @@ fn the_whole_name_of_a_pet_finds_no_other_pet() {
 }
 
 #[test]
+fn a_part_of_the_name_of_a_pet_finds_no_pet_that_only_its_first_word_fits() {
+    let enderman = "a level 1 Epic Enderman";
+    for (owned, typed, expected) in [
+        ("ENDERMAN", "ender drag", NONE),
+        ("ENDERMAN", "ender drag x7f", NONE),
+        ("ENDERMAN", "ender drag ....", NONE),
+        ("ENDERMAN", "ender", enderman),
+        ("ENDERMAN", "ender x7f", enderman),
+        (
+            "ENDER_DRAGON",
+            "ender drag x7f",
+            "a level 1 Epic Ender Dragon",
+        ),
+        ("SKELETON", "skeleton hor", NONE),
+        ("SKELETON", "skeleton horses", NONE),
+        ("SKELETON", "skeleton apple", "a level 1 Epic Skeleton"),
+        ("GOLDEN_DRAGON", "gold gol", NONE),
+    ] {
+        let pets = json!([away(owned, "EPIC", 0.0)]);
+        assert_finds(pets, &[(typed, expected)]);
+    }
+}
+
+#[test]
 fn a_pet_shows_its_name_in_the_game() {
     for (kind, typed, name) in [
         ("TYRANNOSAURUS", "t-rex", "T-Rex"),
