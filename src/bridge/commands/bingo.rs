@@ -89,7 +89,10 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        self.bingo_commands.asking.push(uuid, (requester, name));
+        self.lookup_commands
+            .bingo
+            .asking
+            .push(uuid, (requester, name));
         self.ask_hypixel(Question::Bingo(uuid), cause, now)
     }
 
@@ -100,7 +103,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (requester, name) in self.bingo_commands.asking.collect(uuid) {
+        for (requester, name) in self.lookup_commands.bingo.asking.collect(uuid) {
             actions.extend(match or_old(read) {
                 Ok((entries, time)) => {
                     let found = Found {
@@ -118,9 +121,9 @@ impl Core {
     }
 
     fn bingo_found(&mut self, found: Found, now: Instant) -> Vec<Action> {
-        let event = self.bingo_commands.event.state(now);
+        let event = self.lookup_commands.bingo.event.state(now);
         if event.is_missing() && !found.entries.is_empty() {
-            self.bingo_commands.waiting.push(found);
+            self.lookup_commands.bingo.waiting.push(found);
             return self.fetch(Fetch::BingoEvent, now);
         }
         let line = bingo_line(
@@ -140,8 +143,8 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let event = body.and_then(BingoEvent::read);
-        self.bingo_commands.event.store(event, now);
-        std::mem::take(&mut self.bingo_commands.waiting)
+        self.lookup_commands.bingo.event.store(event, now);
+        std::mem::take(&mut self.lookup_commands.bingo.waiting)
             .into_iter()
             .flat_map(|found| self.bingo_found(found, now))
             .collect()
