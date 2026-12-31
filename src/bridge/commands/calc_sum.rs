@@ -89,7 +89,6 @@ impl Reader<'_> {
         rest.is_some()
     }
 
-    // A number with the minus and the brackets in front of it, and the brackets that close after it.
     fn number(&mut self) -> Result<(), Refused> {
         let mut after_minus = false;
         loop {
@@ -160,7 +159,6 @@ impl Reader<'_> {
         Ok(())
     }
 
-    // The sign before the next number, or None at the end of the sum.
     fn sign(&mut self) -> Option<Sign> {
         let rest = self.rest.trim_start();
         if is_padding(rest) {
@@ -177,7 +175,6 @@ impl Reader<'_> {
         Some(sign)
     }
 
-    // Works out the signs of this rank or a higher one, back to the last open bracket.
     fn work_out(&mut self, rank: u8) -> Result<(), Refused> {
         let start = self.brackets.last().copied().unwrap_or(0);
         while self.signs.len() > start
