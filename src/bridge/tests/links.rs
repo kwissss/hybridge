@@ -218,3 +218,25 @@ fn links_keep_the_parentheses_of_their_path() {
         );
     }
 }
+
+#[test]
+fn the_pages_of_gif_sites_are_images() {
+    let hosts = [
+        "tenor.com",
+        "www.tenor.com",
+        "giphy.com",
+        "www.giphy.com",
+        "klipy.com",
+        "www.klipy.com",
+    ];
+    for host in hosts {
+        let (mut core, now) =
+            connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
+        let content = format!("https://{host}/gifs/cat-dance");
+        assert_eq!(
+            core.handle(discord("Alice", &content), now),
+            [gc("Alice: [image]")],
+            "{host}"
+        );
+    }
+}

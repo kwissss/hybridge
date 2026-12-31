@@ -74,7 +74,14 @@ fn is_image(url: &str) -> bool {
         .map(|(_, extension)| extension.to_lowercase());
     matches!(
         host,
-        "tenor.com" | "media.tenor.com" | "giphy.com" | "media.giphy.com"
+        "tenor.com"
+            | "www.tenor.com"
+            | "media.tenor.com"
+            | "giphy.com"
+            | "www.giphy.com"
+            | "media.giphy.com"
+            | "klipy.com"
+            | "www.klipy.com"
     ) || matches!(
         extension.as_deref(),
         Some("png" | "jpg" | "jpeg" | "gif" | "webp")
