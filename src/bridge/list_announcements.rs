@@ -11,7 +11,16 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = self.rank_changed(&announcement, now);
+        // One save for the names whose lookups end one after the other, and one for a join.
+        let more = match announcement {
+            ListAnnouncement::Named(_) => self.member_list_finding(),
+            ListAnnouncement::Joined => true,
+            _ => false,
+        };
         actions.extend(self.announced(announcement, now));
+        if !more {
+            actions.extend(self.save_kept_guild());
+        }
         actions
     }
 
@@ -54,6 +63,8 @@ impl Core {
             }
             ListAnnouncement::Failed => {
                 self.guild_data_listed();
+                // A cut list can show that the guild is the kept one.
+                self.slots_after_list(now);
                 self.ranks_not_listed()
             }
             // /link can have read the new member's profile before.

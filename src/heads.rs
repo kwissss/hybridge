@@ -5,6 +5,7 @@ use reqwest::Client;
 use sha2::{Digest, Sha256};
 use tracing::{Instrument, warn};
 
+use crate::answer_body::{ReadError, read_up_to};
 use crate::bridge::{Art, PlayerUuid, head};
 use crate::telemetry::{self, HttpRequest, Outcome};
 
@@ -13,6 +14,7 @@ const HOST: &str = "nmsr.nickac.dev";
 const FRESH: Duration = Duration::from_secs(4 * 3600);
 // Discord drops an interaction response after 3 seconds, and some cards answer a button.
 const WAIT: Duration = Duration::from_secs(2);
+const PICTURE_LIMIT_MIB: usize = 1;
 
 // A short hash of an emoji's image, which build.rs takes of each mark in the same way.
 pub fn art(image: &[u8]) -> Art {
@@ -91,17 +93,18 @@ impl Heads {
         let result = async {
             let response = self.client.get(url).send().await?;
             let status = response.status();
-            Ok::<_, reqwest::Error>((status, response.bytes().await?))
+            let bytes = read_up_to(PICTURE_LIMIT_MIB, HOST, response).await?;
+            Ok::<_, ReadError>((status, bytes))
         }
         .instrument(http.span())
         .await;
         http.finish(match &result {
             Ok((status, _)) => Outcome::Status(status.as_u16()),
-            Err(err) if err.is_timeout() => Outcome::Timeout,
+            Err(ReadError::Request(err)) if err.is_timeout() => Outcome::Timeout,
             Err(_) => Outcome::Failed,
         });
         match result {
-            Ok((status, bytes)) if status.is_success() => Some(bytes.to_vec()),
+            Ok((status, bytes)) if status.is_success() => Some(bytes),
             Ok((status, _)) => {
                 warn!(%status, "cannot download a head");
                 None

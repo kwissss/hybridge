@@ -3,6 +3,7 @@ use super::offers::{
     DAY, INVITED, audit, core_with_offer, core_with_offer_dm, dm_ref, ended, offer, offer_buttons,
     offer_card, saved_offers,
 };
+use super::other_guild::guild_saved;
 use super::player_links::press;
 use super::waitlist::{TWO, edited, open_waitlist, private, refused, sign_up_ref, state};
 use super::*;
@@ -31,6 +32,10 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
                 ],
                 6
             ),
+            guild_saved(&[
+                (super::members_page::BRIDGE_ACCOUNT, Some("Guild Master")),
+                (STEVE, None),
+            ]),
             ended("they joined the guild"),
             saved_offers(&[9], vec![]),
             // The offer found Steve's UUID, 6 seconds after the wall clock started.

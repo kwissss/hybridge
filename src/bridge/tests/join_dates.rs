@@ -43,7 +43,7 @@ fn alex_is_listed(lookups: bool) -> (Core, Instant) {
     (core, now)
 }
 
-fn mojang_finds(name: &str, uuid: PlayerUuid) -> Event {
+pub(super) fn mojang_finds(name: &str, uuid: PlayerUuid) -> Event {
     fetched(
         Fetch::UuidOfName(name.to_ascii_lowercase()),
         &format!(r#"{{"id":"{uuid}","name":"{name}"}}"#),
