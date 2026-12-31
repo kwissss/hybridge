@@ -97,6 +97,29 @@ fn an_answer_shows_an_emoji_by_its_name_only_in_the_game() {
     assert_answer(&settings, (14, 13), "**hint**:no.", "\\*\\*hint\\*\\*: no.");
 }
 
+// The question is a message of a member, whose link the game does not get.
+#[test]
+fn an_invite_link_in_an_answer_stays() {
+    let settings = with_answers(&["join discord.gg/abc"]);
+    assert_answer(
+        &settings,
+        (13, 12),
+        "join discord.gg/abc.",
+        "join discord.gg/abc.",
+    );
+
+    let settings = settings.with_link_encoder(LinkEncoder::Placeholder);
+    let (mut core, now) = fun_core(settings, &[(13, 12)]);
+    let actions = core.handle(discord("Alice", "!8ball Is discord.gg/abc good?"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [
+            gc("Alice: !8ball Is good? [link]"),
+            gc("Alice, join discord.gg/abc.")
+        ]
+    );
+}
+
 // The question names the same member, and the answer still does not take the name from it.
 #[test]
 fn a_mention_in_an_answer_names_and_pings_nobody() {
