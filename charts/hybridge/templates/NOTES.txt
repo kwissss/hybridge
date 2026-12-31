@@ -1,8 +1,9 @@
 Hybridge runs as {{ include "hybridge.fullname" . }}.
 
-1. Find the Microsoft login link in the pod log and log in with the bridge account:
+1. Run /config on Discord, and press Log in. Open the link in a private browser window, and log in with the bridge account, not your own.
+   The link is also in the pod log:
    kubectl logs --namespace {{ .Release.Namespace }} {{ ternary "statefulset" "deploy" (eq .Values.controller.type "statefulset") }}/{{ include "hybridge.fullname" . }} | grep "Microsoft login"
-2. Run /config on Discord to pick the channels and roles.
+2. Invite the account to your guild, and pick the guild channel on the first page of /config.
 
 Health: {{ include "hybridge.fullname" . }}:8080/health
 {{- if .Values.metrics.enabled }}

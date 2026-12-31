@@ -13,7 +13,7 @@ use super::request_causes::{lines, member};
 use super::*;
 
 pub(super) const NO_GUILD: &str = r#"{"success":true,"guild":null}"#;
-const NO_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
+const NO_KEY: &str = "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
 const UNAVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 const POLARBLUNKS: Fetch = Fetch::GuildOf(POLARBLUNK);
 // A settled core is 3 days and 4 hours after it.
