@@ -3,6 +3,7 @@ use super::accounts::{code_of, link_slash};
 use super::auto_ranks::rule;
 use super::bingo::{bingo, event};
 use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
+use super::chips::{account, chips_core, on};
 use super::coleweight_next_rank_lines::{climbing, level_and_place_read};
 use super::coleweight_top::guild_of_13_named;
 use super::commissions::did;
@@ -53,6 +54,18 @@ fn dice(player: &str, command: &str) -> Asked {
         .map(|(name, less)| count(name, Dice::High, 15_401 - less * 100, 0))
         .collect();
     let (core, now) = dice_core(&names, dice_kept(&names, rows), &[]);
+    (core, now, vec![types(player, command)])
+}
+
+// Each of the five has over 100 billion chips, and the numbers of the games come from the script.
+fn chips(player: &str, command: &str, script: &[(u32, u32)]) -> Asked {
+    let name = members_of(player);
+    let names: Vec<String> = (9..=13).map(name).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let rows = (names.iter().zip(0..))
+        .map(|(name, more)| account(name, 123_456_789_012 + more * 1_000_000_000))
+        .collect();
+    let (core, now) = chips_core(on(), &names, rows, script);
     (core, now, vec![types(player, command)])
 }
 
@@ -522,6 +535,50 @@ pub(super) const ROWS: &[Row] = &[
         |player| dice(player, "!dice top"),
         &[
             "Top dice profit, #1 {player} down 100B, #2 {12} down 100.7B, #3 {11} down 101.3B, #4 {10} down 102B, #5 {9} down 102.7B, everyone down 506.7B",
+        ],
+    ),
+    (
+        "balance",
+        |player| chips(player, "!balance", &[]),
+        &["{player} has 127,456,789,012 chips."],
+    ),
+    (
+        "daily",
+        |player| chips(player, "!daily", &[]),
+        &["{player} got 250 chips, and now has 127,456,789,262."],
+    ),
+    (
+        "baltop",
+        |player| chips(player, "!baltop", &[]),
+        &[
+            "Most chips of those who used them, #1 {player} ",
+            " 127.5B, #2 {12} ",
+            " 126.5B, #3 {11} ",
+            " 125.5B, #4 {10} ",
+            " 124.5B, #5 {9} ",
+            " 123.5B",
+        ],
+    ),
+    (
+        "pay",
+        |player| {
+            let to = members_of(player)(12);
+            chips(player, &format!("!pay {to} all"), &[])
+        },
+        &["{player} paid {12} 127,456,789,012 chips, and now has 0."],
+    ),
+    (
+        "bet",
+        |player| chips(player, "!bet high all", &[(666, 0)]),
+        &[
+            "{player} hit the jackpot with a 7 on the High Class Archfiend Dice and won 6,245,382,661,588 chips, and now has 6,372,839,450,600.",
+        ],
+    ),
+    (
+        "slots",
+        |player| chips(player, "!slots all", &[(6, 3), (6, 3), (6, 3)]),
+        &[
+            "{player} spun Redstone, Redstone, Redstone and won 2,421,678,991,228 chips, and now has 2,549,135,780,240.",
         ],
     ),
     (

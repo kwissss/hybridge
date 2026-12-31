@@ -182,6 +182,22 @@ fn help_in_the_game_says_what_is_off() {
 }
 
 #[test]
+fn help_lists_the_chips_commands_once_they_are_on() {
+    let on = settings().with_chips(true);
+    let chips = "Chips commands are !balance, !daily, !baltop, !pay, !bet, and !slots.";
+    assert_eq!(answer_in_game(on.clone(), "!help chips"), chips);
+    assert_eq!(
+        answer_in_game(on.clone(), "!help"),
+        "Try !level, !skills, !catacombs, !online, or !link. For more, use !help skyblock, !help guild, !help fun, or !help chips."
+    );
+    let no_daily = on.with_daily_chips(None);
+    let chips = "Chips commands are !balance, !baltop, !pay, !bet, and !slots.";
+    assert_eq!(answer_in_game(no_daily, "!help chips"), chips);
+    let off = "Chips are off. An admin can turn them on.";
+    assert_eq!(answer_in_game(settings(), "!help chips"), off);
+}
+
+#[test]
 fn a_second_help_is_answered_after_three_seconds() {
     let (mut core, now) = settled_core_with(knows_steve());
     let typed = |text: &str| line(&format!("Guild > [VIP] Steve [Member]: {text}"));
@@ -217,7 +233,7 @@ fn only_guild_has_the_name_of_a_category() {
             .chain(definition.prefix_names.iter().copied().flatten())
             .chain([&definition.name]);
         for name in names {
-            for category in ["skyblock", "guild", "fun"] {
+            for category in ["skyblock", "guild", "fun", "chips"] {
                 if name.eq_ignore_ascii_case(category) {
                     shared.push(*name);
                 }

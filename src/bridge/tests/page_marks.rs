@@ -2,7 +2,7 @@ use super::marks::{MARKS, list_known, list_marks};
 use super::panel::{open, panel_of, panel_press, text};
 use super::*;
 
-pub(super) const PAGE_MARKS: [(&str, u64); 24] = [
+pub(super) const PAGE_MARKS: [(&str, u64); 25] = [
     ("page_members", 7_000_017),
     ("page_chat", 7_000_018),
     ("page_staff", 7_000_019),
@@ -27,6 +27,7 @@ pub(super) const PAGE_MARKS: [(&str, u64); 24] = [
     ("page_hypixel", 7_000_038),
     ("page_commands", 7_000_040),
     ("page_competitions", 7_000_041),
+    ("page_chips", 7_000_042),
 ];
 
 fn page_text(core: &mut Core, page: &str, now: Instant) -> String {
@@ -64,6 +65,7 @@ fn the_page_marks_that_the_app_lacks_are_uploaded_at_the_start() {
         Mark::PageChannels,
         Mark::PageMessages,
         Mark::PageCommands,
+        Mark::PageChips,
         Mark::PageChatLook,
         Mark::PageNotifications,
         Mark::PageMotd,
@@ -243,6 +245,7 @@ fn every_section_that_opens_a_page_starts_with_the_pages_mark_and_name() {
                 ("channels", "### <:page_channels:7000032>\u{2002}Channels\n"),
                 ("messages", "### <:page_messages:7000033>\u{2002}Messages\n"),
                 ("commands", "### <:page_commands:7000040>\u{2002}Commands\n"),
+                ("chips", "### <:page_chips:7000042>\u{2002}Chips\n"),
                 (
                     "chat_look",
                     "### <:page_chat_look:7000034>\u{2002}Chat look\n",

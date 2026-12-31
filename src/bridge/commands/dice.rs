@@ -3,11 +3,11 @@ use std::time::Instant;
 use super::dice_stats::DICE_STATS;
 use super::dice_text::rolls;
 use super::dice_top::DICE_TOP;
-use super::fun::{answered, fun, refused};
+use super::fun::{Random, answered, fun, refused};
 use super::{Argument, Definition, Invocation, Kind};
 use crate::bridge::answer_style::{ordinal, shortened, thousands};
 use crate::bridge::bold::bold;
-use crate::bridge::dice::{Counted, Dice};
+use crate::bridge::dice::{Counted, Dice, Rules};
 use crate::bridge::{Action, Caller, Core};
 
 pub const DICE: Definition = Definition {
@@ -48,14 +48,7 @@ fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
         return refused(core, invocation, hint);
     };
     let rules = dice.rules();
-    let random = &mut core.random;
-    let side = if random(rules.seven) == 0 {
-        7
-    } else if random(rules.six) == 0 {
-        6
-    } else {
-        random(5) + 1
-    };
+    let side = rolled_side(&mut core.random, rules);
     let roller = match &invocation.caller {
         Caller::Game(player) => Some(player.uuid),
         Caller::Discord(member) => core.links.of_discord(*member).map(|link| link.uuid),
@@ -84,6 +77,16 @@ fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let mut actions: Vec<Action> = counted.map(|counted| counted.save).into_iter().collect();
     actions.extend(answered(core, invocation, &rolled));
     actions
+}
+
+pub(super) fn rolled_side(random: &mut Random, rules: &Rules) -> u32 {
+    if random(rules.seven) == 0 {
+        7
+    } else if random(rules.six) == 0 {
+        6
+    } else {
+        random(5) + 1
+    }
 }
 
 // The first win of a streak has no text of its own.
