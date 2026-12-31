@@ -302,6 +302,23 @@ fn a_failed_retry_keeps_the_answer_and_waits_five_minutes_again() {
     }
 }
 
+// The limit names a wait of its own, and the read that it holds back never went out.
+#[test]
+fn a_retry_that_a_limit_holds_back_may_go_out_once_the_limit_ends() {
+    let (mut core, now) = polarblunk_known();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    link_asks(&mut core, now);
+    core.handle(fetched(PLAYER, HYPIXEL_PLAYER), now);
+    assert_eq!(fetches(&link_asks(&mut core, at(300))), [&PLAYER]);
+    let limited = request_limits::throttled(PLAYER, 20);
+    assert_eq!(
+        refused_text(core.handle(limited, at(300))),
+        "Hypixel limits the bridge right now. Try again in 20s."
+    );
+    let again = link_asks(&mut core, at(320));
+    assert_eq!(fetches(&again), [&PLAYER]);
+}
+
 #[test]
 fn a_second_try_during_a_retry_waits_for_the_same_read() {
     let none = r#"{"success":true,"player":{}}"#;

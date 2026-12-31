@@ -132,7 +132,7 @@ fn the_login_prompt_goes_only_to_the_log_channel() {
             kind: AlertKind::LoginPrompt,
             card: titled(
                 "Microsoft login",
-                "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234",
+                "Open https://www.microsoft.com/link?otc=ABCD1234 in a private browser window, and log in with the bridge account, not your own.",
                 YELLOW,
                 &[]
             ),

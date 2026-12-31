@@ -77,7 +77,10 @@ impl Core {
     ) -> Vec<Action> {
         let found = match missing {
             Some(Missing::NoPlayer) => Err("No player has this UUID.".to_string()),
-            _ => (self.player_with(uuid)).ok_or_else(|| unavailable(&Fetch::NameOfUuid(uuid))),
+            _ => (self.player_with(uuid)).ok_or_else(|| match missing {
+                Some(limited @ Missing::Limited(_)) => limited.text(uuid.as_str()),
+                _ => unavailable(&Fetch::NameOfUuid(uuid)),
+            }),
         };
         let waited = |(asked, _): &mut (PlayerUuid, UuidCommand)| *asked == uuid;
         let commands: Vec<_> = self.moderation.naming.extract_if(.., waited).collect();
