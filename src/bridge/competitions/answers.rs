@@ -333,7 +333,7 @@ impl Core {
 
     // The name of a competition, cut until the game shows the whole line with it. The rest of the
     // line says how to sign up, or until when.
-    fn name_that_fits(&self, name: &str, line: impl Fn(&str) -> String) -> String {
+    pub(super) fn name_that_fits(&self, name: &str, line: impl Fn(&str) -> String) -> String {
         let words = self.settings.filtered_words();
         let cuts =
             (name.char_indices().rev()).map(|(end, _)| format!("{}…", name[..end].trim_end()));
