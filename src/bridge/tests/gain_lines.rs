@@ -190,7 +190,7 @@ fn commands() -> [(&'static str, Value, Value, &'static str); 19] {
             "!catacombs",
             secrets(1_200),
             secrets(1_234),
-            "**PolarBlunk** (Apple) Catacombs **0**, 1,234 (+34) secrets, class average 0.0, Healer 0, Mage 0, Berserk 0, Archer 0, Tank 0",
+            "**PolarBlunk** (Apple) Catacombs **0.0**, 1,234 (+34) secrets, class average 0.0, Healer 0, Mage 0, Berserk 0, Archer 0, Tank 0",
         ),
         (
             "!bestiary",
@@ -352,7 +352,7 @@ fn a_line_that_is_too_long_loses_all_its_gains_in_the_game_and_keeps_them_on_dis
             "!catacombs",
             &|count| secrets(count),
             true,
-            "{player} (Pomegranate) Catacombs 0, 1,234,567 (+1,234,567) secrets, class average 0.0, Healer 0, Mage 0, Berserk 0, Archer 0, Tank 0",
+            "{player} (Pomegranate) Catacombs 0.0, 1,234,567 (+1,234,567) secrets, class average 0.0, Healer 0, Mage 0, Berserk 0, Archer 0, Tank 0",
         ),
         (
             "!bestiary",

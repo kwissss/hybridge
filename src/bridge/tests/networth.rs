@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::bold_lines::last_post;
 use super::fun::steve_types;
+use super::live_answers::told;
 use super::lookup_fetches::random_text;
 use super::lookups::{answers, prefix_from, uuid};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
@@ -41,6 +42,14 @@ pub(super) fn museums(members: Value) -> Value {
     json!({ "success": true, "members": members })
 }
 
+pub(super) fn only_total(total: f64) -> CalculatedNetworth {
+    let without_cosmetics = None;
+    CalculatedNetworth {
+        total,
+        without_cosmetics,
+    }
+}
+
 pub(super) struct World {
     pub(super) core: Core,
     pub(super) start: Instant,
@@ -51,6 +60,7 @@ pub(super) struct World {
     pub(super) prices: u16,
     items: u16,
     pub(super) total: Result<f64, NetworthFailure>,
+    without_cosmetics: Option<f64>,
     // The questions that the engine got.
     calculated: Vec<NetworthQuestion>,
 }
@@ -72,6 +82,7 @@ impl World {
             prices: 200,
             items: 200,
             total: Ok(TOTAL),
+            without_cosmetics: None,
             calculated: vec![],
         }
     }
@@ -129,7 +140,10 @@ impl World {
                     Some(Event::NetworthCalculated {
                         player: *player,
                         profile: profile.clone(),
-                        total: self.total,
+                        total: self.total.map(|total| CalculatedNetworth {
+                            total,
+                            without_cosmetics: self.without_cosmetics,
+                        }),
                     })
                 }
                 _ => None,
@@ -195,6 +209,31 @@ fn a_bridge_channel_shows_the_player_and_the_total_in_bold() {
         last_post(&shown),
         "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M"
     );
+}
+
+// The world starts at 1700000003.
+#[test]
+fn a_bridge_channel_shows_the_networth_without_cosmetics_in_small_text() {
+    let answer =
+        "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M";
+    for (without_cosmetics, seconds, small) in [
+        (Some(11_812_345_678.9), 0, "\n-# 11.8B without cosmetics"),
+        (
+            Some(11_812_345_678.9),
+            300,
+            "\n-# 11.8B without cosmetics. Updated <t:1700000003:R>.",
+        ),
+        (None, 0, ""),
+    ] {
+        let mut world = World::new();
+        world.without_cosmetics = without_cosmetics;
+        world.asks(0);
+        let now = world.at(seconds);
+        let (actions, _) = world.run(prefix_from(7, "!nw PolarBlunk"), now);
+        let (line, post) = told(shown_over_time(&mut world.core, actions, now));
+        assert_eq!(line, format!("gc {LINE}"));
+        assert_eq!(post, format!("{answer}{small}"), "{seconds}");
+    }
 }
 
 #[test]
@@ -462,7 +501,7 @@ fn a_member_who_asks_during_the_calculation_gets_its_total() {
     let calculated = || Event::NetworthCalculated {
         player: POLARBLUNK,
         profile: "Apple".into(),
-        total: Ok(TOTAL),
+        total: Ok(only_total(TOTAL)),
     };
     actions.extend(world.core.handle(calculated(), now));
     assert_eq!(answers(&mut world.core, actions, now), [gc(LINE), gc(LINE)]);

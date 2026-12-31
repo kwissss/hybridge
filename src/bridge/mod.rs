@@ -356,7 +356,7 @@ pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
 pub use named_players::NamedPlayer;
 use networth::Networths;
-pub use networth::{NetworthFailure, NetworthQuestion, NetworthTable};
+pub use networth::{CalculatedNetworth, NetworthFailure, NetworthQuestion, NetworthTable};
 use panel::Panels;
 pub use panel::{CONFIG, Change};
 pub use panel_pages::config_areas;

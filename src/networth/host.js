@@ -58,9 +58,10 @@
 
   load("constants/itemsMap.js").setItems(answer.items);
   const Calculator = load("calculators/ProfileNetworthCalculator.js");
-  return async (member, museum, bank, prices) => {
+  // One calculator gives both numbers, because it decodes the items only once.
+  return (member, museum, bank, prices) => {
     const calculator = new Calculator(member, museum, bank);
     const options = { prices, onlyNetworth: true, sortItems: false, stackItems: true };
-    return (await calculator.getNetworth(options)).networth;
+    return async (method) => (await calculator[method](options)).networth;
   };
 };

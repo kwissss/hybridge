@@ -60,9 +60,9 @@ impl Bridge {
 #[test]
 fn the_table_is_read_at_the_first_question_and_again_after_a_day() {
     let mut bridge = Bridge::new();
-    let (_, requests) = bridge.asks(0, "!be PolarBlunk", families);
-    assert!(!requests.contains(&Fetch::BestiaryFamilies));
     assert!(bridge.reads(10, families));
+    let (_, requests) = bridge.asks(15, "!be PolarBlunk", families);
+    assert!(!requests.contains(&Fetch::BestiaryFamilies));
     assert!(!bridge.reads(20, families));
     let (sent, requests) = bridge.asks(30, "!be PolarBlunk lotus atoll", families);
     let nothing = "PolarBlunk (Apple) has no Lotus Atoll kills or deaths.";
@@ -120,10 +120,11 @@ fn without_a_table_only_a_family_or_an_area_has_no_answer() {
     let read = [Fetch::BestiaryFamilies];
     unavailable(bridge.asks(0, "!be PolarBlunk wiki tiki", down), &read);
     unavailable(bridge.asks(50, "!be PolarBlunk the end", down), &[]);
-    let (sent, _) = bridge.asks(60, "!be PolarBlunk", down);
+    let (sent, requests) = bridge.asks(60, "!be PolarBlunk", down);
     let milestone = "PolarBlunk (Apple) bestiary milestone 371, counting claimed rewards";
     assert_eq!(sent, [gc(milestone)]);
-    unavailable(bridge.asks(70, "!be PolarBlunk wiki tiki", down), &read);
+    assert!(requests.contains(&Fetch::BestiaryFamilies));
+    unavailable(bridge.asks(70, "!be PolarBlunk wiki tiki", down), &[]);
     assert!(bridge.reads(140, families));
 }
 

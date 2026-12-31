@@ -167,7 +167,8 @@ fn without_a_family_the_answer_is_the_milestone() {
     let (mut core, now) = settled_core_with(knows_steve());
     let command = steve_types("!be PolarBlunk");
     let (actions, requests) = answered(&mut core, command, now, HYPIXEL_MEMBER_PROFILES, families);
-    assert_eq!(requests, [uuid("polarblunk"), Fetch::Profiles(POLARBLUNK)]);
+    let [table, name] = [Fetch::BestiaryFamilies, uuid("polarblunk")];
+    assert_eq!(requests, [table, name, Fetch::Profiles(POLARBLUNK)]);
     let (line, _) = told(shown_over_time(&mut core, actions, now));
     assert_eq!(line, format!("gc {MILESTONE}"));
 
@@ -175,7 +176,7 @@ fn without_a_family_the_answer_is_the_milestone() {
     let (mut core, now) = settled_core_with(knows_steve());
     let own = HYPIXEL_EMPTY_PROFILE.replace(POLARBLUNK.as_str(), STEVE.as_str());
     let (actions, requests) = answered(&mut core, steve_types("!be"), now, &own, families);
-    assert_eq!(requests, [Fetch::Profiles(STEVE)]);
+    assert_eq!(requests, [Fetch::BestiaryFamilies, Fetch::Profiles(STEVE)]);
     let (line, _) = told(shown_over_time(&mut core, actions, now));
     assert_eq!(
         line,

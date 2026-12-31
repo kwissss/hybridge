@@ -23,7 +23,7 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `!level [player] [profile]`                                                                                          | shows a SkyBlock level                                                                                                                  |
 | `!profiles [player]`                                                                                                 | lists a player's [profiles](#profiles) with their SkyBlock levels                                                                       |
 | `!skills <player> [skill] [profile]`, `!catacombs <player> [class] [profile]`, `!slayer <player> [slayer] [profile]` | shows skills, Catacombs, or slayer levels                                                                                               |
-| `!bestiary [player]`, `!bestiary <player> <family>`                                                                  | shows the last bestiary milestone whose reward the player claimed, or the kills and deaths of a [family or area](#bestiary)             |
+| `!bestiary [player]`, `!bestiary <player> <family>`                                                                  | shows a player's [bestiary milestone](#bestiary), or the kills and deaths of a family or area                                           |
 | `!f1 [player] [profile]` to `!f7 [player] [profile]`, `!m1 [player] [profile]` to `!m7 [player] [profile]`           | shows the completions and the fastest times of a dungeon floor                                                                          |
 | `!kuudra [player] [profile]`, `!trophyfish [player] [profile]`, `!essence [player] [profile]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `!lastrun [player] [profile]`                                                                                        | shows a player's [last](#last-run) dungeon or Kuudra run, who was with them, and when it ended                                          |
@@ -159,6 +159,8 @@ Farming and Taming stay at the level that the player unlocked until every level 
 
 ## Catacombs
 
+`!catacombs` shows the Catacombs level with one decimal, which is rounded down. So 49.9 is a player shortly before level 50. The levels of the classes are whole.
+
 Above level 50, the game counts on, and each level of the Catacombs or of a class costs 200,000,000 XP. `!catacombs` shows these levels, and its line then ends with `(counting overflow)`. For one class, it ends with the overflow XP.
 
 ## Last run
@@ -170,6 +172,8 @@ Hypixel can add a kind of run or a Kuudra tier that Hybridge doesn't know. When 
 Hypixel removes runs from a profile at some point, so a player who played before can have no recent run.
 
 ## Bestiary
+
+`!bestiary [player]` answers with the milestone that the player reached: one for each 10 tiers over all families. When the player didn't claim every reward yet, the last claimed milestone follows, for example `PolarBlunk (Apple) bestiary milestone 214, 210 claimed`. When Hybridge has no list of the mobs, or its list is too old, the answer shows only the last claimed milestone and ends with `counting claimed rewards`.
 
 `!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one.
 
@@ -266,6 +270,8 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 ## Networth
 
 `!networth [player] [profile]` (or `!nw`) answers with what everything on the player's selected profile, or on the named one, is worth, for example `PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B`. The total counts the items, the pets, the sacks, the essence, the museum, the purse, the bank, and the personal bank. Soulbound items and cosmetics count too. An item without a price counts as 0.
+
+A bridge channel also shows the networth without cosmetics, such as skins, dyes, and runes. The line in the game has no room for it.
 
 The line also shows how the numbers changed in the last 7 days, for example `PolarBlunk (Apple) networth 12.4B (+310M), purse 3.9B (-120M), bank 1B`. The networth moves with the item prices, so it can change while the player does nothing. It is only compared with an older one that counted the bank and the museum in the same way. Coins that are hidden now, or were hidden then, show no change.
 

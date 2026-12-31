@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use super::answer_pages::page_number;
 use super::commands::bestiary::BESTIARY;
 use super::commands::bestiary_kills::{area_answer, family_answer, family_numbers};
@@ -33,6 +35,8 @@ pub(super) struct Bestiary {
     families: Vec<(Words, Vec<Family>)>,
     // The categories and the subcategories, where those with one name are one area.
     areas: Vec<(Words, Area)>,
+    // Each family once, also one that is in two areas.
+    pub(super) all: Arc<[Family]>,
 }
 
 impl List for Bestiary {
@@ -43,7 +47,9 @@ impl List for Bestiary {
         let rows: Vec<FamilyRow> = serde_json::from_str(body).ok()?;
         let mut families: Vec<(Words, Vec<Family>)> = Vec::new();
         let mut areas: Vec<(Words, Area)> = Vec::new();
-        for (name, area_names, mobs, tiers) in rows {
+        let mut all: Vec<Family> = Vec::new();
+        for (name, area_names, mut mobs, tiers) in rows {
+            mobs.sort_unstable();
             let mut area_names: Vec<String> = (area_names.iter())
                 .filter_map(|area| item_names::clean(area))
                 .collect();
@@ -59,6 +65,9 @@ impl List for Bestiary {
                 mobs,
                 tiers,
             };
+            if all.iter().all(|other| other.mobs != family.mobs) {
+                all.push(family.clone());
+            }
             for name in area_names {
                 match areas.iter_mut().find(|(_, area)| area.name == name) {
                     Some((_, area)) => area.families.push(family.clone()),
@@ -73,7 +82,11 @@ impl List for Bestiary {
                 None => families.push((Words::of(&family.name), vec![family])),
             }
         }
-        (!families.is_empty()).then_some(Self { families, areas })
+        (!families.is_empty()).then_some(Self {
+            families,
+            areas,
+            all: all.into(),
+        })
     }
 
     // The whole text can be a name with a number at its end, so it counts before a page does.

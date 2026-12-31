@@ -50,7 +50,7 @@ fn a_short_name_runs_its_command() {
     }
 }
 
-const CATACOMBS: &str = "PolarBlunk (Apple) Catacombs 40, 8,322 secrets (1.3 per run), class average 34.2, \
+const CATACOMBS: &str = "PolarBlunk (Apple) Catacombs 40.3, 8,322 secrets (1.3 per run), class average 34.2, \
                          Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37";
 const LAST_RUN: &str = "No recent run found for PolarBlunk (Apple).";
 const LEVEL: &str =

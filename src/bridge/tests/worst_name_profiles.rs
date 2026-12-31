@@ -6,6 +6,7 @@ use super::board_lines::{DAY, gains};
 use super::coleweight::{changed, coleweight};
 use super::coleweight_top::guild_of_13_named;
 use super::collections::collections;
+use super::networth::only_total;
 use super::profiles::most_profiles;
 use super::skyblock_lookups::apple_with;
 use super::worst_names::{Asked, Row, members_of, types};
@@ -191,7 +192,7 @@ fn networth(player: &str) -> Asked {
         Event::NetworthCalculated {
             player: POLARBLUNK,
             profile: PROFILE.into(),
-            total: Ok(999_900_000_000.0),
+            total: Ok(only_total(999_900_000_000.0)),
         },
     ];
     asks(player, "!networth", answers)
@@ -276,7 +277,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "catacombs",
         |player| lookup(player, "!catacombs"),
         &[
-            "{player} (Pomegranate) Catacombs 97, 1,234,567 secrets (1.0 per run), class average 97.0, Healer 97, Mage 97, Berserk 97, Archer 97, Tank 97 (counting overflow)",
+            "{player} (Pomegranate) Catacombs 97.1, 1,234,567 secrets (1.0 per run), class average 97.0, Healer 97, Mage 97, Berserk 97, Archer 97, Tank 97 (counting overflow)",
         ],
     ),
     (
@@ -302,7 +303,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
     ),
     (
         "bestiary",
-        |player| lookup(player, "!bestiary"),
+        |player| asks(player, "!bestiary", vec![families(), profiles()]),
         &["{player} (Pomegranate) bestiary milestone 1,234, counting claimed rewards"],
     ),
     (

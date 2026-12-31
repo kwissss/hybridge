@@ -28,6 +28,7 @@ mod bans;
 mod best_levels;
 mod bestiary;
 mod bestiary_areas;
+mod bestiary_milestones;
 mod bestiary_pages;
 mod bestiary_requests;
 mod blank_marks;

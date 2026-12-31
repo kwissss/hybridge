@@ -2,6 +2,7 @@
 // docs/standards/answers.md gives them. The game gets the same line without them, and
 // live_answers.rs has the answers whose text differs there.
 use super::auto_ranks::rule;
+use super::bestiary::families;
 use super::coleweight::{at_place, coleweight};
 use super::coleweight_gains::Days;
 use super::coleweight_ranks::{placed, with_coleweight};
@@ -54,7 +55,7 @@ fn a_lookup_shows_the_player_and_the_result_in_bold() {
         (
             "catacombs",
             HYPIXEL_MEMBER_PROFILES,
-            "**PolarBlunk** (Apple) Catacombs **40**, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
+            "**PolarBlunk** (Apple) Catacombs **40.3**, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
         ),
         (
             "slayer",
@@ -104,6 +105,9 @@ fn a_lookup_shows_the_player_and_the_result_in_bold() {
     ] {
         let (mut core, now) = ready_core_with(knows_steve());
         let mut actions = core.handle(steve_types(&format!("!{command} PolarBlunk")), now);
+        if command == "bestiary" {
+            actions.extend(core.handle(families(), now));
+        }
         let name = Fetch::UuidOfName("polarblunk".into());
         actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
         let fetch = Fetch::Profiles(POLARBLUNK);

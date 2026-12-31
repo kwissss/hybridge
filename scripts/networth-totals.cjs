@@ -15,9 +15,13 @@ const { ProfileNetworthCalculator } = require(library);
 
 async function main() {
   const prices = read("prices.json");
-  const total = async (member, museum, bank) => {
-    const calculator = new ProfileNetworthCalculator(member, museum, bank);
-    return (await calculator.getNetworth({ prices })).networth;
+  // Each number comes from a calculator of its own, so neither can change the other.
+  const total = async (...player) => {
+    const calculator = () => new ProfileNetworthCalculator(...player);
+    return {
+      total: (await calculator().getNetworth({ prices })).networth,
+      withoutCosmetics: (await calculator().getNonCosmeticNetworth({ prices })).networth,
+    };
   };
   const [profile] = read("profiles.json").profiles;
   const [[player, member]] = Object.entries(profile.members);
