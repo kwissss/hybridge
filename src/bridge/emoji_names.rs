@@ -1,10 +1,23 @@
-use emojis::SkinTone;
+use emojis::{Emoji, SkinTone};
 
 // The longest emoji sequences, such as families with skin tones, have about ten characters.
 const LONGEST_EMOJI: usize = 12;
 
 // Minecraft has no glyphs for emoji, and Hypixel drops them.
 pub(super) fn emoji_names(text: &str) -> String {
+    replace_emoji(text, |emoji| format!(":{}:", emoji_name(emoji)))
+}
+
+// A word of only emoji goes with its space, so that it leaves no gap.
+pub(super) fn without_emoji(text: &str) -> String {
+    let words = text.split(' ').filter_map(|word| {
+        let kept = replace_emoji(word, |_| String::new());
+        (kept == word || !kept.is_empty()).then_some(kept)
+    });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+fn replace_emoji(text: &str, replacement: impl Fn(&'static Emoji) -> String) -> String {
     let mut result = String::new();
     let mut rest = text;
     'outer: while let Some(first) = rest.chars().next() {
@@ -16,11 +29,8 @@ pub(super) fn emoji_names(text: &str) -> String {
         let ends: Vec<usize> = ends.take(LONGEST_EMOJI).collect();
         for &end in ends.iter().rev() {
             let candidate = &rest[..end];
-            if let Some(name) = emojis::get(candidate)
-                .filter(|_| emoji_form(candidate))
-                .map(emoji_name)
-            {
-                result.push_str(&format!(":{name}:"));
+            if let Some(emoji) = emojis::get(candidate).filter(|_| emoji_form(candidate)) {
+                result.push_str(&replacement(emoji));
                 rest = &rest[end..];
                 continue 'outer;
             }
@@ -45,7 +55,7 @@ fn emoji_form(candidate: &str) -> bool {
 }
 
 // Emoji with a skin tone have no shortcode of their own, and the newest emoji have none at all.
-fn emoji_name(emoji: &'static emojis::Emoji) -> String {
+fn emoji_name(emoji: &'static Emoji) -> String {
     let emoji = emoji.with_skin_tone(SkinTone::Default).unwrap_or(emoji);
     emoji.shortcode().map_or_else(
         || {

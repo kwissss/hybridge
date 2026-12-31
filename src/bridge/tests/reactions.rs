@@ -108,6 +108,28 @@ fn the_names_and_the_emoji_pass_the_filter_and_only_the_emoji_keeps_its_separato
 }
 
 #[test]
+fn a_reaction_names_the_member_without_the_emoji_that_the_game_does_not_show() {
+    let cases = [
+        ("🔥🔥", "alex_99 [to] Steve: reacted :fire:"),
+        ("🔥 Alex 🔥", "Alex [to] Steve: reacted :fire:"),
+        ("♥ Alex", "♥ Alex [to] Steve: reacted :fire:"),
+    ];
+    for (display_name, expected) in cases {
+        let mut bridge = Bridge::with_line();
+        let author = DiscordUser {
+            username: "alex_99".into(),
+            ..user(display_name)
+        };
+        let reacted = Reaction {
+            author,
+            ..reaction(7, "🔥", POST)
+        };
+        bridge.reacts(0, reacted);
+        assert_eq!(bridge.sends(100, 5000), [gc(expected)], "{display_name}");
+    }
+}
+
+#[test]
 fn members_who_react_during_the_wait_join_its_line_and_later_ones_start_a_new_one() {
     let cases: [(&[u64], &str); 3] = [
         (&[7], LINE),

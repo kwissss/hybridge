@@ -472,6 +472,41 @@ fn author_names_lose_separators() {
     }
 }
 
+// Hypixel drops an emoji from chat, so a name of only emoji would leave the line without one.
+#[test]
+fn author_and_reply_names_lose_the_emoji_that_the_game_does_not_show() {
+    let cases = [
+        ("only emoji", "🔥🔥", "alex_99"),
+        ("emoji with spaces and separators", "[🔥] 👨‍👩‍👧 ✨", "alex_99"),
+        ("emoji around a name", "🔥 Alex 🔥", "Alex"),
+        ("an emoji inside a name", "Sir 🔥 Alex", "Sir Alex"),
+        ("symbols that the game shows", "♥ Alex ⭐", "♥ Alex ⭐"),
+        ("only a symbol that the game shows", "♥", "♥"),
+    ];
+    for (name, display_name, expected) in cases {
+        let member = || DiscordUser {
+            username: "alex_99".into(),
+            ..user(display_name)
+        };
+        let reply = Reply {
+            author: member(),
+            bridge_post: None,
+            message: MESSAGE_ID,
+        };
+        let (mut core, now) = connected_core();
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            author: member(),
+            reply_to: Some(reply),
+            ..message("hi")
+        }));
+        assert_eq!(
+            core.handle(event, now),
+            [gc(&format!("{expected} [to] {expected}: hi"))],
+            "{name}"
+        );
+    }
+}
+
 #[test]
 fn line_breaks_become_spaces() {
     let (mut core, now) = connected_core();
