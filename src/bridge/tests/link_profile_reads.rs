@@ -184,13 +184,13 @@ fn a_failed_read_of_a_link_command_does_not_show_on_the_card() {
 
 // The player can have another Discord account by now, and Link suggested trusts the profile.
 #[test]
-fn the_page_opens_without_the_profile_names_that_are_three_hours_old() {
+fn the_page_opens_without_the_profile_names_that_are_an_hour_old() {
     let guild = each_source();
     let (mut core, now, _) = opened(&guild);
     pick(&mut core, "Lanternmoth", now);
     let profile = named(Some("lantern.moth"));
     core.handle(fetched(player("Lanternmoth"), &profile), now);
-    for (seconds, suggested) in [(10_799, true), (10_800, false)] {
+    for (seconds, suggested) in [(3599, true), (3600, false)] {
         let later = now + Duration::from_secs(seconds);
         open_page(&mut core, &guild, later);
         let list = text(&shown(&mut core, "list", &[], later));

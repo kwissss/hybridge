@@ -1,6 +1,7 @@
 use super::link_members::{
     Guild, INTRO, admin_opens, each_source, guild_core, pick_everyone, press, server_member, shown,
 };
+use super::members_page::fetches;
 use super::panel::{PANEL, member_press, rows, text};
 use super::player_links::{found, found_on, link, named, uuid_for};
 use super::*;
@@ -217,7 +218,7 @@ fn with_the_intent_no_search_goes_out() {
 }
 
 #[test]
-fn opening_the_page_again_searches_again_only_after_an_hour() {
+fn a_profile_and_its_account_are_read_again_only_after_an_hour() {
     let guild = each_source();
     let (mut core, now, _) = opened(&guild);
     core.handle(found("lantern.moth", Some(101)), now);
@@ -230,9 +231,15 @@ fn opening_the_page_again_searches_again_only_after_an_hour() {
         page.contains("Lanternmoth → <@101> · Hypixel profile"),
         "{page}"
     );
+    let picked = uuid_for("Lanternmoth");
+    let early = press(&mut core, "pick", &[picked.as_str()], soon);
+    assert_eq!(fetches(&early), [] as [&Fetch; 0]);
     let later = now + Duration::from_secs(3600);
-    admin_opens(&mut core, later);
-    assert_eq!(no_intent(&mut core, later), ["lantern.moth"]);
+    let again = press(&mut core, "pick", &[picked.as_str()], later);
+    assert_eq!(fetches(&again), [&Fetch::Player(picked)]);
+    let profile = named(Some("lantern.moth"));
+    let read = core.handle(fetched(Fetch::Player(picked), &profile), later);
+    assert_eq!(searches(&read), ["lantern.moth"]);
 }
 
 #[test]
