@@ -175,7 +175,7 @@ impl Core {
                 let connected = if self.connections.minecraft() {
                     "Connected to Hypixel"
                 } else {
-                    "Not connected to Hypixel"
+                    self.connections.disconnected()
                 };
                 let guild = self
                     .current_guild()

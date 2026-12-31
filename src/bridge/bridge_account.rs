@@ -185,6 +185,12 @@ impl BridgeAccount {
         }
     }
 
+    // None after a logout, because what Hypixel showed about the old account says nothing about
+    // the next one.
+    pub(super) fn standing(&self) -> Option<AccountState> {
+        self.name.as_ref().and_then(|_| self.state())
+    }
+
     // Due every interval while the account is muted or outside a guild, whatever the checks
     // showed, as a repeat refusal of the online line shows nothing.
     fn speak_check_due(&mut self, now: Instant) -> bool {

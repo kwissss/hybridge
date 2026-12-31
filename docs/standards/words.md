@@ -104,6 +104,8 @@ On the overview:
 - Under its title, the overview shows one status line for the connection to Hypixel and one for guild chat. A status line fits on one line of a phone screen. Until the required setup steps are done, the setup checklist shows in their place.
 - While the connection or guild chat works, its status line is small grey text that starts with 🟢, such as "🟢 Connected to Hypixel as Steve" or "🟢 Guild chat goes to #channel".
 - Otherwise the line is normal text that starts with 🔴 and gives the reason, such as "🔴 Not connected to Hypixel" or "🔴 Guild chat is off: " and the reason.
+- After Hybridge stopped reconnecting, the line for the connection is the text of the alert, which says what to do, and it may take more than one line. It also shows above the setup checklist.
+- While the bridge account is muted, guild chat still reaches Discord, so its line is "🔴 Guild chat is one-way: the bridge account is muted".
 - While there is a problem, the next block lists each problem on its own line under a "**⚠️ NEEDS ATTENTION**" heading. A small divider sets each block apart.
 - The overview and the status card list each problem after ↳ under the heading, such as "↳ ⚠️ **Role sync is off** until the bot has Manage Roles." They leave out who can grant a permission. They also leave out MOTD changes while no MOTD is scheduled, because then nothing waits for them.
 - The "Bridge status" card in the log channel shows the same status lines, and the same heading over the same sentences.
