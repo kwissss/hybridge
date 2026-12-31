@@ -4,6 +4,8 @@ A command with a `!` in the table works only with the prefix, in the game and in
 
 Each other command is a slash command on Discord. One without a `/` in the table also works with the prefix, in the same places, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
+With the prefix, many commands also take other names that players know, for example `!trophy` for `!trophyfish`.
+
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only.
 
 Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the pet of `pet`, the crop of `garden`, the item of `collection` or `sack`, the sum of `calc`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.

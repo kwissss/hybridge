@@ -6,13 +6,18 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::skill_tree::{self, level_text};
 use crate::bridge::{item_names, mining_tree};
 
-pub const HOTM: Definition = lookup(
-    "hotm",
-    &[],
-    "Heart of the Mountain",
-    "Show a player's HotM level",
-    |core, invocation, now| core.start_lookup(Lookup::line(&HOTM, hotm_answer), invocation, now),
-);
+pub const HOTM: Definition = Definition {
+    other_names: &["mining"],
+    ..lookup(
+        "hotm",
+        &[],
+        "Heart of the Mountain",
+        "Show a player's HotM level",
+        |core, invocation, now| {
+            core.start_lookup(Lookup::line(&HOTM, hotm_answer), invocation, now)
+        },
+    )
+};
 
 // The total experience for each level.
 const TOTALS: [u64; 10] = [
