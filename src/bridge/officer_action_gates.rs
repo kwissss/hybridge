@@ -196,8 +196,16 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let (running, reply) = reply.runs_in_game(&action);
+        let of_purge = matches!(reply, Reply::Purge);
         action.reply = Some(reply);
-        let failed = self.run_or_fail(line, action, now);
+        let failed = match line {
+            Ok(line) if of_purge => {
+                let queued = self.run_in_game(line, action);
+                self.purge_kick_queued(queued);
+                vec![]
+            }
+            line => self.run_or_fail(line, action, now),
+        };
         running.into_iter().chain(failed).collect()
     }
 

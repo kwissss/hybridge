@@ -179,7 +179,7 @@ impl Core {
                 Answer::Redraw(self.start_purge(panel, Asker::on_panel(press), now))
             }
             "stop" => {
-                self.stop_purge("Stopped.");
+                self.stop_pressed();
                 Answer::Redraw(vec![])
             }
             "done" => {
