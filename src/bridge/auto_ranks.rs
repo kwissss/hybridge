@@ -231,7 +231,7 @@ impl Core {
         }))
     }
 
-    // The promotions alone, because check_lost_places decides who moves down. The rules decide the
+    // The promotions alone, because rank_outcome decides who moves down. The rules decide the
     // ranks here, so no officer's rank limit applies, only the rank reach.
     pub(super) fn judge(&self, rules: &[RankRule], now: Instant) -> Judgement {
         let mut judgement = Judgement::default();
@@ -353,17 +353,21 @@ impl Core {
             ));
             return actions;
         }
+        let Some(at) = self.auto_ranks.run_since() else {
+            return actions;
+        };
         let mut judgement = self.judge(&rules, now);
-        if judgement.complete()
-            && let Some(at) = self.auto_ranks.last_run
-        {
-            let again = self.places_before_demotions(&rules, &judgement.promotions, at, now);
-            if !again.is_empty() {
-                self.forget_places_of_demotions(&again);
+        let mut outcomes = vec![];
+        // A read can end at once, by a kept answer or in a long throttle. So the outcomes count
+        // only when no read is missing and none of them asks for another one.
+        while !judgement.blocked() {
+            if judgement.places_missing.is_empty() {
+                outcomes = self.rank_outcomes(&rules, &judgement.promotions, at, now);
+                if !self.forget_places_of_demotions(&outcomes) {
+                    break;
+                }
                 judgement = self.judge(&rules, now);
             }
-        }
-        if !judgement.blocked() {
             actions.extend(self.fetch_places(&judgement.places_missing, now));
             judgement = self.judge(&rules, now);
             if !judgement.places_missing.is_empty() {
@@ -392,15 +396,10 @@ impl Core {
         actions.extend(self.places_checked(&judgement.places_failed));
         (judgement.promotions)
             .retain(|promotion| self.promotion_on_its_way(promotion.uuid).is_none());
-        let promoted = (judgement.promotions.iter())
-            .map(|promotion| promotion.uuid)
-            .collect();
         actions.extend(self.promote(judgement.promotions, now));
-        if let Some(at) = self.auto_ranks.last_run {
-            let (checked, waits_for) = self.check_lost_places(&rules, &promoted, at, now);
-            actions.extend(checked);
-            actions.extend(self.ranks_held(&rules, waits_for));
-        }
+        let (checked, waits_for) = self.apply_rank_outcomes(outcomes, at, now);
+        actions.extend(checked);
+        actions.extend(self.ranks_held(&rules, waits_for));
         actions
     }
 
