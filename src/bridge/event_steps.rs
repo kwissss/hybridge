@@ -85,6 +85,7 @@ impl Core {
         self.speak_check_tick(now);
         actions.extend(self.message_privacy_tick(now));
         self.limbo_tick(now);
+        actions.extend(self.recheck_waiting_kick(now));
         actions.extend(self.send_next(now));
         actions.extend(self.redraw_changed_panels(now));
         // The names that the event looks up in the background wait until now, so they go out
