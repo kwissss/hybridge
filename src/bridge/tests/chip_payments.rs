@@ -98,8 +98,19 @@ fn a_payment_that_waits_for_a_name_cannot_spend_chips_twice() {
     let found = core.handle(mojang("Zoe"), now);
     assert!(saves(&found).is_empty(), "{found:?}");
     let sent = sends_over_time(&mut core, found, now);
-    let refusal = gc("Steve only has 0 chips.");
+    let refusal = gc("Steve, you only have 0 chips. Get more with !daily.");
     assert!(sent.contains(&refusal), "{sent:?}");
+}
+
+#[test]
+fn a_late_refusal_on_discord_names_the_slash_command() {
+    let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[(2, 1)]);
+    core.handle(slash_with(OTHER_CHANNEL, "pay", &["Zoe", "500"]), now);
+    core.handle(steve_types("!bet flip 500"), now);
+    let found = core.handle(mojang("Zoe"), now);
+    assert!(saves(&found).is_empty(), "{found:?}");
+    let refusal = "Steve, you only have 0 chips. Get more with /daily.";
+    assert_eq!(answer_card(found), answer("Pay", refusal, RED));
 }
 
 // Mojang can take a minute to answer, and the game shows nothing until then.

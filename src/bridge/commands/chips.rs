@@ -68,6 +68,13 @@ pub(super) enum NoStake {
 }
 
 impl NoStake {
+    pub(super) fn too_few(core: &Core, player: &Player) -> Self {
+        NoStake::TooFew {
+            balance: core.chips.balance(player.uuid),
+            daily: DAILY.is_on(&core.settings),
+        }
+    }
+
     // The usage is the command with the words before the amount, such as "bet flip".
     pub(super) fn hint(&self, prefix: &str, usage: &str) -> String {
         match self {
@@ -113,8 +120,7 @@ pub(super) fn stake(
     };
     // All of an empty balance is no stake.
     if chips > balance || chips == 0 {
-        let daily = DAILY.is_on(&core.settings);
-        return Err(NoStake::TooFew { balance, daily });
+        return Err(NoStake::too_few(core, &player));
     }
     Ok((player, chips))
 }

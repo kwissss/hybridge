@@ -1,14 +1,15 @@
 use std::time::Instant;
 
-use super::chips::{AMOUNT, bold_count, chips_command, count, same_answer, stake};
+use super::chips::{AMOUNT, NoStake, bold_count, chips_command, same_answer, stake};
 use super::fun::refused;
 use super::player_commands::PlayerCommand;
-use super::{CORRECTION_COOLDOWN, Definition, Invocation, PLAYER};
+use super::{CORRECTION_COOLDOWN, Definition, Invocation, PLAYER, failure_card};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::AskedPlayer;
-use crate::bridge::{Action, Cause, Core, Requester};
+use crate::bridge::{Action, Cause, CommandAnswer, Core, Requester};
 
 pub const PAY: Definition = Definition {
     cooldown: CORRECTION_COOLDOWN,
@@ -22,13 +23,13 @@ pub const PAY: Definition = Definition {
     )
 };
 
+const USAGE: &str = "pay PolarBlunk";
+
 fn pay(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let (from, chips) = match stake(core, &invocation, 1) {
         Ok(found) => found,
         Err(why) => {
-            return refused(core, invocation, |prefix| {
-                why.hint(prefix, "pay PolarBlunk")
-            });
+            return refused(core, invocation, |prefix| why.hint(prefix, USAGE));
         }
     };
     // The game shows nothing while a payment waits, so the payer can type it again and would pay
@@ -77,9 +78,11 @@ impl Core {
             return self.lookup_failure(&PAY, requester, text);
         }
         let Some((balance, save)) = self.move_chips(from.uuid, to.uuid, chips) else {
-            let has = count(self.chips.balance(from.uuid));
-            let text = format!("{} only has {has}.", from.name.plain());
-            return self.lookup_failure(&PAY, requester, text);
+            let why = NoStake::too_few(self, from);
+            let text = |prefix: &str| format!("{}{}", from.name.plain(), why.hint(prefix, USAGE));
+            let line = text(self.settings.command_prefix());
+            let card = failure_card(PAY.title, &OutsideText::from(text("/")).to_string());
+            return self.answer(requester, CommandAnswer::new(line, card));
         };
         let line = format!(
             "{} paid {} {}, and now has {}.",
