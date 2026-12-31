@@ -348,6 +348,7 @@ use mentions::NameCheck;
 pub use message_ref::{MessageRef, PostOutcome};
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
+pub use mute_sync::Mute;
 use mute_sync::Mutes;
 pub use named_players::NamedPlayer;
 use networth::Networths;

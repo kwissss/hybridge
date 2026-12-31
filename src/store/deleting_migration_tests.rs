@@ -166,7 +166,11 @@ fn a_start_after_a_stop_during_the_migration_still_cleans_the_file() {
     let folder = Folder::new("migrate-stopped");
     let connection = database_at(&folder, 13);
     refusals_saved_often(&connection);
-    for (applied, migration) in MIGRATIONS.iter().enumerate().skip(13) {
+    // A later entry with a new table can write over the freed pages before the start does.
+    let last = (MIGRATIONS.iter())
+        .rposition(|migration| migration.contains("file_rewrite_due"))
+        .expect("an entry that deletes stored rows");
+    for (applied, migration) in MIGRATIONS.iter().enumerate().take(last + 1).skip(13) {
         connection.execute_batch(migration).unwrap();
         let version = i64::try_from(applied + 1).unwrap();
         connection
