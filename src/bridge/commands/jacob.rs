@@ -6,13 +6,18 @@ use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const JACOB: Definition = lookup(
-    "jacob",
-    &[],
-    "Jacob's Contests",
-    "Show a player's medals of Jacob's Contests",
-    |core, invocation, now| core.start_lookup(Lookup::line(&JACOB, jacob_answer), invocation, now),
-);
+pub const JACOB: Definition = Definition {
+    other_names: &["jacobs", "jacobcontest", "contest"],
+    ..lookup(
+        "jacob",
+        &[],
+        "Jacob's Contests",
+        "Show a player's medals of Jacob's Contests",
+        |core, invocation, now| {
+            core.start_lookup(Lookup::line(&JACOB, jacob_answer), invocation, now)
+        },
+    )
+};
 
 // Each medal from the best one on, and whether its number of crops shows.
 const MEDALS: [(&str, bool); 5] = [
