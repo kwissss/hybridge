@@ -64,8 +64,7 @@ impl Core {
             PlayerHistoryNews::OldestDeleted => (
                 AlertKind::PlayerHistoryShort,
                 "The volume of Hybridge has less than 64 MiB free, so new data about players \
-                 replaces the oldest. The player history then covers less time than it should. \
-                 Free some space or make the volume larger."
+                 replaces the oldest. Free some space or make the volume larger."
                     .into(),
                 YELLOW,
             ),

@@ -245,7 +245,7 @@ fn each_profile_of_an_answer_gives_a_record_of_its_own() {
     let records: Vec<_> = (player_records(&PROFILES, &answer).into_iter())
         .map(|record| {
             (
-                (record.kind, record.player, record.profile),
+                (record.kind.as_str(), record.player, record.profile),
                 parsed(&record.data),
             )
         })
@@ -281,7 +281,7 @@ fn a_museum_and_a_garden_belong_to_the_profile_and_a_player_to_no_profile() {
         let records: Vec<_> = (player_records(&fetch, &answer.to_string()).into_iter())
             .map(|record| {
                 (
-                    (record.kind, record.player, record.profile),
+                    (record.kind.as_str(), record.player, record.profile),
                     parsed(&record.data),
                 )
             })

@@ -16,11 +16,11 @@ Hybridge deletes what is older than 7 days. To keep it longer, set `HYBRIDGE__PL
 
 If the variable is not set and the file holds more than 30 days, Hybridge deletes nothing and posts an alert in the log channel. So a variable that gets lost does not delete a long history. Set the variable to `7d` to delete the old data, or to `forever` to keep it.
 
-One lookup can add about 100 to 150 KB, so 30 lookups a day can take 1 to 2 GB in a year. Make the volume larger before you keep the history for longer than `7d`.
+One lookup can add about 100 to 150 KB, so 30 lookups a day can take 1 to 2 GB in a year. Make the volume larger before you keep the player history for longer than `7d`.
 
-While the volume has less than 64 MiB free, the history leaves that space to `hybridge.db`, and Hybridge posts one alert in the log channel after each start. With a number of days, new data then replaces the oldest, so the history can cover less time than you set. With `forever`, or with a long history and no variable, Hybridge deletes nothing and stores no new data.
+While the volume has less than 64 MiB free, the player history leaves that space to `hybridge.db`, and Hybridge posts one alert in the log channel after each start. With a number of days, new data then replaces the oldest, so the player history can cover less time than you set. With `forever`, or with a long history and no variable, Hybridge deletes nothing and stores no new data.
 
-If Hybridge cannot use the file, for example because it is damaged, it works without the history until the next start and posts an alert in the log channel. Until then, answers show no gains. An older version of Hybridge does not use a file that a newer one updated.
+If Hybridge cannot use the file, for example because it is damaged, it works without the player history until the next start and posts an alert in the log channel. Until then, answers show no gains. An older version of Hybridge does not use a file that a newer one updated.
 
 ## Upgrades
 

@@ -34,12 +34,45 @@ pub fn private_file(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-// The program that the file belongs to, and the number of entries that it ran. A new file has 0
-// for both.
-pub fn application_and_version(connection: &Connection) -> rusqlite::Result<(i64, usize)> {
+// A file that this version of the bridge must not change.
+#[derive(Debug)]
+pub enum NotOurs {
+    Newer { found: usize, known: usize },
+    Foreign(i64),
+}
+
+impl NotOurs {
+    pub fn text(&self, file: &str) -> String {
+        match self {
+            NotOurs::Newer { found, known } => format!(
+                "{file} has schema version {found}, but this Hybridge knows only up to {known}, so \
+                 start the newer Hybridge that wrote it"
+            ),
+            NotOurs::Foreign(found) => format!(
+                "{file} belongs to another program, whose application ID is {found}. Move it away \
+                 and restart, and Hybridge makes a new one"
+            ),
+        }
+    }
+}
+
+// The number of entries that the file ran. A new file has 0 for it and for the application ID.
+pub fn version<E: From<rusqlite::Error> + From<NotOurs>>(
+    connection: &Connection,
+    application_id: i64,
+    migrations: &[&str],
+) -> Result<usize, E> {
     let id = connection.query_row("PRAGMA application_id", [], |row| row.get(0))?;
-    let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    Ok((id, usize::try_from(version).unwrap_or(usize::MAX)))
+    if id != 0 && id != application_id {
+        return Err(NotOurs::Foreign(id).into());
+    }
+    let found: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let found = usize::try_from(found).unwrap_or(usize::MAX);
+    let known = migrations.len();
+    if found > known {
+        return Err(NotOurs::Newer { found, known }.into());
+    }
+    Ok(found)
 }
 
 // One transaction for all pending entries: a failed entry leaves the version that the previous
