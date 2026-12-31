@@ -117,7 +117,9 @@ impl BridgeAccount {
         }
     }
 
+    // A prompt can also come by itself, when Microsoft no longer accepts the stored login.
     pub(super) fn prompted(&mut self, link: String) {
+        self.logged_out();
         self.login_link = Some(link);
     }
 
