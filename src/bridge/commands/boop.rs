@@ -2,9 +2,10 @@ use std::time::{Duration, Instant};
 
 use super::{Category, Definition, Invocation, Level, PLAYER, Run, valid_player_name};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::directory::INVALID_NAME;
+use crate::bridge::directory::{INVALID_NAME, Player};
 use crate::bridge::guild_commands::{GuildCommand, Outcome, ReplyLine};
 use crate::bridge::in_game::GameLine;
+use crate::bridge::mentions::{NamedCommand, UNKNOWN_NAME};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub const BOOP: Definition = Definition {
@@ -28,25 +29,26 @@ const KIND: &str = "boop";
 const GAP: Duration = Duration::from_secs(5);
 
 fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    let mentioned = invocation.mentioned.as_ref().map(|player| player.uuid);
     let player = match invocation.argument() {
         None => Err(format!(
             "Name a player, for example {}boop PolarBlunk.",
             core.settings.command_prefix()
         )),
-        Some(player) if !valid_player_name(&player) => Err(INVALID_NAME.into()),
-        Some(_) if !core.connections.minecraft() => Err(NOT_CONNECTED.into()),
-        Some(_) if core.runner.waits_or_went_out_within(KIND, GAP, now) => Err(TOO_SOON.into()),
-        Some(player) => Ok(player),
+        Some(player) if mentioned.is_none() && !valid_player_name(&player) => {
+            Err(INVALID_NAME.into())
+        }
+        Some(player) => core.can_boop(now).map(|()| player),
     };
     let requester = invocation.requester;
     let player = match player {
         Ok(player) => player,
         Err(text) => return core.boop_answered(requester, Outcome::Failed(text)),
     };
-    let (wait, requester) = requester.waits(false);
-    let line = GameLine::checked(format!("boop {player}"));
-    core.run_in_game(line, Boop { player, requester });
-    wait.into_iter().collect()
+    match mentioned {
+        Some(uuid) => core.with_current_name(uuid, NamedCommand::Boop(requester), now),
+        None => core.send_boop(requester, player),
+    }
 }
 
 // A boop, with the player as the member wrote the name.
@@ -123,6 +125,38 @@ fn read(player: &str, line: &str) -> Option<Outcome> {
 }
 
 impl Core {
+    fn can_boop(&self, now: Instant) -> Result<(), String> {
+        if !self.connections.minecraft() {
+            return Err(NOT_CONNECTED.into());
+        }
+        if self.runner.waits_or_went_out_within(KIND, GAP, now) {
+            return Err(TOO_SOON.into());
+        }
+        Ok(())
+    }
+
+    // Another boop can go out during the wait for the name, so the gap counts again.
+    pub(in crate::bridge) fn boop_mentioned(
+        &mut self,
+        requester: Requester,
+        player: Option<Player>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let player = (player.ok_or_else(|| UNKNOWN_NAME.to_string()))
+            .and_then(|player| self.can_boop(now).map(|()| player));
+        match player {
+            Ok(player) => self.send_boop(requester, player.name.plain().into()),
+            Err(text) => self.boop_answered(requester, Outcome::Failed(text)),
+        }
+    }
+
+    fn send_boop(&mut self, requester: Requester, player: String) -> Vec<Action> {
+        let (wait, requester) = requester.waits(false);
+        let line = GameLine::checked(format!("boop {player}"));
+        self.run_in_game(line, Boop { player, requester });
+        wait.into_iter().collect()
+    }
+
     fn boop_answered(&mut self, requester: Requester, outcome: Outcome) -> Vec<Action> {
         let (text, color) = outcome.reply();
         let card = Card::titled(BOOP.title, &text.to_string(), color);

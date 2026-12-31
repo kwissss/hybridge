@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::failed_reads::FAILURE_COUNTS;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, PLAYER, Run};
 use crate::bridge::answer_style::duration;
@@ -9,7 +8,8 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::calendar::date_and_time;
 use crate::bridge::directory::Player;
-use crate::bridge::lookup_answers::{AskedPlayer, NO_API_KEY, OLD_READ};
+use crate::bridge::failed_reads::FAILURE_COUNTS;
+use crate::bridge::lookup_answers::{NO_API_KEY, OLD_READ};
 use crate::bridge::lookups::Question;
 use crate::bridge::online_status::{LastLogout, Place, Session};
 use crate::bridge::shown_name::ShownName;
@@ -74,9 +74,9 @@ fn in_place(Place { game, island }: &Place) -> String {
 }
 
 fn seen(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let argument = invocation.argument();
+    let asked = invocation.named_player();
     let requester = invocation.requester;
-    let Some(player) = argument else {
+    let Some(asked) = asked else {
         let prefix = core.settings.command_prefix();
         let text = format!("Name a player, for example {prefix}seen PolarBlunk.");
         return core.lookup_failure(&SEEN, requester, text);
@@ -84,7 +84,6 @@ fn seen(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     if !core.settings.lookups() {
         return core.lookup_failure(&SEEN, requester, NO_API_KEY.into());
     }
-    let asked = AskedPlayer::Named(player);
     let cause = Cause::command(&SEEN, &invocation.caller);
     core.run_player_command(&SEEN, requester, asked, PlayerCommand::Seen, cause, now)
 }

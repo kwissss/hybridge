@@ -59,6 +59,7 @@ mod emoji_slots;
 mod event_routes;
 mod event_steps;
 mod events;
+mod failed_reads;
 mod fetch_queue;
 mod fetches;
 mod full_standings;
@@ -126,6 +127,7 @@ mod member_list;
 mod member_searches;
 mod member_sync;
 mod members_page;
+mod mentions;
 mod message_privacy;
 mod message_ref;
 mod mining_tree;
@@ -198,6 +200,7 @@ mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
 mod staff_summary;
+mod standing_post;
 mod stops;
 mod suggestions;
 mod sync_outcomes;
@@ -339,6 +342,7 @@ pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
 use member_searches::MemberSearches;
 pub use member_sync::MemberSync;
+use mentions::NameCheck;
 use message_privacy::MessagePrivacy;
 pub use message_ref::{MessageRef, PostOutcome};
 use motd::Motd;
@@ -454,6 +458,7 @@ pub struct Core {
     motd: Motd,
     last_seen: LastSeen,
     directory: Directory,
+    name_checks: Vec<NameCheck>,
     dice_stats: DiceStats,
     guild_data: GuildData,
     purge: purge::Purge,
@@ -556,6 +561,7 @@ impl Core {
             ),
             last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),
+            name_checks: Vec::new(),
             dice_stats: DiceStats::new(dice_stats),
             ban_cards: BanCards::new(ban_cards, &bans),
             bans: Bans::new(bans),

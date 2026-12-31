@@ -82,7 +82,7 @@ impl Core {
     // now, so it goes here.
     pub(super) fn sync_unlisted_links(&mut self) -> Vec<Action> {
         let links: Vec<Link> = (self.links.all().iter())
-            .filter(|link| self.sure_membership(link.uuid) == Membership::Outside)
+            .filter(|link| self.membership(link.uuid).may_take_away())
             .cloned()
             .collect();
         let dropped = self.role_records.run_dropped().to_vec();
@@ -145,9 +145,9 @@ impl Core {
                 .into_iter()
                 .collect();
         }
-        let membership = self.sure_membership(link.uuid);
+        let membership = self.membership(link.uuid);
         let listed = membership == Membership::In;
-        let known = membership != Membership::Unknown;
+        let known = !membership.leave_as_is();
         let rank = self.listed_rank(link.uuid);
         let sync = &self.settings;
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
@@ -199,7 +199,7 @@ impl Core {
 
     pub(super) fn membership_reason(&self, uuid: PlayerUuid) -> String {
         let name = self.shown_name(&uuid);
-        sync_reasons::membership(&name, self.sure_membership(uuid), self.listed_rank(uuid))
+        sync_reasons::membership(&name, self.membership(uuid), self.listed_rank(uuid))
     }
 
     // Whether the link gives its member this role, or None before the bridge knows whether the
@@ -218,8 +218,8 @@ impl Core {
         if !to_everyone && ranks.peek().is_none() {
             return Some(false);
         }
-        match self.sure_membership(link.uuid) {
-            Membership::Unknown => None,
+        match self.membership(link.uuid) {
+            Membership::Unknown | Membership::MaybeRenamed => None,
             Membership::Outside => Some(false),
             Membership::In => {
                 let rank = self.listed_rank(link.uuid);

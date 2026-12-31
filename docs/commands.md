@@ -1,14 +1,16 @@
 # Commands
 
-A command with a `!` in the table works only with the prefix, in the game and in the bridge channels, for example `!level PolarBlunk`. These commands look up public data, such as a SkyBlock profile, so the players in the game and the members on Discord both see the answer.
+A command with a `!` in the table works only with the prefix, in the game and in the bridge channels, for example `!level PolarBlunk`. These commands look up public data, such as a SkyBlock profile, or work out a sum, so the players in the game and the members on Discord both see the answer.
 
 Each other command is a slash command on Discord. One without a `/` in the table also works with the prefix, in the same places, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the pet of `pet`, the crop of `garden`, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the pet of `pet`, the crop of `garden`, the item of `collection` or `sack`, the sum of `calc`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
-`me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank` and `dice stats`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `/link`, and the commands of officers and admins take only a name.
+`me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank` and `dice stats`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `/link`, and the commands of officers and admins don't take it.
+
+On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/back`, and `/unlink`. The other slash commands take only a name. Discord notifies the member whom you tag.
 
 `help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page. `!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
 
@@ -41,6 +43,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!fishing [player] [profile]`, `!safari [player] [profile]`                                                          | shows catches, sea creatures, treasure catches by type, and trophy frogs, or the critters caught in the Critter Safari                  |
 | `!minions [player] [profile]`                                                                                        | shows how many different minions a player's co-op crafted, its minion slots, and when the next one comes                                |
 | `!garden [player] [crop] [profile]`                                                                                  | shows the level of a [Garden](#garden) and how many visitors it served, or the harvest of one crop                                      |
+| `!jacob [player] [profile]`                                                                                          | shows how many of Jacob's Farming Contests a player joined, their medals, and on how many crops they got the best three                 |
 | `!shards [player] [profile]`, `!traps [player] [profile]`                                                            | shows the different shards, the attributes, and the fusions, or the [Huntraps](#huntraps) that a player has out                         |
 | `!powder [player] [profile]`, `!powder <player> <type> [profile]`                                                    | shows how much [powder](#mining) a player has in all, or one type                                                                       |
 | `!hotm [player] [profile]`                                                                                           | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
@@ -62,7 +65,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `/list`                                                                                                              | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                                                  | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
-| `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
+| `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, their perks, when voting opens or ends, and when Derpy or Jerry runs next                  |
 | `!events`                                                                                                            | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
 | `!firesale`                                                                                                          | shows what the current Fire Sale sells and when it ends, or the next one                                                                |
 | `!weather [island]`                                                                                                  | shows when mild and extreme [weather](#weather) comes, or its bonuses on an island                                                      |
@@ -72,6 +75,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `dice [high]`                                                                                                        | rolls SkyBlock's Archfiend Dice, or the High Class one                                                                                  |
 | `pick <options>`                                                                                                     | picks one of your options                                                                                                               |
 | `dicestats [player]`, `dicetop`                                                                                      | shows a player's dice stats, or who won the most coins with the dice                                                                    |
+| `!calc <sum>`                                                                                                        | works out a [sum](#calculator), such as `!calc 64 * 2.5m`                                                                               |
 | `status`                                                                                                             | shows the connections, the uptime, and the version                                                                                      |
 | `help [command]`                                                                                                     | lists the commands, or explains one command or one category, such as `!help bz` or `!help fun`                                          |
 | `/config [area]`                                                                                                     | opens the settings panel, for officers, admins, and members with Manage Server                                                          |
@@ -86,6 +90,8 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `inactivity <duration> [reason]`, `back [player]`                                                                    | starts or ends an inactivity notice                                                                                                     |
 | `!bz <item>`, `!ah <item>`                                                                                           | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                                                       | links a member without proof, for admins                                                                                                |
+
+In `!nextmayor`, the leader shows all perks, and the second candidate shows the one perk that they would bring as minister. Derpy and Jerry can't be minister, and have no minister when they win. When not everything fits in the line of the game, a bridge channel shows it all.
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
 
@@ -170,6 +176,8 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 `!pet [player] [pet] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost, which raises a Legendary pet to Mythic only when it is a Bingo Pet.
 
 The name of a pet after the player shows that pet, also when it is not out: `!pet Steve golden dragon` answers `Steve (Apple) has a level 187 Legendary Golden Dragon.` With several of a kind, it shows the one with the highest level, and between two with the same level the one with the higher rarity.
+
+A part of a name is enough: `!pet Steve flying` finds the Flying Fish, and `gold drag` the Golden Dragon. When it fits several of the player's pets, a name that starts with your word comes first, and then the highest level counts.
 
 Above the last level of the game, 100 or 200, Hybridge counts on with the overflow XP, and each level costs as much as the last one did. The answer shows both: `Steve (Apple) has a level 100 Legendary Tiger out (107 with overflow).`
 
@@ -299,7 +307,13 @@ Hybridge counts the rolls of `dice` for each Minecraft account and works out wha
 
 A 6 or a 7 is a win. When the roll counts, the line of a 6 says how it came: on the player's first roll, right after other wins, or after how many rolls without a win. The line of a 7 says which Archfiend Dye of the player it is and how many rolls on both dice it took, and also when it came right after other wins.
 
-The fun commands are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
+The fun commands are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`. It doesn't turn off `!calc`.
+
+## Calculator
+
+`!calc <sum>` works out a sum, such as `!calc 64 * 2.5m`, which gives `64 * 2.5m = 160,000,000`. It takes `+`, `-`, `*` or `x`, `/`, and brackets. A number can end with `k`, `m`, or `b` for a thousand, a million, or a billion.
+
+The result has at most two decimals. When the sum and the result don't fit in one line of the game, the answer is only the result. A result must be smaller than a quadrillion (1,000,000,000,000,000).
 
 ## Raw commands
 

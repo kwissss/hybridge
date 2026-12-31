@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use super::Definition;
-use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
@@ -36,7 +35,6 @@ struct Ask {
 #[derive(Default)]
 pub(in crate::bridge) struct NucleusCommands {
     asking: Asking<Ask>,
-    failed: FailedReads<PlayerUuid>,
 }
 
 impl Core {
@@ -50,7 +48,6 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let uuid = player.uuid;
-        let question = Question::Achievements(uuid);
         let ask = Ask {
             requester,
             player,
@@ -58,33 +55,17 @@ impl Core {
             cause: cause.clone(),
         };
         self.nucleus_commands.asking.push(uuid, ask);
-        if self.nucleus_commands.failed.get(&uuid, now).is_some()
-            && self.lookups.kept(&question, now).is_none()
-        {
-            return self.nucleus_profiles(uuid, None, now);
-        }
-        self.ask_hypixel(question, cause, now)
+        self.ask_hypixel(Question::Achievements(uuid), cause, now)
     }
 
+    // Without the treasures, the answer still has the runs.
     pub(in crate::bridge) fn nucleus_read(
         &mut self,
         uuid: PlayerUuid,
         read: &Result<Read<Achievements>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        if let Err(text) = read {
-            self.nucleus_commands.failed.insert(uuid, text, now);
-        }
-        self.nucleus_profiles(uuid, read.as_ref().ok(), now)
-    }
-
-    // Without the treasures, the answer still has the runs.
-    fn nucleus_profiles(
-        &mut self,
-        uuid: PlayerUuid,
-        read: Option<&Read<Achievements>>,
-        now: Instant,
-    ) -> Vec<Action> {
+        let read = read.as_ref().ok();
         let treasures = read.map_or(0, |read| read.found.divan_treasures);
         let read_at = (treasures > 0).then(|| read.map(|read| read.at)).flatten();
         let mut actions = Vec::new();
