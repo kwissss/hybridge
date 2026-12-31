@@ -55,6 +55,9 @@ impl Core {
     }
 
     pub(super) fn limbo_tick(&mut self, now: Instant) {
+        if self.message_privacy.keeps_in_lobby() {
+            return;
+        }
         let Some(tries) = &mut self.limbo.tries else {
             return;
         };
@@ -66,13 +69,22 @@ impl Core {
         self.send_to_limbo();
     }
 
+    // The next tick sends the first `limbo`, and the pauses start over.
+    pub(super) fn return_to_limbo(&mut self, now: Instant) {
+        self.limbo.tries = Some(Tries {
+            next: now,
+            pause: FIRST_PAUSE,
+            arrived: None,
+        });
+    }
+
     pub(super) fn send_to_limbo(&mut self) {
         self.drop_waiting_limbo();
         self.limbo.line = Some(self.send_queue.push_fixed_first("limbo"));
     }
 
     // A `limbo` in Limbo can cut the bridge account off from guild chat for a moment.
-    fn drop_waiting_limbo(&mut self) {
+    pub(super) fn drop_waiting_limbo(&mut self) {
         if let Some(line) = self.limbo.line.take() {
             self.send_queue.remove(line);
         }
