@@ -4,6 +4,7 @@ use super::accounts::link_slash;
 use super::failed_reads::{guild_from_level_200, level_fails};
 use super::guild_key_refusals::{INVALID, OUTSIDE, refused};
 use super::guild_keys::{APPLICATION, GUILD, ONLY_MEMBERS, keys, sent, steve_in_the_guild};
+use super::join_reads::{World, known};
 use super::join_requests::{JOINED, REQUEST};
 use super::link_members::guild_list;
 use super::lookups::{answers, prefix_from, profiles, uuid};
@@ -146,6 +147,45 @@ fn a_player_who_joins_before_mojang_names_them_is_asked_about_again() {
     core.handle(prefix_from(8, "!level Steve"), after(now, 100));
     let named = core.handle(fetched(uuid("steve"), MOJANG_STEVE), after(now, 100));
     assert_eq!(sent(&named), [(profiles(STEVE), GUILD)]);
+}
+
+// Hypixel does not know the new member yet. The bridge's own read at the join gets the first
+// refusal, and a full member list comes while Hypixel still refuses them.
+#[test]
+fn a_refusal_in_the_minute_after_a_join_does_not_count() {
+    let mut world = World::new((keys(false, true).with_auto_link(true), known()));
+    let now = world.now;
+    let steve = vec![(Fetch::Player(STEVE), GUILD)];
+    assert_eq!(sent(&world.joins("Steve")), steve);
+    world.handle(outside(&Fetch::Player(STEVE)));
+    for (second, sends) in [
+        (1, true),
+        (30, true),
+        (59, true),
+        (60, true),
+        (61, false),
+        (359, false),
+        (360, true),
+    ] {
+        if second == 30 {
+            returns_to_a_list(&mut world.core, now, 20, &["Quill", "Steve"]);
+        }
+        let (requests, _) = asks(&mut world.core, now, second, "!level Steve");
+        let expected: Vec<_> = (sends.then(|| (profiles(STEVE), GUILD)))
+            .into_iter()
+            .collect();
+        assert_eq!(requests, expected, "second {second}");
+    }
+}
+
+#[test]
+fn a_refusal_of_a_request_from_before_the_join_does_not_count() {
+    let (mut core, now) = before_the_first_list(false);
+    core.handle(prefix_from(1, "!level Steve"), now);
+    core.handle(line(JOINED), after(now, 1));
+    core.handle(outside(&profiles(STEVE)), after(now, 2));
+    let (requests, _) = asks(&mut core, now, 3, "!level Steve");
+    assert_eq!(requests, [(profiles(STEVE), GUILD)]);
 }
 
 #[test]

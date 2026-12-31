@@ -196,7 +196,7 @@ impl Core {
     // list got the kept answer already, so it asks again.
     pub(super) fn joins_missed(&mut self, unseen: &[PlayerUuid], now: Instant) -> Vec<Action> {
         for uuid in unseen {
-            self.lookups.outside_refusals.forget(*uuid);
+            self.lookups.outside_refusals.joined(*uuid, now);
         }
         if unseen
             .iter()
