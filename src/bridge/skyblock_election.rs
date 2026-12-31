@@ -33,6 +33,9 @@ pub(super) struct Politician {
 pub(super) struct Perk {
     pub(super) name: OutsideText,
     pub(super) description: OutsideText,
+    // Whether this is the one perk that its candidate brings as the minister. Hypixel picks it at
+    // random, and no perk of a special candidate has it.
+    pub(super) as_minister: bool,
 }
 
 impl Election {
@@ -96,6 +99,7 @@ fn perk(json: &Value) -> Option<Perk> {
     Some(Perk {
         name: json["name"].as_str()?.into(),
         description: without_colors(json["description"].as_str()?).into(),
+        as_minister: json["minister"] == true,
     })
 }
 
