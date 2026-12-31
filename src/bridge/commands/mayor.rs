@@ -135,11 +135,16 @@ fn post(election: &Election) -> String {
 
 fn with_perks(politician: &Politician) -> String {
     let name = bold(politician.name.plain());
-    let perks: Vec<String> = (politician.perks.iter())
-        .map(|perk| perk.name.plain().into())
-        .collect();
+    let perks = perk_list(politician);
     if perks.is_empty() {
         return name;
     }
-    format!("{name} with {}", and_list(&perks))
+    format!("{name} with {perks}")
+}
+
+pub(super) fn perk_list(politician: &Politician) -> String {
+    let perks: Vec<&str> = (politician.perks.iter())
+        .map(|perk| perk.name.plain())
+        .collect();
+    and_list(&perks)
 }

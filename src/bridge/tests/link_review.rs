@@ -430,3 +430,55 @@ fn link_suggested_leaves_out_a_player_who_left_and_waits_while_the_list_cannot_t
         card(&refused)
     );
 }
+
+// A new list has a name in place of Mossy's that no player has at Mojang.
+fn mossy_behind_an_old_name(core: &mut Core, now: Instant) -> Instant {
+    let players = [
+        "Fern_Glade",
+        "Lanternmoth",
+        "Pebble_Miner",
+        "Quill",
+        "OldMossy",
+    ];
+    let later = list_again(core, &players, now);
+    core.handle(no_player("oldmossy"), later);
+    later
+}
+
+#[test]
+fn a_pick_skips_a_member_whom_the_list_can_show_by_an_old_name() {
+    let (mut core, now) = page_core(&each_source());
+    press(&mut core, "pick", &[uuid_for("Mossy").as_str()], now);
+    let later = mossy_behind_an_old_name(&mut core, now);
+    let skipped = press(&mut core, "member", &["105"], later);
+    assert_eq!(links_made(&skipped), 0, "{skipped:?}");
+    let shown = card(&skipped);
+    assert!(
+        shown.contains("Mossy isn't in the guild anymore, so they weren't linked."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn link_suggested_leaves_out_a_member_whom_the_list_can_show_by_an_old_name() {
+    let guild = Guild {
+        profiles: &[("Lanternmoth", "lantern.moth"), ("Mossy", "rockgarden")],
+        ..each_source()
+    };
+    let (mut core, now) = page_core(&guild);
+    let preview = press(&mut core, "suggested", &[], now);
+    assert!(
+        card(&preview).contains("Mossy → <@105>"),
+        "{}",
+        card(&preview)
+    );
+    let later = mossy_behind_an_old_name(&mut core, now);
+    let summary = press(&mut core, "confirm", &[], later);
+    let saved = summary.iter().rev().find_map(|action| match action {
+        Action::Save(Part::Links(links)) => Some(links),
+        _ => None,
+    });
+    let linked = saved.unwrap_or_else(|| panic!("{summary:?}"));
+    assert!(linked.contains(&link(101, "Lanternmoth")), "{linked:?}");
+    assert!(!linked.contains(&link(105, "Mossy")), "{linked:?}");
+}

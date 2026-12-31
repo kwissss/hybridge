@@ -171,11 +171,10 @@ impl Core {
         });
         // Without prices, the museum is not asked for.
         let mut actions = self.networth_step(now);
-        let readable = found.id.filter(|id| !self.museums.pauses(*id, now));
         let Some(pending) = self.networths.of_profile(uuid, &found.name) else {
             return actions;
         };
-        actions.extend(match readable {
+        actions.extend(match found.id {
             Some(id) => self.ask_hypixel(Question::Museum(uuid, id), ask.cause, now),
             None => {
                 pending.museum = Some(Museum::NotAvailable);

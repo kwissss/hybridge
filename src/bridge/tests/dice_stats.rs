@@ -66,7 +66,13 @@ fn dice_stats_answers_in_the_game_and_with_the_prefix_on_discord() {
             steve_types("!dice stats Dave"),
             "Dave up 8.3M coins, 100 rolls, 5 sixes, no dyes, place 1 of 3",
         ),
+        ("own with me", steve_types("!dice stats me"), STEVE_LINE),
         ("own on Discord", on_discord("!dice stats"), STEVE_LINE),
+        (
+            "own with me on Discord",
+            on_discord("!dice stats ME"),
+            STEVE_LINE,
+        ),
         (
             "another player on Discord",
             on_discord("!dice stats Dave"),
@@ -81,11 +87,14 @@ fn dice_stats_answers_in_the_game_and_with_the_prefix_on_discord() {
 #[test]
 fn a_member_without_a_link_a_player_without_a_roll_and_a_name_of_nobody_get_a_text() {
     let no_link = "Link your Minecraft account with /link first. Then your rolls count.";
-    let (mut core, now) = start(vec![]);
-    assert_eq!(
-        answers(&mut core, discord("Alice", "!dice stats"), now),
-        no_link
-    );
+    for command in ["!dice stats", "!dice stats me"] {
+        let (mut core, now) = start(vec![]);
+        assert_eq!(
+            answers(&mut core, discord("Alice", command), now),
+            no_link,
+            "{command}"
+        );
+    }
     let (mut core, now) = start(vec![]);
     let actions = core.handle(slash_with(OTHER_CHANNEL, "dicestats", &[""]), now);
     assert_eq!(

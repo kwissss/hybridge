@@ -213,7 +213,7 @@ fn is_known_answer(line: &str) -> bool {
     let names = "Cocoa Beans|Mushroom|Sand|Gold Ingot|Mithril|Red Sand|Oak Log|Dark Oak Log|\
                  Pufferfish|Half-Eaten Carrot";
     let nothing = format!(r"^(?:{names}) data for PolarBlunk \(Apple\): 0/\d+ \(0/\d+\)$");
-    let hint = "Name a player and a collection, for example !collection PolarBlunk Mithril.";
+    let hint = "Name a player and a collection, for example !collection me Mithril.";
     [UNKNOWN, LOTUS, hint].contains(&line) || regex::Regex::new(&nothing).unwrap().is_match(line)
 }
 

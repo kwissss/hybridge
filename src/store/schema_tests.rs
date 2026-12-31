@@ -283,6 +283,7 @@ fn the_stored_words_stay_as_released() {
             "pick",
             "dicestats",
             "dicetop",
+            "calc",
             "status",
             "help",
             "reconnect",

@@ -18,6 +18,7 @@ alert_kinds! {
     AccountJoined,
     ApiKeyRefused,
     AutoRankUnknown,
+    AutoRanksLeftOut,
     AutoRanksSkipped,
     AutoRanksUnchecked,
     BackOnline,
@@ -34,6 +35,7 @@ alert_kinds! {
     DatabaseWorks,
     Disconnected,
     GuildChatTurnedOn,
+    GuildMaster,
     Invitation,
     InvitationAccepted,
     LinkMessageNotPosted,
@@ -85,6 +87,7 @@ impl AlertKind {
             | AlertKind::Speaking
             | AlertKind::Stopping => AlertLevel::Info,
             AlertKind::AutoRankUnknown
+            | AlertKind::AutoRanksLeftOut
             | AlertKind::AutoRanksSkipped
             | AlertKind::AutoRanksUnchecked
             | AlertKind::BanCheckFailed
@@ -103,6 +106,7 @@ impl AlertKind {
             | AlertKind::BackupFailed
             | AlertKind::BannedJoinNotKicked
             | AlertKind::DatabaseFailing
+            | AlertKind::GuildMaster
             | AlertKind::LinkMessageNotPosted
             | AlertKind::OutsideGuild
             | AlertKind::Problem
@@ -118,6 +122,7 @@ impl AlertKind {
             AlertKind::AccountJoined => "account_joined",
             AlertKind::ApiKeyRefused => "api_key_refused",
             AlertKind::AutoRankUnknown => "auto_rank_unknown",
+            AlertKind::AutoRanksLeftOut => "auto_ranks_left_out",
             AlertKind::AutoRanksSkipped => "auto_ranks_skipped",
             AlertKind::AutoRanksUnchecked => "auto_ranks_unchecked",
             AlertKind::BackOnline => "back_online",
@@ -134,6 +139,7 @@ impl AlertKind {
             AlertKind::DatabaseWorks => "database_works",
             AlertKind::Disconnected => "disconnected",
             AlertKind::GuildChatTurnedOn => "guild_chat_turned_on",
+            AlertKind::GuildMaster => "guild_master",
             AlertKind::Invitation => "invitation",
             AlertKind::InvitationAccepted => "invitation_accepted",
             AlertKind::LinkMessageNotPosted => "link_message_not_posted",

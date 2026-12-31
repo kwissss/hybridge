@@ -47,6 +47,18 @@ impl Core {
         actions
     }
 
+    // For a feature that a failed read of another one must not hold back.
+    pub(super) fn ask_hypixel_despite_failure(
+        &mut self,
+        question: Question,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Action> {
+        let key = self.key_for(&question);
+        let outcomes = (self.lookups).ask_despite_failure(question, key, cause, now);
+        self.hypixel_outcomes(outcomes, now)
+    }
+
     // For a kept answer that does not help the person who waits.
     pub(super) fn ask_hypixel_again(
         &mut self,
@@ -115,14 +127,11 @@ impl Core {
             Answer::GuildOf(uuid, guild) => self.guild_of_read(uuid, guild, now),
             Answer::GuildByName(name, guild) => self.guild_by_name_read(&name, guild, now),
             Answer::Museum(uuid, profile, read) => {
-                if let Err(text) = &read {
-                    self.museums.read_failed(profile, text, now);
-                }
                 let mut actions = self.museum_read(uuid, profile, &read, now);
                 actions.extend(self.networth_museum(uuid, profile, read, now));
                 actions
             }
-            Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, read, now),
+            Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, &read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);
