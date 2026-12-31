@@ -78,7 +78,9 @@ impl Core {
             GuildDataState::Old(at) if now - at >= OLDEST => GuildDataState::Failed,
             state => state,
         };
+        let refusal = self.members_refusal();
         if let Some(why) = state.waiting() {
+            let why = refusal.unwrap_or(why);
             return self.lookup_failure(&GUILD_EXPERIENCE, requester, why.into());
         }
         let name = player.name.plain();
@@ -92,7 +94,12 @@ impl Core {
             None if self.membership(player.uuid) == Membership::In => {
                 format!("Hypixel's guild data doesn't have {name} yet.")
             }
-            None => format!("{name} isn't in the guild."),
+            None => match refusal {
+                Some(why) => {
+                    return self.lookup_failure(&GUILD_EXPERIENCE, requester, why.into());
+                }
+                None => format!("{name} isn't in the guild."),
+            },
         };
         let answer = CommandAnswer::in_game(line).read_at(self.guild_data_age(state, now));
         self.answer(requester, answer)

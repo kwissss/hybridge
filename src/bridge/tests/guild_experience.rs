@@ -3,6 +3,9 @@ use super::fun::{alex_types, steve_types};
 use super::live_answers::told;
 use super::lookups::{answers, prefix_from, uuid};
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
+use super::old_name_bridge::guild_named;
+use super::other_guild::{World, moved};
+use super::other_guild_commands::MUST_CONFIRM;
 use super::player_directory::guild_with;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::request_limits::throttled;
@@ -253,6 +256,38 @@ fn during_a_limit_gexp_shows_what_it_shows_after_a_failed_read_and_starts_no_pau
         let after = core.handle(steve_types("!gexp"), reset);
         assert!(reads_guild(&after), "{after:?}");
     }
+}
+
+// Carl is a member of the other guild, and Steve of the bridge's guild.
+#[test]
+fn before_an_admin_confirms_another_guild_gexp_tells_nobody_that_they_are_outside() {
+    let asks = |world: &mut World, command: &str| {
+        let mut actions = world.handle(line(&format!("Guild > Carl [Member]: {command}")));
+        if reads_guild(&actions) {
+            let guild = guild_named("MyGuild", &[BRIDGE_ACCOUNT, CARL]);
+            actions.extend(world.handle(guild));
+        }
+        let (line, _) = told(shown_over_time(&mut world.core, actions, world.now));
+        world.wait(10);
+        line
+    };
+    let refused = format!("gc {MUST_CONFIRM}");
+    let mut world = World::new("other-guild-gexp");
+    moved(&mut world);
+    assert_eq!(asks(&mut world, "!gexp"), refused);
+
+    let mut world = World::new("other-guild-gexp-kept");
+    let mut actions = world.handle(steve_types("!gexp"));
+    actions.extend(guild_answers(
+        &mut world.core,
+        &[(STEVE, 45_678)],
+        world.now,
+    ));
+    let (line, _) = told(shown_over_time(&mut world.core, actions, world.now));
+    assert_eq!(line, STEVE_EARNED);
+    moved(&mut world);
+    assert_eq!(asks(&mut world, "!gexp"), refused);
+    assert_eq!(asks(&mut world, "!gexp Steve"), STEVE_EARNED);
 }
 
 fn bridge_answer(core: &mut Core, now: Instant) -> String {
