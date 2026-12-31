@@ -48,7 +48,7 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
                 Fallback::Reason,
                 now,
             ),
-            None => core.start_link(member, invocation.requester, now),
+            None => core.start_link(member, &invocation.username, invocation.requester, now),
         },
     }
 }

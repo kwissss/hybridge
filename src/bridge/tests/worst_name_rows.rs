@@ -141,9 +141,16 @@ fn a_garden(player: &str) -> Asked {
     asks(player, "!garden", answers)
 }
 
+// Discord allows 32 characters.
+const LONGEST_USERNAME: &str = "wwwwwwwwwwwwwwwwwwwwwwwwwwwwww_9";
+
 fn linked(player: &str) -> Asked {
     let (mut core, now) = settled_core_with(known(player));
-    let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
+    let mut asks = link_slash(7, "t1", &[""]);
+    if let Event::SlashCommand(slash) = &mut asks {
+        slash.author.username = LONGEST_USERNAME.into();
+    }
+    let code = code_of(&core.handle(asks, now));
     (core, now, vec![types(player, &format!("!link {code}"))])
 }
 
@@ -498,7 +505,13 @@ pub(super) const ROWS: &[Row] = &[
             "Top dice profit, #1 {player} down 100B, #2 {12} down 100.7B, #3 {11} down 101.3B, #4 {10} down 102B, #5 {9} down 102.7B, everyone down 506.7B",
         ],
     ),
-    ("link", linked, &["{player} is now linked to Discord."]),
+    (
+        "link",
+        linked,
+        &[
+            "{player} is now linked to wwwwwwwwwwwwwwwwwwwwwwwwwwwwww_9 on Discord. Not yours? Use !unlink.",
+        ],
+    ),
     (
         "unlink",
         unlinked,

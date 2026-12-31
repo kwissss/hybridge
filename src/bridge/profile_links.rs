@@ -110,9 +110,6 @@ impl Core {
         let question = Question::DiscordName(uuid);
         let mut actions = Vec::new();
         for (link, player) in self.links.asking.collect(uuid) {
-            let ProfileLink {
-                member, username, ..
-            } = &link;
             let shown = OutsideText::from(&player);
             let read = match read {
                 Ok(read) => read,
@@ -122,9 +119,10 @@ impl Core {
                 }
             };
             let text = match &read.found {
-                Some(named) if named.eq_ignore_ascii_case(username) => {
+                Some(named) if named.eq_ignore_ascii_case(&link.username) => {
                     actions.extend(self.linked_by_profile(
-                        *member,
+                        link.member,
+                        &link.username,
                         uuid,
                         link.requester,
                         &player,
@@ -160,9 +158,14 @@ impl Core {
                 unix(self.wall_time(next))
             );
             actions.extend(match link.fallback {
-                Fallback::ReasonAndCode => {
-                    self.link_code_after(link.member, &text, "", link.requester, now)
-                }
+                Fallback::ReasonAndCode => self.link_code_after(
+                    link.member,
+                    &link.username,
+                    &text,
+                    "",
+                    link.requester,
+                    now,
+                ),
                 Fallback::Reason => {
                     let text = format!(
                         "{text} Guild members can run /link without a name to link with a code now."
@@ -183,6 +186,7 @@ impl Core {
     fn linked_by_profile(
         &mut self,
         member: NonZeroU64,
+        username: &str,
         uuid: PlayerUuid,
         requester: Requester,
         player: &str,
@@ -191,7 +195,7 @@ impl Core {
         // The username in the profile can belong to somebody else by now, so only a code or an
         // admin takes the player from another member.
         if (self.link_of_uuid(uuid)).is_some_and(|link| link.discord != member) {
-            return self.profile_link_taken(member, uuid, requester, player, now);
+            return self.profile_link_taken(member, username, uuid, requester, player, now);
         }
         let link = Link {
             discord: member,
@@ -211,6 +215,7 @@ impl Core {
     fn profile_link_taken(
         &mut self,
         member: NonZeroU64,
+        username: &str,
         uuid: PlayerUuid,
         requester: Requester,
         player: &str,
@@ -228,7 +233,7 @@ impl Core {
                 return self.profile_link_failed(requester, &text);
             }
         };
-        self.link_code_after(member, &taken, after, requester, now)
+        self.link_code_after(member, username, &taken, after, requester, now)
     }
 
     // Hypixel or Mojang gave no answer, or no key reads the player.
@@ -242,7 +247,14 @@ impl Core {
         } else {
             ""
         };
-        self.link_code_after(link.member, text, after, link.requester, now)
+        self.link_code_after(
+            link.member,
+            &link.username,
+            text,
+            after,
+            link.requester,
+            now,
+        )
     }
 
     fn profile_link_failed(&mut self, requester: Requester, text: &str) -> Vec<Action> {
