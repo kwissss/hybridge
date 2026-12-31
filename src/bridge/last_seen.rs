@@ -254,7 +254,7 @@ impl Core {
             return vec![];
         }
         self.last_seen.came_online(uuid, at);
-        self.shown_in_game(uuid)
+        self.end_first_listed(uuid)
     }
 
     // The members with an online dot in a full member list. The bridge account's echoes come

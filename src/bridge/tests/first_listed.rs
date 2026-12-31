@@ -214,6 +214,38 @@ fn a_member_listed_under_a_new_name_starts_a_new_time() {
     assert_eq!(time_of(&world, BOB), bob);
 }
 
+// Mojang did not answer for the login, and a command then finds the name before the list has it.
+#[test]
+fn a_new_name_that_a_command_finds_before_the_list_starts_a_new_time() {
+    let mut world = never_saw_alex_and_bob("first-listed-found");
+    let (alex, bob) = (time_of(&world, ALEX), time_of(&world, BOB));
+    world.line("Guild > Alexa joined.");
+    world.handle(mojang_fails("alexa"));
+    world.line("Guild > Alexa left.");
+    world.handle(mojang_fails("alexa"));
+    assert_eq!(time_of(&world, ALEX), alex);
+    world.handle(discord("Alice", "!seen Alexa"));
+    world.handle(mojang_finds("Alexa", ALEX));
+    world.next_list(offline(&["Steve", "Alexa", "Bob"]));
+    assert!(time_of(&world, ALEX) > alex);
+    assert_eq!(time_of(&world, BOB), bob);
+}
+
+// The rank change puts Alex into the kept guild before the list that has him again.
+#[test]
+fn a_member_who_comes_back_unseen_and_gets_a_rank_before_the_list_starts_a_new_time() {
+    let mut world = never_saw_alex_and_bob("first-listed-back-rank");
+    let (alex, bob) = (time_of(&world, ALEX), time_of(&world, BOB));
+    world.next_list(offline(&["Steve", "Notch", "Bob"]));
+    world.handle(mojang_fails("notch"));
+    world.reconnect();
+    world.line("[VIP] Bob was promoted from Member to Officer");
+    world.line("[VIP] Alex was promoted from Member to Officer");
+    world.list(offline(&["Steve", "Alex", "Bob"]));
+    assert!(time_of(&world, ALEX) > alex);
+    assert_eq!(time_of(&world, BOB), bob);
+}
+
 // The bridge missed the leave and the join. Without an answer for Notch, the time stayed.
 #[test]
 fn a_member_who_comes_back_unseen_starts_a_new_time() {

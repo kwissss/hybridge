@@ -442,6 +442,8 @@ impl Core {
                 {
                     actions.extend(self.name_changed(*uuid, &before.name, name));
                 }
+                // The new name can be from a login that the bridge could not match to the player.
+                actions.extend(self.end_first_listed(*uuid));
                 let player = Player {
                     uuid: *uuid,
                     name: ShownName::new(name),

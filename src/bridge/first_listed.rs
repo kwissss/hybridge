@@ -120,8 +120,9 @@ impl Core {
         self.last_seen.first_listed.saved()
     }
 
-    // Something other than a member list shows the player in the game.
-    pub(super) fn shown_in_game(&mut self, uuid: PlayerUuid) -> Vec<Action> {
+    // Something other than a member list shows the player in the game, or that they came back to
+    // the guild or have a new name.
+    pub(super) fn end_first_listed(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         self.last_seen.first_listed.remove(uuid);
         self.last_seen.first_listed.saved()
     }

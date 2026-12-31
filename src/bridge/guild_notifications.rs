@@ -150,7 +150,7 @@ impl Core {
         if (kind.is_login_notice() || kind == Notification::JoinedGuild)
             && let Some(player) = player
         {
-            actions.extend(self.shown_in_game(player.uuid));
+            actions.extend(self.end_first_listed(player.uuid));
         }
         // The notice names the officer, so the bridge account's head would mislead.
         let head = player
