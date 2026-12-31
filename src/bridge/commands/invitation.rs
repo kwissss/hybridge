@@ -24,6 +24,7 @@ const INVITATION: Definition = Definition {
         Guild {
             credit: Credited::Nobody,
             done: Some("Invitation accepted"),
+            changes_guild: false,
             ..plain("g accept", accept_line, joined)
         },
     )

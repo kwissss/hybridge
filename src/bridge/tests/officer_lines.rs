@@ -2,7 +2,9 @@ use super::boop::slash_boop;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::invites::INVITED;
 use super::join_requests::JOINED;
+use super::members_page::{feed, four_members};
 use super::moderation::{modal_interaction, officer_slash, press, result, submit};
+use super::motd::after;
 use super::panel::panel_press;
 use super::purge_kicks::reviewed;
 use super::rank_limits::slash_as;
@@ -150,6 +152,13 @@ fn the_member_list_after_a_login_goes_out_ahead_of_a_kick() {
     core.handle(submit("Steve"), now);
     assert_eq!(
         sent_until(&mut core, now, 2),
-        [game("g members"), steve_kick(), online_line()]
+        [game("g members"), online_line()]
+    );
+    // The kick waits until the list shows which guild it is.
+    let listed = after(now, 3);
+    feed(&mut core, four_members(), listed);
+    assert_eq!(
+        sent_until(&mut core, listed, 4),
+        [steve_kick(), gc("Alice: chat 1")]
     );
 }

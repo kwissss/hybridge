@@ -381,17 +381,15 @@ fn queries_that_wait_through_an_outage_answer_that_the_bridge_is_not_connected()
 
 // The guild info read of the overview and a member's /guildinfo send the same line. The query
 // that fails after the outage takes its own line from the send queue, so the overview's read
-// keeps its place ahead of `g toggle`, which waits for the connection.
+// keeps its place ahead of a later read, which waits for the connection too.
 #[test]
 fn a_failed_query_leaves_the_same_line_of_another_read_in_its_place() {
     let (mut core, now) = ready_core();
     let at = |seconds| now + Duration::from_secs(seconds);
     feed_online_list(&mut core, now);
     all_permissions(&mut core, now);
-    core.handle(
-        line("You cannot send guild chat with your guild chat disabled!"),
-        now,
-    );
+    // The bridge reads the member list after this refusal.
+    core.handle(line("You must be in a guild to use this command!"), now);
     core.handle(slash("guildinfo", 7, "t1"), now);
     core.handle(Event::Disconnected(Side::Minecraft), now);
     core.handle(Event::Tick, at(15));
@@ -404,9 +402,9 @@ fn a_failed_query_leaves_the_same_line_of_another_read_in_its_place() {
     }
     let place = |line: &str| {
         sent.iter()
-            .position(|sent| *sent == Action::SendInGame(line.into()))
+            .rposition(|sent| *sent == Action::SendInGame(line.into()))
     };
-    assert!(place("g info") < place("g toggle"), "{sent:?}");
+    assert!(place("g info") < place("g members"), "{sent:?}");
     assert!(place("g info").is_some(), "{sent:?}");
 }
 

@@ -2,6 +2,8 @@
 
 use super::members_page::{feed, four_members};
 use super::motd::after;
+use super::other_guild::press;
+use super::other_guild_logins::CONFIRM_KEPT;
 use super::purge::{admin_opens, listed_without_key, review, stay};
 use super::stop_alerts::saved_downtimes;
 use super::*;
@@ -219,6 +221,9 @@ fn a_list_that_does_not_show_the_guild_now_leaves_the_gap_open() {
             core.handle(Event::Disconnected(Side::Minecraft), gap);
             let connected = Event::Connected(Side::Minecraft);
             list_after(&mut core, connected, answer, after(gap, 60));
+            // Without an answer, the purge opens only once an admin confirms the guild.
+            core.handle(Event::Tick, after(gap, 120));
+            core.handle(press(CONFIRM_KEPT, ADMIN_ROLE), after(gap, 120));
         }
         let later = after(now, 11 * DAY);
         assert_eq!(reviewed(&mut core, later), ONLY_BOB, "{label}");
