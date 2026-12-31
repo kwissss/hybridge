@@ -195,5 +195,5 @@ fn forge_answer(
             post: item.post(wall),
         })
         .collect();
-    timed_list(&head, &entries, settings)
+    timed_list(profile, &head, &entries, settings)
 }

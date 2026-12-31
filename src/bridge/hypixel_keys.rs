@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::{RED, alert};
 use super::fetches::Fetch;
-use super::lookups::Question;
+use super::questions::Question;
 use super::{Action, AlertKind, Block, Cause, Core, Mark, Settings};
 
 // A failed answer is not kept, so without a pause each command would send another request that

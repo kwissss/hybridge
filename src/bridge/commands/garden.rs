@@ -8,9 +8,10 @@ use super::{Argument, Definition, Invocation, Kind, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{noun, shortened, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
+use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::{ActiveProfiles, Garden};
+use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
 
 pub const GARDEN: Definition = Definition {
@@ -154,7 +155,7 @@ impl Core {
     pub(in crate::bridge) fn garden_profile(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Option<ActiveProfiles>>, String>,
+        read: &PlayerRead<Option<ActiveProfiles>>,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
@@ -175,19 +176,19 @@ impl Core {
         &mut self,
         uuid: PlayerUuid,
         id: ProfileId,
-        read: &Result<Read<Option<Garden>>, String>,
+        read: &PlayerRead<Option<Garden>>,
         now: Instant,
     ) -> Vec<Action> {
         let waiting = (self.garden_commands.waiting).collect_if(uuid, |(one, _)| one.id == id);
         let mut actions = Vec::new();
         for (one, crop) in waiting {
-            actions.extend(match read {
-                Ok(read) => {
-                    let line = garden_answer(&one.player, &one.profile, read.found.as_ref(), crop);
-                    let at = self.old_read(one.read_at.min(read.at), now);
-                    self.answer(one.requester, CommandAnswer::in_game(line).read_at(at))
+            actions.extend(match or_old(read) {
+                Ok((found, time)) => {
+                    let line = garden_answer(&one.player, &one.profile, found.as_ref(), crop);
+                    let age = self.data_age(one.read_at.older(time), now);
+                    self.answer(one.requester, CommandAnswer::in_game(line).read_at(age))
                 }
-                Err(text) => self.lookup_failure(&GARDEN, one.requester, text.clone()),
+                Err(text) => self.lookup_failure(&GARDEN, one.requester, text.into()),
             });
         }
         actions

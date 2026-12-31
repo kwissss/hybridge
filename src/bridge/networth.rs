@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -6,11 +6,12 @@ use super::asking::Asking;
 use super::cached::{Cached, State};
 use super::commands::networth::{Coins, NETWORTH, networth_answer};
 use super::commands::skyblock::api_off;
+use super::data_ages::{DataAge, DataTime, or_old};
 use super::directory::Player;
 use super::fetches::unavailable;
 use super::lookup_answers::{asked_profile, failure, needed};
-use super::lookups::{Question, Read};
 use super::player_api::{ActiveProfiles, Profile};
+use super::questions::{PlayerRead, Question};
 use super::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);
@@ -64,8 +65,10 @@ struct Pending {
     profile: String,
     profile_id: Option<ProfileId>,
     coins: Coins,
-    // The time of the older of the two answers, the profile and the museum.
-    read_at: Instant,
+    // The time of the profile.
+    read_at: DataTime,
+    // None without an answer about the museum.
+    museum_at: Option<DataTime>,
     // The engine takes it.
     member: Value,
     // None until it is known. The engine takes the value of a shown one.
@@ -120,13 +123,14 @@ impl Core {
     pub(super) fn networth_profile(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Option<ActiveProfiles>>, String>,
+        read: &PlayerRead<Option<ActiveProfiles>>,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for ask in self.networths.asking.collect(uuid) {
             let player = &ask.asked_by.1;
-            let found = needed(read, player)
+            let data = or_old(read);
+            let found = needed(data.map(|(found, _)| found), player)
                 .and_then(|active| asked_profile(active, player, ask.profile))
                 .and_then(|found| {
                     if found.member["inventory"]["inv_contents"].is_null() {
@@ -134,12 +138,12 @@ impl Core {
                     }
                     Ok(found)
                 });
-            let read_at = read.as_ref().map_or(now, |read| read.at);
+            let read_at = data.map_or(now.into(), |(_, time)| time);
             actions.extend(match found {
                 Ok(found) => self.start_networth(uuid, ask, found, read_at, now),
                 Err(text) => {
-                    let at = self.old_read(read_at, now);
-                    self.networth_failure(vec![ask.asked_by], &text, at)
+                    let age = self.data_age(read_at, now);
+                    self.networth_failure(vec![ask.asked_by], &text, age)
                 }
             });
         }
@@ -151,7 +155,7 @@ impl Core {
         uuid: PlayerUuid,
         ask: ProfileAsk,
         found: &Profile,
-        read_at: Instant,
+        read_at: DataTime,
         now: Instant,
     ) -> Vec<Action> {
         if let Some(pending) = self.networths.of_profile(uuid, &found.name) {
@@ -165,6 +169,7 @@ impl Core {
             profile_id: found.id,
             coins: Coins::of(found),
             read_at,
+            museum_at: None,
             member: found.member.clone(),
             museum: None,
             calculating: false,
@@ -188,7 +193,7 @@ impl Core {
         &mut self,
         uuid: PlayerUuid,
         profile: ProfileId,
-        museum: Result<Read<Option<Value>>, String>,
+        museum: PlayerRead<Option<Value>>,
         now: Instant,
     ) -> Vec<Action> {
         let Some(pending) = (self.networths.pending.iter_mut())
@@ -199,9 +204,8 @@ impl Core {
         else {
             return vec![];
         };
-        if let Ok(read) = &museum {
-            pending.read_at = pending.read_at.min(read.at);
-        }
+        pending.museum_at = or_old(&museum).ok().map(|(_, time)| time);
+        let museum = museum.or_else(|failed| failed.old.ok_or(()));
         pending.museum = Some(match museum.map(|read| read.found) {
             Ok(Some(museum)) => Museum::Shown(museum),
             Ok(None) => Museum::Hidden,
@@ -294,25 +298,29 @@ impl Core {
             coins,
             museum,
             read_at,
+            museum_at,
             ..
         }) = calculated
         else {
             return vec![];
         };
-        let at = self.old_read(read_at, now);
+        // An unreadable item can't come from a museum that is hidden.
+        let museum_counts = total.is_ok() || matches!(museum, Some(Museum::Shown(_)));
+        let time = (museum_at.filter(|_| museum_counts)).map_or(read_at, |at| read_at.older(at));
+        let age = self.data_age(time, now);
         (asked_by.into_iter())
             .flat_map(|(requester, name)| {
                 let answer = match total {
                     Ok(total) => {
                         let line = networth_answer(&name, profile, &coins, museum.as_ref(), total);
-                        CommandAnswer::in_game(line).read_at(at)
+                        CommandAnswer::in_game(line).read_at(age)
                     }
                     Err(NetworthFailure::Undecodable) => {
                         let text = format!(
                             "{name} ({profile}) has an item that Hybridge can't read, so the \
                              networth is not known."
                         );
-                        failure(&NETWORTH, text).read_at(at)
+                        failure(&NETWORTH, text).read_at(age)
                     }
                     Err(NetworthFailure::Other) => failure(
                         &NETWORTH,
@@ -329,11 +337,11 @@ impl Core {
         &mut self,
         asked_by: Vec<AskedBy>,
         text: &str,
-        at: Option<SystemTime>,
+        age: Option<DataAge>,
     ) -> Vec<Action> {
         (asked_by.into_iter())
             .flat_map(|(requester, _)| {
-                let answer = failure(&NETWORTH, text.into()).read_at(at);
+                let answer = failure(&NETWORTH, text.into()).read_at(age);
                 self.answer(requester, answer)
             })
             .collect()

@@ -13,12 +13,16 @@ use super::fetches::Fetch;
 // took 1.06 MB after it, so 15 of that size fit.
 const KEPT_BYTES: usize = 16 << 20;
 
-// The answers of the Hypixel API that still count.
+// How long an answer about a player stands in for a failed read.
+const OLD_COUNTS: Duration = Duration::from_secs(24 * 3600);
+
+// The answers of the Hypixel API that still count, and older ones about players for the failed reads.
 #[derive(Default)]
 pub(super) struct KeptAnswers(HashMap<Fetch, KeptAnswer>);
 
 struct KeptAnswer {
     at: Instant,
+    // A question asks Hypixel again from then on.
     expires: Instant,
     // Compressed.
     body: Vec<u8>,
@@ -31,8 +35,14 @@ impl KeptAnswers {
         Some((decompressed(&kept.body), kept.at))
     }
 
+    // The same after a failed read, also from an answer that no longer counts.
+    pub fn old(&self, fetch: &Fetch, now: Instant) -> Option<(String, Instant)> {
+        let kept = (self.0.get(fetch)).filter(|kept| stands_in(fetch, kept, now))?;
+        Some((decompressed(&kept.body), kept.at))
+    }
+
     pub fn drop_expired(&mut self, now: Instant) {
-        self.0.retain(|_, kept| now < kept.expires);
+        (self.0).retain(|fetch, kept| now < kept.expires || stands_in(fetch, kept, now));
     }
 
     pub fn forget_guild(&mut self) {
@@ -62,9 +72,15 @@ impl KeptAnswers {
             expires: now + ttl,
             body: compressed(body),
         };
+        // It takes the place of the last answer to the same fetch, so no other one goes for that.
+        self.0.remove(&fetch);
         self.make_room(kept.body.len());
         self.0.insert(fetch, kept);
     }
+}
+
+fn stands_in(fetch: &Fetch, kept: &KeptAnswer, now: Instant) -> bool {
+    !matches!(fetch, Fetch::Guild(_)) && now.duration_since(kept.at) < OLD_COUNTS
 }
 
 // The core waits for this, so the speed counts more than the last few percent of the size.
