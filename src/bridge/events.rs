@@ -87,6 +87,13 @@ pub enum Event {
         username: String,
         search: MemberSearch,
     },
+    // The answer to a search for the Discord members with this name. The server is the one that
+    // was searched, also after a failure.
+    MembersSearched {
+        server: Option<NonZeroU64>,
+        name: String,
+        search: NameSearch,
+    },
     // The answer to a read of the linked members' nicknames. As in the answers below, `server` is
     // the one of its action.
     Nicknames {
@@ -153,6 +160,14 @@ pub enum MemberSearch {
     Member(ServerMember),
     NoMember,
     // Discord did not answer, so the search says nothing about the member.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum NameSearch {
+    // The members that Discord found, without the bots.
+    Members(Vec<ServerMember>),
+    // Discord did not answer, so the search says nothing about the members.
     Failed,
 }
 

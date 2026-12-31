@@ -166,6 +166,7 @@ impl Core {
                 actions.extend(self.member_found(&username, search, now));
                 actions
             }
+            Event::MembersSearched { name, search, .. } => self.members_searched(name, search, now),
             Event::DirectMessageFailed {
                 link,
                 refused,

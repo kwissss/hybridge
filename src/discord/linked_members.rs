@@ -2,13 +2,12 @@ use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 
 use twilight_http::Client;
-use twilight_model::guild::Guild;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 use twilight_model::oauth::ApplicationFlags;
 
-use super::http::{Error, read_answer};
-use super::members::{PAGE, application_flags, has_members_intent, list_members};
+use super::http::Error;
+use super::members::{PAGE, application_flags, has_members_intent, list_members, member_count};
 use super::role_sync::{calls, role_answer};
 use crate::bridge::{MemberSync, NicknameResult, SyncOutcome};
 use crate::telemetry;
@@ -55,17 +54,11 @@ pub fn list_is_faster(on_server: Option<u64>, linked: usize) -> bool {
     pages * READS_OF_A_PAGE <= linked as u64
 }
 
-// About how many members the server has, which Discord gives in one request.
-async fn member_count(client: &Client, server: Id<GuildMarker>) -> Option<u64> {
-    let request = client.guild(server).with_counts(true);
-    let server: Result<Guild, Error> = read_answer(client, request).await;
-    match server {
-        Ok(server) => server.approximate_member_count,
-        Err(err) => {
-            telemetry::warn_failed!(err, "cannot count the Discord members for the role sync");
-            None
-        }
-    }
+async fn known_member_count(client: &Client, server: Id<GuildMarker>) -> Option<u64> {
+    member_count(client, server).await.unwrap_or_else(|err| {
+        telemetry::warn_failed!(err, "cannot count the Discord members for the role sync");
+        None
+    })
 }
 
 impl LinkedMembers {
@@ -78,7 +71,8 @@ impl LinkedMembers {
         if let Some(kept) = before_read(application_flags(client).await) {
             return kept;
         }
-        if !list_is_faster(member_count(client, Id::from(server)).await, members.len()) {
+        let on_server = known_member_count(client, Id::from(server)).await;
+        if !list_is_faster(on_server, members.len()) {
             return Self::default();
         }
         let members: HashSet<NonZeroU64> = members.iter().copied().collect();

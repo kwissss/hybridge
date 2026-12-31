@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use twilight_http::Client;
-use twilight_model::guild::Member;
+use twilight_model::guild::{Guild, Member};
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 use twilight_model::oauth::{Application, ApplicationFlags};
@@ -10,7 +10,7 @@ use twilight_model::oauth::{Application, ApplicationFlags};
 use super::avatar;
 use super::http::{Error, read_answer, read_list};
 use super::role_sync::known_server;
-use crate::bridge::{MemberSearch, ServerMember, ServerMemberRead};
+use crate::bridge::{MemberSearch, NameSearch, ServerMember, ServerMemberRead};
 use crate::telemetry;
 
 // Discord's search matches the start of usernames and nicknames, so a short name can match
@@ -19,6 +19,10 @@ const SEARCH_LIMIT: u16 = 1000;
 
 // Discord's largest page of server members.
 pub(super) const PAGE: u16 = 1000;
+
+// In traces of a server with more than 100,000 members, a page of the list took about 2 seconds,
+// so a list of this many takes about 20 seconds.
+const MOST_LISTED: u64 = 10_000;
 
 // Finds Discord members by username and lists them, both for Link members.
 pub struct MemberFinder {
@@ -31,40 +35,56 @@ impl MemberFinder {
     }
 
     pub async fn find(&self, server: Option<NonZeroU64>, username: &str) -> MemberSearch {
+        match self.search(server, username).await {
+            NameSearch::Members(members) => (members.into_iter())
+                .find(|member| member.username.eq_ignore_ascii_case(username))
+                .map_or(MemberSearch::NoMember, MemberSearch::Member),
+            NameSearch::Failed => MemberSearch::Failed,
+        }
+    }
+
+    // The members whom Discord finds for this name, without the bots.
+    pub async fn search(&self, server: Option<NonZeroU64>, name: &str) -> NameSearch {
         let members = async {
             let server = known_server(server)?;
             read_list(
                 &self.client,
                 self.client
-                    .search_guild_members(server, username)
+                    .search_guild_members(server, name)
                     .limit(SEARCH_LIMIT),
             )
             .await
         }
         .await;
-        let members = match members {
-            Ok(members) => members,
+        match members {
+            Ok(members) => NameSearch::Members(
+                (members.into_iter())
+                    .filter(|member| !member.user.bot)
+                    .map(server_member)
+                    .collect(),
+            ),
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot search the Discord members");
-                return MemberSearch::Failed;
+                NameSearch::Failed
             }
-        };
-        members
-            .into_iter()
-            .find(|member| !member.user.bot && member.user.name.eq_ignore_ascii_case(username))
-            .map_or(MemberSearch::NoMember, |member| {
-                MemberSearch::Member(server_member(member))
-            })
+        }
     }
 
     // Reads the flags each time, so that an intent turned on while the bridge runs counts. On
     // 2026-12-22, a bot with the intent had GATEWAY_GUILD_MEMBERS_LIMITED, and a bot without it
     // had neither flag.
     pub async fn read_all(&self, server: Option<NonZeroU64>) -> ServerMemberRead {
-        match before_list(application_flags(&self.client).await) {
+        if let Some(read) = before_list(application_flags(&self.client).await) {
+            return read;
+        }
+        match from_count(self.count(server).await) {
             Some(read) => read,
             None => from_list(self.list(server).await),
         }
+    }
+
+    async fn count(&self, server: Option<NonZeroU64>) -> Result<Option<u64>, Error> {
+        member_count(&self.client, known_server(server)?).await
     }
 
     async fn list(&self, server: Option<NonZeroU64>) -> Result<Vec<ServerMember>, Error> {
@@ -122,6 +142,28 @@ fn server_member(member: Member) -> ServerMember {
         display_name: member.user.global_name,
         nickname: member.nick,
     }
+}
+
+// The answer when the number of members rules out the member list. Without that number, the list
+// could have any length.
+pub(super) fn from_count(count: Result<Option<u64>, Error>) -> Option<ServerMemberRead> {
+    match count {
+        Ok(Some(..=MOST_LISTED)) => None,
+        Ok(_) => Some(ServerMemberRead::Large),
+        Err(err) => {
+            telemetry::warn_failed!(err, "cannot count the Discord members");
+            Some(ServerMemberRead::Failed)
+        }
+    }
+}
+
+// About how many members the server has, which Discord gives in one request.
+pub(super) async fn member_count(
+    client: &Client,
+    server: Id<GuildMarker>,
+) -> Result<Option<u64>, Error> {
+    let server: Guild = read_answer(client, client.guild(server).with_counts(true)).await?;
+    Ok(server.approximate_member_count)
 }
 
 // The answer when the application's flags rule out the member list, which Discord would refuse

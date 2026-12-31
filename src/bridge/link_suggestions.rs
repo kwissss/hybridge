@@ -6,7 +6,7 @@ use std::time::Instant;
 use super::asking::Asking;
 use super::link_members_page::{LinkMembersView, Shows};
 use super::lookups::{PLAYER_TTL, Question, Read};
-use super::member_searches::Searched;
+use super::member_searches::{NamesSearched, Searched};
 use super::{Action, Cause, Core, PlayerUuid};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -15,6 +15,8 @@ pub enum ServerMemberRead {
     Members(Vec<ServerMember>),
     // The bot lacks the Server Members intent, so Discord was not asked for the members.
     NoIntent,
+    // The server has too many members to read them all, so Discord was not asked for them.
+    Large,
     // Discord did not answer, so the read says nothing about the members.
     Failed,
 }
@@ -61,19 +63,30 @@ pub(super) struct Suggestion {
     pub candidates: Vec<Candidate>,
     // The other players who share a candidate with this one.
     pub shared: Vec<PlayerUuid>,
-    // Discord did not answer the search for the account that the profile names.
+    // Discord did not answer a search for this player.
     pub search_failed: bool,
+    // No search for this player waits for an answer, which could bring another candidate.
+    pub all_searched: bool,
 }
 
 // What the suggestions depend on beside the server members: each unlinked member with the
 // Minecraft name and the profile's Discord name without a tag, both in lowercase, and the
-// linked Discord members. Without the Server Members intent, the searches for the named
-// accounts stand in for the server members, in the order of the players.
+// linked Discord members. Without a list of the server members, also the searches.
 #[derive(PartialEq)]
 struct Inputs {
     players: Vec<(PlayerUuid, String, Option<String>)>,
     linked: Vec<NonZeroU64>,
-    searches: Option<Vec<Searched>>,
+    searches: Option<Searches>,
+}
+
+// In the order of the players.
+#[derive(PartialEq)]
+enum Searches {
+    // Without the Server Members intent, the accounts that the profiles name stand in for the
+    // server members.
+    Accounts(Vec<Searched>),
+    // On a large server, the members whom the searches found do.
+    Names(Vec<NamesSearched>),
 }
 
 // The suggestions of one Link members view, which a server can make costly to work out, so a
@@ -92,7 +105,11 @@ impl Suggestion {
     // The member whom the player's Hypixel profile names, with no conflict.
     pub(super) fn proof(&self) -> Option<NonZeroU64> {
         match self.candidates.as_slice() {
-            [only] if self.shared.is_empty() && only.source == Source::Profile => {
+            [only]
+                if self.shared.is_empty()
+                    && only.source == Source::Profile
+                    && self.all_searched =>
+            {
                 Some(only.member.discord)
             }
             _ => None,
@@ -231,11 +248,16 @@ impl Core {
     // The suggestions for each unlinked guild member, in the order of unlinked_members.
     pub(super) fn link_suggestions<'v>(&self, view: &'v LinkMembersView) -> Ref<'v, [Suggestion]> {
         let unlinked = self.unlinked_members();
-        let searches = view.lacks_intent().then(|| {
-            (unlinked.iter())
-                .map(|uuid| (self.member_searches).searched(self.profile_names.named(uuid)))
-                .collect()
-        });
+        let searches = if view.lacks_intent() {
+            let named = unlinked.iter().map(|uuid| self.profile_names.named(uuid));
+            let accounts = named.map(|named| self.member_searches.searched(named));
+            Some(Searches::Accounts(accounts.collect()))
+        } else if view.on_large_server() {
+            let names = (unlinked.iter()).map(|uuid| self.names_searched(*uuid));
+            Some(Searches::Names(names.collect()))
+        } else {
+            None
+        };
         let inputs = Inputs {
             searches,
             players: (unlinked.into_iter())
@@ -253,7 +275,10 @@ impl Core {
             .as_ref()
             .is_none_or(|(old, _)| *old != inputs)
         {
-            let suggestions = worked_out(&inputs, view.server());
+            let suggestions = match view.on_large_server() {
+                true => worked_out(&inputs, &self.member_searches.found_members()),
+                false => worked_out(&inputs, view.server()),
+            };
             *cache.borrow_mut() = Some((inputs, suggestions));
         }
         Ref::map(cache.borrow(), |cached| {
@@ -283,8 +308,7 @@ impl Core {
     pub(super) fn link_members_listed(&mut self, now: Instant) -> Vec<Action> {
         let unlinked = self.unlinked_members();
         (self.profile_names.read).retain(|uuid, _| unlinked.contains(uuid));
-        let named = self.profile_names.read.values();
-        (self.member_searches).keep(named.filter_map(|(_, named)| named.as_deref()));
+        self.keep_searches(&unlinked);
         // /link can have read the profile of a new member before.
         self.next_member_search(now)
     }
@@ -329,6 +353,7 @@ fn searched_suggestion(
         candidates,
         shared: Vec::new(),
         search_failed: *searched == Searched::Failed,
+        all_searched: matches!(searched, Searched::Found(_) | Searched::Nobody),
     }
 }
 
@@ -342,9 +367,13 @@ fn worked_out(inputs: &Inputs, server: &[ServerMember]) -> Vec<Suggestion> {
         .collect();
     let mut suggestions: Vec<Suggestion> = (inputs.players.iter().enumerate())
         .map(|(at, (uuid, player, named))| {
-            if let Some(searches) = &inputs.searches {
-                return searched_suggestion(*uuid, &searches[at], &linked);
-            }
+            let searched = match &inputs.searches {
+                Some(Searches::Accounts(accounts)) => {
+                    return searched_suggestion(*uuid, &accounts[at], &linked);
+                }
+                Some(Searches::Names(names)) => names[at],
+                None => NamesSearched::All,
+            };
             let player_squashed = squashed(player);
             let mut candidates: Vec<Candidate> = free
                 .iter()
@@ -360,7 +389,8 @@ fn worked_out(inputs: &Inputs, server: &[ServerMember]) -> Vec<Suggestion> {
                 uuid: *uuid,
                 candidates,
                 shared: Vec::new(),
-                search_failed: false,
+                search_failed: searched == NamesSearched::Failed,
+                all_searched: searched == NamesSearched::All,
             }
         })
         .collect();
