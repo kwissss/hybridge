@@ -146,7 +146,7 @@ fn an_officer_gives_ranks_up_to_the_higher_of_their_guild_rank_and_rank_ceiling(
         match refusal {
             None => assert_eq!(
                 sends_over_time(&mut core, actions, now),
-                [Action::SendInGame("g invite Steve".into())],
+                [Action::SendInGame(format!("g invite {STEVE}"))],
                 "{label}: {rank}"
             ),
             Some(text) => assert_eq!(

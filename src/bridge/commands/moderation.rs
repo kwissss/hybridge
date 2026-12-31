@@ -16,11 +16,12 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::GuildInfoRead;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::mentions::{
-    NamedCommand, UNKNOWN_NAME, mentioned_in, unlinked, unlinked_by_name,
+    NamedCommand, UNKNOWN_NAME, mention, mentioned_in, unlinked, unlinked_by_name,
 };
 use crate::bridge::officer_actions::{Asker, Lookup, Officer, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
+use crate::bridge::typed_uuids::{UuidCommand, typed_uuid};
 use crate::bridge::{
     Action, Core, Interaction, Kick, MessageRef, PlayerUuid, Press, Response, durations,
 };
@@ -43,13 +44,15 @@ pub struct Moderation {
     pub(in crate::bridge) kept_approvals: Vec<PendingApproval>,
     // Actions that wait for the player directory to give the player's UUID.
     pub(in crate::bridge) finding: crate::bridge::directory::Waiting<(Box<OfficerAction>, Reply)>,
+    // Commands with a typed UUID that wait for the player's name.
+    pub(in crate::bridge) naming: Vec<(PlayerUuid, UuidCommand)>,
 }
 
 // A command whose officer passed the level.
 pub(in crate::bridge) struct PassedCommand {
-    definition: &'static Definition,
-    arguments: Vec<String>,
-    officer: Officer,
+    pub(in crate::bridge) definition: &'static Definition,
+    pub(in crate::bridge) arguments: Vec<String>,
+    pub(in crate::bridge) officer: Officer,
     pub(in crate::bridge) reply: Reply,
 }
 
@@ -73,6 +76,7 @@ impl Core {
         let ModerationCommand {
             definition,
             arguments,
+            player,
             asker,
             reply,
             names,
@@ -87,8 +91,14 @@ impl Core {
             officer,
             reply,
         };
+        if let Some(uuid) = typed_uuid(definition, &command.arguments) {
+            return match self.player_with(uuid) {
+                Some(player) => self.run_with_name(command, player, now),
+                None => self.wait_for_name(uuid, UuidCommand::Guild(command), now),
+            };
+        }
         let Some(member) = mentioned_in(definition, &command.arguments) else {
-            return self.run_moderation(command, None, now);
+            return self.run_moderation(command, player, now);
         };
         if let Err(text) = self.may_run(definition) {
             return self.refuse_moderation(command, text);
@@ -107,23 +117,44 @@ impl Core {
     }
 
     // The player whom the command mentions, by the name that they have now, or None when nobody
-    // knows it. The name takes the place of the mention, also in the audit entry.
+    // knows it.
     pub(in crate::bridge) fn mentioned_named(
         &mut self,
-        mut command: PassedCommand,
+        command: PassedCommand,
         player: Option<Player>,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(Player { uuid, name }) = player else {
-            return self.refuse_moderation(command, UNKNOWN_NAME);
-        };
-        command.arguments[0] = name.plain().into();
-        self.run_moderation(command, Some(uuid), now)
+        match player {
+            Some(player) => self.run_with_name(command, player, now),
+            None => self.refuse_moderation(command, UNKNOWN_NAME),
+        }
     }
 
-    fn refuse_moderation(&mut self, command: PassedCommand, text: &str) -> Vec<Action> {
+    // The name takes the place of the mention or the UUID, also in the audit entry.
+    pub(in crate::bridge) fn run_with_name(
+        &mut self,
+        mut command: PassedCommand,
+        player: Player,
+        now: Instant,
+    ) -> Vec<Action> {
+        command.arguments[0] = player.name.plain().into();
+        self.run_moderation(command, Some(player.uuid), now)
+    }
+
+    pub(in crate::bridge) fn refuse_moderation(
+        &mut self,
+        command: PassedCommand,
+        text: &str,
+    ) -> Vec<Action> {
         let title = command.definition.title;
-        let written = commands::written(command.definition, &command.arguments);
+        let escaped = |text: &str| OutsideText::from(text).to_string();
+        let mut written = escaped(&commands::written(command.definition, &command.arguments));
+        // Discord shows an escaped mention as an ID, not as the name of the member.
+        if let Some(first) = command.arguments.first()
+            && let Some(member) = mention(first)
+        {
+            written = written.replacen(&escaped(first), &format!("<@{member}>"), 1);
+        }
         let audit = audit_entry(title, command.officer.asker.id, &written, text, RED);
         let answer = self.answer_officer(command.reply, commands::failure_card(title, text));
         answer.into_iter().chain([Action::audit(audit)]).collect()
@@ -143,7 +174,7 @@ impl Core {
     fn run_moderation(
         &mut self,
         command: PassedCommand,
-        mentioned: Option<PlayerUuid>,
+        known: Option<PlayerUuid>,
         now: Instant,
     ) -> Vec<Action> {
         let definition = command.definition;
@@ -152,8 +183,16 @@ impl Core {
             return self.refuse_moderation(command, text);
         }
         let arguments = &command.arguments;
+        let player = arguments.first().cloned().unwrap_or_default();
+        // The word means the whole guild chat, also when a player has that name.
+        let everyone = guild.everyone && known.is_none() && player.eq_ignore_ascii_case("everyone");
+        let uuid = match everyone {
+            true => None,
+            false => known.or_else(|| self.uuid_of(&player)),
+        };
         let mut input = GuildInput {
-            player: arguments.first().cloned().unwrap_or_default(),
+            player,
+            uuid,
             second: arguments.get(1).cloned().unwrap_or_default(),
             filtered_words: self.settings.filtered_words(),
             account: self.bridge_account.name().map(OutsideText::plain),
@@ -180,12 +219,11 @@ impl Core {
         };
         // Hypixel holds an admin to the bridge account's rank, and a mute of everyone acts on
         // guild chat, not on a member.
-        let everyone = guild.everyone && player.eq_ignore_ascii_case("everyone");
         let unchecked =
             guild.rank == Some(RankChange::Kept) && (officer.level >= Level::Admin || everyone);
         let lookup = match guild.player_check {
-            Some(_) if !unchecked => mentioned.map_or(Lookup::NotLookedUp, Lookup::Found),
-            _ => Lookup::NotNeeded(mentioned.or_else(|| self.uuid_of(&player))),
+            Some(_) if !unchecked => known.map_or(Lookup::NotLookedUp, Lookup::Found),
+            _ => Lookup::NotNeeded(uuid),
         };
         let rank = guild
             .rank
@@ -300,7 +338,12 @@ impl Core {
             Ok((officer, _)) => officer,
             Err(refused) => return refused,
         };
-        let Ok(line) = self.guild_line(definition, &player, "") else {
+        // An invitation keeps the name that Hypixel wrote.
+        let uuid = match &invitation {
+            Some(_) => None,
+            None => self.uuid_of(&player),
+        };
+        let Ok(line) = self.guild_line(definition, &player, uuid, "") else {
             return vec![];
         };
         if !self.connections.minecraft() {
@@ -312,6 +355,7 @@ impl Core {
         let work = Work::InGame(Ok(line));
         let action = OfficerAction {
             invitation,
+            lookup: Lookup::NotNeeded(uuid),
             ..self.asked(definition, &arguments, officer, work)
         };
         // The card is in Discord's layout components, so the officer
@@ -325,10 +369,12 @@ impl Core {
         &self,
         definition: &Definition,
         player: &str,
+        uuid: Option<PlayerUuid>,
         second: &str,
     ) -> Result<GameLine, LineError> {
         let mut input = GuildInput {
             player: player.into(),
+            uuid,
             second: second.into(),
             filtered_words: self.settings.filtered_words(),
             account: None,

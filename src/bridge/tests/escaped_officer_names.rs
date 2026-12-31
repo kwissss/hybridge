@@ -5,7 +5,7 @@ use super::bans::ban;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::members_page::{feed, list_of, listed};
 use super::moderation::{
-    modal_interaction, officer_slash, press, refused, result, slash_interaction, submit,
+    audit, modal_interaction, officer_slash, press, refused, result, slash_interaction, submit,
 };
 use super::*;
 
@@ -79,6 +79,49 @@ fn an_officers_refusal_escapes_the_name() {
         actions.contains(&result(slash_interaction("t1"), "Ban", text, RED)),
         "{actions:?}"
     );
+}
+
+// A mention stays one, so that the entry shows whom the officer meant.
+#[test]
+fn the_audit_entry_of_a_refused_command_shows_its_text_as_typed() {
+    let invalid = "That is not a valid player name.";
+    let unlinked = "<@8> has no linked Minecraft account. Type their Minecraft name instead.";
+    for (command, arguments, title, text, written) in [
+        (
+            "kick",
+            ["bad-name", "*text*"],
+            "Kick",
+            invalid,
+            "/kick bad-name \\*text\\*",
+        ),
+        (
+            "kick",
+            ["[a", "](https://example.com)"],
+            "Kick",
+            invalid,
+            "/kick \\[a ](https://example.com)",
+        ),
+        (
+            "kick",
+            ["<@8>", "*text*"],
+            "Kick",
+            invalid,
+            "/kick <@8> \\*text\\*",
+        ),
+        (
+            "invite",
+            ["<@8>", "*text*"],
+            "Invite",
+            unlinked,
+            "/invite <@8> \\*text\\*",
+        ),
+    ] {
+        let (mut core, now) = ready_core();
+        assert_eq!(
+            core.handle(officer_slash(command, &arguments, "t1"), now),
+            [refused(title, text), audit(title, written, text, RED)]
+        );
+    }
 }
 
 #[test]
@@ -329,7 +372,7 @@ fn the_audit_entry_of_an_invites_rank_escapes_the_name() {
     let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), joined);
     assert_eq!(
         sends_over_time(&mut core, actions, joined),
-        [Action::SendInGame("g setrank _Steve_K_ Veteran".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Veteran"))]
     );
     let later = joined + Duration::from_secs(1);
     let refused = "Your guild rank does not have permission to use this!";

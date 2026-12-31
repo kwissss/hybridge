@@ -2,12 +2,16 @@ use super::guild::{
     Credited, Guild, GuildInput, LineError, NameCheck, RankChange, Reply, Second, in_guild,
     names_player, officer, plain, player,
 };
-use super::{Argument, Definition, GUILD_MEMBER, Kind};
+use super::{Argument, Definition, Kind, MEMBER_OR_UUID};
 use crate::bridge::Settings;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::limits::DailyLimit;
+use crate::bridge::line_parser::Subject;
+
+// The characters of a UUID without dashes.
+const PLAIN_UUID_LENGTH: usize = 32;
 
 pub const KICK: Definition = Definition {
     limit: Some(DailyLimit::Kick),
@@ -17,7 +21,7 @@ pub const KICK: Definition = Definition {
         "Kick",
         "Kick a member from the guild",
         &[
-            GUILD_MEMBER,
+            MEMBER_OR_UUID,
             Argument {
                 name: "reason",
                 description: "The reason",
@@ -48,16 +52,19 @@ pub const KICK: Definition = Definition {
 
 fn kick_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     let player = player(input)?;
+    // A kick after a ban can have the UUID where this line has the name, so a reason fits both.
+    let spare = PLAIN_UUID_LENGTH - player.len();
     GameLine::free_text(
         &format!("g kick {player}"),
         &input.second,
+        spare,
         input.filtered_words,
     )
     .map_err(LineError::Reason)
 }
 
 fn kicked(reply: &Reply) -> bool {
-    reply.by_bridge && names_player(reply, &[" was kicked from the guild by "])
+    reply.by_bridge && names_player(reply, &Subject::First, &[" was kicked from the guild by "])
 }
 
 fn kick_question(player: &str, reason: &str) -> String {
