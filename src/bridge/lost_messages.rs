@@ -3,7 +3,7 @@ use std::collections::hash_map::Entry;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::{Action, Chat, MessageRef, ReactionEmoji, small_lines};
+use super::{Action, Chat, MessageRef, ReactionEmoji, Rejection, small_lines};
 
 // A member gets one reply in this time, so a lost connection does not fill the chat.
 const REPLY_EVERY: Duration = Duration::from_secs(60);
@@ -33,6 +33,7 @@ impl LostReplies {
         &mut self,
         origin: Origin,
         reason: LostReason,
+        reply: Option<&'static str>,
         error: ReactionEmoji,
         now: Instant,
     ) -> Vec<Action> {
@@ -47,7 +48,7 @@ impl LostReplies {
             reason,
         };
         let mut actions = vec![message.react(error), Action::MessageLost(lost)];
-        if let Some(text) = reason.reply()
+        if let Some(text) = reply
             && self.due(member, now)
         {
             actions.push(message.reply(small_lines(&[format!("-# {text}")])));
@@ -105,7 +106,7 @@ impl LostReason {
 
     // The text for the author. The game can still show a message that got no answer, so that one
     // has none.
-    fn reply(self) -> Option<&'static str> {
+    pub(super) fn reply(self) -> Option<&'static str> {
         match self {
             // Hypixel's own text for it.
             LostReason::Repeat => Some("You cannot say the same message twice!"),
@@ -121,5 +122,21 @@ impl LostReason {
             }
             LostReason::NoAnswer | LostReason::Stopping => None,
         }
+    }
+}
+
+pub(super) fn refusal_reply(rejection: Rejection) -> Option<&'static str> {
+    match rejection {
+        Rejection::Advertising => Some(
+            "Hypixel took this message for advertising, so the game didn't get it. Leave out links and server names.",
+        ),
+        Rejection::Blocked => Some(
+            "Hypixel's chat filter blocked this message, so the game didn't get it. Try other words.",
+        ),
+        Rejection::NoOfficerChat => Some(
+            "The bridge account can't write in officer chat. Give its guild rank the Officer Chat permission.",
+        ),
+        Rejection::Repeat => LostReason::Repeat.reply(),
+        _ => LostReason::Refused.reply(),
     }
 }
