@@ -1,9 +1,5 @@
 use std::time::{Duration, Instant};
 
-use super::chat_line::Invitation;
-use super::commands::accept::ACCEPT;
-use super::commands::guild;
-use super::commands::invitation::invitation_alert;
 use super::discord_text::OutsideText;
 use super::guild_ranks::GUILD_MASTER;
 use super::member_list::ListWanted;
@@ -26,12 +22,6 @@ pub(super) enum Accept {
     Invitation,
 }
 
-enum Invited {
-    Ignore,
-    AskAdmins,
-    Accept,
-}
-
 // Where the online line goes in the send queue.
 pub(super) enum Probe {
     First,
@@ -52,12 +42,12 @@ pub(super) struct BridgeAccount {
     next_speak_check: Option<Instant>,
     // The Microsoft login link while the account is not logged in.
     login_link: Option<String>,
-    been_in_guild: bool,
+    pub(super) been_in_guild: bool,
     // The account's own join line came, and the member list has not shown it in the guild since.
-    joining: bool,
+    pub(super) joining: bool,
     // The bridge accepted an invitation on its own, and Hypixel has not shown since where the
     // account stands.
-    accepting: bool,
+    pub(super) accepting: bool,
     // The leaves and kicks of the account since the start. A list that the bridge asked for before
     // one can come after it and still show the old guild.
     leaves: u32,
@@ -141,19 +131,6 @@ impl BridgeAccount {
             (Some(false), Accept::Invitation) => Ok(()),
             (Some(true), Accept::JoinRequest) => Ok(()),
             (Some(true), Accept::Invitation) => Err(ALREADY_IN_GUILD),
-        }
-    }
-
-    // Any player can invite the bridge account, so only an account that was never in a guild
-    // takes the first invitation at once, for the setup. /leave undoes a wrong one. During that
-    // join, Hypixel could read another accept as accepting a join request.
-    fn invited(&self) -> Invited {
-        if self.in_guild() {
-            Invited::Ignore
-        } else if self.been_in_guild || self.joining || self.accepting {
-            Invited::AskAdmins
-        } else {
-            Invited::Accept
         }
     }
 
@@ -409,35 +386,6 @@ impl Core {
         self.bridge_account.listed_rank = None;
         self.lookups.guild_key_elsewhere = false;
         self.join_links.wait_for_list();
-    }
-
-    // An invitation of the account, or the invitations that came while it was offline.
-    pub(super) fn account_invited(&mut self, invitations: &[Invitation]) -> Vec<Action> {
-        let mut actions = Vec::new();
-        for invitation in invitations {
-            let Invitation { inviter, guild, .. } = invitation;
-            let line = self.guild_line(&ACCEPT, &invitation.accept_as, None, "");
-            let Ok(line) = line else {
-                continue;
-            };
-            match self.bridge_account.invited() {
-                Invited::Ignore => {}
-                Invited::AskAdmins => actions.push(invitation_alert(invitation)),
-                Invited::Accept => {
-                    self.bridge_account.accepting = true;
-                    self.send_queue.push(guild::of(&ACCEPT).kind, line);
-                    let text = format!(
-                        "The bridge account accepts {}'s invitation to join {}.",
-                        inviter, guild
-                    );
-                    actions.push(Action::alert(
-                        AlertKind::InvitationAccepted,
-                        alert(text, YELLOW),
-                    ));
-                }
-            }
-        }
-        actions
     }
 
     pub(super) fn speak_check_tick(&mut self, now: Instant) {
