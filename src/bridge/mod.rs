@@ -129,6 +129,7 @@ mod member_searches;
 mod member_sync;
 mod members_page;
 mod mentions;
+mod message_privacy;
 mod message_ref;
 mod mining_tree;
 mod motd;
@@ -293,9 +294,9 @@ pub use directory::PlayerName;
 use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
-    Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, Interaction,
-    LinkEncoder, MemberSearch, MentionNames, NamedMember, NicknameRead, Press, PressKind, Reply,
-    Side, SlashCommand, VoiceMessage,
+    Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, GameMenu,
+    GameMenuItem, Interaction, LinkEncoder, MemberSearch, MentionNames, NamedMember, NicknameRead,
+    Press, PressKind, Reply, Side, SlashCommand, VoiceMessage,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]
@@ -345,6 +346,7 @@ use member_list::MemberList;
 use member_searches::MemberSearches;
 pub use member_sync::MemberSync;
 use mentions::NameCheck;
+use message_privacy::MessagePrivacy;
 pub use message_ref::{MessageRef, PostOutcome};
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -395,6 +397,7 @@ pub struct Core {
     settings: Settings,
     connections: Connections,
     limbo: Limbo,
+    message_privacy: MessagePrivacy,
     bridge_account: BridgeAccount,
     send_queue: SendQueue,
     chat_posts: ChatPosts,
@@ -581,6 +584,7 @@ impl Core {
             settings,
             connections: Connections::default(),
             limbo: Limbo::default(),
+            message_privacy: MessagePrivacy::default(),
             bridge_account: BridgeAccount::new(been_in_guild),
             send_queue: SendQueue::default(),
             chat_posts: ChatPosts::default(),
