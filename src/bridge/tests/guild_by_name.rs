@@ -11,20 +11,20 @@ use super::request_causes::{lines, member};
 use super::*;
 use serde_json::{Value, json};
 
-const NO_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
+const NO_KEY: &str = "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
 const UNAVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 const UNKNOWN: &str = "No guild has that name.";
 // A settled core is 1,157 days after it.
 const CREATED: u64 = 1_600_000_000_000;
 const LED_BY_STEVE: &str =
     "Stone Masons [STONE] has 112 members, led by Steve, created 3 years ago.";
-const LED_BY_NOBODY: &str = "Stone Masons [STONE] has 112 members, created 3 years ago.";
+pub(super) const LED_BY_NOBODY: &str = "Stone Masons [STONE] has 112 members, created 3 years ago.";
 
-fn stone_masons() -> Fetch {
+pub(super) fn stone_masons() -> Fetch {
     Fetch::GuildByName("stone masons".into())
 }
 
-fn asks(user: u64) -> Event {
+pub(super) fn asks(user: u64) -> Event {
     prefix_from(user, "!guild stone masons")
 }
 
@@ -50,7 +50,7 @@ fn without(field: &str) -> String {
     body.to_string()
 }
 
-fn led_by(uuid: PlayerUuid) -> String {
+pub(super) fn led_by(uuid: PlayerUuid) -> String {
     guild().to_string().replace(STEVE.as_str(), uuid.as_str())
 }
 
@@ -246,7 +246,7 @@ fn a_question_during_another_one_shares_its_request() {
     assert_eq!(answers(&mut core, actions, now), [gc(UNKNOWN), gc(UNKNOWN)]);
 }
 
-fn names_bob() -> Fetch {
+pub(super) fn names_bob() -> Fetch {
     Fetch::NameOfUuid(BOB)
 }
 

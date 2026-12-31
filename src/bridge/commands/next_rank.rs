@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::guild::cannot_tell;
 use super::list::NOT_READ;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
@@ -31,7 +32,8 @@ pub const NEXT_RANK: Definition = Definition {
 };
 
 const OFF: &str = "Officers give the ranks in this guild.";
-const NO_KEY: &str = "Automatic ranks need a Hypixel key. Ask an admin to set one.";
+const NO_KEY: &str =
+    "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.";
 
 // A player without a SkyBlock profile has level 0.
 fn level_of(read: &PlayerRead<Option<ActiveProfiles>>) -> Option<u64> {
@@ -271,10 +273,7 @@ impl Core {
         let plain = name.plain();
         let failure = match self.membership(uuid) {
             Membership::Unknown => Some(NOT_READ.to_string()),
-            Membership::MaybeRenamed => Some(format!(
-                "Hybridge can't tell yet whether {plain} is in the guild. Try again after \
-                 their next login to Hypixel."
-            )),
+            Membership::MaybeRenamed => Some(cannot_tell(plain)),
             Membership::Outside => Some(format!("{plain} isn't in the guild.")),
             Membership::In if self.listed_rank(uuid).is_none() => Some(format!(
                 "{plain}'s guild rank is not known yet. Try again in a minute."

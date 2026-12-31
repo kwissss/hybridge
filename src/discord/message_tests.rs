@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_model::channel::{Channel, Message};
-use twilight_model::gateway::payload::incoming::{ChannelCreate, RoleCreate};
+use twilight_model::gateway::payload::incoming::{ChannelCreate, MessageCreate, RoleCreate};
 use twilight_model::guild::Role;
 use twilight_model::id::Id;
 
@@ -311,4 +311,109 @@ fn an_audio_file_with_a_length_stays_an_attachment() {
             }]
         );
     }
+}
+
+#[test]
+fn a_message_holds_the_question_of_its_poll() {
+    let poll = |question: Value| {
+        json!({ "poll": {
+            "question": question,
+            "answers": [{ "answer_id": 1, "poll_media": { "text": "Monday" } }],
+            "expiry": "2026-12-22T00:00:00.000000+00:00",
+            "allow_multiselect": false,
+            "layout_type": 1,
+        } })
+    };
+    let cases = [
+        (
+            "a poll",
+            poll(json!({ "text": "Which day?" })),
+            Some("Which day?"),
+        ),
+        ("a poll without a question", poll(json!({})), Some("")),
+        ("no poll", json!({}), None),
+    ];
+    for (name, fields, question) in cases {
+        let received = discord_message(message_with(&fields), &empty_cache(), None, None);
+        assert_eq!(received.poll.as_deref(), question, "{name}");
+    }
+}
+
+#[test]
+fn a_mention_names_a_member_as_the_server_shows_them() {
+    let person = |id: u64, name: &str, display_name: Option<&str>| {
+        json!({
+            "id": id.to_string(),
+            "username": name,
+            "global_name": display_name,
+            "discriminator": "0",
+            "avatar": null,
+            "public_flags": 0,
+        })
+    };
+    let member = |nick: Option<&str>| {
+        json!({
+            "nick": nick,
+            "roles": [],
+            "joined_at": "2026-12-01T00:00:00.000000+00:00",
+            "deaf": false,
+            "mute": false,
+            "flags": 0,
+        })
+    };
+    let cache = empty_cache();
+    let people = [
+        (
+            "a nickname",
+            11,
+            "amy_1",
+            Some("Amy"),
+            Some("Captain Amy"),
+            "Captain Amy",
+        ),
+        (
+            "only a display name",
+            12,
+            "bob_1998",
+            Some("Bob The Builder"),
+            None,
+            "Bob The Builder",
+        ),
+        ("neither", 13, "carl", None, None, "carl"),
+    ];
+    // Each of them wrote a message before.
+    for (_, id, name, display_name, nick, _) in people {
+        let author = person(id, name, display_name);
+        let wrote = message_with(&json!({ "author": author, "member": member(nick) }));
+        cache.update(&MessageCreate {
+            channel_type: None,
+            message: wrote,
+        });
+    }
+    let unknown = [
+        ("no message yet", 14, "dora_7", Some("Dora"), None, "dora_7"),
+        (
+            "no message yet, with a nickname",
+            15,
+            "eve_7",
+            None,
+            Some("Eve"),
+            "Eve",
+        ),
+    ];
+    for (case, id, name, display_name, nick, shown) in people.into_iter().chain(unknown) {
+        let mut mention = person(id, name, display_name);
+        mention["member"] = member(nick);
+        let message = message_with(&json!({ "mentions": [mention] }));
+        let received = discord_message(message, &cache, None, None);
+        let expected = HashMap::from([(id, shown.to_string())]);
+        assert_eq!(received.names.users, expected, "{case}");
+    }
+    // Carl changed the username after the message.
+    let mut mention = person(13, "carla", None);
+    mention["member"] = member(None);
+    let message = message_with(&json!({ "mentions": [mention] }));
+    let received = discord_message(message, &cache, None, None);
+    let expected = HashMap::from([(13, "carla".to_string())]);
+    assert_eq!(received.names.users, expected);
 }

@@ -93,6 +93,8 @@ The setting `guild_notifications.logins` decides how Discord shows logins and lo
 - `on` posts each one and keeps them all.
 - `off` posts none.
 
+Each year, on the date when a member joined the guild, Hybridge posts the anniversary in the guild channel and in guild chat, and no setting turns this off. Without a [Hypixel key](setup.md#hypixel-keys), it knows only the dates of members who joined while it ran.
+
 With `discord.auto_link`, Hybridge links a player who joins the guild and whose Hypixel profile names their Discord account. It needs a [Hypixel key](setup.md#hypixel-keys), and it reads the profile once, when the player joins, so it reads nobody who is already in the guild. An old name with a tag, such as `name#1234`, links nobody. After their next message in a bridge channel, the linked member gets a note with the buttons Keep link and Unlink.
 
 Hybridge stores the player's UUID and the Discord username from the profile for 7 days. It searches the Discord server for that username once an hour, and after each start or lost connection to Hypixel as soon as it has read the member list, so a player who joins the server later is linked too. While the bridge account is outside a guild, Hybridge searches for nobody and links nobody this way. The searches go on once the account is in a guild again and the member list is read.
@@ -101,7 +103,7 @@ The name goes sooner when the player gets a link or leaves the guild, when the a
 
 With `discord.link_channel`, Hybridge posts the link message in that channel. It has two buttons, and only the member who presses one sees the answer:
 
-- Link my account asks for the Minecraft name and links as [`/link <player>`](commands.md#commands) does. If the Hypixel profile can't link the member, the answer has a code for guild chat. Without a Hypixel key, the press gives a code at once.
+- Link my account asks for the Minecraft name and links as [`/link <player>`](commands.md#commands) does. If the Hypixel profile can't link the member, the answer has a code for guild chat. There is no code when the profile names the member, but the player is outside the guild and linked to another member: an admin has to change that link. Without a Hypixel key, the press gives a code at once.
 - Check my rank does the same as [`nextrank`](commands.md#commands) for the member. The button is there only while automatic ranks can run.
 
 If you clear the setting or pick another channel, Hybridge closes the old message. If someone deletes the message, Hybridge posts it again.

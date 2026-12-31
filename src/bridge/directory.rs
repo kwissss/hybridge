@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::discord_text::OutsideText;
 use super::fetches::{Fetch, Fetched, unavailable};
 use super::member_list::Membership;
+use super::request_limits::limited;
 use super::shown_name::ShownName;
 use super::{Action, Core, NamedPlayer, Part, PlayerUuid, RowChanges};
 
@@ -43,6 +44,8 @@ pub(super) enum Missing {
     Invalid,
     NoPlayer,
     Unavailable,
+    // Mojang limits the bridge for this long.
+    Limited(Duration),
 }
 
 impl Missing {
@@ -51,6 +54,7 @@ impl Missing {
             Missing::Invalid => INVALID_NAME.into(),
             Missing::NoPlayer => format!("No player is named {asked}."),
             Missing::Unavailable => unavailable(&Fetch::UuidOfName(asked.into())),
+            Missing::Limited(rest) => limited("Mojang", rest),
         }
     }
 }
@@ -116,6 +120,12 @@ impl<T> Waiting<T> {
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    pub fn named(&mut self, name: &str) -> impl Iterator<Item = &mut T> {
+        (self.0.iter_mut())
+            .filter(move |(asked, _)| asked.eq_ignore_ascii_case(name))
+            .map(|(_, entry)| entry)
     }
 
     pub fn collect(&mut self, announcement: &Announcement) -> Vec<(T, Result<Player, Unknown>)> {
@@ -390,9 +400,9 @@ impl Core {
         answer: Result<(PlayerUuid, String), Missing>,
         now: Instant,
     ) -> Vec<Action> {
-        let found = answer.as_ref().ok().cloned();
+        let found = answer.clone();
         let mut actions = self.directory_answer(Fetch::UuidOfName(name.clone()), answer, now);
-        actions.extend(self.mojang_named(&name, found.as_ref(), now));
+        actions.extend(self.mojang_named(&name, &found, now));
         actions
     }
 
