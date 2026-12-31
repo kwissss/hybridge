@@ -341,6 +341,8 @@ fn unusable_responses_are_not_cached() {
         answers(&mut core, failed, now),
         [gc("The Hypixel API is not available. Try again later.")]
     );
+    // The pause after the failed read ends.
+    let now = now + Duration::from_secs(60);
     assert_eq!(
         fetches(&core.handle(prefix_from(3, "!level polarblunk"), now)),
         [&profiles(POLARBLUNK)]

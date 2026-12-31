@@ -8,7 +8,6 @@ use crate::bridge::directory::{INVALID_NAME, Player};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::{GameLine, TooLong};
 use crate::bridge::line_parser::Subject;
-use crate::bridge::member_list::Membership;
 use crate::bridge::{Core, PlayerUuid};
 
 // What a guild command reads to build its game line.
@@ -239,10 +238,10 @@ fn as_hypixel_says(_: &str, reply: String) -> String {
 
 // Before the first member list, the rank limit waits for it, and this check runs again then.
 pub(super) fn in_guild(core: &Core, player: &Player) -> Result<(), String> {
-    match core.membership(player.uuid) {
-        Membership::Outside => Err(format!("{} is not in the guild.", player.name)),
-        Membership::In | Membership::Unknown => Ok(()),
+    if core.membership(player.uuid).treat_as_outsider() {
+        return Err(format!("{} is not in the guild.", player.name));
     }
+    Ok(())
 }
 
 // Hypixel takes a UUID in place of the name, and learns a new name only at the player's next login.

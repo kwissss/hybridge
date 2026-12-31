@@ -157,7 +157,9 @@ impl Core {
             let checks = &mut self.joining.checks;
             if let Some(uuid) = checks.next_ask(|check| check.level.take_ask()) {
                 let cause = Cause::JoinRequest(self.named_player(uuid));
-                actions.extend(self.ask_hypixel(Question::Profile(uuid), cause, now));
+                // A failed !level must not leave a request to the officers.
+                let question = Question::Profile(uuid);
+                actions.extend(self.ask_hypixel_despite_failure(question, cause, now));
             } else if let Some(uuid) = checks.next_ask(|check| check.coleweight.take_ask()) {
                 actions.extend(self.ask_coleweight(uuid, now));
             } else if let Some((index, outcome)) = self.auto_accept_ends(now) {

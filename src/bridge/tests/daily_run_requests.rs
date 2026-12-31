@@ -47,7 +47,7 @@ fn asks_for_the_list(actions: &[Action]) -> bool {
     actions.contains(&Action::SendInGame("g members".into()))
 }
 
-fn run_times(actions: &[Action]) -> Vec<Option<SystemTime>> {
+pub(super) fn run_times(actions: &[Action]) -> Vec<Option<SystemTime>> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::Save(Part::LastRankRun(at)) => Some(*at),
@@ -255,7 +255,7 @@ fn a_run_without_a_uuid_for_every_member_runs_again_each_hour_with_one_alert() {
         rule("Elite", None, Some(200), None),
     ];
     let (mut core, now, started) = logged_in_with(on(rules), &GUILD_MASTER, list_with_dave());
-    let unavailable = || fetched_with_limit(Fetch::UuidOfName("dave".into()), 404, "", None);
+    let unavailable = || fetched_with_limit(Fetch::UuidOfName("dave".into()), 500, "", None);
     let ended = |core: &mut Core, started: Vec<Action>, at: Instant, list| {
         let mut all = sends_over_time(core, started, at);
         assert!(asks_for_the_list(&all), "{all:?}");

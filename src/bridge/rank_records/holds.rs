@@ -1,6 +1,5 @@
 use super::RankRecords;
 use crate::bridge::chat_line::Notification;
-use crate::bridge::member_list::Membership;
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::sync_runs::first_named;
 use crate::bridge::{Action, Core, Part, PlayerUuid, RowChanges};
@@ -45,7 +44,7 @@ impl Core {
     // A hold stays while its member's membership is not known yet.
     pub(super) fn holds_outside(&mut self) -> Vec<Action> {
         let gone = (self.rank_records.holds.iter().copied())
-            .filter(|uuid| self.sure_membership(*uuid) == Membership::Outside)
+            .filter(|uuid| self.membership(*uuid).may_take_away())
             .collect();
         self.holds_ended(gone)
     }

@@ -11,6 +11,7 @@ use super::{Argument, Definition, Invocation, Kind, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
 use crate::bridge::item_list::ItemList;
+use crate::bridge::item_search::Words;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core, item_names};
 
@@ -34,6 +35,26 @@ pub const PET: Definition = Definition {
     )
 };
 
+// The names beside LONG_PETS that a part of a name would take for another pet: a Wolf is no Grandma
+// Wolf, and the "gold" of a Gold Golem starts Golden Dragon. The start of the first word can also
+// start another pet, such as "fr" of a Frost Wisp and a Frog.
+const WHOLE_NAMES: [&str; 14] = [
+    "COPPER_GOLEM",
+    "DROPLET_WISP",
+    "FROST_WISP",
+    "GLACIAL_WISP",
+    "GOLD_GOLEM",
+    "GRANDMA_WOLF",
+    "HORSE",
+    "PIG",
+    "PRECURSOR_DRONE",
+    "RIFT_FERRET",
+    "SKELETON",
+    "SUBZERO_WISP",
+    "T_REX",
+    "WOLF",
+];
+
 fn pet(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let typed = (invocation.arguments.get(1).cloned()).filter(|typed| !letters(typed).is_empty());
     let with_names = move |items: Option<&ItemList>| {
@@ -51,36 +72,57 @@ fn letters(text: &str) -> String {
         .collect()
 }
 
-// The name in the game can differ from the ID, as T-Rex does from TYRANNOSAURUS.
-fn is_named(pet: &Value, typed: &str) -> bool {
-    let kind = pet["type"].as_str().unwrap_or_default();
-    let known = [kind.to_string(), item_names::pet_name(kind)];
-    known.iter().any(|name| letters(name) == typed)
+// How well the typed name fits the kind of a pet, or None for another one. A whole name comes first,
+// and then a name that starts with the typed word. When the text names a pet as a whole, a part of
+// another name does not count.
+fn fit(kind: &str, typed: &str, names_a_pet: bool) -> Option<(bool, bool)> {
+    let name = item_names::pet_name(kind);
+    let (words, name_words) = (Words::of(typed), Words::of(&name));
+    let is_whole = letters(&name) == letters(typed);
+    // The ID can differ from the name, as TYRANNOSAURUS does from T-Rex.
+    let fits = is_whole
+        || letters(kind) == letters(typed)
+        || (!names_a_pet && !words.is_empty() && words.start(&name_words));
+    fits.then(|| (is_whole, words.leads(&name_words)))
 }
 
-// The pet of the longest start of the words that names one. The rest can be a text against
+// The pet of the longest start of the words that finds one. The rest can be a text against
 // Hypixel's repeat filter.
 fn named<'a>(pets: &'a [Value], typed: &str) -> Option<&'a Value> {
     let words: Vec<&str> = typed.split_whitespace().collect();
-    // A Skeleton is no Skeleton Horse.
+    // The whole name of a pet finds no other one, so a Skeleton is no Skeleton Horse.
     let whole = letters(typed);
-    let shortest = (item_names::LONG_PETS.iter())
+    let listed = || item_names::LONG_PETS.iter().chain(&WHOLE_NAMES);
+    let known = listed()
         .map(|pet| letters(pet))
         .filter(|pet| whole.starts_with(pet))
         .map(|pet| pet.len())
         .max()
         .unwrap_or(0);
-    (1..=words.len()).rev().find_map(|count| {
-        let typed = letters(&words[..count].concat());
-        if typed.len() < shortest {
+    let start = |count: usize| words[..count].join(" ");
+    // A word that goes on with the name of a pet is no text against the filter, so "ender drag" is
+    // no Enderman.
+    let shortest = (1..=words.len())
+        .rev()
+        .find(|count| {
+            let typed = Words::of(&start(*count));
+            listed().any(|pet| typed.start(&Words::of(pet)))
+        })
+        .unwrap_or(1);
+    (shortest..=words.len()).rev().find_map(|count| {
+        let typed = start(count);
+        let length = letters(&typed).len();
+        if length < known {
             return None;
         }
         (pets.iter())
-            .filter(|pet| is_named(pet, &typed))
-            .max_by_key(|pet| {
+            .filter_map(|pet| Some((fit(text(pet, "type"), &typed, length == known)?, pet)))
+            .max_by_key(|(fit, pet)| {
                 let (level, last) = level_and_last(pet);
-                (level.min(last), rarity(tier(pet)), experience(&pet["exp"]))
+                let level = level.min(last);
+                (*fit, level, rarity(tier(pet)), experience(&pet["exp"]))
             })
+            .map(|(_, pet)| pet)
     })
 }
 
@@ -117,11 +159,8 @@ fn pet_answer(
     let out = if pet["active"] == true { " out" } else { "" };
     let (level, last) = level_and_last(pet);
     let shown: Vec<String> = std::iter::once(thousands(level.min(last)))
-        .chain(
-            [tier(pet), text(pet, "type")]
-                .into_iter()
-                .filter_map(item_names::from_id),
-        )
+        .chain(item_names::from_id(tier(pet)))
+        .chain([item_names::pet_name(text(pet, "type"))])
         .collect();
     let mut line = format!(
         "{} ({name}) has a level {}{out}{}",

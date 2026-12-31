@@ -271,6 +271,10 @@ impl Core {
         let plain = name.plain();
         let failure = match self.membership(uuid) {
             Membership::Unknown => Some(NOT_READ.to_string()),
+            Membership::MaybeRenamed => Some(format!(
+                "Hybridge can't tell yet whether {plain} is in the guild. Try again after \
+                 their next login to Hypixel."
+            )),
             Membership::Outside => Some(format!("{plain} isn't in the guild.")),
             Membership::In if self.listed_rank(uuid).is_none() => Some(format!(
                 "{plain}'s guild rank is not known yet. Try again in a minute."

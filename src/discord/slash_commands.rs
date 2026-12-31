@@ -155,6 +155,7 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
                 | Kind::GuildMember
                 | Kind::Rank
                 | Kind::Rest
+                | Kind::Sum
                 | Kind::RankFilter
                 | Kind::Word(_)
                 | Kind::DurationAndRest => CommandOptionType::String,

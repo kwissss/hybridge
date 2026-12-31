@@ -385,3 +385,26 @@ fn a_profile_that_another_feature_reads_links_nobody() {
     assert_eq!(names_saved(&read), None);
     assert_eq!(searches(&read), Vec::<&str>::new());
 }
+
+// The list can show either of the two by an old name, so nothing tells yet that one of them left.
+#[test]
+fn two_stored_players_with_one_username_wait_while_the_list_can_show_one_by_an_old_name() {
+    let mut world = World::unlisted((
+        auto_link(),
+        Kept {
+            join_links: vec![
+                stored(STEVE, "steve", wall(DAY)),
+                stored(ALEX, "steve", wall(DAY)),
+            ],
+            ..known()
+        },
+    ));
+    world.lists(&["Quill", "Alex", "OldSteve"]);
+    world.handle(no_player("oldsteve"));
+    let came = world.handle(joined_server(SERVER, 9, "steve"));
+    assert_eq!(links_saved(&came), Vec::<&[Link]>::new());
+    assert_eq!(names_saved(&came), None);
+    world.leaves("Steve");
+    let linked = world.handle(joined_server(SERVER, 9, "steve"));
+    assert_eq!(links_saved(&linked), [[link(9, "Alex")]]);
+}

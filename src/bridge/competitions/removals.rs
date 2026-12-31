@@ -3,7 +3,6 @@ use std::time::Instant;
 
 use crate::bridge::answer_style::{and_list, plural};
 use crate::bridge::discord_text::OutsideText;
-use crate::bridge::member_list::Membership;
 use crate::bridge::panel_pages::Area;
 use crate::bridge::panel_view::{Block, Style};
 use crate::bridge::{Action, Core, PlayerUuid, Press};
@@ -78,7 +77,7 @@ impl Core {
         let signed_up = competition.players().copied().find(named);
         let member = || {
             let uuid = self.uuid_of(typed)?;
-            (self.membership(uuid) != Membership::Outside).then_some(uuid)
+            (!self.membership(uuid).treat_as_outsider()).then_some(uuid)
         };
         let name = OutsideText::from(typed);
         let (uuid, before, after) = if removes {
