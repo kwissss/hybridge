@@ -8,7 +8,7 @@ use crate::bridge::cards::{GREEN, RED, unix};
 use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
 use crate::bridge::lookups::PLAYER_TTL;
 use crate::bridge::player_api::ActiveProfiles;
-use crate::bridge::questions::{Question, Read};
+use crate::bridge::questions::{PlayerRead, Question, Read};
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Cause, Core, PlayerUuid, Press};
 
@@ -86,7 +86,7 @@ impl Core {
         &mut self,
         sign_up: Option<SignUp>,
         asked: PlayerUuid,
-        read: &Result<Read<Option<ActiveProfiles>>, String>,
+        read: &PlayerRead<Option<ActiveProfiles>>,
         now: Instant,
     ) -> Vec<Action> {
         self.waitlist.level_checks.failed_at = read.is_err().then_some(now);

@@ -126,7 +126,7 @@ impl Core {
             Ok(Some(guild)) => guild,
             Ok(None) => {
                 let answer = CommandAnswer::in_game("No guild has that name.".into());
-                let at = self.old_read(read, now);
+                let at = self.data_age(read, now);
                 return self.answer(requester, answer.read_at(at));
             }
             Err(text) => return self.lookup_failure(&GUILD_BY_NAME, requester, text),
@@ -204,7 +204,7 @@ impl Core {
         let answer = CommandAnswer::in_game(format!("{line}, created {age} ago."))
             .posted_as(post)
             .outside();
-        let at = self.old_read(read, now);
+        let at = self.data_age(read, now);
         self.answer(requester, answer.read_at(at))
     }
 }

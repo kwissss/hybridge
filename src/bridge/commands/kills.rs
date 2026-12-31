@@ -5,8 +5,7 @@ use super::mob_kills::kills_by_mob;
 use super::profile_lookups::lookup;
 use super::skyblock::experience;
 use crate::bridge::answer_style::{noun, thousands};
-use crate::bridge::bold::{bold, without_bold};
-use crate::bridge::in_game::GameLine;
+use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{CommandAnswer, Settings, item_names};
 
@@ -47,8 +46,7 @@ fn kills_line(profile: &MemberProfile, settings: &Settings) -> String {
     // Hypixel sets no limit for the ID of a mob.
     for (mob, count) in mobs {
         let longer = format!("{line}{separator}{mob} {}", thousands(count));
-        let whole = format!("{}.", without_bold(&longer));
-        if !GameLine::fits_twice(&whole, settings.filtered_words()) {
+        if !profile.line_fits(&format!("{longer}."), settings) {
             break;
         }
         line = longer;

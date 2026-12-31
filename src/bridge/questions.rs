@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::fetches::{Fetch, unavailable};
+use super::fetches::Fetch;
 use super::guild_api::{NamedGuild, PlayerGuild, guild_of, named_guild_of, player_guild_of};
 use super::guild_data::GuildRead;
 use super::lookups::{GUILD_TTL, PLAYER_TTL};
@@ -45,10 +45,23 @@ pub(super) struct Read<T> {
     pub at: Instant,
 }
 
+// A failed read of a player's data.
+pub(super) struct Failed<T> {
+    // Why there is no answer.
+    pub text: String,
+    // The last good answer, while it may stand in for this one. Only a stat command shows it.
+    pub old: Option<Read<T>>,
+}
+
+pub(super) type PlayerRead<T> = Result<Read<T>, Failed<T>>;
+
+// What the API gave, and when.
+pub(super) type Body<'a> = (&'a str, Instant);
+
 // The Hypixel API's answer to a question, Err when it did not answer.
 pub(super) enum Answer {
     // None when the player has no SkyBlock profile.
-    Profile(PlayerUuid, Result<Read<Option<ActiveProfiles>>, String>),
+    Profile(PlayerUuid, PlayerRead<Option<ActiveProfiles>>),
     // None when the Hypixel profile names no Discord account.
     DiscordName(PlayerUuid, Result<Read<Option<String>>, String>),
     Guild(Result<GuildRead, String>),
@@ -58,11 +71,11 @@ pub(super) enum Answer {
     GuildByName(String, Result<Option<NamedGuild>, String>),
     Session(PlayerUuid, Result<Session, String>),
     LastLogout(PlayerUuid, Result<LastLogout, String>),
-    Achievements(PlayerUuid, Result<Read<Achievements>, String>),
+    Achievements(PlayerUuid, PlayerRead<Achievements>),
     // None when the player hides the museum or never used it, which Hypixel does not tell apart.
-    Museum(PlayerUuid, ProfileId, Result<Read<Option<Value>>, String>),
+    Museum(PlayerUuid, ProfileId, PlayerRead<Option<Value>>),
     // None when the profile has no Garden.
-    Garden(PlayerUuid, ProfileId, Result<Read<Option<Garden>>, String>),
+    Garden(PlayerUuid, ProfileId, PlayerRead<Option<Garden>>),
 }
 
 impl Question {
@@ -96,71 +109,61 @@ impl Question {
         }
     }
 
-    pub fn failed(self, text: String) -> Answer {
-        match self {
-            Question::Profile(uuid) => Answer::Profile(uuid, Err(text)),
-            Question::DiscordName(uuid) => Answer::DiscordName(uuid, Err(text)),
-            Question::Guild(_) => Answer::Guild(Err(text)),
-            Question::GuildOf(uuid) => Answer::GuildOf(uuid, Err(text)),
-            Question::GuildByName(name) => Answer::GuildByName(name, Err(text)),
-            Question::Session(uuid) => Answer::Session(uuid, Err(text)),
-            Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
-            Question::Achievements(uuid) => Answer::Achievements(uuid, Err(text)),
-            Question::Museum(uuid, profile) => Answer::Museum(uuid, profile, Err(text)),
-            Question::Garden(uuid, profile) => Answer::Garden(uuid, profile, Err(text)),
-        }
-    }
-
-    // The API gave the body at this time.
-    pub fn answer(self, body: &str, at: Instant) -> Answer {
-        let text = unavailable(&self.fetch());
+    // The answer in the body, or a failure with the text when there is no body or no data in it.
+    pub fn answer(
+        self,
+        body: Option<Body>,
+        old: impl FnOnce() -> Option<(String, Instant)>,
+        text: &str,
+    ) -> Answer {
+        let failed = || text.to_string();
         match self {
             Question::Profile(uuid) => {
-                let found = match profiles_of(body, uuid) {
-                    Profiles::NotAList => Err(text),
-                    Profiles::NoProfile => Ok(None),
-                    Profiles::Found(profile) => Ok(Some(*profile)),
+                let found = |body: &str| match profiles_of(body, uuid) {
+                    Profiles::NotAList => None,
+                    Profiles::NoProfile => Some(None),
+                    Profiles::Found(profile) => Some(Some(*profile)),
                 };
-                Answer::Profile(uuid, found.map(|found| Read { found, at }))
+                Answer::Profile(uuid, read_or_old(body, old, text, found))
             }
-            Question::DiscordName(uuid) => Answer::DiscordName(
-                uuid,
-                discord_name_of(body)
-                    .map(|found| Read { found, at })
-                    .map_err(|()| text),
-            ),
-            Question::Guild(_) => Answer::Guild(
-                guild_of(body)
-                    .map(|guild| GuildRead { guild, at })
-                    .map_err(|()| text),
-            ),
+            Question::DiscordName(uuid) => {
+                let found = body.and_then(|body| read(body, |body| discord_name_of(body).ok()));
+                Answer::DiscordName(uuid, found.ok_or_else(failed))
+            }
+            Question::Guild(_) => {
+                let guild = body.and_then(|(body, at)| {
+                    let guild = guild_of(body).ok()?;
+                    Some(GuildRead { guild, at })
+                });
+                Answer::Guild(guild.ok_or_else(failed))
+            }
             Question::GuildOf(uuid) => {
-                Answer::GuildOf(uuid, player_guild_of(body, uuid).map_err(|()| text))
+                let guild = body.and_then(|(body, _)| player_guild_of(body, uuid).ok());
+                Answer::GuildOf(uuid, guild.ok_or_else(failed))
             }
             Question::GuildByName(name) => {
-                Answer::GuildByName(name, named_guild_of(body).map_err(|()| text))
+                let guild = body.and_then(|(body, _)| named_guild_of(body).ok());
+                Answer::GuildByName(name, guild.ok_or_else(failed))
             }
-            Question::Session(uuid) => Answer::Session(uuid, Session::read(body).ok_or(text)),
+            Question::Session(uuid) => {
+                let session = body.and_then(|(body, _)| Session::read(body));
+                Answer::Session(uuid, session.ok_or_else(failed))
+            }
             Question::LastLogout(uuid) => {
-                Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
+                let logout = body.and_then(|(body, _)| LastLogout::read(body));
+                Answer::LastLogout(uuid, logout.ok_or_else(failed))
             }
             Question::Achievements(uuid) => {
-                let found = achievements_of(body).map(|found| Read { found, at });
-                Answer::Achievements(uuid, found.map_err(|()| text))
+                let found = |body: &str| achievements_of(body).ok();
+                Answer::Achievements(uuid, read_or_old(body, old, text, found))
             }
-            Question::Museum(uuid, profile) => Answer::Museum(
-                uuid,
-                profile,
-                museums_of(body)
-                    .map(|mut museums| Read {
-                        found: museums.remove(uuid.as_str()),
-                        at,
-                    })
-                    .ok_or(text),
-            ),
+            Question::Museum(uuid, profile) => {
+                let found = |body: &str| Some(museums_of(body)?.remove(uuid.as_str()));
+                Answer::Museum(uuid, profile, read_or_old(body, old, text, found))
+            }
             Question::Garden(uuid, profile) => {
-                let found = garden_of(body).map(|found| Read { found, at });
-                Answer::Garden(uuid, profile, found.map_err(|()| text))
+                let found = |body: &str| garden_of(body).ok();
+                Answer::Garden(uuid, profile, read_or_old(body, old, text, found))
             }
         }
     }
@@ -197,4 +200,22 @@ impl Question {
         };
         usable.then_some(ttl)
     }
+}
+
+fn read<T>((body, at): Body, found: impl Fn(&str) -> Option<T>) -> Option<Read<T>> {
+    let found = found(body)?;
+    Some(Read { found, at })
+}
+
+fn read_or_old<T>(
+    body: Option<Body>,
+    old: impl FnOnce() -> Option<(String, Instant)>,
+    text: &str,
+    found: impl Fn(&str) -> Option<T>,
+) -> PlayerRead<T> {
+    body.and_then(|body| read(body, &found))
+        .ok_or_else(|| Failed {
+            text: text.into(),
+            old: old().and_then(|(body, at)| read((&body, at), &found)),
+        })
 }

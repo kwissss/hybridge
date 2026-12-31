@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use super::board_lines::longest_name;
 use super::fire_sale::FIRE_SALE_ROWS;
 use super::museums::MUSEUM_ROWS;
+use super::next_rank_promotions::failed;
+use super::old_answers::{HOUR, is_read};
 use super::profile_facts::FACT_ROWS;
 use super::profile_finds::FIND_ROWS;
 use super::repeat_endings::tries_of;
@@ -111,6 +113,15 @@ fn each_command_has_a_row_or_a_reason_why_its_answer_needs_none() {
     assert!(unknown.is_empty(), "no command: {unknown:?}");
 }
 
+// The tries of the answer that the last event brings.
+pub(super) fn tries_after(core: &mut Core, mut events: Vec<Event>, now: Instant) -> Vec<String> {
+    let last = events.pop().expect("a question");
+    for event in events {
+        core.handle(event, now);
+    }
+    tries_of(core, last, now)
+}
+
 // Hypixel refuses the first try as a repeat, and the second one has an ending. A line that is too
 // long for it loses its own end.
 #[test]
@@ -119,12 +130,8 @@ fn each_answer_is_whole_with_the_worst_names_also_on_the_second_try() {
     for (command, asks, shows) in rows() {
         for member in [longest_name, DIGITS] {
             let player = member(13);
-            let (mut core, now, mut events) = asks(&player);
-            let last = events.pop().expect("a question");
-            for event in events {
-                core.handle(event, now);
-            }
-            let tries = tries_of(&mut core, last, now);
+            let (mut core, now, events) = asks(&player);
+            let tries = tries_after(&mut core, events, now);
             let [first, second] = tries.as_slice() else {
                 wrong.push(format!("{command} for {player}: {tries:?}"));
                 continue;
@@ -157,4 +164,65 @@ fn each_answer_is_whole_with_the_worst_names_also_on_the_second_try() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+// The tries of the answer when each read about the player fails 23 hours after a good one. None for a
+// command without such a read.
+pub(super) fn tries_from_old_data(asks: impl Fn() -> Asked) -> Option<Vec<String>> {
+    // The good read comes before the core starts, so the time is the one of a fresh answer.
+    let (mut core, now, events) = asks();
+    for event in events {
+        core.handle(event, now - Duration::from_secs(23 * HOUR));
+    }
+    let mut reads = 0;
+    let (_, _, mut events) = asks();
+    for event in &mut events {
+        if let Event::Fetched(Fetched { fetch, .. }) = event
+            && is_read(fetch)
+        {
+            *event = failed(fetch);
+            reads += 1;
+        }
+    }
+    (reads > 0).then(|| tries_after(&mut core, events, now))
+}
+
+// The same after a failed read, with the age of the data at the end.
+#[test]
+fn each_answer_from_old_data_is_whole_with_the_worst_names_also_on_the_second_try() {
+    const AGE: &str = " (23h old)";
+    // With old data, these leave out what does not fit any more.
+    const SHORTENED: [&str; 5] = ["ap", "forge", "kills", "lastrun", "traps"];
+    let mut covered = BTreeSet::new();
+    let mut shorter = BTreeSet::new();
+    let mut wrong = Vec::new();
+    // `!seen` acts on a time of the player data, and shows no old one.
+    for (command, asks, _) in rows().filter(|(command, ..)| *command != "seen") {
+        for member in [longest_name, DIGITS] {
+            let player = member(13);
+            let Some(old) = tries_from_old_data(|| asks(&player)) else {
+                continue;
+            };
+            covered.insert(*command);
+            let [first, second] = old.as_slice() else {
+                wrong.push(format!("{command} for {player}: {old:?}"));
+                continue;
+            };
+            if !first.ends_with(AGE) || !second.starts_with(first.as_str()) {
+                wrong.push(format!("{command}: {first}\n  {second}"));
+            }
+            let (mut core, now, events) = asks(&player);
+            let fresh = &tries_after(&mut core, events, now)[0];
+            if *first != format!("{fresh}{AGE}") {
+                shorter.insert(*command);
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(shorter, BTreeSet::from(SHORTENED));
+    let of_each_read = ["level", "commissions", "museum", "garden", "networth"];
+    let missing: Vec<_> = (of_each_read.iter())
+        .filter(|command| !covered.contains(*command))
+        .collect();
+    assert!(missing.is_empty(), "{missing:?} not in {covered:?}");
 }

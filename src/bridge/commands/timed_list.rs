@@ -1,5 +1,5 @@
-use crate::bridge::bold::{on_discord, without_bold};
-use crate::bridge::in_game::GameLine;
+use crate::bridge::bold::on_discord;
+use crate::bridge::lookup_answers::MemberProfile;
 use crate::bridge::{CommandAnswer, Settings};
 
 // An entry as the line in the game shows it, and as the bridge channel does.
@@ -9,7 +9,12 @@ pub(super) struct Entry {
 }
 
 // The head and then the entries. The game gets as many as fit, and the bridge channel all of them.
-pub(super) fn timed_list(head: &str, entries: &[Entry], settings: &Settings) -> CommandAnswer {
+pub(super) fn timed_list(
+    profile: &MemberProfile,
+    head: &str,
+    entries: &[Entry],
+    settings: &Settings,
+) -> CommandAnswer {
     let lines: Vec<&str> = entries.iter().map(|entry| entry.line.as_str()).collect();
     let line = |shown: usize| {
         let mut line = format!("{head}, {}", lines[..shown].join(", "));
@@ -21,7 +26,7 @@ pub(super) fn timed_list(head: &str, entries: &[Entry], settings: &Settings) -> 
     let fitting = (1..=lines.len())
         .rev()
         .map(line)
-        .find(|line| GameLine::fits_twice(&without_bold(line), settings.filtered_words()))
+        .find(|line| profile.line_fits(line, settings))
         .unwrap_or_else(|| line(1));
     let posts: Vec<&str> = entries.iter().map(|entry| entry.post.as_str()).collect();
     let post = format!("{}\n{}", on_discord(head), posts.join("\n"));

@@ -125,7 +125,7 @@ impl Core {
             Ok(None) => CommandAnswer::in_game(format!("{} is in no guild.", name.plain())),
             Err(text) => return self.lookup_failure(&GUILD_OF, requester, text.clone()),
         };
-        let at = self.old_read(*read, now);
+        let at = self.data_age(*read, now);
         self.answer(requester, answer.read_at(at))
     }
 

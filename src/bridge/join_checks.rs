@@ -6,7 +6,7 @@ use super::join_card_facts::Progress;
 use super::join_cards::JoinCheck;
 use super::joining::Decision;
 use super::player_api::ActiveProfiles;
-use super::questions::{Question, Read};
+use super::questions::{PlayerRead, Question, Read};
 use super::{Action, Cause, Core, PlayerUuid};
 
 // Officers see a request this long after it at the latest, and an answer that is still missing
@@ -290,7 +290,7 @@ impl Core {
     pub(super) fn join_level_found(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Option<ActiveProfiles>>, String>,
+        read: &PlayerRead<Option<ActiveProfiles>>,
         now: Instant,
     ) -> Vec<Action> {
         let found = match read {
@@ -298,7 +298,7 @@ impl Core {
                 found: (read.found.as_ref()).map(|found| Progress::of(found.best())),
                 at: read.at,
             }),
-            Err(text) => Err(text.clone()),
+            Err(failed) => Err(failed.text.clone()),
         };
         for check in self.join_checks_of(uuid) {
             check.level.found(|| found.clone());

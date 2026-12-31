@@ -42,6 +42,7 @@ mod competitions;
 mod components;
 mod config_change;
 mod connection;
+mod data_ages;
 mod deleted_messages;
 mod departures;
 mod dice;

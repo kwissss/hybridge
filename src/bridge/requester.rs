@@ -1,9 +1,9 @@
 use std::fmt;
 use std::num::NonZeroU64;
-use std::time::SystemTime;
 
 use super::bold::{on_discord, without_bold};
 use super::cards::hypixel_read;
+use super::data_ages::DataAge;
 use super::directory::Player;
 use super::{Action, Card, Chat, Core, Interaction, MessageRef, PlayerUuid, Response};
 
@@ -105,11 +105,12 @@ impl CommandAnswer {
         }
     }
 
-    // The bridge channel shows when Hypixel gave the data. A line in the game has no room for it.
-    // None for an answer without data from Hypixel, such as a failed read, or with fresh data.
-    pub(super) fn read_at(self, at: Option<SystemTime>) -> Self {
+    // The bridge channel shows when Hypixel gave the data. The line in the game ends with the age of
+    // data that stands in for a failed read, and has no room for more. None for an answer without
+    // data from Hypixel, such as a failed read, or with fresh data.
+    pub(super) fn read_at(mut self, age: Option<DataAge>) -> Self {
         let post = (self.post.clone()).or_else(|| self.line.as_deref().map(on_discord));
-        let (Some(at), Some(post)) = (at, post) else {
+        let (Some(age), Some(post)) = (age, post) else {
             return self;
         };
         let last = post.lines().next_back().unwrap_or_default();
@@ -118,8 +119,12 @@ impl CommandAnswer {
         } else {
             "\n-# "
         };
-        let age = hypixel_read(at);
-        self.posted_as(format!("{post}{joint}{age}"))
+        let updated = hypixel_read(age.read_at);
+        // Not in the text for the channel, which has the time.
+        if let Some(line) = &mut self.line {
+            line.push_str(&age.ending());
+        }
+        self.posted_as(format!("{post}{joint}{updated}"))
     }
 
     pub(super) fn private(self) -> Self {

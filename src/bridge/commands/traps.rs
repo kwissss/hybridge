@@ -75,5 +75,5 @@ fn traps_answer(profile: &MemberProfile, settings: &Settings, wall: SystemTime) 
         noun(count, "Huntrap", "Huntraps")
     );
     let entries: Vec<Entry> = traps.iter().map(|trap| trap.entry(wall)).collect();
-    timed_list(&head, &entries, settings)
+    timed_list(profile, &head, &entries, settings)
 }

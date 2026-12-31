@@ -102,7 +102,7 @@ impl Lookups {
         now: Instant,
     ) -> Vec<Outcome> {
         if let Some(kept) = self.kept(&question, now) {
-            return vec![kept];
+            return vec![answered(kept)];
         }
         self.request(question, key, cause, now)
     }
@@ -121,23 +121,26 @@ impl Lookups {
         self.request(question, key, cause, now)
     }
 
-    fn kept(&self, question: &Question, now: Instant) -> Option<Outcome> {
+    fn kept(&self, question: &Question, now: Instant) -> Option<Answer> {
         // The kept answer of a Discord name holds a logout too, but the player can have logged out
         // again since.
         if matches!(question, Question::LastLogout(_)) {
             return None;
         }
-        let (body, at) = self.cache.get(&question.fetch(), now)?;
-        let answer = question.clone().answer(&body, at);
-        Some(Outcome::Answer(Box::new(answer)))
+        let fetch = question.fetch();
+        let (body, at) = self.cache.get(&fetch, now)?;
+        let text = unavailable(&fetch);
+        Some((question.clone()).answer(Some((&body, at)), || None, &text))
     }
 
-    // The kept answers that still count, and a failure with the text for the other questions.
+    // The kept answers that still count, and a failure with the text for the other questions, which
+    // holds the old answer where one may stand in.
     fn failed(&self, questions: &[Question], text: &str, now: Instant) -> Vec<Outcome> {
         (questions.iter())
             .map(|asked| {
-                let failed = || Outcome::Answer(Box::new(asked.clone().failed(text.into())));
-                self.kept(asked, now).unwrap_or_else(failed)
+                let old = || self.cache.old(&asked.fetch(), now);
+                let failed = || asked.clone().answer(None, old, text);
+                answered(self.kept(asked, now).unwrap_or_else(failed))
             })
             .collect()
     }
@@ -169,7 +172,8 @@ impl Lookups {
             }
             Some(key) => key,
             None if waits => HypixelKey::Guild,
-            None => return self.failed(&[question], ONLY_MEMBERS, now),
+            // Old data would look as if a later question could get new data.
+            None => return vec![answered(question.answer(None, || None, ONLY_MEMBERS))],
         };
         let questions = &mut self.wait_for(fetch.clone(), cause).questions;
         if !questions.contains(&question) {
@@ -230,17 +234,21 @@ impl Lookups {
                 self.cache.drop_expired(now);
                 // Two members of a co-op can ask for the same museum, which is kept once.
                 let ttl = (questions.iter()).find_map(|asked| asked.counts_for(&response.body));
+                let text = unavailable(&fetch);
+                // Before the new body replaces the old one.
+                let outcomes = (questions.iter())
+                    .map(|asked| {
+                        let kept = (ttl.is_none()).then(|| self.kept(asked, now)).flatten();
+                        let new = Some((response.body.as_str(), now));
+                        let old = || self.cache.old(&fetch, now);
+                        answered(kept.unwrap_or_else(|| asked.clone().answer(new, old, &text)))
+                    })
+                    .collect();
                 match ttl {
                     Some(ttl) => self.cache.keep(fetch, &response.body, now, ttl),
                     None => self.pause(fetch, &questions, now),
                 }
-                (questions.into_iter())
-                    .map(|asked| {
-                        let kept = (ttl.is_none()).then(|| self.kept(&asked, now)).flatten();
-                        let new = || Outcome::Answer(Box::new(asked.answer(&response.body, now)));
-                        kept.unwrap_or_else(new)
-                    })
-                    .collect()
+                outcomes
             }
             403 => {
                 let reason = refusal_reason(&response.body);
@@ -285,6 +293,10 @@ impl Lookups {
     pub fn forget_guild(&mut self) {
         self.cache.forget_guild();
     }
+}
+
+fn answered(answer: Answer) -> Outcome {
+    Outcome::Answer(Box::new(answer))
 }
 
 fn refusal_reason(body: &str) -> String {

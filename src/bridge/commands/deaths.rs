@@ -4,8 +4,7 @@ use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::experience;
 use crate::bridge::answer_style::{noun, thousands};
-use crate::bridge::bold::{bold, without_bold};
-use crate::bridge::in_game::GameLine;
+use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{CommandAnswer, Settings, item_names};
 
@@ -48,7 +47,7 @@ fn deaths_line(profile: &MemberProfile, settings: &Settings) -> String {
     // Hypixel sets no limit for the ID of a cause.
     for (cause, count) in causes {
         let longer = format!("{line}, {cause} {}", thousands(count));
-        if !GameLine::fits_twice(&without_bold(&longer), settings.filtered_words()) {
+        if !profile.line_fits(&longer, settings) {
             break;
         }
         line = longer;
