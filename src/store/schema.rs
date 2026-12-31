@@ -259,4 +259,12 @@ pub(super) const MIGRATIONS: &[&str] = &["
         SELECT bans.uuid, links.discord FROM bans JOIN links ON links.uuid = bans.uuid;
     INSERT INTO mute_accounts (uuid, discord)
         SELECT mutes.uuid, links.discord FROM mutes JOIN links ON links.uuid = mutes.uuid;
+", "
+    CREATE TABLE chips (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        balance INTEGER NOT NULL,
+        online_parts INTEGER NOT NULL,
+        last_daily INTEGER,
+        streak INTEGER NOT NULL
+    ) STRICT;
 "];
