@@ -483,6 +483,17 @@ fn author_and_reply_names_lose_the_emoji_that_the_game_does_not_show() {
             "🐱\u{200d}👤",
             "alex_99",
         ),
+        (
+            "a joined emoji in its emoji form",
+            "🐱\u{fe0f}\u{200d}👤",
+            "alex_99",
+        ),
+        ("a skin tone on an emoji that takes none", "🐱🏽", "alex_99"),
+        (
+            "a flag of a region that is no emoji",
+            "🏴\u{e0075}\u{e0073}\u{e0074}\u{e0078}\u{e007f}",
+            "alex_99",
+        ),
         ("emoji around a name", "🔥 Alex 🔥", "Alex"),
         ("an emoji inside a name", "Sir 🔥 Alex", "Sir Alex"),
         ("symbols that the game shows", "♥ Alex ⭐", "♥ Alex ⭐"),
