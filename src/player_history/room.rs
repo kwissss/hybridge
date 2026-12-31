@@ -32,8 +32,14 @@ impl Room {
 
     // Whether a new record with so many bytes can go into the file. On a nearly full volume the file
     // must not grow, so the record takes the place of the oldest ones. No more of them go than it
-    // needs, because another program can have filled the disk.
-    pub fn make(&mut self, transaction: &Transaction<'_>, bytes: usize) -> rusqlite::Result<bool> {
+    // needs, because another program can have filled the disk. The other records of the same answer
+    // are from the same time, `at`, and stay.
+    pub fn make(
+        &mut self,
+        transaction: &Transaction<'_>,
+        bytes: usize,
+        at: i64,
+    ) -> rusqlite::Result<bool> {
         if !self.nearly_full {
             return Ok(true);
         }
@@ -49,8 +55,8 @@ impl Room {
             return Ok(false);
         }
         let stored: i64 = transaction.query_row(
-            "SELECT coalesce(sum(length(data)), 0) FROM player_reads",
-            [],
+            "SELECT coalesce(sum(length(data)), 0) FROM player_reads WHERE last_at < ?1",
+            [at],
             |row| row.get(0),
         )?;
         // A history that is smaller than one record frees nothing worth its loss.
@@ -64,9 +70,10 @@ impl Room {
         while deleted < missing {
             deleted += transaction.query_row(
                 "DELETE FROM player_reads
-                 WHERE id = (SELECT id FROM player_reads ORDER BY last_at, id LIMIT 1)
+                 WHERE id = (SELECT id FROM player_reads WHERE last_at < ?1
+                             ORDER BY last_at, id LIMIT 1)
                  RETURNING length(data)",
-                [],
+                [at],
                 |row| row.get::<_, i64>(0),
             )?;
         }
