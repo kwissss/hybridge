@@ -206,11 +206,11 @@ fn a_stop_begins_a_downtime_that_the_next_start_ends() {
 #[test]
 fn a_running_bridge_saves_when_it_was_last_alive() {
     let rows = [(STEVE, "Steve", 1_690_000_000)];
-    let (mut core, now) = connected_core_with(seen_members(&rows));
+    let (mut core, now) = settled_core_with(seen_members(&rows));
     let early = now + Duration::from_secs(200);
     assert_eq!(core.handle(Event::Tick, early), []);
     let alive = Downtime {
-        since: wall(302),
+        since: wall(303),
         until: None,
         clean_stop: false,
     };

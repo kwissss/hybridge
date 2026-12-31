@@ -180,16 +180,16 @@ fn a_paused_key_does_not_hold_up_the_other_and_a_throttled_request_keeps_its_key
         assert_eq!(sent(&asked), [(profiles(uuid), key)]);
         let limit = RateLimit {
             remaining: 0,
-            reset: Duration::from_secs(20),
+            reset: Duration::from_secs(10),
         };
         let throttled = fetched_with_limit(profiles(uuid), 429, "{}", Some(limit));
         assert_eq!(sent(&core.handle(throttled, now)), [], "{player}");
         let (player, other_uuid, other_key) = other;
         let asked = core.handle(prefix_from(2, &format!("!level {player}")), now);
         assert_eq!(sent(&asked), [(profiles(other_uuid), other_key)]);
-        let early = core.handle(Event::Tick, now + Duration::from_secs(19));
+        let early = core.handle(Event::Tick, now + Duration::from_secs(9));
         assert_eq!(sent(&early), []);
-        let reset = core.handle(Event::Tick, now + Duration::from_secs(20));
+        let reset = core.handle(Event::Tick, now + Duration::from_secs(10));
         assert_eq!(sent(&reset), [(profiles(uuid), key)]);
     }
 }

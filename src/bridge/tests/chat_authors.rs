@@ -41,7 +41,7 @@ fn over_time(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
     actions
 }
 
-fn command_line(command: &str) -> Event {
+pub(super) fn command_line(command: &str) -> Event {
     line(&format!("Guild > [VIP] Steve [Member]: {command}"))
 }
 

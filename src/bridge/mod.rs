@@ -181,6 +181,7 @@ mod refused_commands;
 mod rejections;
 mod repeat_endings;
 mod repeated_text;
+mod request_limits;
 mod requester;
 mod role_answers;
 mod role_queue;

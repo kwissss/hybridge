@@ -156,6 +156,10 @@ impl EntryCommand for InviteRank {
         Some(self.uuid)
     }
 
+    fn by_officer(&self) -> bool {
+        true
+    }
+
     // A failed rank leaves the player at the guild's default rank, which an officer fixes by
     // hand.
     fn answered(self: Box<Self>, _: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {

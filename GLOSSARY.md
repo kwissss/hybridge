@@ -81,6 +81,10 @@ What Hypixel last showed in the game about the bridge account's guild, whichever
 The last time that a guild member was in the game, as the bridge itself saw it.
 _Avoid_: Last online, last active, activity
 
+**Gap**:
+A time in which the bridge can't see the guild, because it is not connected to Hypixel or the bridge account is outside the guild. The purge does not count a gap as time that a member was away. The code keeps a gap that ended as a `Downtime`, beside the times when the bridge was not running.
+_Avoid_: Outage
+
 **Online status**:
 Whether any player is online on Hypixel, and in which game, as the Hypixel API says it.
 _Avoid_: Last seen (that is the bridge's own record of a guild member), Hypixel status (that is about outages)

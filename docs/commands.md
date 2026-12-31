@@ -116,7 +116,7 @@ Hybridge also stores what it read about a player, for 7 days if the host sets no
 
 While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. For this, Hybridge uses only the last few players that somebody looked up since it started, and not the player history.
 
-`/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
+`/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat. `/link <player>` doesn't replace another member's link: a guild member gets a code that moves it, and for anyone else, an admin changes it with `/forcelink`.
 
 `!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be 15 minutes old, and an "online" answer shows its age once it is 5 minutes old.
 
@@ -258,7 +258,7 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 A player can hide parts of the profile in the game, and the line says what is missing:
 
-- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden, also with `!museum`.
+- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden, because Hypixel gives the same answer for both. `!museum` then says `No museum found`.
 - `museum not available` means that Hypixel didn't answer and Hybridge has no older data of the museum, so the total leaves it out.
 - Without the Inventory API, there is no total.
 

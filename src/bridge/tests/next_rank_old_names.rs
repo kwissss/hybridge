@@ -29,7 +29,7 @@ pub(super) fn list_shows_old_steve(name: &str) -> (Core, Instant) {
     (core, now)
 }
 
-fn cannot_tell(name: &str) -> String {
+pub(super) fn cannot_tell(name: &str) -> String {
     format!(
         "Hybridge can't tell yet whether {name} is in the guild. Try again after their next login to Hypixel."
     )

@@ -19,7 +19,7 @@ const UNKNOWN_NAME: &str =
 const DAY: Duration = Duration::from_secs(86_400);
 
 // Member 9 is linked to Steve, whose name Mojang gave this long ago, and member 8 has no link.
-fn linked(age: Duration) -> Kept {
+pub(super) fn linked(age: Duration) -> Kept {
     Kept {
         links: vec![link(9, "Steve")],
         player_names: vec![PlayerName {

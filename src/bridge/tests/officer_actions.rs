@@ -3,6 +3,7 @@ use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::moderation::{audit, officer_slash, press, refused, result, slash_interaction, submit};
+use super::next_rank_old_names::{cannot_tell, list_shows_old_steve};
 use super::panel::{PANEL, member_press};
 use super::player_links::uuid_for;
 use super::*;
@@ -207,8 +208,8 @@ fn the_kick_after_a_ban_leaves_the_kick_limit_to_the_next_kick() {
     );
 }
 
-// Steve is banned and outside the guild, which the member list shows once Mojang has answered
-// for each listed name, and the bridge account is a member. Each row is a
+// Steve is banned and in no list, and no player has the listed names, so the list can't tell
+// whether he is a member. The bridge account is one. Each row is a
 // command, Mojang's answer for a name that the directory does not know, the refusal, or none
 // for the invite that goes out without its checks, and the command in the audit entry, which
 // spells a found player as the directory does.
@@ -221,6 +222,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
     let no_player = "No player is named NoSuchPlayer123.";
     let mojang_down = "The Mojang API is not available. Try again later.";
     let member = "TIDEWATERRRRRRRR is already in the guild.";
+    let maybe_renamed = cannot_tell("Steve");
     type Row<'a> = (
         &'a str,
         &'a [&'a str],
@@ -296,7 +298,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
             "promote",
             &["steve"],
             None,
-            Some("Steve is not in the guild."),
+            Some(&maybe_renamed),
             "/promote Steve",
         ),
     ];
@@ -337,6 +339,32 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
                 [Action::SendInGame("g invite NoSuchPlayer123".into())],
                 "{command}"
             ),
+        }
+    }
+}
+
+// The list shows Steve as OldSteve, so it can't tell that a player with another name is outside.
+#[test]
+fn a_command_on_a_player_outside_the_member_list_says_when_they_may_have_a_new_name() {
+    let cannot_tell = cannot_tell("New\\_Steve");
+    for (name_of_steve, player, text) in [
+        ("New_Steve", "New_Steve", cannot_tell),
+        ("OldSteve", "Bob", "Bob is not in the guild.".into()),
+    ] {
+        for (name, title, second) in [
+            ("kick", "Kick", "spam"),
+            ("mute", "Mute", "1h"),
+            ("setrank", "Set Rank", "Member"),
+        ] {
+            let (mut core, now) = list_shows_old_steve(name_of_steve);
+            let actions = core.handle(officer_slash(name, &[player, second], "t1"), now);
+            assert_eq!(actions[..1], [refused(title, &text)], "/{name} {player}");
+            assert_eq!(
+                entry_refusals(&actions),
+                [(title.to_string(), text.to_string())],
+                "/{name} {player}"
+            );
+            assert_eq!(sends_over_time(&mut core, actions, now), []);
         }
     }
 }

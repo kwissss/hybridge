@@ -23,6 +23,7 @@ const NAME: &str = "Hybridge";
 // Discord's error code "Maximum number of webhooks reached", for one channel.
 const WEBHOOKS_FULL: u64 = 30007;
 const REASON: &str = "Posts chat as the player";
+const NOT_FOUND: &str = "cannot find the webhook of a channel";
 
 pub enum Sent {
     Outcome(PostOutcome),
@@ -76,11 +77,15 @@ impl Webhooks {
         let mentions = &allowed_mentions(pings);
         // Someone can delete the webhook, and then the bot makes a new one.
         let deleted = &AtomicBool::new(false);
+        // Whether the last try got as far as the post.
+        let found = &AtomicBool::new(false);
         let posted = retried(|| async move {
             loop {
-                let (id, token) = match self.webhook(application, channel).await {
+                let webhook = self.webhook(application, channel).await;
+                found.store(webhook.is_ok(), Relaxed);
+                let (id, token) = match webhook {
                     Ok(webhook) => webhook,
-                    Err(sent) => return Ok(Err(sent)),
+                    Err(err) => return refusal(err.status(), err.code()).map(Err).ok_or(err),
                 };
                 let request = (self.client.execute_webhook(id, &token))
                     .username(&player.name)
@@ -105,6 +110,11 @@ impl Webhooks {
         let posted = match posted {
             Ok(Err(sent)) => return sent,
             Ok(Ok(message)) => Ok(message),
+            // No message is up, also when only the answer about the webhook cannot be read.
+            Err(err) if !found.load(Relaxed) => {
+                telemetry::warn_failed!(err, "{NOT_FOUND}");
+                return Sent::Outcome(PostOutcome::Failed);
+            }
             Err(err) => Err(err),
         };
         let failed = "cannot post to Discord as the player";
@@ -113,31 +123,23 @@ impl Webhooks {
 
     // A refusal or a failure leaves the lookup to the first post.
     pub async fn prepare(&self, application: Id<ApplicationMarker>, channel: NonZeroU64) {
-        let _ = self.webhook(application, channel).await;
+        if let Err(err) = self.webhook(application, channel).await
+            && refusal(err.status(), err.code()).is_none()
+        {
+            telemetry::warn_failed!(err, "{NOT_FOUND}");
+        }
     }
 
     async fn webhook(
         &self,
         application: Id<ApplicationMarker>,
         channel: NonZeroU64,
-    ) -> Result<Webhook, Sent> {
+    ) -> Result<Webhook, Error> {
         let mut known = self.known.lock().await;
         if let Some(webhook) = known.get(&channel) {
             return Ok(webhook.clone());
         }
-        let webhook = self
-            .find_or_create(application, channel)
-            .await
-            .map_err(|err| {
-                if err.status() == Some(403) {
-                    Sent::Refused
-                } else if err.code() == Some(WEBHOOKS_FULL) {
-                    Sent::Full
-                } else {
-                    telemetry::warn_failed!(err, "cannot find the webhook of a channel");
-                    Sent::Outcome(PostOutcome::Failed)
-                }
-            })?;
+        let webhook = self.find_or_create(application, channel).await?;
         known.insert(channel, webhook.clone());
         Ok(webhook)
     }
@@ -162,5 +164,73 @@ impl Webhooks {
         let created = read_answer(&self.client, create).await?;
         let token = created.token.ok_or("the new webhook has no token")?;
         Ok((created.id, token))
+    }
+}
+
+// What a failed lookup of the webhook says about the channel, from the status and Discord's code.
+// None is any other failure, which `retried` tries again when it can pass.
+pub(super) fn refusal(status: Option<u16>, code: Option<u64>) -> Option<Sent> {
+    if status == Some(403) {
+        Some(Sent::Refused)
+    } else if code == Some(WEBHOOKS_FULL) {
+        Some(Sent::Full)
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use twilight_http::error::ErrorType;
+    use twilight_http::response::StatusCode;
+
+    use super::Sent;
+    use crate::discord::http::{code, status};
+    use crate::discord::retries::{failure, wait_after};
+
+    fn refusal(kind: &ErrorType) -> Option<Sent> {
+        super::refusal(status(kind), code(kind))
+    }
+
+    fn answered(status: StatusCode, code: u64) -> ErrorType {
+        let body = format!(r#"{{"code":{code},"message":"an error"}}"#);
+        ErrorType::Response {
+            error: serde_json::from_str(&body).expect("the body is an error of Discord"),
+            body: body.into(),
+            status,
+        }
+    }
+
+    #[test]
+    fn a_failed_lookup_that_passes_is_tried_again() {
+        let lost = io::Error::from(io::ErrorKind::ConnectionReset);
+        let cases = [
+            (
+                "a server error",
+                answered(StatusCode::GATEWAY_UNAVAILABLE, 0),
+                None,
+            ),
+            (
+                "a lost connection",
+                ErrorType::RequestError,
+                Some(&lost as &(dyn std::error::Error + 'static)),
+            ),
+            ("a timeout", ErrorType::RequestTimedOut, None),
+        ];
+        for (name, kind, source) in cases {
+            assert!(refusal(&kind).is_none(), "{name}");
+            assert!(wait_after(&[failure(&kind, source)]).is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_refused_lookup_is_not_tried_again() {
+        // Discord's codes "Missing Permissions" and "Maximum number of webhooks reached".
+        let forbidden = answered(StatusCode::FORBIDDEN, 50013);
+        assert!(matches!(refusal(&forbidden), Some(Sent::Refused)));
+        let full = answered(StatusCode::BAD_REQUEST, 30007);
+        assert!(matches!(refusal(&full), Some(Sent::Full)));
     }
 }

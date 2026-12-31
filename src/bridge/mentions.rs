@@ -6,7 +6,7 @@ use std::time::Instant;
 use super::commands::moderation::PassedCommand;
 use super::commands::run::without_signs;
 use super::commands::{Definition, Invocation, Kind, failure_card};
-use super::directory::{Player, valid_player_name};
+use super::directory::{Missing, Player, valid_player_name};
 use super::lookup_answers::failure;
 use super::repeated_text::RepeatedText;
 use super::shown_name::ShownName;
@@ -120,6 +120,11 @@ pub(super) struct NameCheck {
 }
 
 impl Core {
+    // Whether a command waits for Mojang's answer about the name, which is in lowercase.
+    pub(super) fn checks_name(&self, name: &str) -> bool {
+        self.name_checks.iter().any(|check| check.name == name)
+    }
+
     // The kept name of a link can be old, and another player can have it now.
     pub(super) fn with_current_name(
         &mut self,
@@ -129,11 +134,11 @@ impl Core {
     ) -> Vec<Action> {
         let kept = self.name_of(uuid).filter(|name| valid_player_name(name));
         let Some(name) = kept.map(String::from) else {
-            return self.name_checked(command, None, now);
+            return self.name_checked(command, Err(UNKNOWN_NAME.into()), now);
         };
         if self.directory.has_fresh_name(uuid) {
             let name = ShownName::new(&name);
-            return self.name_checked(command, Some(Player { uuid, name }), now);
+            return self.name_checked(command, Ok(Player { uuid, name }), now);
         }
         let (wait, command) = command.waits();
         let name = name.to_ascii_lowercase();
@@ -150,28 +155,31 @@ impl Core {
     pub(super) fn mojang_named(
         &mut self,
         name: &str,
-        found: Option<&(PlayerUuid, String)>,
+        found: &Result<(PlayerUuid, String), Missing>,
         now: Instant,
     ) -> Vec<Action> {
         let waited = |check: &mut NameCheck| check.name == name;
         let checks: Vec<NameCheck> = self.name_checks.extract_if(.., waited).collect();
         (checks.into_iter())
             .flat_map(|check| {
-                let found = found.filter(|(uuid, _)| *uuid == check.uuid);
-                let player = found.map(|(uuid, name)| Player {
-                    uuid: *uuid,
-                    name: ShownName::new(name),
-                });
+                let player = match found {
+                    Ok((uuid, name)) if *uuid == check.uuid => Ok(Player {
+                        uuid: *uuid,
+                        name: ShownName::new(name),
+                    }),
+                    Err(limited @ Missing::Limited(_)) => Err(limited.text(name)),
+                    _ => Err(UNKNOWN_NAME.into()),
+                };
                 self.name_checked(check.command, player, now)
             })
             .collect()
     }
 
-    // None for a player whose current name nobody confirmed.
+    // Err with the text for a player whose current name nobody confirmed.
     fn name_checked(
         &mut self,
         command: NamedCommand,
-        player: Option<Player>,
+        player: Result<Player, String>,
         now: Instant,
     ) -> Vec<Action> {
         match command {
