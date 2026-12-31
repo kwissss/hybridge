@@ -325,7 +325,6 @@ An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Dis
 
 Over many bets, `bet flip` returns all the chips, and the other two return about 95% of them.
 
-
 ## Raw commands
 
 With `HYBRIDGE__DEBUG__RAW_COMMANDS=true`, admins also have `/raw <line>`. It sends any line into the game, such as `/raw g online`, and shows the lines that came back in the next 2 seconds. An admin can then also disband the guild or give it away, so use it only on a test install.
