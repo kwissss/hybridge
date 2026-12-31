@@ -113,7 +113,7 @@ With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod
 
 With `relay.reactions`, a member's reaction on Discord to a player's line shows in the same chat in the game.
 
-With `relay.minecraft_names`, guild chat and officer chat show a [linked](commands.md#commands) member by their Minecraft name, also in a reply, a mention, and a reaction. A member without a link shows by their name on Discord, so they can still call themselves like a player.
+With `relay.minecraft_names`, guild chat and officer chat show a [linked](commands.md#commands) member by their Minecraft name, also in a reply, a mention, and a reaction. A member without a link shows by their name on Discord, so they can still use the name of a player.
 
 With `chips.enabled`, everyone who can use a bridge channel can get and bet [chips](commands.md#chips), which are play money. `chips.per_hour` is what an hour online pays a guild member, and `chips.daily` is what `daily` gives on the first day.
 
