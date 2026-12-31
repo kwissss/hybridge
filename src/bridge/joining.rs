@@ -153,7 +153,7 @@ impl Core {
         if self.joined_since(uuid, requested) || self.listed_since(uuid, requested) {
             return vec![];
         }
-        let decision = self.join_decision(uuid);
+        let decision = self.join_decision(uuid, now);
         self.join_decided(name.plain(), uuid, decision, until, now)
     }
 
@@ -283,13 +283,19 @@ impl Core {
 
     // A request and the end of its lookups both ask this, because each answer can change
     // while the lookups run.
-    pub(super) fn join_decision(&self, uuid: PlayerUuid) -> Decision {
+    pub(super) fn join_decision(&self, uuid: PlayerUuid, now: Instant) -> Decision {
         if let Some(ban) = self.bans.of(uuid) {
             return Decision::Officers(JoinCheck {
                 uuid: Some(uuid),
                 ban: Ok(Some(ban.reason.clone())),
                 note: String::new(),
             });
+        }
+        let member = self.link_of_uuid(uuid).map(|link| link.discord);
+        if let Some(ban) = member.and_then(|member| self.ban_of(member, now)) {
+            let player = self.shown_name(&ban.uuid);
+            let note = format!("Their Discord account is also linked to a ban of {player}.");
+            return Decision::Officers(JoinCheck::unbanned(uuid, note));
         }
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.holds_offer(uuid) {

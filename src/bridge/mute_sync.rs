@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{BTreeSet, HashMap};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
@@ -8,14 +8,30 @@ use super::chat_line::Notification;
 use super::directory::Player;
 use super::discord_text::OutsideText;
 use super::shown_name::ShownName;
-use super::{Action, Card, Core, Part, PlayerUuid};
+use super::{Action, Card, Core, Link, Part, PlayerUuid};
+
+// A game mute of a player, as the store keeps it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Mute {
+    pub uuid: PlayerUuid,
+    pub left: Duration,
+    // The Discord accounts that were linked to the player while the mute ran. An unlink keeps them.
+    pub accounts: BTreeSet<NonZeroU64>,
+}
+
+struct Running {
+    until: Instant,
+    accounts: BTreeSet<NonZeroU64>,
+}
 
 #[derive(Default)]
 pub struct Mutes {
-    // By UUID.
-    pub(super) until: HashMap<PlayerUuid, Instant>,
-    // As the store held them at start, with the time left, until the first event gives a time.
-    pending: Vec<(PlayerUuid, Duration)>,
+    // By UUID. An ended mute can still be here.
+    running: HashMap<PlayerUuid, Running>,
+    // As the store held them at start, until the first event gives a time.
+    pending: Vec<Mute>,
+    // A link during a mute added an account.
+    unsaved: bool,
     // When each Discord member last got the reply that a mute or a ban kept a message out.
     replied: HashMap<NonZeroU64, Instant>,
 }
@@ -25,12 +41,15 @@ pub struct Mutes {
 const REPLY_EVERY: Duration = Duration::from_secs(600);
 
 impl Mutes {
-    pub fn new(pending: Vec<(PlayerUuid, Duration)>) -> Self {
+    pub fn new(pending: Vec<Mute>) -> Self {
         Self {
-            until: HashMap::new(),
             pending,
-            replied: HashMap::new(),
+            ..Self::default()
         }
+    }
+
+    pub(super) fn uuids(&self) -> impl Iterator<Item = PlayerUuid> {
+        self.running.keys().copied()
     }
 }
 
@@ -63,8 +82,16 @@ fn left(duration: Duration) -> String {
 
 impl Core {
     pub(super) fn start_mutes(&mut self, now: Instant) {
-        for (uuid, left) in std::mem::take(&mut self.mutes.pending) {
-            self.mutes.until.insert(uuid, now + left);
+        for mute in std::mem::take(&mut self.mutes.pending) {
+            let running = Running {
+                until: now + mute.left,
+                accounts: mute.accounts,
+            };
+            self.mutes.running.insert(mute.uuid, running);
+        }
+        // The links are saved before the mutes, so a crash can leave an account out of its mute.
+        for link in self.links.all().to_vec() {
+            self.linked_during_mute(&link);
         }
     }
 
@@ -75,6 +102,7 @@ impl Core {
         kind: Notification,
         text: &str,
         player: Option<&Player>,
+        links: &[Link],
         at: Instant,
         now: Instant,
     ) -> Vec<Action> {
@@ -97,23 +125,49 @@ impl Core {
         };
         match until {
             Some(until) => {
-                self.mutes.until.insert(*uuid, until);
+                let mut accounts = match self.mutes.running.remove(uuid) {
+                    Some(old) if at < old.until => old.accounts,
+                    _ => BTreeSet::new(),
+                };
+                let links = links.iter().chain(self.links.all());
+                accounts.extend(
+                    links
+                        .filter(|link| link.uuid == *uuid)
+                        .map(|link| link.discord),
+                );
+                let running = Running { until, accounts };
+                self.mutes.running.insert(*uuid, running);
             }
-            None if self.mutes.until.remove(uuid).is_none() => return vec![],
+            None if self.mutes.running.remove(uuid).is_none() => return vec![],
             None => {}
         }
         vec![self.save_mutes(now)]
     }
 
-    // The time left on the mute of a Discord member's linked account.
+    pub(super) fn linked_during_mute(&mut self, link: &Link) {
+        if let Some(mute) = self.mutes.running.get_mut(&link.uuid) {
+            self.mutes.unsaved |= mute.accounts.insert(link.discord);
+        }
+    }
+
+    pub(super) fn save_linked_mutes(&mut self, now: Instant) -> Option<Action> {
+        self.mutes.unsaved.then(|| self.save_mutes(now))
+    }
+
+    // The time left on the mute that counts for a Discord member: the one of their linked player,
+    // or else the last one to end of those that hold for their account.
     pub(super) fn muted_for(
         &self,
         member: NonZeroU64,
         now: Instant,
     ) -> Option<(ShownName, Duration)> {
-        let link = self.links.of_discord(member)?;
-        let until = self.mutes.until.get(&link.uuid)?;
-        (now < *until).then(|| (self.link_name(link), *until - now))
+        let linked = self.links.of_discord(member).map(|link| link.uuid);
+        let (uuid, mute) = (self.mutes.running.iter())
+            .filter(|(uuid, mute)| {
+                now < mute.until && (Some(**uuid) == linked || mute.accounts.contains(&member))
+            })
+            .max_by_key(|(uuid, mute)| (Some(**uuid) == linked, mute.until, **uuid))?;
+        Some((self.shown_name(uuid), mute.until - now))
     }
 
     pub(super) fn mute_reply_due(&mut self, member: NonZeroU64, now: Instant) -> bool {
@@ -137,14 +191,16 @@ impl Core {
     }
 
     pub(super) fn save_mutes(&mut self, now: Instant) -> Action {
-        self.mutes.until.retain(|_, until| now < *until);
-        let mut mutes: Vec<(PlayerUuid, Duration)> = self
-            .mutes
-            .until
-            .iter()
-            .map(|(key, until)| (*key, *until - now))
+        self.mutes.unsaved = false;
+        self.mutes.running.retain(|_, mute| now < mute.until);
+        let mut mutes: Vec<Mute> = (self.mutes.running.iter())
+            .map(|(uuid, mute)| Mute {
+                uuid: *uuid,
+                left: mute.until - now,
+                accounts: mute.accounts.clone(),
+            })
             .collect();
-        mutes.sort();
+        mutes.sort_by_key(|mute| mute.uuid);
         Action::Save(Part::Mutes(mutes))
     }
 }
