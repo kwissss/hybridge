@@ -64,7 +64,9 @@ impl Core {
                     rank: rank.clone(),
                 }),
                 Some(_) => {}
-                None if self.auto_ranks.rules.iter().any(|rule| rule.rank == *rank) => {
+                None if self.auto_ranks.rules.iter().any(|rule| rule.rank == *rank)
+                    && !self.member_list_has_old_name(member.name.plain()) =>
+                {
                     return vec![];
                 }
                 None => {}

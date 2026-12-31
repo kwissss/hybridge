@@ -9,7 +9,7 @@ use crate::bridge::coleweight::{meets_place, top};
 use crate::bridge::in_game::GameLine;
 use crate::bridge::rank_rule::has_conditions;
 use crate::bridge::shown_name::ShownName;
-use crate::bridge::{Chat, Core, Mark, PlayerUuid, Rank};
+use crate::bridge::{Core, Mark, PlayerUuid, Rank};
 
 struct Condition {
     // The member's own value is bold in the line, and the card shows the text without bold.
@@ -74,11 +74,15 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
     ))
 }
 
-fn game_list(conditions: &[Condition], short: bool) -> String {
+// The list after the rank, or nothing for a line that leaves out every condition.
+fn game_list(conditions: &[&Condition], short: bool) -> String {
+    if conditions.is_empty() {
+        return String::new();
+    }
     let texts: Vec<&str> = (conditions.iter())
         .map(|one| one.short.as_deref().filter(|_| short).unwrap_or(&one.text))
         .collect();
-    and_list(&texts)
+    format!(", with {}", and_list(&texts))
 }
 
 impl Core {
@@ -134,12 +138,12 @@ impl Core {
             ));
         };
         let gets = |rank: &str| format!("They get {rank} now.");
-        let game_line = |short, short_loss| {
+        let game_line = |(conditions, short, short_loss): (&[&Condition], bool, bool)| {
             let mut line = format!(
-                "{}'s next rank is {}, with {}.",
+                "{}'s next rank is {}{}.",
                 bold(name.plain()),
                 bold(next.as_str()),
-                game_list(&conditions, short)
+                game_list(conditions, short)
             );
             if let Some(rank) = &given {
                 line.push_str(&format!(" {}", gets(rank.as_str())));
@@ -149,17 +153,21 @@ impl Core {
             }
             line
         };
-        let room = GameLine::room(Chat::Guild.chat_prefix());
-        let too_long = |line: &str| {
-            GameLine::chat_text_length(&without_bold(line), self.settings.filtered_words()) > room
-        };
-        let mut line = game_line(false, false);
-        if too_long(&line) {
-            line = game_line(true, false);
-        }
-        if too_long(&line) {
-            line = game_line(true, true);
-        }
+        let fits =
+            |line: &str| GameLine::fits_twice(&without_bold(line), self.settings.filtered_words());
+        let all: Vec<&Condition> = conditions.iter().collect();
+        // A member asks what is missing, so what they already have is worth the least.
+        let missing: Vec<&Condition> = conditions.iter().filter(|one| !one.met).collect();
+        let forms = [
+            (all.as_slice(), false, false),
+            (&all, true, false),
+            (&all, true, true),
+            (&missing, false, true),
+            (&missing, true, true),
+        ]
+        .map(game_line);
+        let [.., shortest] = &forms;
+        let line = forms.iter().find(|line| fits(line)).unwrap_or(shortest);
         let mut lines = vec![format!("{name}'s next rank is {next}.")];
         lines.extend(conditions.iter().map(|condition| {
             let text = without_bold(&condition.text);
@@ -173,7 +181,7 @@ impl Core {
             Some(rank) => Some(gets(&rank.to_string())),
             None => loss.map(|loss| loss.discord),
         });
-        (line, lines.join("\n"))
+        (line.clone(), lines.join("\n"))
     }
 
     fn rank_loss_forms(&self, uuid: PlayerUuid, now: Instant) -> Option<Loss> {
