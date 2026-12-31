@@ -7,6 +7,7 @@ use super::commands::moderation::PassedCommand;
 use super::commands::run::without_signs;
 use super::commands::{Definition, Invocation, Kind, failure_card};
 use super::directory::{Player, valid_player_name};
+use super::lookup_answers::failure;
 use super::repeated_text::RepeatedText;
 use super::shown_name::ShownName;
 use super::{Action, Caller, CommandAnswer, Core, Fetch, MentionNames, PlayerUuid, Requester};
@@ -18,7 +19,6 @@ pub(super) fn mention(text: &str) -> Option<NonZeroU64> {
     without_signs(signs).is_empty().then_some(member)
 }
 
-// The member whom the player argument mentions.
 pub(super) fn mentioned_in(definition: &Definition, arguments: &[String]) -> Option<NonZeroU64> {
     let mut with_text = definition.arguments.iter().zip(arguments);
     let (_, player) = with_text.find(|(argument, _)| argument.kind == Kind::Player)?;
@@ -64,7 +64,8 @@ impl Core {
         let Some(link) = self.links.of_discord(member) else {
             let filtered_words = self.settings.filtered_words();
             let text = unlinked_by_name(member, &invocation.names, filtered_words);
-            return Err(self.lookup_failure(invocation.definition, invocation.requester, text));
+            let answer = failure(invocation.definition, text).outside();
+            return Err(self.answer(invocation.requester, answer));
         };
         invocation.mentioned = Some(self.player_of_link(link));
         Ok(invocation)

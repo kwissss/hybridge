@@ -164,7 +164,6 @@ impl Core {
         Ok(())
     }
 
-    // With the UUID of the player, if the command came with more than the name.
     fn run_moderation(
         &mut self,
         command: PassedCommand,

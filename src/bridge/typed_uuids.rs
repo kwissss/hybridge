@@ -44,7 +44,6 @@ impl UuidCommand {
     }
 }
 
-// The UUID in the player argument of an officer command.
 pub(super) fn typed_uuid(definition: &Definition, arguments: &[String]) -> Option<PlayerUuid> {
     let argument = definition.arguments.first()?;
     let names_player = matches!(argument.kind, Kind::Player | Kind::GuildMember);
