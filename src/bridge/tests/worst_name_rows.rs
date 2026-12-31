@@ -1,6 +1,8 @@
 // The rows of worst_names.rs for the other commands.
 use super::accounts::{code_of, link_slash};
+use super::auto_ranks::rule;
 use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
+use super::coleweight_next_ranks::{climbing, level_and_place_read};
 use super::coleweight_top::guild_of_13_named;
 use super::commissions::did;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
@@ -8,6 +10,7 @@ use super::fun::numbers;
 use super::garden::{garden, garden_of};
 use super::guild_by_name::named;
 use super::guild_of::guild;
+use super::next_rank_old_names::list_shows_old_steve;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
 use super::worst_name_profiles::{PROFILE_ID, asks, profiles};
@@ -197,7 +200,36 @@ fn competes(
     (core, now, vec![types(player, command)])
 }
 
+// The next rank asks for all four conditions, and the player meets none.
+fn next_rank(player: &str) -> Asked {
+    let elite = RankRule {
+        global_place: Some(5),
+        ..rule("Elite", Some(1_000_000), Some(1_000), Some(400))
+    };
+    let (core, now) = climbing(player, "Elite", vec![elite]);
+    let mut events = vec![types(player, "!nextrank")];
+    events.extend(level_and_place_read());
+    (core, now, events)
+}
+
+fn next_rank_behind_an_old_name(player: &str) -> Asked {
+    let (core, now) = list_shows_old_steve(player);
+    (
+        core,
+        now,
+        vec![types("Bob", &format!("!nextrank {player}"))],
+    )
+}
+
 pub(super) const ROWS: &[Row] = &[
+    ("nextrank", next_rank, &["{player}'s next rank is Elite, "]),
+    (
+        "nextrank",
+        next_rank_behind_an_old_name,
+        &[
+            "Hybridge can't tell yet whether {player} is in the guild. Try again after their next login to Hypixel.",
+        ],
+    ),
     (
         "coleweighttop",
         weights,
