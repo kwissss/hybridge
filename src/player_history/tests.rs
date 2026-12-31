@@ -28,7 +28,7 @@ pub(super) const FOREVER: Setting<HistoryKeep> = Setting {
 };
 
 pub(super) fn open(folder: &Folder) -> PlayerHistory {
-    PlayerHistory::open(&file(folder), &FOREVER, at(0)).unwrap()
+    PlayerHistory::open(&file(folder), &FOREVER, at(0), drop).unwrap()
 }
 
 pub(super) fn profile(id: &str) -> ProfileId {
@@ -336,7 +336,7 @@ fn a_file_that_cannot_be_used_stays_as_it_is() {
     let folder = Folder::new("history-refused");
     let refused = || {
         let before = std::fs::read(file(&folder)).unwrap();
-        let err = PlayerHistory::open(&file(&folder), &FOREVER, at(0)).unwrap_err();
+        let err = PlayerHistory::open(&file(&folder), &FOREVER, at(0), drop).unwrap_err();
         assert!(before == std::fs::read(file(&folder)).unwrap(), "{err}");
         std::fs::remove_file(file(&folder)).unwrap();
         err.to_string()
@@ -378,7 +378,7 @@ fn a_file_that_cannot_be_used_stays_as_it_is() {
     );
 
     std::fs::create_dir(file(&folder)).unwrap();
-    let err = PlayerHistory::open(&file(&folder), &FOREVER, at(0)).unwrap_err();
+    let err = PlayerHistory::open(&file(&folder), &FOREVER, at(0), drop).unwrap_err();
     assert_eq!(
         err.to_string(),
         "cannot open player-history.db. The system says `Is a directory (os error 21)`. Check the \

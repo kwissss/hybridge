@@ -115,10 +115,10 @@ fn an_answer_goes_to_the_history_ahead_of_what_the_member_gets() {
 }
 
 #[test]
-fn a_kept_answer_a_failed_one_and_one_that_nobody_asked_for_do_not_go_to_the_history() {
+fn a_kept_answer_a_failed_one_and_one_that_no_request_waits_for_do_not_go_to_the_history() {
     let (mut core, now) = knows_polarblunk();
-    let unasked = core.handle(fetched(PLAYERS, &did(1)), now);
-    assert_eq!(answers_kept(&unasked), []);
+    let unexpected = core.handle(fetched(PLAYERS, &did(1)), now);
+    assert_eq!(answers_kept(&unexpected), []);
     let first = asks(&mut core, prefix_from(7, "!commissions PolarBlunk"), now);
     assert_eq!(answers_kept(&first).len(), 1);
     let second = asks(&mut core, prefix_from(8, "!commissions PolarBlunk"), now);

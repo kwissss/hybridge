@@ -182,7 +182,7 @@ One of a player's SkyBlock saves, unless the text says "Hypixel profile", which 
 _Avoid_: Save, island, player profile
 
 **Player history**:
-What the bridge keeps of Hypixel's answers about the players whom somebody looked up, in a file of its own beside the database. It has one record for each state of a player that a request found, with the first and the last time that Hypixel gave it, and the networths that the bridge calculated.
+What the bridge keeps of Hypixel's answers about the players whom somebody looked up, in a file of its own beside the database.
 _Avoid_: History alone (the guild history of `/history`, or the changed settings), cache (the answers that still count for an hour)
 
 **Coleweight place**:

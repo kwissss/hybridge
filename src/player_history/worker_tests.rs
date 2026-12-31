@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use rusqlite::Connection;
 use tokio::sync::mpsc::error::TrySendError;
 
@@ -12,6 +14,8 @@ const NOT_SET: Setting<HistoryKeep> = Setting {
     value: HistoryKeep::Days(7),
     source: Source::Default,
 };
+
+const ENOUGH: Duration = Duration::from_secs(60);
 
 fn read(count: u64) -> Traced<PlayerHistoryEntry> {
     Traced::current(commissions(STEVE, count, at(0)))
@@ -49,7 +53,7 @@ async fn a_file_that_cannot_be_used_turns_the_history_off_with_one_notice() {
         make(&folder);
         let (priority, mut events) = linked();
         let (entries, worker) = spawn(file(&folder), NOT_SET, priority);
-        worker.await.unwrap();
+        assert!(worker.finish(ENOUGH).await);
         let (event, _) = events.recv().await.unwrap();
         let off = PlayerHistoryNews::Off(text.into());
         assert_eq!(event, Event::PlayerHistory(off), "{label}");
@@ -81,7 +85,7 @@ async fn the_core_learns_of_each_failed_write_and_of_the_first_that_works_again(
     entries.send(read(3)).await.unwrap();
     // The worker writes what waits, and then ends.
     drop(entries);
-    worker.await.unwrap();
+    assert!(worker.finish(ENOUGH).await);
     let mut news = Vec::new();
     while let Some((event, _)) = events.recv().await {
         news.push(event);
@@ -104,7 +108,7 @@ async fn a_long_history_without_the_variable_gives_one_notice_at_the_start() {
     let (entries, worker) = spawn(file(&folder), NOT_SET, priority);
     entries.send(read(3)).await.unwrap();
     drop(entries);
-    worker.await.unwrap();
+    assert!(worker.finish(ENOUGH).await);
     let (event, _) = events.recv().await.unwrap();
     assert_eq!(
         event,
@@ -112,4 +116,45 @@ async fn a_long_history_without_the_variable_gives_one_notice_at_the_start() {
     );
     assert!(events.recv().await.is_none());
     assert_eq!(rows(&folder).len(), 3);
+}
+
+// Statements that never end stand for the deletes and the vacuum of a large file.
+#[tokio::test]
+async fn a_statement_that_still_runs_after_the_time_of_the_stop_ends_without_a_notice() {
+    let old = 9 * 86_400;
+    for (label, statement) in [("at the start", "DELETE"), ("of a write", "INSERT")] {
+        let folder = Folder::new("history-worker-stop");
+        let mut history = open(&folder);
+        write(&mut history, commissions(STEVE, 1, at(0)), at(0));
+        write(&mut history, commissions(STEVE, 2, at(old)), at(old));
+        drop(history);
+        let before = rows(&folder);
+        let endless = format!(
+            "CREATE VIEW endless AS WITH RECURSIVE number(n) AS (
+                 SELECT 1 UNION ALL SELECT n + 1 FROM number
+             ) SELECT n FROM number;
+             CREATE TRIGGER slow AFTER {statement} ON player_reads BEGIN
+                 SELECT max(n) FROM endless;
+             END;"
+        );
+        let connection = Connection::open(file(&folder)).unwrap();
+        connection.execute_batch(&endless).unwrap();
+        drop(connection);
+        let keep = match statement {
+            "DELETE" => NOT_SET,
+            _ => FOREVER,
+        };
+        let (priority, mut events) = linked();
+        let (entries, worker) = spawn(file(&folder), keep, priority);
+        entries.send(read(3)).await.unwrap();
+        entries.send(read(4)).await.unwrap();
+        // SQLite makes the journal for the first change of a transaction.
+        let journal = folder.0.join("player-history.db-journal");
+        while !journal.exists() {
+            tokio::task::yield_now().await;
+        }
+        assert!(!worker.finish(Duration::ZERO).await, "{label}");
+        assert_eq!(rows(&folder), before, "{label}");
+        assert!(events.recv().await.is_none(), "{label}");
+    }
 }

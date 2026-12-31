@@ -355,7 +355,7 @@ async fn stop(
     queues: [JoinHandle<()>; 2],
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
-    history_worker: JoinHandle<()>,
+    history_worker: player_history::Worker,
 ) {
     // The offline notice must not hold up the stop for long. The core posts it and the
     // stopping alert itself, and the queued posts and edits get what is left of the time.
@@ -386,9 +386,7 @@ async fn stop(
             }
         },
         async {
-            if !history_worker.is_finished()
-                && tokio::time::timeout(rest, history_worker).await.is_err()
-            {
+            if !history_worker.finish(rest).await {
                 warn!(
                     "the player history did not finish its writes in time, so what was left is lost"
                 );

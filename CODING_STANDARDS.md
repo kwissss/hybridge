@@ -89,7 +89,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
 - The files of skyhelper-networth in `assets/` stay as npm publishes them, and `mise run networth:update` writes them
   - Check: `scripts/networth-library.py` in `mise run lint`, the `hk` pre-commit hook, CI
 - An entry of a schema list never changes. Each schema change is a new entry that brings an existing database forward, with a test that opens a database made by the earlier entries. See `docs/standards/database.md`
-  - Check: `mise run schema-entries`, the `hk` pre-commit hook, CI: it fails when an entry of the latest release is changed, moved, or gone. The schema snapshot in `src/store/schema_tests.rs` fails on any change to a fresh database's schema. Judgment for the test
+  - Check: `mise run schema-entries`, the `hk` pre-commit hook, CI: it fails when an entry of the latest release is changed, moved, or gone. The schema snapshots in `src/store/schema_tests.rs` and `src/player_history/tests.rs` fail on any change to the schema of a fresh file. Judgment for the test
 - An in-game answer has no `: ` unless it takes the shape of a Pridge rule
   - Check: `game_answers_hold_no_colon_with_a_space`, `mise run test`
 - An in-game answer follows the style of `docs/standards/answers.md`

@@ -391,7 +391,7 @@ impl Lookups {
                         kept.unwrap_or_else(new)
                     })
                     .collect();
-                // Ahead of the answers, so the history holds the read before a feature asks for it.
+                // Ahead of the answers, so the history gets the read before anything that they cause.
                 if let Some(fetch) = read {
                     outcomes.insert(0, Outcome::PlayerRead(fetch, response.body));
                 }

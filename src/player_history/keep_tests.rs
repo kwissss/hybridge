@@ -33,7 +33,7 @@ fn history_of(folder: &Folder, times: &[u64]) {
 }
 
 fn restarts(folder: &Folder, keep: &Setting<HistoryKeep>, now: u64) -> PlayerHistory {
-    PlayerHistory::open(&file(folder), keep, at(now)).unwrap()
+    PlayerHistory::open(&file(folder), keep, at(now), drop).unwrap()
 }
 
 // The times of the records, which the totals have too.

@@ -143,16 +143,18 @@ fn an_answer_without_data_gives_no_record() {
         profile["profile_id"] = id.into();
         profiles_answer(vec![profile])
     };
-    for (label, fetch, answer) in [
+    for (label, fetch, answer, records) in [
         (
             "no profiles",
             &PROFILES,
             json!({"success": true, "profiles": null}),
+            0,
         ),
         (
             "a refusal",
             &PROFILES,
             json!({"success": false, "profiles": [profile_of(json!({}))]}),
+            0,
         ),
         (
             "a profile that the player left",
@@ -161,49 +163,65 @@ fn an_answer_without_data_gives_no_record() {
                 &profile_id().to_string(),
                 json!({"profile": {"deletion_notice": {"timestamp": 1}}}),
             ),
+            0,
         ),
         (
             "a profile without a valid ID",
             &PROFILES,
             with("Apple", json!({})),
+            0,
         ),
         (
             "no player",
             &PLAYER,
             json!({"success": true, "player": null}),
+            0,
         ),
         (
             "a player in a refusal",
             &PLAYER,
             json!({"success": false, "player": {}}),
+            0,
         ),
         (
             "no Garden",
             &garden,
             json!({"success": false, "cause": "No result was found"}),
+            0,
         ),
         (
             "a Garden that is null",
             &garden,
             json!({"success": true, "garden": null}),
+            0,
         ),
         (
             "a museum that nobody shows",
             &museum,
             json!({"success": true, "members": {}}),
+            0,
         ),
         (
             "a museum that is null",
             &museum,
             json!({"success": true, "members": null}),
+            0,
         ),
         (
             "another request",
             &Fetch::Guild(POLARBLUNK),
             json!({"success": true, "guild": {}}),
+            0,
+        ),
+        (
+            "a profile",
+            &PROFILES,
+            with(&profile_id().to_string(), json!({})),
+            1,
         ),
     ] {
-        assert_eq!(player_records(fetch, &answer.to_string()), [], "{label}");
+        let found = player_records(fetch, &answer.to_string());
+        assert_eq!(found.len(), records, "{label}");
     }
     assert_eq!(player_records(&PROFILES, "no JSON"), []);
 }

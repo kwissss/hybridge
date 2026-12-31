@@ -62,7 +62,6 @@ pub fn player_records(fetch: &Fetch, body: &str) -> Vec<PlayerRecord> {
     }]
 }
 
-// One record for each profile that the player did not leave.
 fn profile_records(body: &str, player: PlayerUuid) -> Vec<PlayerRecord> {
     let Ok(mut json) = serde_json::from_str::<Value>(body) else {
         return vec![];

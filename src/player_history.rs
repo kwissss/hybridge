@@ -1,7 +1,9 @@
+// player-history.db. It has one record for each state of a player that a request found, with the
+// first and the last time that Hypixel gave it, and the networths that the bridge calculated.
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use rusqlite::{Connection, ErrorCode, OptionalExtension, Transaction, params};
+use rusqlite::{Connection, ErrorCode, InterruptHandle, OptionalExtension, Transaction, params};
 use serde_json::Value;
 
 use crate::bridge::{NetworthTotal, PLAYER_TTL, PlayerHistoryEntry, PlayerRecord, player_records};
@@ -13,7 +15,7 @@ mod schema;
 mod worker;
 
 use schema::MIGRATIONS;
-pub use worker::spawn;
+pub use worker::{Worker, spawn};
 
 pub const FILE: &str = "/config/player-history.db";
 
@@ -76,7 +78,6 @@ impl From<rusqlite::Error> for OpenError {
     }
 }
 
-// The file with what Hypixel said about the players whom somebody looked up. See the glossary.
 #[derive(Debug)]
 pub struct PlayerHistory {
     connection: Connection,
@@ -87,14 +88,17 @@ pub struct PlayerHistory {
 }
 
 impl PlayerHistory {
-    // No integrity_check, because the file can be large. An error leaves the data as it was.
+    // No integrity_check, because the file can be large. An error leaves the data as it was. The
+    // handle comes ahead of the first statement, so that a stop can end each one.
     pub fn open(
         path: &Path,
         keep: &Setting<HistoryKeep>,
         now: SystemTime,
+        connected: impl FnOnce(InterruptHandle),
     ) -> Result<Self, OpenError> {
         sqlite::private_file(path).map_err(OpenError::File)?;
         let mut connection = Connection::open(path)?;
+        connected(connection.get_interrupt_handle());
         let (id, found) = sqlite::application_and_version(&connection)?;
         if id != 0 && id != APPLICATION_ID {
             return Err(OpenError::Foreign(id));
@@ -164,6 +168,10 @@ impl PlayerHistory {
                 transaction.commit()
             })
             .inspect_err(|err| {
+                // Only a stop interrupts, and it logs a warning of its own.
+                if err.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
+                    return;
+                }
                 telemetry::warn_failed!(err, "cannot write to the player history");
                 telemetry::failed_write("player history");
             })

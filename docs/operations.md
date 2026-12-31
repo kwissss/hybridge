@@ -16,7 +16,7 @@ Hybridge deletes what is older than 7 days. To keep it longer, set `HYBRIDGE__PL
 
 If the variable is not set and the file holds more than 30 days, Hybridge deletes nothing and posts an alert in the log channel. So a variable that gets lost does not delete a long history. Set the variable to `7d` to delete the old data, or to `forever` to keep it.
 
-A long history can need a larger volume. One lookup can add 100 KB, so 30 lookups a day can take about 1 GB in a year.
+One lookup can add about 100 to 150 KB, so 30 lookups a day can take 1 to 2 GB in a year. When the volume is full, Hybridge can't save to `hybridge.db` either, and an update that has to copy the database doesn't start. Make the volume larger before you keep the history for longer than `7d`.
 
 If Hybridge cannot use the file, for example because it is damaged, it works without the history until the next start and posts an alert in the log channel. An older version of Hybridge does not use a file that a newer one updated.
 
