@@ -89,8 +89,12 @@ mod tests {
             (Fetch::UuidOfName("steve".into()), 32),
         ];
         for (fetch, limit_mib) in table {
-            assert!(is_read(&fetch, limit_mib * MIB).await, "{fetch:?}");
-            assert!(!is_read(&fetch, limit_mib * MIB + 1).await, "{fetch:?}");
+            assert!(is_read(&fetch, limit_mib * MIB).await, "{}", fetch.name());
+            assert!(
+                !is_read(&fetch, limit_mib * MIB + 1).await,
+                "{}",
+                fetch.name()
+            );
         }
     }
 }
