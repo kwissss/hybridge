@@ -10,19 +10,29 @@ use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{CommandAnswer, Settings, item_names};
 
-pub const ACCESSORY_POWER: Definition = lookup(
-    "ap",
-    &["mp"],
-    "Accessory Power",
-    "Show a player's Accessory Power, the selected power, and the tuning",
-    |core, invocation, now| {
-        let lookup = Lookup::new(&ACCESSORY_POWER, |profile, settings, _| {
-            let line = accessory_power_line(profile, settings);
-            Ok(CommandAnswer::in_game(line))
-        });
-        core.start_lookup(lookup, invocation, now)
-    },
-);
+pub const ACCESSORY_POWER: Definition = Definition {
+    other_names: &[
+        "acc",
+        "accessories",
+        "talisman",
+        "talismans",
+        "magicpower",
+        "power",
+    ],
+    ..lookup(
+        "ap",
+        &["mp"],
+        "Accessory Power",
+        "Show a player's Accessory Power, the selected power, and the tuning",
+        |core, invocation, now| {
+            let lookup = Lookup::new(&ACCESSORY_POWER, |profile, settings, _| {
+                let line = accessory_power_line(profile, settings);
+                Ok(CommandAnswer::in_game(line))
+            });
+            core.start_lookup(lookup, invocation, now)
+        },
+    )
+};
 
 // In the order of the wiki, page Accessory Bag, with the tenths that one tuning point gives.
 const TUNED_STATS: [(&str, &str, u64); 8] = [
