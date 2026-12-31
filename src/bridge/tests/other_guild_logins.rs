@@ -17,7 +17,7 @@ use super::*;
 
 const NOT_READ: &str = "Hybridge couldn't read which guild the bridge account is in. It keeps trying, and an admin can confirm the guild on the first page of /config.";
 const STEVE_KICKED: &str = "[VIP] Steve was kicked from the guild by [VIP] Dave!";
-const CONFIRM_KEPT: &str = "guild-confirm:Quiet Harbor Lanterns";
+pub(super) const CONFIRM_KEPT: &str = "guild-confirm:Quiet Harbor Lanterns";
 
 fn mutes(world: &mut World, player: &str) -> Vec<Action> {
     world.handle(by_admin(moderation::officer_slash(

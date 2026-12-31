@@ -43,6 +43,11 @@ pub(super) trait GuildCommand: Send + 'static {
         None
     }
 
+    // Whether it carries out an officer's command, so its line goes ahead of waiting chat.
+    fn by_officer(&self) -> bool {
+        false
+    }
+
     // The plain words for Hypixel's refusal of a repeated message. None for a line that sends no
     // message.
     fn repeat_refusal(&self) -> Option<&'static str> {
@@ -84,6 +89,10 @@ pub(super) trait EntryCommand: Send + 'static {
         None
     }
 
+    fn by_officer(&self) -> bool {
+        false
+    }
+
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action>;
 }
 
@@ -120,6 +129,10 @@ impl<T: EntryCommand> GuildCommand for T {
 
     fn about(&self) -> Option<&str> {
         Some(self.player())
+    }
+
+    fn by_officer(&self) -> bool {
+        EntryCommand::by_officer(self)
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {

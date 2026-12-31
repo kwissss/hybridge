@@ -101,7 +101,7 @@ kept_state! {
     Mutes mutes: Vec<Mute>,
     // The table has a row for each guild member, so a save holds only the changed rows.
     LastSeen last_seen: Vec<Seen> => RowChanges<Seen>,
-    // The times when the bridge was not running, which last seen times do not cover.
+    // The times when the bridge saw nobody, which last seen times do not cover.
     Downtimes downtimes: Vec<Downtime>,
     Bans bans: Vec<Ban>,
     BanCards ban_cards: Vec<BanCard>,

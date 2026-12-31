@@ -49,6 +49,7 @@ pub(super) fn message(content: &str) -> DiscordMessage {
         sticker_names: Vec::new(),
         attachments: Vec::new(),
         voice_message: None,
+        poll: None,
         names: MentionNames::default(),
         server: NonZeroU64::new(77),
     }

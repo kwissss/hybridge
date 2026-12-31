@@ -62,6 +62,8 @@ pub(super) struct Line {
     // Hypixel refused it for speed once, so a second refusal fails it.
     pub(super) retried: bool,
     pub(super) went_out: bool,
+    // A line that goes first, or an officer's. These lines stand together at the front.
+    pub(super) ahead: bool,
 }
 
 impl Line {
@@ -104,6 +106,7 @@ impl SendQueue {
             written: self.event,
             retried: false,
             went_out: false,
+            ahead: false,
         }
     }
 
@@ -118,9 +121,27 @@ impl SendQueue {
         self.push_back(line)
     }
 
-    pub(super) fn push_command(&mut self, kind: &'static str, line: GameLine) -> LineId {
+    pub(super) fn push_command(
+        &mut self,
+        kind: &'static str,
+        line: GameLine,
+        by_officer: bool,
+    ) -> LineId {
         let line = self.line(kind, Sort::Command, line);
-        self.push_back(line)
+        if by_officer {
+            self.push_for_officer(line)
+        } else {
+            self.push_back(line)
+        }
+    }
+
+    // Behind the lines that go first and the officers' lines that wait already.
+    fn push_for_officer(&mut self, mut line: Line) -> LineId {
+        let id = line.id;
+        line.ahead = true;
+        let place = self.lines.partition_point(|line| line.ahead);
+        self.lines.insert(place, line);
+        id
     }
 
     // Hypixel answers a raw line of guild chat or officer chat as it answers each other one.
@@ -136,7 +157,7 @@ impl SendQueue {
             Sort::Other
         };
         let line = self.line("raw", sort, line);
-        self.push_back(line)
+        self.push_for_officer(line)
     }
 
     pub(super) fn push_chat(&mut self, chat: Chat, line: GameLine) {
@@ -181,8 +202,9 @@ impl SendQueue {
     }
 
     // Ahead of everything that waits.
-    pub(super) fn push_front(&mut self, line: Line) -> LineId {
+    pub(super) fn push_front(&mut self, mut line: Line) -> LineId {
         let id = line.id;
+        line.ahead = true;
         self.lines.push_front(line);
         id
     }

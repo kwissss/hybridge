@@ -332,7 +332,7 @@ impl Core {
     ) -> Vec<Action> {
         let closed = match in_guild {
             true => None,
-            false => self.account_outside(),
+            false => self.account_outside(now),
         };
         let guild = self.shown_guild.name();
         let mut actions = self.bridge_account.listed(in_guild, reply, guild, now);
@@ -379,14 +379,15 @@ impl Core {
     // roles from every member.
     pub(super) fn account_left(&mut self, reply: OutsideText, now: Instant) -> Vec<Action> {
         self.bridge_account.leaves += 1;
-        let closed = self.account_outside();
+        let closed = self.account_outside(now);
         let guild = self.shown_guild.name();
         let mut actions = self.bridge_account.listed(false, &reply, guild, now);
         actions.extend(closed);
         actions
     }
 
-    fn account_outside(&mut self) -> Option<Action> {
+    fn account_outside(&mut self, now: Instant) -> Option<Action> {
+        self.start_gap(now);
         self.bridge_account.listed_rank = None;
         self.lookups.guild_key_elsewhere = false;
         self.join_links.wait_for_list();

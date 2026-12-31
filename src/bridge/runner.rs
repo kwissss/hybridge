@@ -169,13 +169,14 @@ impl Runner {
         written: Option<Instant>,
         now: Instant,
     ) {
-        if let Some(entry) = (self.entries.iter_mut()).find(|entry| entry.queued == queued) {
+        if let Some(mut entry) = self.take(queued) {
             entry.sent = Some(WentOut {
                 at: now,
                 line,
                 written,
             });
             self.last_sent.insert(entry.work.kind(), now);
+            self.insert_after_sent(entry);
         }
     }
 
@@ -250,17 +251,9 @@ impl Runner {
         });
     }
 
-    // Ahead of the lines that wait, so its reply comes before theirs.
-    fn push_first(&mut self, queued: LineId, work: Work) {
-        self.insert_unsent(Entry {
-            queued,
-            work,
-            sent: None,
-            retried: false,
-        });
-    }
-
-    fn insert_unsent(&mut self, entry: Entry) {
+    // An officer's line can go out ahead of one that was queued before it, and its reply comes
+    // first too. So the entries whose lines went out stand first, in the order they went out.
+    fn insert_after_sent(&mut self, entry: Entry) {
         let unsent = (self.entries.iter())
             .position(|entry| entry.sent.is_none())
             .unwrap_or(self.entries.len());
@@ -314,7 +307,7 @@ impl Runner {
             line,
             written,
         };
-        self.insert_unsent(entry);
+        self.insert_after_sent(entry);
         Some(retry)
     }
 }
@@ -330,7 +323,8 @@ impl Core {
     // The line goes out through the send queue, and the command's kind gets one outcome, unless
     // `withdraw` takes the line back.
     pub(super) fn run_in_game(&mut self, line: GameLine, command: impl GuildCommand) -> LineId {
-        let queued = self.send_queue.push_command(command.kind(), line);
+        let by_officer = command.by_officer();
+        let queued = (self.send_queue).push_command(command.kind(), line, by_officer);
         let work = Work::Command {
             command: Box::new(command),
             outcome: None,
@@ -372,14 +366,15 @@ impl Core {
     }
 
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
-        let queued = self.send_queue.push_command(read.kind(), read.line());
+        let by_officer = read.by_officer();
+        let queued = (self.send_queue).push_command(read.kind(), read.line(), by_officer);
         self.runner.push(queued, guild_read(read));
     }
 
     // Ahead of the lines that wait, so its answer comes before theirs.
     pub(super) fn read_first(&mut self, read: impl GuildRead) {
         let queued = (self.send_queue).push_command_first(read.kind(), read.line());
-        self.runner.push_first(queued, guild_read(read));
+        self.runner.push(queued, guild_read(read));
     }
 
     // None when no guild command in flight takes the line.

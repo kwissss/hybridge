@@ -97,6 +97,10 @@ impl GuildRead for MemberQuery {
         true
     }
 
+    fn by_officer(&self) -> bool {
+        private(self.definition)
+    }
+
     fn failed(self: Box<Self>, core: &mut Core, reason: &str, _: Instant) -> Vec<Action> {
         let card = commands::failure_card(self.definition.title, reason);
         (*self).answer(core, card)
