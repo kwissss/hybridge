@@ -18,7 +18,7 @@ pub(super) struct OutsideRefusals {
 
 impl OutsideRefusals {
     pub fn insert(&mut self, uuid: PlayerUuid, now: Instant) {
-        (self.joined_at).retain(|_, at| now.duration_since(*at) < NEW_MEMBER);
+        self.forget_old_joins(now);
         if self.joined_at.contains_key(&uuid) {
             return;
         }
@@ -32,6 +32,11 @@ impl OutsideRefusals {
 
     pub fn joined(&mut self, uuid: PlayerUuid, at: Instant) {
         self.refused_at.remove(&uuid);
+        self.forget_old_joins(at);
         self.joined_at.insert(uuid, at);
+    }
+
+    fn forget_old_joins(&mut self, now: Instant) {
+        (self.joined_at).retain(|_, at| now.duration_since(*at) < NEW_MEMBER);
     }
 }
