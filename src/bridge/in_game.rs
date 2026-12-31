@@ -180,7 +180,16 @@ pub fn render(
     if let Some(voice) = &message.voice_message {
         content.push_str(&format!(" {}", voice_label(voice)));
     }
-    let (text, links) = links::extract(&emoji_names(&content), &message.attachments);
+    let (mut text, mut links) = links::extract(&emoji_names(&content), &message.attachments);
+    if let Some(question) = &message.poll {
+        // On its own, so that a link at the end of the question does not take the bracket.
+        let (question, in_question) = links::extract(&emoji_names(question), &[]);
+        if !text.is_empty() {
+            text.push(' ');
+        }
+        text.push_str(&poll_label(&question));
+        links.extend(in_question);
+    }
     let text = censor(&text);
     if text.is_empty() && links.is_empty() {
         return Rendered {
@@ -264,6 +273,14 @@ fn voice_label(voice: &VoiceMessage) -> String {
             format!("[voice message {}]", duration(seconds))
         },
     )
+}
+
+fn poll_label(question: &str) -> String {
+    if question.is_empty() {
+        "[poll]".into()
+    } else {
+        format!("[poll: {question}]")
+    }
 }
 
 // Hypixel rewrites "ez" and mutes for a number that looks like an IP address, so such text
