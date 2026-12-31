@@ -2,8 +2,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use super::{ListAnnouncement, ListWanted};
-use super::{ListAnnouncement, MemberList};
+use super::{ListAnnouncement, ListWanted, MemberList};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_ranks::Rank;
 use crate::bridge::guild_reads::{Answer, GuildRead};
