@@ -196,12 +196,14 @@ fn a_gain_in_the_game_shows_in_the_part_of_its_number_in_the_block_of_pridge() {
             &[(3, "22 (+1)")],
         ),
     ];
+    let gain = regex::Regex::new(r" \(\+[\d,]+\)").unwrap();
     for (command, before, now, post, rule, gained) in rows {
         let with_gain = shown(command, Some(&before), &now);
         assert_eq!(with_gain.post.lines().next(), Some(post));
         assert_eq!(with_gain.line, post.replace("**", ""));
-        let without = drawn(&shown(command, None, &now).line).expect(command);
-        let (_, mut parts) = without;
+        let without = gain.replace_all(&with_gain.line, "").into_owned();
+        assert_eq!(shown(command, None, &now).line, without);
+        let (_, mut parts) = drawn(&without).expect(command);
         for (at, part) in gained {
             parts[*at] = part.to_string();
         }

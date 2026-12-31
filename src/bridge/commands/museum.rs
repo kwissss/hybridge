@@ -12,7 +12,8 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::gains::{Count, NumbersNow, Records};
+use crate::bridge::gains::{Count, Records};
+use crate::bridge::lookup_answers::OtherCount;
 use crate::bridge::player_api::{ActiveProfiles, museums_of};
 use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::{Action, Cause, Core, PlayerUuid, ProfileId, Requester};
@@ -113,25 +114,25 @@ impl Core {
                 }
             };
             let age = self.data_age(ask.read_at.older(time), now);
-            let shown = NumbersNow {
+            let data = OtherCount {
                 player: uuid,
-                numbers: vec![found.as_ref().and_then(donated_items)],
-                falls: false,
-                records: Some(Records::Museum(profile)),
+                number: found.as_ref().and_then(donated_items),
+                records: Records::Museum(profile),
                 read_at: time.at,
+                age,
             };
-            let earlier = move |record: &str| {
-                let museums = museums_of(record)?;
-                Some(vec![donated_items(museums.get(uuid.as_str())?)])
-            };
+            let earlier =
+                move |record: &str| donated_items(museums_of(record)?.get(uuid.as_str())?);
             let value = (found.as_ref()).map(|museum| experience(&museum["value"]));
-            actions.extend(
-                self.with_earlier(shown, earlier, now, move |core, counts, _| {
-                    core.answer_line_with_gains(ask.requester, &MUSEUM, age, counts, |counts| {
-                        museum_answer(&ask.player, &ask.profile, value, counts[0])
-                    })
-                }),
-            );
+            let line = move |items| museum_answer(&ask.player, &ask.profile, value, items);
+            actions.extend(self.answer_other_count(
+                ask.requester,
+                &MUSEUM,
+                data,
+                earlier,
+                now,
+                line,
+            ));
         }
         actions
     }

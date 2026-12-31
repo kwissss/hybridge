@@ -3,6 +3,7 @@ use serde_json::Value;
 use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, amount, kinds};
+use crate::bridge::answer_style::noun;
 use crate::bridge::bold::bold;
 use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
@@ -42,23 +43,15 @@ fn corpses_answer(profile: &MemberProfile, counts: [Count; 5]) -> Answer {
     let kinds: Vec<String> = (CORPSE_KINDS.iter().zip(looted))
         .map(|(kind, count)| format!("{kind} {count}"))
         .collect();
-    let noun = if total.number == 1 {
-        "corpse"
-    } else {
-        "corpses"
-    };
     let mut line = format!(
-        "{} ({name}) {} {noun}, {}",
+        "{} ({name}) {} {}, {}",
         bold(player),
         total.bold(),
+        noun(total.number, "corpse", "corpses"),
         kinds.join(", ")
     );
     if mineshafts.number > 0 {
-        let noun = if mineshafts.number == 1 {
-            "mineshaft"
-        } else {
-            "mineshafts"
-        };
+        let noun = noun(mineshafts.number, "mineshaft", "mineshafts");
         line.push_str(&format!(", from {mineshafts} {noun}"));
     }
     Ok(line)

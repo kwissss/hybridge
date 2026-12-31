@@ -10,7 +10,7 @@ use super::next_rank_promotions::failed;
 use super::player_links::directory_knows;
 use super::repeat_endings::tries_of;
 use super::*;
-use crate::config::{HistoryKeep, Setting};
+use crate::config::{PlayerHistoryKeep, Setting};
 use crate::player_history::PlayerHistory;
 use crate::store::tests::Folder;
 
@@ -72,7 +72,7 @@ impl World {
         let (core, start) = settled_core_with((settings, kept));
         let folder = Folder::new("gains");
         let forever = Setting {
-            value: HistoryKeep::Forever,
+            value: PlayerHistoryKeep::Forever,
             source: Source::Default,
         };
         let file = folder.0.join("player-history.db");
@@ -181,6 +181,13 @@ impl World {
         let actions = self.run(steve_types(command), answer, self.start);
         let result = self.read(questions(&actions)[0]);
         tries_of(&mut self.core, result, self.start)
+    }
+
+    // Whether the answer waits for the player history.
+    pub(super) fn reads_history(&mut self, command: &str, answer: &dyn Fn(Fetch) -> Event) -> bool {
+        self.asked += 1;
+        let actions = self.run(prefix_from(self.asked, command), answer, self.start);
+        !questions(&actions).is_empty()
     }
 
     pub(super) fn asks(

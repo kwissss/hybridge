@@ -8,7 +8,8 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::gains::{Count, NumbersNow, Records};
+use crate::bridge::gains::{Count, Records};
+use crate::bridge::lookup_answers::OtherCount;
 use crate::bridge::player_api::{Achievements, achievements_of};
 use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::shown_name::ShownName;
@@ -57,21 +58,16 @@ impl Core {
             actions.extend(match or_old(read) {
                 Ok((found, time)) => {
                     let age = self.data_age(time, now);
-                    let shown = NumbersNow {
+                    let data = OtherCount {
                         player: uuid,
-                        numbers: vec![found.commissions],
-                        falls: false,
-                        records: Some(Records::Player(uuid)),
+                        number: found.commissions,
+                        records: Records::Player(uuid),
                         read_at: time.at,
+                        age,
                     };
-                    let earlier = |record: &str| {
-                        let found = achievements_of(record).ok()?;
-                        Some(vec![found.commissions])
-                    };
-                    self.with_earlier(shown, earlier, now, move |core, counts, _| {
-                        let line = |counts: &[Count]| Ok(commissions_line(&name, counts[0]));
-                        core.answer_line_with_gains(requester, &COMMISSIONS, age, counts, line)
-                    })
+                    let earlier = |record: &str| achievements_of(record).ok()?.commissions;
+                    let line = move |count| Ok(commissions_line(&name, count));
+                    self.answer_other_count(requester, &COMMISSIONS, data, earlier, now, line)
                 }
                 Err(text) => self.lookup_failure(&COMMISSIONS, requester, text.into()),
             });

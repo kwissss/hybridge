@@ -5,7 +5,10 @@ use serde_json::{Value, json};
 use super::commissions::did;
 use super::gains::{DAY, Shown, World, found, line_after, profile};
 use super::networth::{museums, profile_id};
+use super::next_rank_promotions::failed;
+use super::skyblock_lookups::HYPIXEL_MEMBER_PROFILES;
 use super::*;
+use crate::bridge::all_commands;
 
 // Hypixel no longer gives the minions of a member who left the co-op.
 #[test]
@@ -300,4 +303,75 @@ fn the_longest_line_about_other_data_than_a_profile_has_room_for_its_gain() {
             "{tries:?}"
         );
     }
+}
+
+// The commands with a gain that have their rows in the table of gain_lines.rs come from there. These
+// have theirs in pridge_gain_lines.rs, in coin_changes.rs, and in this file. A new command about a
+// player goes here or into the list of those without a gain.
+const OTHERS_WITH_GAINS: [&str; 11] = [
+    "level",
+    "skills",
+    "slayer",
+    "floor",
+    "trophyfish",
+    "collection",
+    "purse",
+    "networth",
+    "commissions",
+    "museum",
+    "garden",
+];
+
+// `!coleweight` has a gain of its own.
+const WITHOUT_GAINS: [&str; 18] = [
+    "profiles",
+    "lastrun",
+    "essence",
+    "sack",
+    "damage",
+    "ap",
+    "pet",
+    "dojo",
+    "faction",
+    "jacob",
+    "traps",
+    "powder",
+    "hotm",
+    "fossils",
+    "hotf",
+    "forge",
+    "coleweight",
+    "bingo",
+];
+
+#[test]
+fn each_command_about_a_player_has_a_gain_test_or_no_gain() {
+    let answers = |fetch: Fetch| match &fetch {
+        Fetch::Profiles(_) => fetched(fetch, HYPIXEL_MEMBER_PROFILES),
+        Fetch::BestiaryFamilies => super::bestiary::families(),
+        Fetch::Collections => super::collections::collections(),
+        _ => failed(&fetch),
+    };
+    let mut with_gains: Vec<&str> = (super::gain_lines::commands().iter())
+        .map(|(command, ..)| command.trim_start_matches('!'))
+        .chain(OTHERS_WITH_GAINS)
+        .collect();
+    let mut world = World::new();
+    let mut without = Vec::new();
+    for definition in all_commands() {
+        let name = definition.name;
+        if let Some(at) = with_gains.iter().position(|one| *one == name) {
+            with_gains.remove(at);
+        } else if (definition.category).is_some_and(|one| one.name() == "SkyBlock")
+            && (definition.arguments.iter()).any(|argument| argument.name == "player")
+        {
+            assert!(
+                !world.reads_history(&format!("!{name} PolarBlunk"), &answers),
+                "{name}"
+            );
+            without.push(name);
+        }
+    }
+    assert!(with_gains.is_empty(), "{with_gains:?}");
+    assert_eq!(without, WITHOUT_GAINS);
 }

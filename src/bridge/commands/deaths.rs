@@ -6,7 +6,7 @@ use super::skyblock::{amount, experience};
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::gains::Count;
-use crate::bridge::lookup_answers::{Lookup, MemberProfile, ProfileData, line_with_gains};
+use crate::bridge::lookup_answers::{Lookup, MemberProfile, ProfileData};
 use crate::bridge::{Settings, item_names};
 
 pub const DEATHS: Definition = lookup(
@@ -15,14 +15,12 @@ pub const DEATHS: Definition = lookup(
     "Deaths",
     "Show how often a player died, and of what",
     |core, invocation, now| {
-        let numbers =
-            |data: ProfileData| vec![amount(&data.member["player_stats"]["deaths"]["total"])];
-        let lookup = Lookup::with_counts(&DEATHS, numbers, |profile, counts, settings, _| {
-            let listed = listed_causes(profile, counts[0], settings);
-            line_with_gains(counts, profile.age, settings, |counts| {
-                Ok(deaths_line(profile, counts[0], &listed))
-            })
-        });
+        let numbers = |data: ProfileData| [amount(&data.member["player_stats"]["deaths"]["total"])];
+        let lookup =
+            Lookup::with_profile_gains(&DEATHS, numbers, |profile, [total], settings, _| {
+                let listed = listed_causes(profile, total, settings);
+                Ok(deaths_line(profile, total, &listed))
+            });
         core.start_lookup(lookup, invocation, now)
     },
 );

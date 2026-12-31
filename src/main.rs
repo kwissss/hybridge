@@ -181,7 +181,7 @@ async fn main() -> ExitCode {
     let core = Core::new(settings, kept, Box::new(|below| fastrand::u32(..below)));
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     // The history is an extra, so the end of its worker does not stop the bridge.
-    let (player_history, history_worker) = player_history::spawn(
+    let (player_history, player_history_worker) = player_history::spawn(
         PathBuf::from(player_history::FILE),
         config.player_history,
         sqlite::free_space,
@@ -327,7 +327,7 @@ async fn main() -> ExitCode {
             [post_worker, edit_worker],
             role_worker,
             store_worker,
-            history_worker,
+            player_history_worker,
         )
         .await;
         login_stop.stop().await;
@@ -357,7 +357,7 @@ async fn stop(
     queues: [JoinHandle<()>; 2],
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
-    history_worker: player_history::Worker,
+    player_history_worker: player_history::Worker,
 ) {
     // The offline notice must not hold up the stop for long. The core posts it and the
     // stopping alert itself, and the queued posts and edits get what is left of the time.
@@ -388,7 +388,7 @@ async fn stop(
             }
         },
         async {
-            if !history_worker.finish(rest).await {
+            if !player_history_worker.finish(rest).await {
                 warn!(
                     "the player history did not finish its writes in time, so what was left is lost"
                 );

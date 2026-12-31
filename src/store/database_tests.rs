@@ -454,7 +454,7 @@ fn a_database_of_another_program_stops_the_start() {
     assert_eq!(
         err.to_string(),
         "/config/hybridge.db belongs to another program, whose application ID is 1234. Move it \
-         away, and Hybridge makes a new one"
+         away and restart, and Hybridge makes a new one"
     );
     assert_eq!(application_id(&folder), 1234);
     let connection = Connection::open(folder.database()).unwrap();

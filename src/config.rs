@@ -14,12 +14,12 @@ mod values;
 pub use otel::Otlp;
 use values::Show;
 use values::Value;
-pub use values::{HistoryKeep, Secret};
+pub use values::{PlayerHistoryKeep, Secret};
 
 pub const HEALTH_PORT: u16 = 8080;
 const DEFAULT_METRICS_PORT: u16 = 9090;
 const DEFAULT_BACKUPS: u32 = 7;
-const DEFAULT_PLAYER_HISTORY: HistoryKeep = HistoryKeep::Days(7);
+const DEFAULT_PLAYER_HISTORY: PlayerHistoryKeep = PlayerHistoryKeep::Days(7);
 
 #[derive(Debug)]
 pub struct Config {
@@ -30,7 +30,7 @@ pub struct Config {
     // operator. 0 turns the backups off.
     pub backups: Setting<u32>,
     // Not a panel setting either, for the same reason.
-    pub player_history: Setting<HistoryKeep>,
+    pub player_history: Setting<PlayerHistoryKeep>,
     // Where the lowest BINs come from. It is no panel setting, because only an operator can host
     // the service.
     pub lowest_bins: Setting<Url>,

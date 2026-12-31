@@ -22,8 +22,8 @@ pub(super) fn at(seconds: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(1_700_000_000 + seconds)
 }
 
-pub(super) const FOREVER: Setting<HistoryKeep> = Setting {
-    value: HistoryKeep::Forever,
+pub(super) const FOREVER: Setting<PlayerHistoryKeep> = Setting {
+    value: PlayerHistoryKeep::Forever,
     source: Source::Default,
 };
 

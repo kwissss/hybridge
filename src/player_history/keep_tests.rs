@@ -7,7 +7,7 @@ use crate::store::tests::Folder;
 const DAY: u64 = 86_400;
 const HOUR: u64 = 3_600;
 
-pub(super) fn set(value: HistoryKeep) -> Setting<HistoryKeep> {
+pub(super) fn set(value: PlayerHistoryKeep) -> Setting<PlayerHistoryKeep> {
     let var = "HYBRIDGE__PLAYER_HISTORY__KEEP".into();
     Setting {
         value,
@@ -15,8 +15,8 @@ pub(super) fn set(value: HistoryKeep) -> Setting<HistoryKeep> {
     }
 }
 
-const NOT_SET: Setting<HistoryKeep> = Setting {
-    value: HistoryKeep::Days(7),
+const NOT_SET: Setting<PlayerHistoryKeep> = Setting {
+    value: PlayerHistoryKeep::Days(7),
     source: Source::Default,
 };
 
@@ -31,7 +31,11 @@ fn history_of(folder: &Folder, times: &[u64]) {
     }
 }
 
-pub(super) fn restarts(folder: &Folder, keep: &Setting<HistoryKeep>, now: u64) -> PlayerHistory {
+pub(super) fn restarts(
+    folder: &Folder,
+    keep: &Setting<PlayerHistoryKeep>,
+    now: u64,
+) -> PlayerHistory {
     PlayerHistory::open(&file(folder), keep, at(now), drop).unwrap()
 }
 
@@ -50,9 +54,9 @@ fn a_start_deletes_what_is_older_than_the_days_and_an_hour() {
     let week = now - 7 * DAY - HOUR;
     let times = [year - 1, year, week - 1, week, now];
     for (keep, stays) in [
-        (HistoryKeep::Days(7), &times[3..]),
-        (HistoryKeep::Days(365), &times[1..]),
-        (HistoryKeep::Forever, &times[..]),
+        (PlayerHistoryKeep::Days(7), &times[3..]),
+        (PlayerHistoryKeep::Days(365), &times[1..]),
+        (PlayerHistoryKeep::Forever, &times[..]),
     ] {
         let folder = Folder::new("history-keep");
         history_of(&folder, &times);
@@ -67,7 +71,7 @@ fn a_start_deletes_what_is_older_than_the_days_and_an_hour() {
 fn a_write_deletes_the_old_rows_too() {
     let folder = Folder::new("history-write-deletes");
     history_of(&folder, &[0, DAY]);
-    let mut history = restarts(&folder, &set(HistoryKeep::Days(7)), DAY);
+    let mut history = restarts(&folder, &set(PlayerHistoryKeep::Days(7)), DAY);
     let now = 7 * DAY + HOUR + 1;
     write(&mut history, commissions(ALEX, 1, at(now)), at(now));
     write(
@@ -90,7 +94,7 @@ fn a_start_gives_the_space_of_the_deleted_rows_back() {
     let size = || std::fs::metadata(file(&folder)).unwrap().len();
     let before = size();
     assert!(before > 500_000, "{before}");
-    let history = restarts(&folder, &set(HistoryKeep::Days(7)), 30 * DAY);
+    let history = restarts(&folder, &set(PlayerHistoryKeep::Days(7)), 30 * DAY);
     // A stop came.
     history.give_space_back(|| false);
     assert_eq!(size(), before);

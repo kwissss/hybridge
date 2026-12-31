@@ -9,6 +9,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::{shortened, thousands};
 use super::bold::{bold, on_discord};
 use super::commands::skyblock::Answer;
+use super::player_records::RecordKind;
 use super::{Action, Core, PlayerUuid, ProfileId};
 
 const WEEK: Duration = Duration::from_secs(7 * 86_400);
@@ -57,15 +58,15 @@ pub enum Records {
 
 impl Records {
     // The kind, the player, and the profile, as `player_records` gives them.
-    pub fn key(self) -> (&'static str, Option<PlayerUuid>, Option<ProfileId>) {
+    pub fn key(self) -> (RecordKind, Option<PlayerUuid>, Option<ProfileId>) {
         match self {
             Self::Profile(player, profile)
             | Self::Networth {
                 player, profile, ..
-            } => ("profile", Some(player), Some(profile)),
-            Self::Player(player) => ("player", Some(player), None),
-            Self::Museum(profile) => ("museum", None, Some(profile)),
-            Self::Garden(profile) => ("garden", None, Some(profile)),
+            } => (RecordKind::Profile, Some(player), Some(profile)),
+            Self::Player(player) => (RecordKind::Player, Some(player), None),
+            Self::Museum(profile) => (RecordKind::Museum, None, Some(profile)),
+            Self::Garden(profile) => (RecordKind::Garden, None, Some(profile)),
         }
     }
 }
@@ -173,14 +174,6 @@ pub struct GainQuestion {
 }
 
 impl GainQuestion {
-    // For a networth, whether its total counts the bank and the museum.
-    pub fn networth_with(&self) -> Option<[bool; 2]> {
-        match self.records {
-            Records::Networth { bank, museum, .. } => Some([bank, museum]),
-            _ => None,
-        }
-    }
-
     // Each number from the first record that has it, without the total of a networth. The records
     // are JSON, the oldest first. Each one takes time to read, so this stops once it has all that
     // can show a gain.
@@ -188,7 +181,7 @@ impl GainQuestion {
         &self,
         mut records: impl Iterator<Item = Result<String, E>>,
     ) -> Result<Numbers, E> {
-        let total = usize::from(self.networth_with().is_some());
+        let total = usize::from(matches!(self.records, Records::Networth { .. }));
         let mut found: Numbers = vec![None; self.numbers.len() - total];
         let misses = |found: &Numbers| {
             (self.numbers.iter().zip(found))
@@ -225,7 +218,8 @@ type AnswerWithCounts = dyn FnOnce(&mut Core, &[Count], Instant) -> Vec<Action> 
 // An answer that waits for the player history.
 struct WaitingAnswer {
     question: u64,
-    since: Instant,
+    // It goes out then without gains.
+    until: Instant,
     numbers: Numbers,
     answer: Box<AnswerWithCounts>,
 }
@@ -241,7 +235,7 @@ impl Core {
     // have a gain.
     pub(super) fn with_earlier(
         &mut self,
-        now_shown: NumbersNow,
+        shown: NumbersNow,
         read: impl Fn(&str) -> Option<Numbers> + Send + Sync + 'static,
         now: Instant,
         answer: impl FnOnce(&mut Core, &[Count], Instant) -> Vec<Action> + Send + 'static,
@@ -252,7 +246,7 @@ impl Core {
             falls,
             records,
             read_at,
-        } = now_shown;
+        } = shown;
         if !falls {
             for number in &mut numbers {
                 *number = number.filter(|number| *number > 0);
@@ -261,9 +255,10 @@ impl Core {
         let any = numbers.iter().any(Option::is_some);
         let waits = &mut self.lookup_commands.gain_waits;
         let question = waits.last_question + 1;
+        let until = now + WAIT;
         let waiting = WaitingAnswer {
             question,
-            since: now,
+            until,
             numbers: numbers.clone(),
             answer: Box::new(answer),
         };
@@ -277,7 +272,7 @@ impl Core {
             player,
             records,
             since: self.wall_time(read_at) - WEEK,
-            until: now + WAIT,
+            until,
             reader: RecordReader(Arc::new(read)),
             numbers,
         })]
@@ -301,7 +296,7 @@ impl Core {
     pub(super) fn gains_tick(&mut self, now: Instant) -> Vec<Action> {
         let waits = &mut self.lookup_commands.gain_waits;
         let over: Vec<WaitingAnswer> = (waits.answers)
-            .extract_if(.., |waiting| now.duration_since(waiting.since) >= WAIT)
+            .extract_if(.., |waiting| now >= waiting.until)
             .collect();
         (over.into_iter())
             .flat_map(|waiting| self.answer_after_wait(waiting, vec![], now))

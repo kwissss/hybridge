@@ -10,7 +10,8 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::gains::{Count, NumbersNow, Records};
+use crate::bridge::gains::{Count, Records};
+use crate::bridge::lookup_answers::OtherCount;
 use crate::bridge::player_api::{ActiveProfiles, Garden, garden_of};
 use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::{Action, Cause, Core, PlayerUuid, ProfileId, Requester};
@@ -207,24 +208,25 @@ impl Core {
                     let age = self.data_age(one.read_at.older(time), now);
                     let garden = found.clone();
                     let total = (garden.as_ref()).and_then(|garden| shown_total(garden, crop));
-                    let shown = NumbersNow {
+                    let data = OtherCount {
                         player: uuid,
-                        numbers: vec![total],
-                        falls: false,
-                        records: Some(Records::Garden(id)),
+                        number: total,
+                        records: Records::Garden(id),
                         read_at: time.at,
+                        age,
                     };
-                    let earlier = move |record: &str| {
-                        let garden = garden_of(record).ok()??;
-                        Some(vec![shown_total(&garden, crop)])
+                    let earlier = move |record: &str| shown_total(&garden_of(record).ok()??, crop);
+                    let line = move |total| {
+                        let garden = garden.as_ref();
+                        Ok(garden_answer(
+                            &one.player,
+                            &one.profile,
+                            garden,
+                            crop,
+                            total,
+                        ))
                     };
-                    self.with_earlier(shown, earlier, now, move |core, counts, _| {
-                        let (player, profile) = (&one.player, &one.profile);
-                        core.answer_line_with_gains(one.requester, &GARDEN, age, counts, |counts| {
-                            let garden = garden.as_ref();
-                            Ok(garden_answer(player, profile, garden, crop, counts[0]))
-                        })
-                    })
+                    self.answer_other_count(one.requester, &GARDEN, data, earlier, now, line)
                 }
                 Err(text) => self.lookup_failure(&GARDEN, one.requester, text.into()),
             });
