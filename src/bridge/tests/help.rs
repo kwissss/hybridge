@@ -115,7 +115,7 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
          `!kuudra`, `!lastrun`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!museum`, `!collection`, `!sack`, `!deaths`, `!kills`, `!damage`, `!ap`, `!diana`, `!dragons`, `!gifts`, `!chocolate`, `!pet`, `!dojo`, `!faction`, `!rift`, `!fishing`, `!minions`, `!garden`, `!jacob`, `!safari`, `!shards`, `!traps`, `!powder`, `!hotm`, `!nucleus`, `!scatha`, `!corpses`, `!commissions`, `!ores`, `!fossils`, `!hotf`, `!trees`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
          `!events`, `!bingo`, `!firesale`, `!weather`, `!bz`, `!ah`\n\
          **Guild**\n\
-         `/online`, `!seen`, `!guildof`, `!guild`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
+         `/online`, `!seen`, `!guildof`, `!guild`, `/list`, `/nextrank`, `/requirements`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
          `/top`, `/member`, `/link`, `/unlink`, `/inactivity`, `/back`\n\
          **Fun**\n\
          `/8ball`, `/coinflip`, `/dice`, `/pick`, `/dicestats`, `/dicetop`, `!calc`\n\

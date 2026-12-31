@@ -258,7 +258,9 @@ impl Core {
                     "their SkyBlock level is {level}, below the minimum of {min}"
                 )),
                 LevelAnswer::NoProfile { .. } => Err("they have no SkyBlock profile".into()),
-                LevelAnswer::Failed => Err("Hybridge couldn't check the SkyBlock level".into()),
+                LevelAnswer::Failed { .. } => {
+                    Err("Hybridge couldn't check the SkyBlock level".into())
+                }
             }
         })
     }
@@ -278,10 +280,10 @@ impl Core {
                 at(place),
                 top(lowest)
             )),
-            PlaceAnswer::HiddenApi => {
+            PlaceAnswer::HiddenApi { .. } => {
                 Err("their SkyBlock API is hidden, so their coleweight place isn't known".into())
             }
-            PlaceAnswer::Failed => Err("Hybridge couldn't check the coleweight".into()),
+            PlaceAnswer::Failed { .. } => Err("Hybridge couldn't check the coleweight".into()),
         })
     }
 

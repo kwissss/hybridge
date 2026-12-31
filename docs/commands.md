@@ -10,7 +10,7 @@ While the bridge account is muted or outside the guild, a command with the prefi
 
 Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the pet of `pet`, the crop of `garden`, the item of `collection` or `sack`, the sum of `calc`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
-`me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank`, `dice stats`, and `balance`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `pay`, `/link`, and the commands of officers and admins don't take it.
+`me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank`, `/requirements`, `dice stats`, and `balance`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `pay`, `/link`, and the commands of officers and admins don't take it.
 
 On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/inactivity`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
 
@@ -70,6 +70,7 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `!guild <name>`                                                                                                      | shows a guild by its name, with the number of members, the Guild Master, and when it was created                                        |
 | `/list`                                                                                                              | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                                                  | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
+| `/requirements [player]`                                                                                             | checks a player against the guild's [minimums](#minimums), and only you see the answer                                                  |
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, their perks, when voting opens or ends, and when Derpy or Jerry runs next                  |
 | `!events`                                                                                                            | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
@@ -119,7 +120,7 @@ A player can hide parts of their SkyBlock data, and a lookup then says which API
 
 Hybridge keeps what Hypixel says about a player for an hour, so a new level or another selected profile can show late. `!seen`, `!guildof`, `!guild`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
 
-While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. Hybridge has room for the last few players that somebody looked up, and forgets them when it restarts.
+While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, `/requirements`, and `/link <player>` don't do this. Hybridge has room for the last few players that somebody looked up, and forgets them when it restarts.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat. `/link <player>` doesn't replace another member's link: a guild member gets a code that moves it, and for anyone else, an admin changes it with `/forcelink`.
 
@@ -140,6 +141,12 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 `inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
 
 An officer can set a notice for another player, by name or by tag, with the `player` of `/inactivity`. The player needs a linked account, and the longest time counts here too. The officer channel shows who set the notice, and the member can end it with `back`.
+
+## Minimums
+
+A guild can ask new players for a SkyBlock level and a coleweight place, which an admin sets on the Joining page of `/config`. `/requirements` shows each minimum that is set beside the value of the player. Without a player, it checks your linked account. It invites nobody and changes nothing.
+
+When Hybridge can't check a minimum, the answer says why, for example that the player's SkyBlock API is hidden. An officer also sees when the player is banned from the guild.
 
 ## Profiles
 

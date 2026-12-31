@@ -21,15 +21,15 @@ pub(super) enum LevelAnswer {
     Met { level: u64, min: u16 },
     Below { level: u64, min: u16 },
     NoProfile { min: u16 },
-    Failed,
+    Failed { min: u16 },
 }
 
 pub(super) enum PlaceAnswer {
     NoMinimum,
     Met { place: u32, lowest: u32 },
     NotMet { place: u32, lowest: u32 },
-    HiddenApi,
-    Failed,
+    HiddenApi { lowest: u32 },
+    Failed { lowest: u32 },
 }
 
 impl Settings {
@@ -60,7 +60,7 @@ impl Settings {
         let min = self.min_level();
         match level {
             _ if min == 0 => LevelAnswer::NoMinimum,
-            Err(_) => LevelAnswer::Failed,
+            Err(_) => LevelAnswer::Failed { min },
             Ok(None) => LevelAnswer::NoProfile { min },
             Ok(Some(level)) if level < u64::from(min) => LevelAnswer::Below { level, min },
             Ok(Some(level)) => LevelAnswer::Met { level, min },
@@ -72,8 +72,8 @@ impl Settings {
             return PlaceAnswer::NoMinimum;
         };
         match read {
-            Err(_) => PlaceAnswer::Failed,
-            Ok(None) => PlaceAnswer::HiddenApi,
+            Err(_) => PlaceAnswer::Failed { lowest },
+            Ok(None) => PlaceAnswer::HiddenApi { lowest },
             Ok(Some(Coleweight { place, .. })) => match meets_place(Some(*place), lowest) {
                 true => PlaceAnswer::Met {
                     place: *place,

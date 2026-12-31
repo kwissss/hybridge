@@ -63,6 +63,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("bz", NO_NAME),
     ("ah", NO_NAME),
     ("list", ON_DISCORD),
+    ("requirements", ON_DISCORD),
     ("guildinfo", ON_DISCORD),
     ("quest", ON_DISCORD),
     ("top", ON_DISCORD),

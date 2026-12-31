@@ -342,6 +342,7 @@ mod replaced_links;
 mod request_cause_tries;
 pub(crate) mod request_causes;
 mod request_limits;
+mod requirements;
 
 mod restarts;
 mod returning_players;

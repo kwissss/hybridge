@@ -106,6 +106,7 @@ mod quest;
 pub(super) mod raw;
 mod reconnect;
 pub(super) mod replies;
+pub(super) mod requirements;
 mod rift;
 pub(super) mod run;
 pub(super) mod sack;
@@ -205,6 +206,7 @@ const COMMANDS: &[Definition] = &[
     guild_by_name::GUILD_BY_NAME,
     list::LIST,
     next_rank::NEXT_RANK,
+    requirements::REQUIREMENTS,
     mayor::MAYOR,
     next_mayor::NEXT_MAYOR,
     events::EVENTS,

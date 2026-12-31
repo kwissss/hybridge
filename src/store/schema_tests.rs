@@ -277,6 +277,7 @@ fn the_stored_words_stay_as_released() {
             "guild",
             "list",
             "nextrank",
+            "requirements",
             "mayor",
             "nextmayor",
             "events",
