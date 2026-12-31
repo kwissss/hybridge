@@ -133,6 +133,7 @@ impl Core {
                 actions
             }
             Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, &read, now),
+            Answer::Bingo(uuid, read) => self.bingo_read(uuid, &read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);

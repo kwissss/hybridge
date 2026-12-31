@@ -289,7 +289,9 @@ impl Core {
                 self.unsync(old)
             });
         }
-        let mut actions = self.with_links_saved(ended);
+        self.linked_during_mute(&link);
+        let mut actions = Vec::from_iter(self.linked_during_ban(&link));
+        actions.extend(self.with_links_saved(ended));
         actions.extend(self.sync_link(&link));
         actions.extend(replaced.iter().map(|old| self.link_removed(old)));
         actions.extend(self.forget_join_name(link.uuid));
