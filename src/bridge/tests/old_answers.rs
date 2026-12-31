@@ -374,6 +374,10 @@ fn an_answer_from_two_reads_shows_the_age_of_the_older_one() {
         Fetch::Profiles(_) => fetched(fetch.clone(), &no_profiles("")),
         _ => failed(fetch),
     };
+    let hidden_museum = |fetch: &Fetch| match fetch {
+        Fetch::Museum(_) => fetched(fetch.clone(), r#"{"success":true,"members":{}}"#),
+        _ => good(fetch),
+    };
     type Answers<'a> = &'a dyn Fn(&Fetch) -> Event;
     for (command, first, later, line) in [
         (
@@ -387,6 +391,12 @@ fn an_answer_from_two_reads_shows_the_age_of_the_older_one() {
             &good,
             &only_the_rest,
             "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden (5h old)",
+        ),
+        (
+            "!networth PolarBlunk",
+            &hidden_museum,
+            &only_profiles,
+            "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden, museum hidden (5h old)",
         ),
         (
             "!museum PolarBlunk",
