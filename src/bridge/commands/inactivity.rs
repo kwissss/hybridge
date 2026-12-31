@@ -59,6 +59,8 @@ fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
         && mention(&player) != Some(member)
     {
         if invocation.level >= Level::Officer {
+            // An officer can correct a name at once, or go on with the next player.
+            core.end_cooldown(&invocation.caller, INACTIVITY.name);
             let notice = OfficerNotice {
                 officer: member,
                 officer_name: invocation.display_name,

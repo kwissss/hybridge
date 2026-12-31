@@ -88,6 +88,19 @@ fn an_officer_sets_a_notice_by_name_and_by_tag() {
     );
 }
 
+#[test]
+fn an_officer_sets_notices_for_players_in_a_row() {
+    let (mut core, now) = ready_core_with(linked());
+    let wait = refused(
+        TITLE,
+        "Wait a few seconds before you use /inactivity again.",
+    );
+    for player in ["Carl", "Alex", "<@9>"] {
+        let actions = core.handle(officer_sets(player), now);
+        assert!(!actions.contains(&wait), "{player}: {actions:?}");
+    }
+}
+
 // The answer is the same for a player with and without a link, so it tells nobody who has one.
 #[test]
 fn a_member_who_names_somebody_else_is_refused() {

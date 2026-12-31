@@ -204,19 +204,13 @@ impl Core {
             actions.push(self.inactivity_notices.save_graces());
         }
         let length = duration(length);
-        let (line, text) = match officer {
-            Some(_) => (
-                format!("Set the inactivity notice of {} for {length}", name.plain()),
-                format!("Set the inactivity notice of {name} for {length}"),
-            ),
-            None => {
-                let set = format!("Inactivity notice set for {length}");
-                (set.clone(), set)
-            }
+        let set = match officer {
+            Some(_) => format!("Set the inactivity notice of {name} for {length}"),
+            None => format!("Inactivity notice set for {length}"),
         };
         Ok(NoticeChange {
-            line: format!("{line}."),
-            text: format!("{text}, until {ends}."),
+            line: format!("{set}."),
+            text: format!("{set}, until {ends}."),
             actions,
         })
     }

@@ -93,6 +93,10 @@ impl Core {
             .insert((cooldown_owner(caller), command), now + cooldown);
     }
 
+    pub(super) fn end_cooldown(&mut self, caller: &Caller, command: &'static str) {
+        self.cooldowns.remove(&(cooldown_owner(caller), command));
+    }
+
     pub(in crate::bridge) fn prefix_command(
         &self,
         text: &str,
