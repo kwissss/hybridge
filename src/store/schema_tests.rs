@@ -275,6 +275,7 @@ fn the_stored_words_stay_as_released() {
             "mayor",
             "nextmayor",
             "events",
+            "bingo",
             "firesale",
             "weather",
             "boop",
