@@ -200,7 +200,7 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
     );
     let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
     assert_eq!(
-        untagged(core.handle(profiles, now)),
+        without_player_history(untagged(core.handle(profiles, now))),
         [known(
             request_post(
                 "PolarBlunk",
@@ -240,7 +240,7 @@ fn the_card_names_the_player_whom_the_first_lookup_found() {
     );
     let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
     assert_eq!(
-        untagged(core.handle(profiles, later)),
+        without_player_history(untagged(core.handle(profiles, later))),
         [known(
             request_post(
                 "PolarBlunk",

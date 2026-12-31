@@ -66,6 +66,7 @@ impl Effects {
                     .send(Traced::current(StoreJob::BackUp { day, keep }))
                     .await;
             }
+            Action::KeepPlayerHistory(entry) => self.keep_player_history(entry),
             Action::PostChat(post) => {
                 let instruments = self.instruments.clone();
                 self.post(|poster| {

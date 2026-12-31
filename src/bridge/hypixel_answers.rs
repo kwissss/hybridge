@@ -4,7 +4,7 @@ use super::cards::{RED, alert};
 use super::fetches::Fetch;
 use super::lookups::{OUTSIDE_GUILD, Outcome};
 use super::questions::{Answer, Question};
-use super::{Action, AlertKind, Cause, Core};
+use super::{Action, AlertKind, Cause, Core, PlayerHistoryEntry};
 
 // Nobody waits for an answer asked in the background, so its fetch goes again after a short
 // failure.
@@ -91,6 +91,13 @@ impl Core {
             match outcome {
                 Outcome::Fetch(fetch) => {
                     actions.extend(self.fetch_hypixel(fetch, now));
+                }
+                Outcome::PlayerRead(fetch, body) => {
+                    actions.push(Action::KeepPlayerHistory(PlayerHistoryEntry::Answer {
+                        fetch,
+                        body,
+                        at: self.wall_time(now),
+                    }));
                 }
                 Outcome::Alert(text) => {
                     actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));

@@ -210,6 +210,7 @@ impl Core {
             Event::MessagesDeleted(messages) => self.messages_deleted(&messages, now),
             Event::Written(result) => self.written(result),
             Event::BackedUp(result) => self.backed_up(result),
+            Event::PlayerHistory(news) => self.player_history_news(news),
             Event::HeadEmojis(emojis) => {
                 let mut actions = self.head_emojis_listed(emojis.as_deref());
                 actions.extend(self.marks_listed(emojis.as_deref()));

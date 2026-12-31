@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
-    BotAccess, Fetched, HeadEmoji, HeadUpload, Link, Mark, MessageRef, NetworthFailure, PlayerUuid,
-    PostOutcome, PostTag, Reaction, StopReason, SyncOutcome,
+    BotAccess, Fetched, HeadEmoji, HeadUpload, Link, Mark, MessageRef, NetworthFailure,
+    PlayerHistoryNews, PlayerUuid, PostOutcome, PostTag, Reaction, StopReason, SyncOutcome,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -143,6 +143,7 @@ pub enum Event {
     Written(Result<(), String>),
     // The outcome of each Action::BackUp.
     BackedUp(Result<(), String>),
+    PlayerHistory(PlayerHistoryNews),
     // The application's emojis at the start, or None when Discord did not list them.
     HeadEmojis(Option<Vec<HeadEmoji>>),
     HeadEmojiUploaded {

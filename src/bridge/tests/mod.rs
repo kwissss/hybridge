@@ -290,9 +290,11 @@ mod pending_approvals;
 mod permissions;
 mod pet;
 mod player_directory;
+mod player_history;
 mod player_links;
 mod player_logs;
 mod player_post_webhooks;
+mod player_records;
 mod player_stats;
 mod polls;
 mod posts_without_id;
@@ -406,7 +408,8 @@ use std::time::{Duration, SystemTime};
 use crate::config::Source;
 use action_filters::{
     echoed, echoed_parts, posted, sends, sends_over_time, shown_back, shown_over_time, tag_of,
-    untagged, untagged_post, without_alerts, without_last_seen, without_saves, without_sends,
+    untagged, untagged_post, without_alerts, without_last_seen, without_player_history,
+    without_saves, without_sends,
 };
 use discord_inputs::{
     control_press, discord, discord_with_id, interaction, message, slash, slash_in,

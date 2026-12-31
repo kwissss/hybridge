@@ -45,7 +45,8 @@ pub(super) struct World {
     pub(super) core: Core,
     pub(super) start: Instant,
     pub(super) member: Value,
-    bank: Option<f64>,
+    pub(super) bank: Option<f64>,
+    pub(super) profile_id: String,
     pub(super) museum: (u16, Value),
     pub(super) prices: u16,
     pub(super) items: u16,
@@ -66,6 +67,7 @@ impl World {
             start,
             member: member(),
             bank: Some(1_000_000_000.0),
+            profile_id: "22222222-2222-2222-2222-222222222222".into(),
             museum: (200, museums(json!({ POLARBLUNK.as_str(): donations() }))),
             prices: 200,
             items: 200,
@@ -82,7 +84,7 @@ impl World {
         json!({
             "success": true,
             "profiles": [{
-                "profile_id": "22222222-2222-2222-2222-222222222222",
+                "profile_id": self.profile_id,
                 "cute_name": "Apple",
                 "selected": true,
                 "banking": self.bank.map(|balance| json!({ "balance": balance })),

@@ -16,6 +16,11 @@ pub(super) struct DataTime {
 }
 
 impl DataTime {
+    // None for data that stands in for a failed read.
+    pub fn new_read(self) -> Option<Instant> {
+        (!self.stands_in).then_some(self.at)
+    }
+
     // Of an answer with the data of both.
     pub fn older(self, other: Self) -> Self {
         Self {
