@@ -61,7 +61,8 @@ impl Core {
             }),
         );
         let mut actions: Vec<Action> = wait.into_iter().collect();
-        actions.extend(self.ask_hypixel(Question::Profile(uuid), cause, now));
+        // An answer without a request would start the pause of all presses.
+        actions.extend(self.ask_hypixel_despite_failure(Question::Profile(uuid), cause, now));
         actions
     }
 

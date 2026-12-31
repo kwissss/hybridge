@@ -7,7 +7,6 @@ use crate::bridge::chat_line::ChatLine;
 use crate::bridge::directory::{INVALID_NAME, Player};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::{GameLine, TooLong};
-use crate::bridge::member_list::Membership;
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
@@ -231,10 +230,10 @@ fn as_hypixel_says(_: &str, reply: String) -> String {
 
 // Before the first member list, the rank limit waits for it, and this check runs again then.
 pub(super) fn in_guild(core: &Core, player: &Player) -> Result<(), String> {
-    match core.membership(player.uuid) {
-        Membership::Outside => Err(format!("{} is not in the guild.", player.name)),
-        Membership::In | Membership::Unknown => Ok(()),
+    if core.membership(player.uuid).treat_as_outsider() {
+        return Err(format!("{} is not in the guild.", player.name));
     }
+    Ok(())
 }
 
 // The player goes into a guild command, so a space would add arguments.

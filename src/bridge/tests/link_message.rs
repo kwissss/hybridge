@@ -267,3 +267,20 @@ fn a_link_message_without_an_id_alerts_that_it_cannot_change() {
         )]
     );
 }
+
+// Discord refuses an edit on a server that the bot left.
+#[test]
+fn config_on_another_server_after_a_removal_forgets_the_link_message_without_an_edit() {
+    let kept = Kept {
+        bridge_server: Some(SERVER),
+        ..kept_message()
+    };
+    let (mut core, now) = ready_core_with((with_channel(), kept));
+    core.handle(both_channels(), now);
+    core.handle(Event::RemovedFromServer(SERVER), now);
+    let config = super::discord_servers::manager_on(OTHER_SERVER, "t1");
+    let taken = core.handle(config, now);
+    assert!(taken.contains(&saved(None)), "{taken:?}");
+    let edits = |action: &Action| matches!(action, Action::EditMessage { .. });
+    assert!(!taken.iter().any(edits), "{taken:?}");
+}

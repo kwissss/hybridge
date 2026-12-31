@@ -126,7 +126,9 @@ impl Core {
         if let Some(round) = &mut self.coleweight_rounds.running {
             round.read_all = true;
         }
-        self.fetch(Fetch::ColeweightCosts, now)
+        // Never refused, because the pause is over.
+        self.fetch_unless_paused(Fetch::ColeweightCosts, now)
+            .unwrap_or_default()
     }
 
     // Whether the daily round is due now or within this time.
@@ -167,7 +169,9 @@ impl Core {
             read_all: false,
         });
         let mut actions = vec![self.coleweight_rounds.save_start()];
-        actions.extend(self.fetch(Fetch::ColeweightCosts, now));
+        // Never refused, because no round starts during a pause.
+        let costs = self.fetch_unless_paused(Fetch::ColeweightCosts, now);
+        actions.extend(costs.unwrap_or_default());
         actions
     }
 

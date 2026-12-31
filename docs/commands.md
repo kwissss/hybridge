@@ -63,7 +63,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `/list`                                                                                                              | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                                                  | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
-| `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
+| `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, their perks, when voting opens or ends, and when Derpy or Jerry runs next                  |
 | `!events`                                                                                                            | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
 | `!firesale`                                                                                                          | shows what the current Fire Sale sells and when it ends, or the next one                                                                |
 | `!weather [island]`                                                                                                  | shows when mild and extreme [weather](#weather) comes, or its bonuses on an island                                                      |
@@ -88,6 +88,8 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `inactivity <duration> [reason]`, `back [player]`                                                                    | starts or ends an inactivity notice                                                                                                     |
 | `!bz <item>`, `!ah <item>`                                                                                           | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                                                       | links a member without proof, for admins                                                                                                |
+
+In `!nextmayor`, the leader shows all perks, and the second candidate shows the one perk that they would bring as minister. Derpy and Jerry can't be minister, and have no minister when they win. When not everything fits in the line of the game, a bridge channel shows it all.
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
 
@@ -172,6 +174,8 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 `!pet [player] [pet] [profile]` answers with the pet that a player has out, such as `Steve (Apple) has a level 86 Legendary Tiger out, with a Dwarf Turtle Shelmet.` The rarity counts a Tier Boost, which raises a Legendary pet to Mythic only when it is a Bingo Pet.
 
 The name of a pet after the player shows that pet, also when it is not out: `!pet Steve golden dragon` answers `Steve (Apple) has a level 187 Legendary Golden Dragon.` With several of a kind, it shows the one with the highest level, and between two with the same level the one with the higher rarity.
+
+A part of a name is enough: `!pet Steve flying` finds the Flying Fish, and `gold drag` the Golden Dragon. When it fits several of the player's pets, a name that starts with your word comes first, and then the highest level counts.
 
 Above the last level of the game, 100 or 200, Hybridge counts on with the overflow XP, and each level costs as much as the last one did. The answer shows both: `Steve (Apple) has a level 100 Legendary Tiger out (107 with overflow).`
 

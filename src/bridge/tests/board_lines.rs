@@ -205,6 +205,84 @@ fn a_running_competition_shows_its_end_with_any_name_also_on_the_second_try() {
     }
 }
 
+type AnswerRow = (
+    &'static str,
+    fn(&mut Competition),
+    fn(&str) -> String,
+    usize,
+);
+
+// Each with the number of trees that it has room for on the second try.
+const ANSWERS_WITH_A_CUT_NAME: &[AnswerRow] = &[
+    (
+        "!comp",
+        |one| {
+            one.first += DAY * 30;
+            one.last += DAY * 30;
+            one.stage = Stage::Planned;
+            one.sign_up_until = Some(one.last);
+        },
+        |name| {
+            format!(
+                "{name} starts in 29d 1h. 13 members have signed up. Sign up with !comp join by \
+                 the end of 2024-01-12 UTC."
+            )
+        },
+        31,
+    ),
+    (
+        "!comp",
+        |one| one.sign_ups.clear(),
+        |name| {
+            format!(
+                "Nobody has signed up for {name} yet. It ends in 29d 1h. Sign up with !comp join."
+            )
+        },
+        38,
+    ),
+    (
+        "!comp",
+        |_| {},
+        |name| {
+            format!("Nobody who signed up for {name} has gained coleweight yet. It ends in 29d 1h.")
+        },
+        39,
+    ),
+    (
+        "!comp leave",
+        |one| one.sign_up_until = Some(one.first - DAY),
+        |name| {
+            format!(
+                "WWWWWWWWWWWWW_13 is no longer signed up for {name}, and can't sign up again, \
+                 because sign-ups are closed."
+            )
+        },
+        31,
+    ),
+];
+
+#[test]
+fn a_competition_name_is_cut_only_where_its_answer_has_no_room_for_it() {
+    let widest = "🎄".repeat(40);
+    for (command, change, answer, room) in ANSWERS_WITH_A_CUT_NAME {
+        let cut = format!("{}…", "🎄".repeat(*room));
+        for (name, shown) in [("Winter Rush", "Winter Rush"), (&widest, &cut)] {
+            let midnight = wall(0) - SINCE_MIDNIGHT;
+            let (mut core, now) = guild_of_13_named(longest_name, |members, kept| {
+                let mut one = Competition {
+                    name: name.into(),
+                    ..competition(members, midnight, 30)
+                };
+                change(&mut one);
+                kept.competitions = vec![one];
+            });
+            let asks = line(&format!("Guild > WWWWWWWWWWWWW_13: {command}"));
+            let tries = tries_of(&mut core, asks, now);
+            assert_eq!(tries[0], format!("gc {}", answer(shown)));
+        }
+    }
+}
+
 // Hypixel takes four groups of digits for an IP address, so such a line would get commas.
 #[test]
 fn a_name_of_digits_stays_apart_from_its_coleweight() {
