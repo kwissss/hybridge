@@ -12,7 +12,9 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/back`, and `/unlink`. The other slash commands take only a name. Discord notifies the member whom you tag.
 
-`help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page. `!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
+`help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. On Discord, a page holds up to 20 commands, and a longer list has the buttons Previous and Next. A page after the last one shows the last page.
+
+`!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
 
 | Command                                                                                                              | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |

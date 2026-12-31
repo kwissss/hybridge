@@ -159,6 +159,7 @@ mod player_log;
 mod player_records;
 mod player_uuid;
 mod posts;
+mod private_pages;
 mod profile_id;
 mod profile_links;
 mod purge;
@@ -302,7 +303,6 @@ use fetch_queue::FetchQueue;
 #[cfg(test)]
 pub use fetches::Source;
 pub use fetches::{ApiResponse, Fetch, Fetched, RateLimit};
-use full_standings::FullStandings;
 pub use gains::{GainQuestion, Numbers};
 use game_permissions::GameRefusals;
 use global_places::GlobalPlaces;
@@ -368,6 +368,7 @@ pub use player_records::{PlayerRecord, player_records};
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
+use private_pages::PrivatePages;
 pub use profile_id::ProfileId;
 use rank_limits::RankWaits;
 use rank_records::RankRecords;
@@ -446,7 +447,7 @@ pub struct Core {
     coleweight_rounds: ColeweightRounds,
     coleweight_gains: ColeweightGains,
     competitions: Competitions,
-    full_standings: FullStandings,
+    private_pages: PrivatePages,
     links: Links,
     link_notices: LinkNotices,
     link_message: LinkMessage,
@@ -639,7 +640,7 @@ impl Core {
             ),
             coleweight_gains: ColeweightGains::new(coleweight),
             competitions: Competitions::new(competitions),
-            full_standings: FullStandings::default(),
+            private_pages: PrivatePages::default(),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),
