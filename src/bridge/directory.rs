@@ -164,6 +164,11 @@ impl Directory {
             .is_some_and(|answer| answer.at >= since)
     }
 
+    // A last seen time does not count here, unlike in `known_player`.
+    pub(super) fn has_fresh_name(&self, uuid: PlayerUuid) -> bool {
+        (self.names.get(&uuid)).is_some_and(|answer| self.fresh(answer))
+    }
+
     fn fresh(&self, answer: &PlayerName) -> bool {
         self.fresh_since.is_none_or(|since| answer.at >= since)
     }
@@ -342,7 +347,7 @@ impl Core {
                         .ok_or(Missing::NoPlayer),
                     None => Err(Missing::Unavailable),
                 };
-                actions.extend(self.directory_answer(Fetch::UuidOfName(name), answer, now));
+                actions.extend(self.name_fetched(name, answer, now));
             }
             return actions;
         }
@@ -361,7 +366,22 @@ impl Core {
                 name: Some(name.clone()),
             });
         }
-        self.directory_answer(fetch, answer, now)
+        match fetch {
+            Fetch::UuidOfName(name) => self.name_fetched(name, answer, now),
+            fetch => self.directory_answer(fetch, answer, now),
+        }
+    }
+
+    fn name_fetched(
+        &mut self,
+        name: String,
+        answer: Result<(PlayerUuid, String), Missing>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let found = answer.as_ref().ok().cloned();
+        let mut actions = self.directory_answer(Fetch::UuidOfName(name.clone()), answer, now);
+        actions.extend(self.mojang_named(&name, found.as_ref(), now));
+        actions
     }
 
     fn directory_answer(
