@@ -8,7 +8,7 @@ use super::cards::{GREEN, YELLOW};
 use super::commands;
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::{Action, Card, CommandAnswer, Core, Requester};
+use super::{Action, Card, CardHead, CommandAnswer, Core, Requester};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -140,7 +140,7 @@ impl Core {
             discord: member,
             uuid,
         };
-        let (linked, _) = self.make_link(link);
+        let (linked, replaced) = self.make_link(link);
         let line = format!("{} is now linked to Discord.", player.plain());
         let mut actions = self.answer(requester, CommandAnswer::in_game(line));
         actions.extend(linked);
@@ -150,6 +150,16 @@ impl Core {
             GREEN,
         );
         actions.extend(self.answer(waiting, CommandAnswer::on_discord(card).private()));
+        for old in replaced.iter().filter(|old| old.discord != member) {
+            let text = format!(
+                "<@{member}> is linked to {player} with a link code. It replaces the link of <@{}>.",
+                old.discord
+            );
+            let head = CardHead::Thumbnail(uuid);
+            let title = commands::link::LINK.title;
+            let entry = Card::entry(GREEN, Some(head), title, &text, &[], uuid.as_str());
+            actions.push(Action::audit(entry));
+        }
         actions
     }
 

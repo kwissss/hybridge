@@ -46,6 +46,10 @@ impl GuildRead for GuildInfoRead {
         matches!(self, GuildInfoRead::Leave(..))
     }
 
+    fn by_officer(&self) -> bool {
+        matches!(self, GuildInfoRead::Leave(..))
+    }
+
     fn failed(self: Box<Self>, core: &mut Core, reason: &str, _: Instant) -> Vec<Action> {
         match *self {
             GuildInfoRead::Leave(leave, reply) => core.leave_failed(&leave, reply, reason),
