@@ -66,6 +66,15 @@ fn extracted(
             kept.push_str(rest[..start].trim_end_matches(['<', '(', '|']));
             let bare = scheme_start(&rest[start..].to_ascii_lowercase()) != Some(0);
             let end = url_end(&rest[start..], bare).map_or(rest.len(), |length| start + length);
+            // The text of a masked link whose target is a link too.
+            if kept.ends_with('[')
+                && let Some(target) = rest[end..].strip_prefix("](")
+                && first_link(target) == Some(0)
+            {
+                kept.pop();
+                rest = target;
+                continue;
+            }
             let scheme = if bare { "https://" } else { "" };
             let url = format!("{scheme}{}", &rest[start..end]);
             links.push(Link {
@@ -92,8 +101,8 @@ fn extracted(
 }
 
 // A path can hold parentheses, as Wikipedia titles do, so only a `)` without
-// its `(` ends the URL. A bare link can be the text of a masked link, so there
-// a `]` does the same.
+// its `(` ends the URL. A link can be the text of a masked link, so the `]` of
+// one ends it too, and any `]` without its `[` ends a bare link.
 fn url_end(text: &str, bare: bool) -> Option<usize> {
     let mut open = 0;
     let mut open_square = 0;
@@ -105,7 +114,7 @@ fn url_end(text: &str, bare: bool) -> Option<usize> {
             ')' => open -= 1,
             '[' => open_square += 1,
             ']' if open_square > 0 => open_square -= 1,
-            ']' if bare => return Some(i),
+            ']' if bare || text[i..].starts_with("](") => return Some(i),
             _ => {}
         }
     }

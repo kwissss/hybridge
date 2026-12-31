@@ -269,7 +269,17 @@ fn a_link_without_a_scheme_gets_one_before_it_is_encoded() {
         (
             "as the text of a masked link",
             format!("[{bare}]({})", PRIDGE_VECTORS[0].0),
-            format!("Alice: [] [LINK]({token}) [LINK]({})", PRIDGE_VECTORS[0].1),
+            format!("Alice: [LINK]({})", PRIDGE_VECTORS[0].1),
+        ),
+        (
+            "with a scheme, as the text of a masked link",
+            format!("[{0}]({0})", PRIDGE_VECTORS[0].0),
+            format!("Alice: [LINK]({})", PRIDGE_VECTORS[0].1),
+        ),
+        (
+            "as the text in front of what is no link",
+            format!("[{bare}](nothing)"),
+            format!("Alice: [](nothing) [LINK]({token})"),
         ),
     ];
     for (name, content, expected) in cases {

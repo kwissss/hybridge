@@ -409,4 +409,11 @@ fn a_mention_names_a_member_as_the_server_shows_them() {
         let expected = HashMap::from([(id, shown.to_string())]);
         assert_eq!(received.names.users, expected, "{case}");
     }
+    // Carl changed the username after the message.
+    let mut mention = person(13, "carla", None);
+    mention["member"] = member(None);
+    let message = message_with(&json!({ "mentions": [mention] }));
+    let received = discord_message(message, &cache, None, None);
+    let expected = HashMap::from([(13, "carla".to_string())]);
+    assert_eq!(received.names.users, expected);
 }
