@@ -231,11 +231,11 @@ fn a_later_read_replaces_the_release_that_waits() {
 }
 
 #[test]
-fn a_stop_posts_no_waiting_release() {
+fn a_stop_reads_no_release() {
     let mut core = core_from(reading());
     let now = Instant::now();
     core.handle(Event::Tick, now);
-    core.handle(answer("0.4.0"), now);
+    core.handle(answer("0.3.0"), now);
     let stop = Event::ShuttingDown(StopReason::Sigterm);
-    assert_eq!(shown(core.handle(stop, now)), nothing());
+    assert_eq!(reads(&core.handle(stop, now + DAY)), 0);
 }
