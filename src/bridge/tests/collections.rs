@@ -143,8 +143,7 @@ fn without_a_player_and_an_item_the_answer_says_what_to_name() {
                 let (actions, requests) = answered(&mut core, event, now, "", collections);
                 assert_eq!(requests, []);
                 let hint = format!(
-                    "Name a player and a collection, for example {prefix}collection PolarBlunk \
-                     Mithril."
+                    "Name a player and a collection, for example {prefix}collection me Mithril."
                 );
                 assert_eq!(answers(&mut core, actions, now), [gc(&hint)], "{command}");
             }
