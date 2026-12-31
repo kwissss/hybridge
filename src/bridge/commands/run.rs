@@ -299,6 +299,12 @@ impl Core {
         if let Run::Private(run) = definition.run {
             let invocation =
                 Invocation::on_discord(definition, arguments, user, &author, interaction, level);
+            if !definition.starts_own_cooldown
+                && let Some(refusal) =
+                    self.start_use(definition, &invocation.caller, &invocation.requester, now)
+            {
+                return refusal;
+            }
             return run(self, invocation, now);
         }
         let caller = Caller::Discord(user);

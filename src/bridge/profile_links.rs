@@ -54,9 +54,8 @@ impl Core {
             let text = "Linking by Hypixel profile needs a Hypixel key. Run /link without a name to get a code instead.";
             return self.profile_link_failed(requester, text);
         }
-        // A slash command that answers privately runs without its cooldown, and a failed read is
-        // not kept, so without this each try in an outage sends a request. A code needs no read
-        // and starts no cooldown.
+        // A failed read is not kept, so without this each try in an outage sends a request. A code
+        // needs no read and starts no cooldown.
         let caller = Caller::Discord(member);
         if let Some(refusal) = self.start_use(&commands::link::LINK, &caller, &requester, now) {
             return refusal;

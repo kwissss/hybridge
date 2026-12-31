@@ -286,7 +286,9 @@ fn the_wait_of_the_form_refuses_no_press_and_no_code() {
     assert_eq!(fetches(&asked), [&PLAYER]);
     core.handle(failed(&PLAYER), now);
     assert!(opens(&core.handle(press(LINK, 7), now)));
-    code_of(&core.handle(typed(&[]), now));
+    for _ in 0..2 {
+        code_of(&core.handle(typed(&[]), now));
+    }
 
     let (mut core, now) = ready_core_with(settings().with_lookups(false));
     for _ in 0..2 {
