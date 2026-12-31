@@ -390,6 +390,10 @@ fn the_whole_name_of_a_pet_finds_no_other_pet() {
         ("ENDERMAN", "ender dragon", NONE),
         ("GOLDEN_DRAGON", "gold golem", NONE),
         ("TIGER", "t rex", NONE),
+        ("FROG", "fr wisp", NONE),
+        ("GLACITE_GOLEM", "glac wisp", NONE),
+        ("GRIFFIN", "gr wolf", NONE),
+        ("RABBIT", "r ferret", NONE),
     ] {
         let pets = json!([away(owned, "EPIC", 0.0)]);
         assert_finds(pets, &[(typed, expected)]);

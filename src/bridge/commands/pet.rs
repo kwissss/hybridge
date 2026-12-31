@@ -36,8 +36,24 @@ pub const PET: Definition = Definition {
 };
 
 // The names beside LONG_PETS that a part of a name would take for another pet: a Wolf is no Grandma
-// Wolf, and the "gold" of a Gold Golem starts Golden Dragon.
-const WHOLE_NAMES: [&str; 6] = ["GOLD_GOLEM", "HORSE", "PIG", "SKELETON", "T_REX", "WOLF"];
+// Wolf, and the "gold" of a Gold Golem starts Golden Dragon. The start of the first word can also
+// start another pet, such as "fr" of a Frost Wisp and a Frog.
+const WHOLE_NAMES: [&str; 14] = [
+    "COPPER_GOLEM",
+    "DROPLET_WISP",
+    "FROST_WISP",
+    "GLACIAL_WISP",
+    "GOLD_GOLEM",
+    "GRANDMA_WOLF",
+    "HORSE",
+    "PIG",
+    "PRECURSOR_DRONE",
+    "RIFT_FERRET",
+    "SKELETON",
+    "SUBZERO_WISP",
+    "T_REX",
+    "WOLF",
+];
 
 fn pet(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let typed = (invocation.arguments.get(1).cloned()).filter(|typed| !letters(typed).is_empty());
