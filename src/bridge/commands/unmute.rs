@@ -4,6 +4,7 @@ use super::guild::{
 use super::{Definition, PLAYER_OR_EVERYONE};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::line_parser::Subject;
 
 pub const UNMUTE: Definition = officer(
     "unmute",
@@ -22,11 +23,15 @@ fn unmute_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     Ok(GameLine::checked(format!("g unmute {}", player(input)?)))
 }
 
+const GUILD_CHAT_UNMUTED: &str = " has unmuted the guild chat!";
+
 fn unmuted(reply: &Reply) -> bool {
     reply.by_bridge
-        && if everyone(reply) {
-            reply.line.contains(" has unmuted the guild chat!")
-        } else {
-            names_player(reply, &[" has unmuted "])
+        && match everyone(reply) {
+            true => reply.line.contains(GUILD_CHAT_UNMUTED),
+            false => {
+                !reply.line.contains(GUILD_CHAT_UNMUTED)
+                    && names_player(reply, &Subject::AfterMarker, &[" has unmuted "])
+            }
         }
 }

@@ -9,6 +9,7 @@ use crate::bridge::durations;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::limits::DailyLimit;
+use crate::bridge::line_parser::Subject;
 
 pub const MUTE: Definition = Definition {
     limit: Some(DailyLimit::Mute),
@@ -53,11 +54,15 @@ fn mute_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     )))
 }
 
+const GUILD_CHAT_MUTED: &str = " has muted the guild chat for ";
+
 fn muted(reply: &Reply) -> bool {
     reply.by_bridge
-        && if everyone(reply) {
-            reply.line.contains(" has muted the guild chat for ")
-        } else {
-            names_player(reply, &[" has muted "])
+        && match everyone(reply) {
+            true => reply.line.contains(GUILD_CHAT_MUTED),
+            false => {
+                !reply.line.contains(GUILD_CHAT_MUTED)
+                    && names_player(reply, &Subject::AfterMarker, &[" has muted "])
+            }
         }
 }

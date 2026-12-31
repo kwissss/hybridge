@@ -5,7 +5,8 @@ use twilight_model::guild::Permissions;
 
 use super::slash_commands::{commands, same_commands};
 
-// captured: five commands of the bridge as Discord lists them, with replaced IDs.
+// captured: five commands of the bridge as Discord lists them, with replaced IDs. The length of the
+// player of /kick is the one of now.
 const LISTED: &str = include_str!("../bridge/tests/fixtures/discord_commands.json");
 
 fn listed() -> Vec<Command> {

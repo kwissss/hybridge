@@ -109,7 +109,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
                 interaction: modal_interaction(),
                 response: Response::UpdateCard(answer("Kick", "Kicking **Steve**…", YELLOW)),
             },
-            Action::SendInGame("g kick Steve griefing".into()),
+            Action::SendInGame(format!("g kick {STEVE} griefing")),
         ]
     );
     assert_eq!(
@@ -139,11 +139,11 @@ fn the_kick_after_a_ban_is_cut_to_one_line_when_the_filter_grows_its_reason_duri
     members_page::feed(&mut core, steve_a_member(), now);
     let later = guild_info_sent(&mut core, now);
     core.handle(press("confirm:600", "b1"), later);
-    // 13 bytes before the reason, 21 times 11 bytes, 8 bytes, and 3 bytes for the "…".
-    let words = "[censored] ".repeat(21);
+    // 40 bytes before the reason, 19 times 11 bytes, 3 bytes, and 3 bytes for the "…".
+    let words = "[censored] ".repeat(19);
     assert_eq!(
         sends(core.handle(submit("Steve"), later)),
-        [Action::SendInGame(format!("g kick Steve {words}[censore…"))]
+        [Action::SendInGame(format!("g kick {STEVE} {words}[ce…"))]
     );
 }
 
@@ -181,7 +181,7 @@ pub(super) fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
     )
 }
 
-fn press_interaction(token: &str) -> Interaction {
+pub(super) fn press_interaction(token: &str) -> Interaction {
     Interaction {
         id: NonZeroU64::new(901).unwrap(),
         token: token.into(),
@@ -232,7 +232,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
                 id: format!("cfg:{PANEL}:bans:save"),
                 title: "Ban a player".into(),
                 fields: vec![
-                    form_field("Player", 16, true),
+                    form_field("Player", 36, true),
                     form_field("Reason", 100, true),
                     form_field("Duration, such as 30d. Empty for forever", 32, false),
                 ],

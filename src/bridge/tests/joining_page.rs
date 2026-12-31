@@ -44,7 +44,7 @@ fn an_admin_turns_auto_accept_on_from_the_joining_page() {
     );
     assert_eq!(
         core.handle(line(REQUEST), now),
-        [Action::SendInGame("g accept Steve".into())]
+        [Action::SendInGame(format!("g accept {STEVE}"))]
     );
 }
 

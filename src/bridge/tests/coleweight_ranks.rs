@@ -81,12 +81,22 @@ fn sorted(mut players: Vec<PlayerUuid>) -> Vec<PlayerUuid> {
     players
 }
 
-pub(super) fn promotions(actions: &[Action]) -> Vec<&str> {
+// The lines have UUIDs, and the names of these members come back.
+pub(super) fn promotions(actions: &[Action]) -> Vec<String> {
+    let names = ["Steve", "Alex", "Bob", "Carl", "Dave"];
+    let named = |line: &str| {
+        let (uuid, rank) = line.split_once(' ')?;
+        let name = [STEVE, ALEX, BOB, CARL, DAVE]
+            .iter()
+            .position(|member| member.as_str() == uuid)?;
+        Some(format!("{} {rank}", names[name]))
+    };
     (actions.iter())
         .filter_map(|action| match action {
             Action::SendInGame(line) => line.strip_prefix("g setrank "),
             _ => None,
         })
+        .map(|line| named(line).expect(line))
         .collect()
 }
 

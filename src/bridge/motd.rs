@@ -122,7 +122,7 @@ impl Step {
     // as the game had it. Such an old line can be too long, and the save still writes the rest.
     fn line(&self) -> GameLine {
         let written = |start: &str, text: &str| {
-            GameLine::free_text(start, text, &[]).unwrap_or_else(TooLong::cut)
+            GameLine::free_text(start, text, 0, &[]).unwrap_or_else(TooLong::cut)
         };
         match self {
             Step::Clear => GameLine::fixed("g motd clear"),
@@ -244,7 +244,7 @@ impl Core {
             .lines()
             .map(str::trim)
             .filter(|line| !line.is_empty())
-            .map(|line| GameLine::free_text(LONGEST_STEP, line, self.settings.filtered_words()))
+            .map(|line| GameLine::free_text(LONGEST_STEP, line, 0, self.settings.filtered_words()))
             .collect();
         if lines.len() > MAX_LINES {
             return Err(format!(

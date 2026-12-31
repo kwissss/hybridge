@@ -51,7 +51,7 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
                 RED
             ),
             Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
-            Action::SendInGame("g kick Steve griefing".into()),
+            Action::SendInGame(format!("g kick {STEVE} griefing")),
         ]
     );
 }
@@ -135,7 +135,7 @@ fn a_banned_player_in_the_first_member_list_is_kicked_with_an_alert() {
             "Steve is in the guild but is banned, so Hybridge kicks them. Reason: griefing",
             RED,
         ),
-        Action::SendInGame("g kick Steve griefing".into()),
+        Action::SendInGame(format!("g kick {STEVE} griefing")),
     ];
     let mut actions = core.handle(steve(), now);
     actions.extend(sends_over_time(&mut core, Vec::new(), now));
@@ -175,7 +175,7 @@ fn a_banned_player_whom_the_directory_knows_is_kicked_at_the_first_member_list()
             AlertKind::BannedJoinKicked,
             "Steve is in the guild but is banned, so Hybridge kicks them. Reason: griefing",
             RED,
-        )) && actions.contains(&Action::SendInGame("g kick Steve griefing".into())),
+        )) && actions.contains(&Action::SendInGame(format!("g kick {STEVE} griefing"))),
         "{actions:?}"
     );
 }
@@ -197,11 +197,11 @@ fn core_with_ban_grown_by_the_filter() -> (Core, Instant, String) {
     (core, now, reason)
 }
 
-// Hypixel closes the connection for a line over 255 bytes. This one has 13 bytes before the
-// reason, 21 times 11 bytes, 8 bytes, and 3 bytes for the "…".
+// Hypixel closes the connection for a line over 255 bytes. This one has 40 bytes before the
+// reason, 19 times 11 bytes, 3 bytes, and 3 bytes for the "…".
 fn cut_kick() -> Action {
-    let words = "[censored] ".repeat(21);
-    Action::SendInGame(format!("g kick Steve {words}[censore…"))
+    let words = "[censored] ".repeat(19);
+    Action::SendInGame(format!("g kick {STEVE} {words}[ce…"))
 }
 
 #[test]
@@ -276,7 +276,7 @@ fn a_banned_member_left_to_the_officer_is_not_kicked_after_a_restart() {
     core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
     core.handle(steve(), now);
     let banned = feed(&mut core, steve_a_member(), now);
-    let kicked = Action::SendInGame("g kick Steve griefing".into());
+    let kicked = Action::SendInGame(format!("g kick {STEVE} griefing"));
     let actions = restart_lists_steve(saved_bans(&banned));
     assert!(
         !actions.contains(&kicked)

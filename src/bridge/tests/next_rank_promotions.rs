@@ -68,7 +68,7 @@ pub(super) fn outcome(
         .find(|line| line.starts_with("They get "))
         .map(String::from);
     let sent = sends_over_time(core, checked, now);
-    let lines = promotions(&sent).into_iter().map(String::from).collect();
+    let lines = promotions(&sent);
     (said, lines)
 }
 

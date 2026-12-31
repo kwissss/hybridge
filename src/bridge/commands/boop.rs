@@ -66,6 +66,10 @@ impl GuildCommand for Boop {
         read(&self.player, &line.line.text)
     }
 
+    fn about(&self) -> Option<&str> {
+        Some(&self.player)
+    }
+
     // A boop is the same private message each time.
     fn repeat_refusal(&self) -> Option<&'static str> {
         Some("Hypixel refuses two boops in a row. Try again in a few minutes.")

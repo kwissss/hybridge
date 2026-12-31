@@ -199,6 +199,15 @@ impl Runner {
         Some(Taken { settled, used_up })
     }
 
+    fn players(&self) -> Vec<String> {
+        (self.entries.iter())
+            .filter_map(|entry| match &entry.work {
+                Work::Command { command, .. } => command.about().map(String::from),
+                Work::Read { .. } => None,
+            })
+            .collect()
+    }
+
     // With the time that each line went out.
     fn expired(&mut self, now: Instant) -> Vec<(Instant, Work)> {
         let (late, waiting): (VecDeque<Entry>, _) = std::mem::take(&mut self.entries)
@@ -376,11 +385,21 @@ impl Core {
                 ..
             }) if self.bridge_account_named(player)
         );
-        let taken = self.runner.read(&ReplyLine {
+        let mut runner = std::mem::take(&mut self.runner);
+        let players = runner.players();
+        let taken = runner.read(&ReplyLine {
             line,
             account: self.bridge_account.name().map(OutsideText::plain),
             own_join,
-        })?;
+            somebody_elses: &|name, uuid| {
+                self.uuid_of(name).is_some_and(|other| other != uuid)
+                    || players
+                        .iter()
+                        .any(|player| player.eq_ignore_ascii_case(name))
+            },
+        });
+        self.runner = runner;
+        let taken = taken?;
         let (sent, settled) = taken.settled.unzip();
         let (mut actions, credit) = match settled {
             Some(work) => work.settle(self, now),

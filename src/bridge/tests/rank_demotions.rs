@@ -87,7 +87,7 @@ fn carl_goes_down() -> (Guild, Vec<Action>, Vec<Action>) {
 fn carl_climbs_back(mut guild: Guild) -> Vec<String> {
     (guild.steve, guild.carl) = ("Elite", "Member");
     let ran = guild.run(8, &carl_at(Place(4_000)));
-    promotions(&ran).into_iter().map(String::from).collect()
+    promotions(&ran)
 }
 
 #[test]
@@ -95,7 +95,7 @@ fn a_demotion_is_saved_before_its_line_goes_out() {
     let (_, _, ran) = carl_goes_down();
     let at = |wanted: &dyn Fn(&Action) -> bool| ran.iter().position(wanted).unwrap();
     let saved = at(&|action| matches!(action, Action::Save(Part::PendingDemotions(_))));
-    let sent = at(&|action| *action == Action::SendInGame("g setrank Carl Member".into()));
+    let sent = at(&|action| *action == Action::SendInGame(format!("g setrank {CARL} Member")));
     assert!(saved < sent, "{ran:?}");
     assert_eq!(pending(&ran), [(vec![demotion()], vec![])]);
     // The stored rank waits for Hypixel.
