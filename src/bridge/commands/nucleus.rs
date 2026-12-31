@@ -58,7 +58,7 @@ impl Core {
             profile,
             cause: cause.clone(),
         };
-        self.nucleus_commands.asking.push(uuid, ask);
+        self.lookup_commands.nucleus.asking.push(uuid, ask);
         self.ask_hypixel(Question::Achievements(uuid), cause, now)
     }
 
@@ -73,7 +73,7 @@ impl Core {
         let treasures = read.map_or(0, |(found, _)| found.divan_treasures);
         let read_at = read.map(|(_, time)| time).filter(|_| treasures > 0);
         let mut actions = Vec::new();
-        for ask in self.nucleus_commands.asking.collect(uuid) {
+        for ask in self.lookup_commands.nucleus.asking.collect(uuid) {
             let answer = move |profile: &MemberProfile, [runs]: [Count; 1]| {
                 nucleus_answer(profile, runs, treasures)
             };

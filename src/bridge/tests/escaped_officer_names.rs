@@ -1,5 +1,6 @@
 // An officer's command and its answers name the player in Discord markdown, so the name shows
 // escaped there. A form's description is plain text and keeps the name as it is.
+use super::account_standing::admin_press;
 use super::approvals::{SECOND_OFFICER, press_by, with_approval};
 use super::bans::ban;
 use super::invite_ranks::{linked_officer, listed_core};
@@ -121,6 +122,22 @@ fn the_audit_entry_of_a_refused_command_shows_its_text_as_typed() {
             core.handle(officer_slash(command, &arguments, "t1"), now),
             [refused(title, text), audit(title, written, text, RED)]
         );
+    }
+}
+
+#[test]
+fn the_audit_entry_of_a_refused_accept_escapes_the_name() {
+    for button in [
+        "join-accept:_Steve_K_",
+        "invitation-accept:_Steve_K_:_Steve_K_:MyGuild",
+    ] {
+        let (mut core, now) = ready_core();
+        let actions = core.handle(admin_press(button), now);
+        let Some(Action::Audit { card, .. }) = actions.get(1) else {
+            panic!("no audit entry: {actions:?}");
+        };
+        let shown = card.sections.join("\n");
+        assert!(shown.contains("accept \\_Steve\\_K\\_\n"), "{shown}");
     }
 }
 

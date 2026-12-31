@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::player_api::garden_of;
+use super::player_api::{bingo_of, garden_of};
 use super::{PlayerUuid, ProfileId};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -22,6 +22,8 @@ pub enum Fetch {
     Museum(ProfileId),
     // The Garden of a SkyBlock profile, which its members share.
     Garden(ProfileId),
+    // A player UUID, for what the player did in each Bingo event.
+    Bingo(PlayerUuid),
     // A small request that only shows whether Hypixel accepts the application key.
     KeyCheck,
     // The same for the Guild key.
@@ -42,6 +44,8 @@ pub enum Fetch {
     Election,
     // The Fire Sales of SkyBlock that run or are announced.
     FireSales,
+    // The Bingo event of SkyBlock that runs, or the last or the next one, with its goals.
+    BingoEvent,
     // The names of all SkyBlock items by ID.
     ItemNames,
     // The prices of all bazaar products.
@@ -70,7 +74,8 @@ pub enum Source {
     Mojang,
     // The Hypixel API with one of the two keys.
     Hypixel,
-    // Hypixel news and the Fire Sales need no API key, so no rate policy holds them.
+    // Hypixel news, the Fire Sales, and the Bingo event need no API key, so no rate policy holds
+    // them.
     News,
     // The item names and the price tables. They need no API key, and the prices send each one at
     // most once a minute.
@@ -107,6 +112,8 @@ impl Fetch {
             Fetch::LowestBins => "lowest_bins",
             Fetch::Museum(_) => "museum",
             Fetch::Garden(_) => "garden",
+            Fetch::Bingo(_) => "bingo",
+            Fetch::BingoEvent => "bingo_event",
             Fetch::NetworthPrices => "networth_prices",
             Fetch::NetworthItems => "networth_items",
             Fetch::BestiaryFamilies => "bestiary_families",
@@ -127,6 +134,7 @@ impl Fetch {
             | Fetch::OnlineStatus(uuid)
             | Fetch::Guild(uuid)
             | Fetch::GuildOf(uuid)
+            | Fetch::Bingo(uuid)
             | Fetch::Coleweight(uuid) => Some(*uuid),
             Fetch::UuidOfName(_)
             | Fetch::UuidsOfNames(_)
@@ -140,6 +148,7 @@ impl Fetch {
             | Fetch::SkyBlockVersion
             | Fetch::Election
             | Fetch::FireSales
+            | Fetch::BingoEvent
             | Fetch::ItemNames
             | Fetch::Bazaar
             | Fetch::LowestBins
@@ -167,12 +176,14 @@ impl Fetch {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
-            | Fetch::FireSales => Source::News,
+            | Fetch::FireSales
+            | Fetch::BingoEvent => Source::News,
             Fetch::Profiles(_)
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)
             | Fetch::Museum(_)
             | Fetch::Garden(_)
+            | Fetch::Bingo(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
             | Fetch::Guild(_)
@@ -221,8 +232,13 @@ impl ApiResponse {
     pub(super) fn answers(&self, fetch: &Fetch) -> bool {
         match self.status {
             200 => true,
-            // For a profile without a Garden. Another 404 is a failed read.
-            404 => matches!(fetch, Fetch::Garden(_)) && garden_of(&self.body).is_ok(),
+            // For a profile without a Garden, and for a player who never played Bingo. Another 404
+            // is a failed read.
+            404 => match fetch {
+                Fetch::Garden(_) => garden_of(&self.body).is_ok(),
+                Fetch::Bingo(_) => bingo_of(&self.body).is_ok(),
+                _ => false,
+            },
             _ => false,
         }
     }

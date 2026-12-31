@@ -48,6 +48,7 @@ pub(super) fn page_open_with(
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
                 until: Some(std::time::UNIX_EPOCH + Duration::from_secs(1_800_000_000)),
                 left_to_officer: false,
+                accounts: [].into(),
             }],
             ..Kept::default()
         },
