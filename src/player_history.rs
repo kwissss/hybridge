@@ -323,7 +323,7 @@ fn write_record(
         return Ok(());
     }
     let data = compressed(data);
-    if room.make(transaction, data.len())? {
+    if room.make(transaction, data.len(), at)? {
         transaction.execute(
             "INSERT INTO player_reads (kind, player, profile, first_at, last_at, data)
              VALUES (?1, ?2, ?3, ?4, ?4, ?5)",
