@@ -62,6 +62,8 @@ pub(super) enum Work {
     Ban {
         length: Option<Duration>,
     },
+    // A /logout after a saved login failed.
+    RemoveSavedLogin,
 }
 
 // The player's UUID, which an invite, a ban, a rank change, and an officer's kick or mute check

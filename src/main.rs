@@ -138,7 +138,8 @@ async fn main() -> ExitCode {
     // The core sends at most one line each half second, and the client takes the lines on each game
     // tick, so only a long disconnect fills the queue.
     let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
-    let (logout, logout_rx) = mpsc::channel(1);
+    // Room for one of each kind, so that one for a saved login cannot take the place of the other.
+    let (logout, logout_rx) = mpsc::channel(2);
     let (start_minecraft, start_minecraft_rx) = mpsc::channel(1);
     let (stop_requests, mut stop_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();

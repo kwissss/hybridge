@@ -207,6 +207,7 @@ mod login_hold;
 mod login_notices;
 mod login_replies;
 mod logout;
+mod logout_saved_login;
 mod lookup_fetches;
 mod lookup_overviews;
 mod lookups;

@@ -61,7 +61,10 @@ fn a_failed_login_tells_each_admin_to_press_log_in_again() {
     pressed_log_in(&mut core, &[("b1", now)]);
     let problem = "The Minecraft login failed: the account does not own Minecraft";
     let failed = core.handle(
-        Event::LoginFailed(problem.into()),
+        Event::LoginFailed {
+            problem: problem.into(),
+            saved_login: false,
+        },
         now + Duration::from_secs(890),
     );
     assert_eq!(
@@ -83,6 +86,33 @@ fn a_failed_login_tells_each_admin_to_press_log_in_again() {
     // The old code is no use now, so the button comes back with the next one.
     let reopened = open(&mut core, now + Duration::from_secs(891));
     assert!(!format!("{reopened:?}").contains(":login:"), "{reopened:?}");
+}
+
+#[test]
+fn a_failed_login_with_a_saved_token_names_logout_for_the_wrong_account() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(Event::LoginPrompt(LINK.into()), now);
+    open(&mut core, now);
+    pressed_log_in(&mut core, &[("b1", now)]);
+    let failed = core.handle(
+        Event::LoginFailed {
+            problem: "The Minecraft login failed: the account does not own Minecraft".into(),
+            saved_login: true,
+        },
+        now + Duration::from_secs(60),
+    );
+    let card = answer(
+        "Microsoft login",
+        "The login failed. The bridge tries again by itself. If you used the wrong account, run `/logout` to get a new link.",
+        RED,
+    );
+    assert_eq!(edited(&failed), [("b1", &card)], "{failed:?}");
+    let text = "The Minecraft login failed: the account does not own Minecraft\nIf you used the wrong account, run `/logout` to get a new link.";
+    assert!(
+        failed.contains(&alert(AlertKind::Problem, text, RED)),
+        "{failed:?}"
+    );
 }
 
 // Nobody used the code in time, which is no failure, so the log channel gets no red alert.

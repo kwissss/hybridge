@@ -109,6 +109,7 @@ impl Core {
                 self.run_guild_command(line, action, reply, now)
             }
             Work::Ban { .. } => self.run_ban(action, reply, now),
+            Work::RemoveSavedLogin => self.remove_saved_login(action, reply),
         };
         actions.extend(counted);
         actions

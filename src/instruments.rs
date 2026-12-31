@@ -245,7 +245,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::ShuttingDown(_) => "shutting_down",
         Event::Problem(_) => "problem",
         Event::LoginPrompt(_) => "login_prompt",
-        Event::LoginFailed(_) => "login_failed",
+        Event::LoginFailed { .. } => "login_failed",
         Event::LoginExpired => "login_expired",
         Event::DiscordMessage(_) => "discord_message",
         Event::OtherMessage(_) => "other_message",
@@ -339,7 +339,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ReconnectMinecraft => "reconnect_minecraft",
         Action::StartMinecraft => "start_minecraft",
         Action::Stop(_) => "stop",
-        Action::Logout => "logout",
+        Action::Logout(_) => "logout",
         Action::Fetch(_) | Action::FetchWithGuildKey(_) => "fetch",
         Action::CalculateNetworth { .. } => "calculate_networth",
     }

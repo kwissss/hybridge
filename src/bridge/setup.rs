@@ -5,9 +5,10 @@ use super::commands::{Level, failure_card};
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::setting::Key;
-use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, Mark, Part, YELLOW};
+use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, Mark, Part, RED, YELLOW, alert};
 
 const LOGIN: &str = "Microsoft login";
+const WRONG_ACCOUNT: &str = "If you used the wrong account, run `/logout` to get a new link.";
 // Discord refuses an edit with an older interaction token.
 const REPLY_EDITABLE: Duration = Duration::from_secs(15 * 60);
 
@@ -253,16 +254,33 @@ impl Core {
         self.edit_login_replies(|| Card::titled(LOGIN, &text, GREEN), now)
     }
 
-    // The code is no use now, so Log in shows again with the next one.
-    pub(super) fn login_failed(&mut self, now: Instant) -> Vec<Action> {
-        self.bridge_account.login_failed();
-        let text = "The login failed. Press Log in again to get a new code.";
-        self.edit_login_replies(|| failure_card(LOGIN, text), now)
+    // The code is no use now, so Log in shows again with the next one. While the bridge tries the
+    // saved login again, no new one comes until an admin removes that login.
+    pub(super) fn login_failed(
+        &mut self,
+        problem: String,
+        saved_login: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        self.bridge_account.login_failed(saved_login);
+        let (problem, reply) = match saved_login {
+            true => (
+                format!("{problem}\n{WRONG_ACCOUNT}"),
+                format!("The login failed. The bridge tries again by itself. {WRONG_ACCOUNT}"),
+            ),
+            false => (
+                problem,
+                "The login failed. Press Log in again to get a new code.".into(),
+            ),
+        };
+        let mut actions = vec![Action::alert(AlertKind::Problem, alert(problem, RED))];
+        actions.extend(self.edit_login_replies(|| failure_card(LOGIN, &reply), now));
+        actions
     }
 
     // Nobody used the code in time, which is no failure, so the alert is no problem.
     pub(super) fn login_expired(&mut self, now: Instant) -> Vec<Action> {
-        self.bridge_account.login_failed();
+        self.bridge_account.login_failed(false);
         let notice = Card::titled(
             LOGIN,
             "The login code expired. A new code comes next.",
