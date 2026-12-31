@@ -64,6 +64,10 @@ impl Core {
                 LinkFinding::Profile(link) => self.profile_link_found(link, found, now),
             });
         }
+        // After the links, so a /forcelink that waits for the same player counts.
+        for (notice, found) in self.inactivity_notices.finding.collect(announcement) {
+            actions.extend(self.notice_player_found(notice, found, now));
+        }
         for (pending, found) in self.player_commands.finding.collect(announcement) {
             actions.extend(self.command_player_found(pending, found, now));
         }
