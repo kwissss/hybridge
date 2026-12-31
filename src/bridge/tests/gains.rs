@@ -96,7 +96,10 @@ impl World {
     pub(super) fn answered_before(&mut self, seconds: u64, fetch: Fetch, body: String) {
         let at = wall(3) - Duration::from_secs(seconds);
         let entry = PlayerHistoryEntry::Answer { fetch, body, at };
-        self.history.write(&entry, at).expect("a record").unwrap();
+        self.history
+            .write(&entry, at, u64::MAX)
+            .expect("a record")
+            .unwrap();
     }
 
     // The bridge calculated the networth of the profile of `profile` so many seconds before the
@@ -116,7 +119,10 @@ impl World {
             bank,
             museum,
         });
-        self.history.write(&entry, at).expect("a total").unwrap();
+        self.history
+            .write(&entry, at, u64::MAX)
+            .expect("a total")
+            .unwrap();
     }
 
     fn read(&self, question: &GainQuestion) -> Event {
@@ -134,7 +140,10 @@ impl World {
             let event = match &actions[at] {
                 Action::Fetch(fetch) => Some(answer(fetch.clone())),
                 Action::KeepPlayerHistory(entry) => {
-                    self.history.write(entry, wall(3)).transpose().unwrap();
+                    self.history
+                        .write(entry, wall(3), u64::MAX)
+                        .transpose()
+                        .unwrap();
                     None
                 }
                 Action::ReadPlayerHistory(question) if self.history_answers => {

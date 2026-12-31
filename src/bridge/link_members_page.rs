@@ -67,6 +67,10 @@ impl LinkMembersView {
         self.server == Some(ServerMemberRead::NoIntent)
     }
 
+    pub(super) fn on_large_server(&self) -> bool {
+        self.server == Some(ServerMemberRead::Large)
+    }
+
     pub(super) fn server(&self) -> &[ServerMember] {
         match &self.server {
             Some(ServerMemberRead::Members(members)) => members,
@@ -201,7 +205,7 @@ impl Core {
             Some(ServerMemberRead::Failed) => parts.push(Block::Text(
                 "Discord didn't send the server members. Open the page again.".into(),
             )),
-            Some(ServerMemberRead::Members(_)) => {}
+            Some(ServerMemberRead::Members(_) | ServerMemberRead::Large) => {}
         }
         let suggestions = self.link_suggestions(view);
         let reading_list = self.reading_member_list();
@@ -224,13 +228,10 @@ impl Core {
             plural(suggested as u64, "suggestion")
         )];
         lines.extend(paging.shown(&rows).iter().cloned());
-        if view.lacks_intent() {
-            let named = (suggestions.iter()).filter_map(|s| self.profile_names.named(&s.uuid));
-            if let Some((done, all)) = self.member_searches.progress(named) {
-                lines.push(format!(
-                    "-# Looking for their Discord accounts… {done} of {all}"
-                ));
-            }
+        if let Some((done, all)) = self.search_progress(view) {
+            lines.push(format!(
+                "-# Looking for their Discord accounts… {done} of {all}"
+            ));
         }
         if suggestions.iter().any(|s| s.search_failed) {
             lines.push(

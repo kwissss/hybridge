@@ -50,6 +50,7 @@ impl Action {
             | Action::Save(_)
             | Action::LinkNotice { .. }
             | Action::FindMember { .. }
+            | Action::SearchMembers { .. }
             | Action::SyncRoles { .. }
             | Action::ReadLinkedMembers { .. }
             | Action::ReadNicknames { .. }
@@ -109,6 +110,7 @@ impl Action {
             | Action::EditMessage { .. }
             | Action::DeleteMessage { .. }
             | Action::FindMember { .. }
+            | Action::SearchMembers { .. }
             | Action::SyncRoles { .. }
             | Action::ReadLinkedMembers { .. }
             | Action::ReadNicknames { .. }

@@ -286,8 +286,8 @@ use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, GameMenu,
-    GameMenuItem, Interaction, LinkEncoder, MemberSearch, MentionNames, NamedMember, NicknameRead,
-    Press, PressKind, Reply, Side, SlashCommand, VoiceMessage,
+    GameMenuItem, Interaction, LinkEncoder, MemberSearch, MentionNames, NameSearch, NamedMember,
+    NicknameRead, Press, PressKind, Reply, Side, SlashCommand, VoiceMessage,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]

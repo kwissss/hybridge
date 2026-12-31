@@ -51,7 +51,8 @@ impl Core {
                 | Action::ReadLinkedMembers { server, .. }
                 | Action::ReadNicknames { server, .. }
                 | Action::ReadServerMembers { server }
-                | Action::FindMember { server, .. } => {
+                | Action::FindMember { server, .. }
+                | Action::SearchMembers { server, .. } => {
                     *server = self.bridge_server();
                 }
                 _ => {}
