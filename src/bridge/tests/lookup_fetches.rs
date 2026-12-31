@@ -186,7 +186,7 @@ fn hypixel_fetches_wait_while_the_rate_limit_is_used_up() {
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let used_up = RateLimit {
         remaining: 0,
-        reset: Duration::from_secs(30),
+        reset: Duration::from_secs(10),
     };
     core.handle(
         fetched_with_limit(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK, Some(used_up)),
@@ -201,12 +201,9 @@ fn hypixel_fetches_wait_while_the_rate_limit_is_used_up() {
         without_last_seen(core.handle(answered(uuid("steve"), 200, MOJANG_STEVE), at(1))),
         []
     );
+    assert_eq!(fetches(&core.handle(Event::Tick, at(9))), [] as [&Fetch; 0]);
     assert_eq!(
-        fetches(&core.handle(Event::Tick, at(29))),
-        [] as [&Fetch; 0]
-    );
-    assert_eq!(
-        fetches(&core.handle(Event::Tick, at(30))),
+        fetches(&core.handle(Event::Tick, at(10))),
         [&profiles(STEVE)]
     );
 }
@@ -218,7 +215,7 @@ fn a_throttled_fetch_is_sent_again_after_the_reset() {
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let throttled = RateLimit {
         remaining: 0,
-        reset: Duration::from_secs(20),
+        reset: Duration::from_secs(10),
     };
     assert_eq!(
         core.handle(
@@ -232,7 +229,7 @@ fn a_throttled_fetch_is_sent_again_after_the_reset() {
         ),
         []
     );
-    let reset = now + Duration::from_secs(20);
+    let reset = now + Duration::from_secs(10);
     assert_eq!(
         fetches(&core.handle(Event::Tick, reset)),
         [&profiles(POLARBLUNK)]
@@ -266,7 +263,7 @@ fn a_throttle_without_a_reset_time_pauses_for_a_minute() {
         [] as [&Fetch; 0]
     );
     assert_eq!(
-        fetches(&core.handle(Event::Tick, at(69))),
+        fetches(&core.handle(prefix_from(3, "!level steve"), at(69))),
         [] as [&Fetch; 0]
     );
     assert_eq!(
@@ -366,21 +363,22 @@ fn a_mojang_throttle_pauses_mojang_fetches_and_the_name_is_answered_after_it() {
     let (mut core, now) = ready_core();
     let at = |s| now + Duration::from_secs(s);
     core.handle(prefix_from(1, "!level polarblunk"), now);
-    assert_eq!(core.handle(mojang_throttled("polarblunk", None), now), []);
+    let ten_seconds = Some(Duration::from_secs(10));
+    assert_eq!(
+        core.handle(mojang_throttled("polarblunk", ten_seconds), now),
+        []
+    );
     assert_eq!(
         fetches(&core.handle(prefix_from(2, "!level steve"), at(1))),
         [] as [&Fetch; 0]
     );
+    assert_eq!(fetches(&core.handle(Event::Tick, at(9))), [] as [&Fetch; 0]);
     assert_eq!(
-        fetches(&core.handle(Event::Tick, at(59))),
-        [] as [&Fetch; 0]
-    );
-    assert_eq!(
-        fetches(&core.handle(Event::Tick, at(60))),
+        fetches(&core.handle(Event::Tick, at(10))),
         [&uuid("polarblunk"), &uuid("steve")]
     );
     assert_eq!(
-        without_saves(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), at(60))),
+        without_saves(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), at(10))),
         [
             logged(
                 "profiles",
@@ -393,17 +391,17 @@ fn a_mojang_throttle_pauses_mojang_fetches_and_the_name_is_answered_after_it() {
 }
 
 #[test]
-fn a_mojang_throttle_with_retry_after_pauses_for_that_long() {
+fn a_mojang_throttle_without_retry_after_pauses_for_a_minute() {
     let (mut core, now) = ready_core();
     let at = |s| now + Duration::from_secs(s);
     core.handle(prefix_from(1, "!level polarblunk"), now);
-    core.handle(
-        mojang_throttled("polarblunk", Some(Duration::from_secs(10))),
-        now,
-    );
-    assert_eq!(fetches(&core.handle(Event::Tick, at(9))), [] as [&Fetch; 0]);
+    core.handle(mojang_throttled("polarblunk", None), now);
     assert_eq!(
-        fetches(&core.handle(Event::Tick, at(10))),
+        fetches(&core.handle(prefix_from(2, "!level polarblunk"), at(59))),
+        [] as [&Fetch; 0]
+    );
+    assert_eq!(
+        fetches(&core.handle(Event::Tick, at(60))),
         [&uuid("polarblunk")]
     );
 }

@@ -71,9 +71,11 @@ fn guild_by_name(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<A
     }
     let cause = Cause::command(&GUILD_BY_NAME, &invocation.caller);
     let key = name.to_lowercase();
+    let limited = core.is_limited(&Question::GuildByName(name.clone()), now);
     let commands = &mut core.lookup_commands.guild_by_name;
     if let Some((at, found)) = commands.answers.get(&key)
         && counts(*at, found, now)
+        && (found.is_ok() || !limited)
     {
         let kept = (*at, found.clone());
         return core.guild_found(requester, kept, now);
@@ -107,9 +109,19 @@ impl Core {
         let commands = &mut self.lookup_commands.guild_by_name;
         let key = name.to_lowercase();
         (commands.answers).retain(|_, (at, found)| counts(*at, found, now));
-        let asking = commands.asking.remove(&key).unwrap_or_default();
         let kept = (now, found);
         commands.answers.insert(key, kept.clone());
+        self.guild_by_name_answered(name, &kept, now)
+    }
+
+    pub(in crate::bridge) fn guild_by_name_answered(
+        &mut self,
+        name: &str,
+        kept: &(Instant, Found),
+        now: Instant,
+    ) -> Vec<Action> {
+        let asking = &mut self.lookup_commands.guild_by_name.asking;
+        let asking = asking.remove(&name.to_lowercase()).unwrap_or_default();
         let mut actions = Vec::new();
         for requester in asking {
             actions.extend(self.guild_found(requester, kept.clone(), now));
@@ -166,15 +178,39 @@ impl Core {
                 self.lookup_commands.guild_by_name.waiting.push(waits);
                 continue;
             }
-            let WaitsForName {
-                requester,
-                read,
-                guild,
-                ..
-            } = waits;
-            actions.extend(self.show_named_guild(requester, read, &guild, now));
+            actions.extend(self.show_waiting_guild(waits, now));
         }
         actions
+    }
+
+    pub(in crate::bridge) fn guild_waits_for_name(&self, master: PlayerUuid) -> bool {
+        (self.lookup_commands.guild_by_name.waiting.iter()).any(|waits| waits.master == master)
+    }
+
+    // A limit of Mojang holds the lookup of the name back, so the next question asks again.
+    pub(in crate::bridge) fn guild_master_limited(
+        &mut self,
+        master: PlayerUuid,
+        now: Instant,
+    ) -> Vec<Action> {
+        let commands = &mut self.lookup_commands.guild_by_name;
+        commands.names_asked.remove(&master);
+        let waiting: Vec<_> = (commands.waiting)
+            .extract_if(.., |waits| waits.master == master)
+            .collect();
+        (waiting.into_iter())
+            .flat_map(|waits| self.show_waiting_guild(waits, now))
+            .collect()
+    }
+
+    fn show_waiting_guild(&mut self, waits: WaitsForName, now: Instant) -> Vec<Action> {
+        let WaitsForName {
+            requester,
+            read,
+            guild,
+            ..
+        } = waits;
+        self.show_named_guild(requester, read, &guild, now)
     }
 
     fn show_named_guild(
