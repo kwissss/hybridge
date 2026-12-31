@@ -184,6 +184,40 @@ pub(super) fn garden_of(body: &str) -> Result<Option<Garden>, ()> {
     }))
 }
 
+// What a player did in one Bingo event.
+#[derive(Clone)]
+pub(super) struct BingoEntry {
+    // The number of the event.
+    pub event: u64,
+    pub points: u64,
+    pub goals: usize,
+}
+
+// The cause that Hypixel gives for a player who never played Bingo.
+const NO_BINGO: &str = "No bingo data could be found";
+
+// One entry for each Bingo event that the player took part in, or Err for a body that is no answer.
+// Hypixel writes 0 points and an empty list of goals, so an entry without them is no answer either.
+pub(super) fn bingo_of(body: &str) -> Result<Vec<BingoEntry>, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
+    if json["success"] == Value::Bool(false) && json["cause"] == NO_BINGO {
+        return Ok(vec![]);
+    }
+    if json["success"] != Value::Bool(true) {
+        return Err(());
+    }
+    let entries = json["events"].as_array().ok_or(())?;
+    (entries.iter())
+        .map(|entry| {
+            Ok(BingoEntry {
+                event: entry["key"].as_u64().ok_or(())?,
+                points: entry["points"].as_u64().ok_or(())?,
+                goals: entry["completed_goals"].as_array().ok_or(())?.len(),
+            })
+        })
+        .collect()
+}
+
 pub(super) fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     let Ok(mut json) = serde_json::from_str::<Value>(body) else {
         return Profiles::NotAList;

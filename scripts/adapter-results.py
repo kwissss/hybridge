@@ -46,6 +46,7 @@ REVIEWED = {
     "src/discord/application.rs id": "an application always has an ID",
     "src/microsoft_login.rs parse_token_cache": "an unreadable token needs a new login",
     "src/minecraft/location.rs server_name": "None means an unreadable body, which the caller warns about and skips",
+    "src/minecraft/menu.rs click": "None means no menu or item to click, and no menu has a slot past an i16",
     "src/bridge/directory.rs player_of": "a 200 answer always names a player",
     "src/bridge/directory.rs players_of": "an answer with no player is an empty list",
     "src/bridge/player_api.rs museums_of": "an answer with no museum is an empty map",

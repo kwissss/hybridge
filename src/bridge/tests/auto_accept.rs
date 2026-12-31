@@ -317,6 +317,7 @@ fn ban_of(uuid: PlayerUuid) -> Ban {
         at: std::time::UNIX_EPOCH,
         until: None,
         left_to_officer: false,
+        accounts: [].into(),
     }
 }
 

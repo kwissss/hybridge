@@ -78,6 +78,8 @@ impl Action {
             | Action::BackUp { .. }
             | Action::KeepPlayerHistory(_)
             | Action::ReadPlayerHistory(_)
+            | Action::ClickInGameMenu { .. }
+            | Action::CloseGameMenu(_)
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)
@@ -143,6 +145,8 @@ impl Action {
             | Action::BackUp { .. }
             | Action::KeepPlayerHistory(_)
             | Action::ReadPlayerHistory(_)
+            | Action::ClickInGameMenu { .. }
+            | Action::CloseGameMenu(_)
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)

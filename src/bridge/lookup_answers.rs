@@ -88,6 +88,13 @@ type NumbersOf = dyn Fn(ProfileData) -> Numbers + Send + Sync;
 
 #[derive(Default)]
 pub(super) struct LookupCommands {
+    pub(super) seen: commands::seen::SeenCommands,
+    pub(super) guild_of: commands::guild_of::GuildOfCommands,
+    pub(super) commissions: commands::commissions::CommissionsCommands,
+    pub(super) nucleus: commands::nucleus::NucleusCommands,
+    pub(super) guild_by_name: commands::guild_by_name::GuildByNameCommands,
+    pub(super) garden: commands::garden::GardenCommands,
+    pub(super) bingo: commands::bingo::BingoCommands,
     // With the name as Mojang writes it.
     asking: Asking<(Requester, Lookup, String)>,
     pub(super) gain_waits: GainWaits,

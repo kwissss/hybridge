@@ -252,6 +252,14 @@ pub enum Action {
     KeepPlayerHistory(PlayerHistoryEntry),
     // Event::PlayerHistoryRead answers.
     ReadPlayerHistory(GainQuestion),
+    // One left click. Event::GameMenuNotOpen answers when that menu is not open, or its item is
+    // another one than in Event::GameMenuOpened.
+    ClickInGameMenu {
+        container: i32,
+        slot: u16,
+    },
+    // Closes the menu with this container ID, if it is open.
+    CloseGameMenu(i32),
     ReconnectMinecraft,
     // Start a session after a stop reason, when no session runs that could reconnect.
     StartMinecraft,
