@@ -24,6 +24,7 @@ use crate::bridge::{
 };
 
 pub const HELP: Definition = Definition {
+    other_names: &["commands", "cmds"],
     arguments: &[Argument {
         name: "command",
         description: "A command or a category, such as bz or fun",

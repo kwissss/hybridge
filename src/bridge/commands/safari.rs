@@ -10,16 +10,19 @@ use crate::bridge::bold::bold;
 use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const SAFARI: Definition = lookup(
-    "safari",
-    &[],
-    "Critter Safari",
-    "Show the critters that a player caught",
-    |core, invocation, now| {
-        let lookup = Lookup::with_gains(&SAFARI, safari_numbers, safari_answer);
-        core.start_lookup(lookup, invocation, now)
-    },
-);
+pub const SAFARI: Definition = Definition {
+    other_names: &["critter", "critters"],
+    ..lookup(
+        "safari",
+        &[],
+        "Critter Safari",
+        "Show the critters that a player caught",
+        |core, invocation, now| {
+            let lookup = Lookup::with_gains(&SAFARI, safari_numbers, safari_answer);
+            core.start_lookup(lookup, invocation, now)
+        },
+    )
+};
 
 // The critters of the Critterdex, from the wiki page Critter Safari.
 const CRITTERDEX: usize = 37;

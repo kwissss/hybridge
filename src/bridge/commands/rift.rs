@@ -7,16 +7,19 @@ use crate::bridge::bold::bold;
 use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const RIFT: Definition = lookup(
-    "rift",
-    &[],
-    "Rift",
-    "Show a player's Timecharms, Enigma Souls, and Motes",
-    |core, invocation, now| {
-        let lookup = Lookup::with_gains(&RIFT, rift_numbers, rift_answer);
-        core.start_lookup(lookup, invocation, now)
-    },
-);
+pub const RIFT: Definition = Definition {
+    other_names: &["motes", "timecharms"],
+    ..lookup(
+        "rift",
+        &[],
+        "Rift",
+        "Show a player's Timecharms, Enigma Souls, and Motes",
+        |core, invocation, now| {
+            let lookup = Lookup::with_gains(&RIFT, rift_numbers, rift_answer);
+            core.start_lookup(lookup, invocation, now)
+        },
+    )
+};
 
 // From the wiki pages Timecharms and Enigma Soul.
 const TIMECHARMS: usize = 8;

@@ -7,16 +7,19 @@ use crate::bridge::bold::bold;
 use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const CORPSES: Definition = lookup(
-    "corpses",
-    &["corpse"],
-    "Corpses",
-    "Show the Glacite corpses that a player looted",
-    |core, invocation, now| {
-        let lookup = Lookup::with_gains(&CORPSES, corpses_numbers, corpses_answer);
-        core.start_lookup(lookup, invocation, now)
-    },
-);
+pub const CORPSES: Definition = Definition {
+    other_names: &["mineshaft", "mineshafts"],
+    ..lookup(
+        "corpses",
+        &["corpse"],
+        "Corpses",
+        "Show the Glacite corpses that a player looted",
+        |core, invocation, now| {
+            let lookup = Lookup::with_gains(&CORPSES, corpses_numbers, corpses_answer);
+            core.start_lookup(lookup, invocation, now)
+        },
+    )
+};
 
 const CORPSE_KINDS: [&str; 4] = ["Lapis", "Umber", "Tungsten", "Vanguard"];
 

@@ -13,6 +13,7 @@ use crate::bridge::questions::Question;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, Requester, unix};
 
 pub const GUILD_BY_NAME: Definition = Definition {
+    other_names: &["g"],
     category: Some(Category::Guild),
     arguments: &[Argument {
         name: "name",

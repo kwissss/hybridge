@@ -8,16 +8,19 @@ use crate::bridge::bold::bold;
 use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const CHOCOLATE: Definition = lookup(
-    "chocolate",
-    &["choc", "cf"],
-    "Chocolate Factory",
-    "Show a player's Chocolate Factory and rabbits",
-    |core, invocation, now| {
-        let lookup = Lookup::with_gains(&CHOCOLATE, chocolate_numbers, chocolate_answer);
-        core.start_lookup(lookup, invocation, now)
-    },
-);
+pub const CHOCOLATE: Definition = Definition {
+    other_names: &["chocolatefactory", "factory"],
+    ..lookup(
+        "chocolate",
+        &["choc", "cf"],
+        "Chocolate Factory",
+        "Show a player's Chocolate Factory and rabbits",
+        |core, invocation, now| {
+            let lookup = Lookup::with_gains(&CHOCOLATE, chocolate_numbers, chocolate_answer);
+            core.start_lookup(lookup, invocation, now)
+        },
+    )
+};
 
 fn chocolate_numbers(member: &Value) -> [Option<u64>; 1] {
     [amount(&member["events"]["easter"]["total_chocolate"])]

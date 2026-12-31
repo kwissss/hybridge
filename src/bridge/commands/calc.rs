@@ -9,6 +9,7 @@ use crate::bridge::{Action, CommandAnswer, Core};
 
 // It is useful more than fun, so the switch of the fun commands does not turn it off.
 pub const CALC: Definition = Definition {
+    other_names: &["calculate", "math"],
     category: Some(Category::Fun),
     arguments: &[Argument {
         name: "sum",

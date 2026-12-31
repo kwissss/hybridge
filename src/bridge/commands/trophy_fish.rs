@@ -8,21 +8,24 @@ use crate::bridge::bold::bold;
 use crate::bridge::gains::{Count, line_and_text};
 use crate::bridge::lookup_answers::{Lookup, MemberProfile, ProfileData};
 
-pub const TROPHY_FISH: Definition = lookup(
-    "trophyfish",
-    &["tf", "trophyfishes"],
-    "Trophy Fish",
-    "Show a player's trophy fish",
-    |core, invocation, now| {
-        let total = |data: ProfileData| vec![total(data.member)];
-        let lookup = Lookup::with_counts(&TROPHY_FISH, total, |profile, counts, _, _| {
-            let line = |counts: &[Count]| Ok(trophy_fish_line(profile, counts[0]));
-            let (line, text) = line_and_text(counts, |_| false, line)?;
-            Ok(CommandAnswer::in_game(line).posted_as(text))
-        });
-        core.start_lookup(lookup, invocation, now)
-    },
-);
+pub const TROPHY_FISH: Definition = Definition {
+    other_names: &["trophy", "trophyfishing", "tfish"],
+    ..lookup(
+        "trophyfish",
+        &["tf", "trophyfishes"],
+        "Trophy Fish",
+        "Show a player's trophy fish",
+        |core, invocation, now| {
+            let total = |data: ProfileData| vec![total(data.member)];
+            let lookup = Lookup::with_counts(&TROPHY_FISH, total, |profile, counts, _, _| {
+                let line = |counts: &[Count]| Ok(trophy_fish_line(profile, counts[0]));
+                let (line, text) = line_and_text(counts, |_| false, line)?;
+                Ok(CommandAnswer::in_game(line).posted_as(text))
+            });
+            core.start_lookup(lookup, invocation, now)
+        },
+    )
+};
 
 const TROPHY_FISH_KINDS: usize = 18;
 

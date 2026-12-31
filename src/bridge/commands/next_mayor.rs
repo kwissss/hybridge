@@ -12,6 +12,7 @@ use crate::bridge::skyblock_calendar::MayorVote;
 use crate::bridge::skyblock_election::{Election, Perk, Politician};
 
 pub const NEXT_MAYOR: Definition = Definition {
+    other_names: &["specialmayor", "specmayor", "election"],
     category: Some(Category::SkyBlock),
     ..Definition::new(
         "nextmayor",

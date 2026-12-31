@@ -2,6 +2,7 @@ mod chat_text;
 mod game_schedules;
 mod location;
 mod menu;
+mod new_login;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -27,6 +28,7 @@ use game_schedules::{SingleThreadedSchedules, SlowerMain};
 use location::{LocationEvents, NewLocation, registration};
 pub use menu::MenuInput;
 use menu::{GameMenus, Menus};
+use new_login::after_disconnect;
 
 const SERVER: &str = "mc.hypixel.net";
 
@@ -62,7 +64,9 @@ struct Session {
     held: Option<(String, Span)>,
     // A handle for /logout, which stops the client from outside its handler.
     client: Option<Client>,
-    // Hypixel could not verify the username, so the client stopped for a new login.
+    // Disconnects in a row that came before the game let the account in.
+    tries: u32,
+    // The held login does not get into the game, so the client stopped for a new one.
     relogin: bool,
 }
 
@@ -92,28 +96,27 @@ pub async fn run(
 ) {
     let http = login_client();
     let to_minecraft = Arc::new(Mutex::new(to_minecraft));
-    // A new login after a refused username keeps the failures in a row, so the wait grows.
-    let mut carried_failures = 0;
+    // The failures in a row before a login that follows a stopped client, so the wait grows.
+    let mut carried_failures = None;
+    let mut refresh = false;
     loop {
-        let mut failures = 0;
-        let account = loop {
-            match login(&http, &events, &store, &stop).await {
-                Ok(account) => break account,
-                // Nobody logged in in time, which is no failure, so a new code comes at once.
-                Err(LoginError::Expired) => {
-                    info!("the Microsoft login code expired, asking for a new one");
-                    let _ = events.send(Event::LoginExpired).await;
-                }
-                Err(LoginError::Failed { step, problem }) => {
-                    // The problem can hold the text of an error of reqwest.
-                    error!(error = step, "the login failed");
-                    error!(target: FULL_ERROR, error = problem, "the login failed");
-                    let _ = events.send(Event::LoginFailed(problem)).await;
+        // A /logout that waited for the next client would throw the new login away.
+        let account = tokio::select! {
+            account = async {
+                if let Some(failures) = carried_failures {
                     tokio::time::sleep(backoff(failures)).await;
-                    failures += 1;
                 }
-                Err(LoginError::Stopped) => return,
+                account(&http, &events, &store, &stop, &mut refresh).await
+            } => account,
+            Some(()) = logout.recv() => {
+                info!("logging out of Minecraft for /logout before the new login");
+                blocking(&store, Store::clear_microsoft_token).await;
+                carried_failures = None;
+                continue;
             }
+        };
+        let Some(account) = account else {
+            return;
         };
         info!(username = account.username(), "logged in to Minecraft");
         let _ = events
@@ -123,13 +126,14 @@ pub async fn run(
                     .expect("a simple UUID is 32 lowercase hex digits"),
             })
             .await;
+        let failures = carried_failures.take().unwrap_or(0);
         let session = Arc::new(Mutex::new(Session {
-            failures: std::mem::take(&mut carried_failures),
+            failures,
             ..Session::default()
         }));
         let client = client_builder()
             .set_handler(handle)
-            .reconnect_after(FIRST_DELAY)
+            .reconnect_after(backoff(failures))
             .set_state(State {
                 events: Some(events.clone()),
                 to_minecraft: Some(to_minecraft.clone()),
@@ -141,20 +145,17 @@ pub async fn run(
         tokio::pin!(client);
         let log_out = tokio::select! {
             _ = &mut client => {
-                let relogin = {
-                    let session = session
-                        .lock()
-                        .expect("no handler panics while it holds the lock");
-                    session.relogin.then_some(session.failures)
-                };
-                match relogin {
-                    Some(failures) => {
-                        info!("Hypixel could not verify the username, logging in again");
-                        tokio::time::sleep(backoff(failures)).await;
-                        carried_failures = failures;
-                    }
-                    None => error!("the Minecraft client stopped, logging in again"),
-                }
+                let session = session
+                    .lock()
+                    .expect("no handler panics while it holds the lock");
+                carried_failures = Some(if session.relogin {
+                    info!("the held login does not get into the game, logging in again");
+                    session.failures
+                } else {
+                    // azalea looks up the address only here, and it stops at once when that fails.
+                    error!("the Minecraft client stopped, logging in again");
+                    session.failures + 1
+                });
                 continue;
             }
             Some(()) = start.recv() => {
@@ -191,6 +192,36 @@ pub async fn run(
         blocking(&store, Store::clear_microsoft_token).await;
         info!("logged out of Minecraft, starting a new login");
         let _ = events.send(Event::Disconnected(Side::Minecraft)).await;
+    }
+}
+
+// The next account that logs in, or None once the bridge stops.
+async fn account(
+    http: &reqwest::Client,
+    events: &mpsc::Sender<Event>,
+    store: &Store,
+    stop: &LoginStop,
+    refresh: &mut bool,
+) -> Option<Account> {
+    let mut failures = 0;
+    loop {
+        match login(http, events, store, stop, refresh).await {
+            Ok(account) => return Some(account),
+            // Nobody logged in in time, which is no failure, so a new code comes at once.
+            Err(LoginError::Expired) => {
+                info!("the Microsoft login code expired, asking for a new one");
+                let _ = events.send(Event::LoginExpired).await;
+            }
+            Err(LoginError::Failed { step, problem }) => {
+                // The problem can hold the text of an error of reqwest.
+                error!(error = step, "the login failed");
+                error!(target: FULL_ERROR, error = problem, "the login failed");
+                let _ = events.send(Event::LoginFailed(problem)).await;
+                tokio::time::sleep(backoff(failures)).await;
+                failures += 1;
+            }
+            Err(LoginError::Stopped) => return None,
+        }
     }
 }
 
@@ -336,7 +367,9 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     session.failures = if short { session.failures + 1 } else { 0 };
                 }
                 session.forced = false;
-                session.since = None;
+                let reached_game = session.since.take().is_some();
+                let (tries, log_in) = after_disconnect(session.tries, reached_game, &reason);
+                session.tries = tries;
                 session.registered = false;
                 // The core forgets the place and the menu at a disconnect, so none may come after it.
                 state.location.take();
@@ -351,8 +384,8 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                         .remove::<InternalReconnectAfter>();
                 }
                 // azalea reconnects with the account of the first login, whose name or session
-                // Hypixel no longer accepts, so only a new login can get in.
-                if needs_new_login(&reason) {
+                // Hypixel or Microsoft no longer accepts, so only a new login can get in.
+                if log_in {
                     session.relogin = true;
                     client.ecs.write().remove_resource::<AutoReconnectDelay>();
                     client.exit();
@@ -379,10 +412,4 @@ async fn handle(client: Client, event: GameEvent, state: State) {
     for event in events_in_order {
         let _ = events.send(event).await;
     }
-}
-
-fn needs_new_login(reason: &str) -> bool {
-    reason
-        .to_ascii_lowercase()
-        .contains("failed to verify username")
 }
