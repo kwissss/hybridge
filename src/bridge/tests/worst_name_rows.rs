@@ -10,6 +10,7 @@ use super::fun::numbers;
 use super::garden::{garden, garden_of};
 use super::guild_by_name::named;
 use super::guild_of::guild;
+use super::next_rank_old_names::list_shows_old_steve;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
 use super::worst_name_profiles::{PROFILE_ID, asks, profiles};
@@ -211,8 +212,24 @@ fn next_rank(player: &str) -> Asked {
     (core, now, events)
 }
 
+fn next_rank_behind_an_old_name(player: &str) -> Asked {
+    let (core, now) = list_shows_old_steve(player);
+    (
+        core,
+        now,
+        vec![types("Bob", &format!("!nextrank {player}"))],
+    )
+}
+
 pub(super) const ROWS: &[Row] = &[
     ("nextrank", next_rank, &["{player}'s next rank is Elite, "]),
+    (
+        "nextrank",
+        next_rank_behind_an_old_name,
+        &[
+            "Hybridge can't tell yet whether {player} is in the guild. Try again after their next login to Hypixel.",
+        ],
+    ),
     (
         "coleweighttop",
         weights,
