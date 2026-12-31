@@ -13,7 +13,6 @@ impl Core {
         self.name_of(self.links.of_discord(member)?.uuid)
     }
 
-    // The member under the name that the game shows.
     pub(super) fn as_in_game(&self, member: NonZeroU64, user: DiscordUser) -> DiscordUser {
         match self.minecraft_name(member) {
             Some(name) => DiscordUser {
