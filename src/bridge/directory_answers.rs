@@ -57,6 +57,7 @@ impl Core {
         self.bans.finding.has(name, |_| true)
             || self.moderation.finding.has(name, |_| true)
             || self.links.finding.has(name, |_| true)
+            || self.inactivity_notices.finding.has(name, |_| true)
             || self.player_commands.finding.has(name, |_| true)
             || (self.chat_authors.finding).has(name, |line| line.command.is_some())
             || self.checks_name(name)
@@ -111,6 +112,10 @@ impl Core {
                 LinkFinding::Unlink(requester) => self.unlink_found(requester, found),
                 LinkFinding::Profile(link) => self.profile_link_found(link, found, now),
             });
+        }
+        // After the links, so a /forcelink that waits for the same player counts.
+        for (notice, found) in self.inactivity_notices.finding.collect(announcement) {
+            actions.extend(self.notice_player_found(notice, found, now));
         }
         for (pending, found) in self.player_commands.finding.collect(announcement) {
             actions.extend(self.command_player_found(pending, found, now));

@@ -183,6 +183,8 @@ pub struct Definition {
     // With the prefix in the game, the command also runs while game commands are off, and then
     // it answers nothing there.
     pub always_in_game: bool,
+    // The slash command starts its cooldown in `run`, because not each use of it has one.
+    pub starts_own_cooldown: bool,
     // An admin command that the Permissions page can turn on for any role.
     pub grantable: bool,
     // The names that the prefix takes in place of the command's own name, which is then only chat.
@@ -264,6 +266,7 @@ impl Definition {
             approval: None,
             link_hint: false,
             always_in_game: false,
+            starts_own_cooldown: false,
             grantable: false,
             prefix_names: &[],
             second_words: &[],

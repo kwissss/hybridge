@@ -71,7 +71,7 @@ impl Core {
     // dates that the bridge stored. A missed day stays missed. A member can leave while the
     // bridge is offline, so the check waits for the first member list.
     pub(super) fn anniversaries_tick(&mut self, now: Instant) -> Vec<Action> {
-        if !self.connections.ready() {
+        if !self.connections.ready() || self.guild_unconfirmed() {
             return vec![];
         }
         let wall = self.wall_time(now);

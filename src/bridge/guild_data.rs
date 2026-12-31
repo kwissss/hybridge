@@ -236,6 +236,10 @@ impl Core {
         let Ok(read) = read else {
             return actions;
         };
+        // The members and the ranks of a guild that no admin confirmed do not count.
+        if (read.guild.as_ref()).is_some_and(|guild| self.guild_not_counted(&guild.name)) {
+            return actions;
+        }
         // The cached answer of the kept read would bring back the members who left since, and
         // the old join date of a member who came back.
         if (self.guild_data.last.as_ref()).is_some_and(|last| last.at == read.at) {

@@ -1,5 +1,6 @@
 use super::accounts::forcelink;
 use super::full_syncs::read_of;
+use super::other_guild::guild_saved;
 use super::own_permissions::read_sent;
 use super::role_answers::{added, removed, saved_join_roles};
 use super::role_queue::role_jobs;
@@ -40,6 +41,7 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
                 &[PLAIN],
                 "Steve is Officer in the guild"
             ),
+            guild_saved(&[(STEVE, Some("Officer"))]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
             read_sent(),
@@ -99,6 +101,7 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
                 &[PLAIN],
                 "Steve is Officer in the guild"
             ),
+            guild_saved(&[(STEVE, Some("Officer"))]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
             read_sent(),

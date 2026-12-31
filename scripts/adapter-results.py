@@ -17,6 +17,7 @@ SCOPE = [
     "src/discord",
     "src/store",
     "src/store.rs",
+    "src/answer_body.rs",
     "src/api.rs",
     "src/heads.rs",
     "src/effects.rs",

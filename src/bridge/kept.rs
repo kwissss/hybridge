@@ -18,6 +18,7 @@ pub use super::invites::Invite;
 pub use super::join_links::JoinLink;
 pub use super::last_seen::{Downtime, Seen};
 pub use super::limits::{DailyLimit, LimitUse};
+pub use super::member_list::{KeptGuild, NewGuild};
 pub use super::motd_schedule::MotdSchedule;
 pub use super::mute_sync::Mute;
 pub use super::rank_records::{GivenRank, GracePeriod, PendingDemotion};
@@ -125,6 +126,8 @@ kept_state! {
     // The confirmed rules of automatic ranks.
     RankRules rank_rules: Vec<RankRule>,
     GuildRanks guild_ranks: NamedRanks,
+    // The guild whose members have the roles and records. None before the first member list.
+    KeptGuild kept_guild: Option<KeptGuild>,
     // The start of the last daily run of automatic ranks.
     LastRankRun last_rank_run: Option<SystemTime>,
     // The members with a rank hold.
