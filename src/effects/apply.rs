@@ -18,7 +18,7 @@ impl Effects {
 pub(super) mod tests {
     use std::num::NonZeroU64;
     use std::sync::Arc;
-    use std::time::{Duration, Instant, UNIX_EPOCH};
+    use std::time::{Duration, Instant};
 
     use opentelemetry::KeyValue;
     use opentelemetry::trace::{SpanContext, SpanId, Status};
@@ -32,8 +32,8 @@ pub(super) mod tests {
     use crate::bridge::tests::STEVE;
     use crate::bridge::tests::named_players::{command_of, linked_core};
     use crate::bridge::{
-        Action, ByKey, Card, ChatPost, ChatText, Event, Fetch, MemberSync, PlayerHistoryEntry,
-        ROLE_QUEUE, ReactionEmoji, RelayedLines, SentLine, TraceNote,
+        Action, ByKey, Card, ChatPost, ChatText, Event, MemberSync, ROLE_QUEUE, ReactionEmoji,
+        RelayedLines, SentLine, TraceNote,
     };
     use crate::discord::application::Application;
     use crate::discord::members::MemberFinder;
@@ -55,7 +55,7 @@ pub(super) mod tests {
         posts: mpsc::Receiver<PostJob>,
         _edits: mpsc::Receiver<PostJob>,
         slash_commands: mpsc::Receiver<PostJob>,
-        priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
+        pub(in crate::effects) priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
     }
 
     // No test here runs a job that sends a request.
@@ -127,7 +127,7 @@ pub(super) mod tests {
         .await;
     }
 
-    async fn handle_one(effects: &Effects, action: Action) {
+    pub(in crate::effects) async fn handle_one(effects: &Effects, action: Action) {
         let (mut traces, note) = (Traces::default(), TraceNote::default());
         handle(effects, &mut traces, &note, Instant::now(), vec![action]).await;
     }
@@ -267,32 +267,6 @@ pub(super) mod tests {
             handle_one(&effects, job()).await;
             assert_eq!(statuses(&exporter), [("tick".into(), Status::error(error))]);
         }
-    }
-
-    #[tokio::test]
-    async fn a_full_queue_of_the_player_history_loses_the_record_and_a_closed_one_is_no_failure() {
-        let (exporter, _guard) = exporting();
-        let (mut effects, _queues) = effects();
-        let record = || {
-            Action::KeepPlayerHistory(PlayerHistoryEntry::Answer {
-                fetch: Fetch::Player(STEVE),
-                body: String::new(),
-                at: UNIX_EPOCH,
-            })
-        };
-        let (entries, mut waiting) = mpsc::channel(1);
-        effects.player_history = entries;
-        handle_one(&effects, record()).await;
-        exporter.reset();
-        handle_one(&effects, record()).await;
-        let full = Status::error("the queue of the player history is full");
-        assert_eq!(statuses(&exporter), [("tick".into(), full)]);
-        assert!(waiting.try_recv().is_ok());
-        // The worker ended, because it cannot use the file.
-        drop(waiting);
-        exporter.reset();
-        handle_one(&effects, record()).await;
-        assert_eq!(statuses(&exporter), [("tick".into(), Status::Unset)]);
     }
 
     #[tokio::test]

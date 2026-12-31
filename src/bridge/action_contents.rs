@@ -77,6 +77,7 @@ impl Action {
             | Action::RecordChange(_)
             | Action::BackUp { .. }
             | Action::KeepPlayerHistory(_)
+            | Action::ReadPlayerHistory(_)
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)
@@ -141,6 +142,7 @@ impl Action {
             | Action::RecordChange(_)
             | Action::BackUp { .. }
             | Action::KeepPlayerHistory(_)
+            | Action::ReadPlayerHistory(_)
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)

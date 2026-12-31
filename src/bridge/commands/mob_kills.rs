@@ -18,6 +18,13 @@ pub(super) fn kills_by_mob(member: &Value) -> BTreeMap<&str, u64> {
     by_mob
 }
 
+// Of each of these mobs. None when the profile has no kills by mob.
+pub(super) fn kills_of<const N: usize>(member: &Value, mobs: [&str; N]) -> [Option<u64>; N] {
+    let counted = member["player_stats"]["kills"].is_object();
+    let kills = kills_by_mob(member);
+    mobs.map(|mob| counted.then(|| kills.get(mob).copied().unwrap_or(0)))
+}
+
 // Hypixel counts a mob under its ID, and under its ID with a level, as in zealot_enderman_55.
 fn without_level(id: &str) -> &str {
     match id.rsplit_once('_') {

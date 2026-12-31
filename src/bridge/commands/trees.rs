@@ -1,10 +1,13 @@
 use std::cmp::Reverse;
 
+use serde_json::Value;
+
 use super::Definition;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, experience};
-use crate::bridge::answer_style::{noun, thousands};
+use super::skyblock::{Answer, kinds};
+use crate::bridge::answer_style::noun;
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const TREES: Definition = lookup(
@@ -12,26 +15,37 @@ pub const TREES: Definition = lookup(
     &["tree", "treegifts"],
     "Tree Gifts",
     "Show how many Tree Gifts a player got",
-    |core, invocation, now| core.start_lookup(Lookup::line(&TREES, trees_answer), invocation, now),
+    |core, invocation, now| {
+        let lookup = Lookup::with_gains(&TREES, trees_numbers, trees_answer);
+        core.start_lookup(lookup, invocation, now)
+    },
 );
 
 const TREE_NAMES: [&str; 3] = ["Fig", "Mangrove", "Helix"];
 
-fn trees_answer(profile: &MemberProfile) -> Answer {
+fn trees_numbers(member: &Value) -> [Option<u64>; 3] {
+    kinds(
+        &member["foraging"]["tree_gifts"],
+        ["FIG", "MANGROVE", "HELIX"],
+    )
+}
+
+fn trees_answer(profile: &MemberProfile, counts: [Count; 3]) -> Answer {
     let (player, name) = (&profile.player, &profile.profile);
-    let gifts = &profile.member["foraging"]["tree_gifts"];
-    let mut trees = TREE_NAMES.map(|tree| (tree, experience(&gifts[tree.to_uppercase()])));
-    let total: u64 = trees.iter().map(|(_, count)| count).sum();
-    if total == 0 {
+    let total: Count = counts.into_iter().sum();
+    if total.number == 0 {
         return Ok(format!("No Tree Gifts found for {player} ({name})."));
     }
-    trees.sort_by_key(|(_, count)| Reverse(*count));
-    let trees = trees.map(|(tree, count)| format!("{tree} {}", thousands(count)));
+    let mut trees: Vec<(&str, Count)> = TREE_NAMES.into_iter().zip(counts).collect();
+    trees.sort_by_key(|(_, count)| Reverse(count.number));
+    let trees: Vec<String> = (trees.iter())
+        .map(|(tree, count)| format!("{tree} {count}"))
+        .collect();
     Ok(format!(
         "{} ({name}) {} {}, {}",
         bold(player),
-        bold(thousands(total)),
-        noun(total, "Tree Gift", "Tree Gifts"),
+        total.bold(),
+        noun(total.number, "Tree Gift", "Tree Gifts"),
         trees.join(", ")
     ))
 }

@@ -11,7 +11,7 @@ pub(super) const OLD_READ: Duration = Duration::from_secs(5 * 60);
 // When Hypixel gave the data of an answer.
 #[derive(Clone, Copy)]
 pub(super) struct DataTime {
-    at: Instant,
+    pub at: Instant,
     stands_in: bool,
 }
 

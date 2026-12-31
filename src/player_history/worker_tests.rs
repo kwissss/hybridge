@@ -5,7 +5,8 @@ use tokio::sync::mpsc::error::TrySendError;
 
 use super::tests::{FOREVER, answer, at, commissions, file, open, rows, total, write};
 use super::*;
-use crate::bridge::tests::STEVE;
+use crate::bridge::tests::gains::{question, stoneworms};
+use crate::bridge::tests::{POLARBLUNK, STEVE};
 use crate::bridge::{Event, Fetch, PlayerHistoryNews};
 use crate::store::tests::Folder;
 use crate::telemetry::{Traced, linked};
@@ -17,8 +18,8 @@ const NOT_SET: Setting<HistoryKeep> = Setting {
 
 const ENOUGH: Duration = Duration::from_secs(60);
 
-fn read(count: u64) -> Traced<PlayerHistoryEntry> {
-    Traced::current(commissions(STEVE, count, at(0)))
+fn read(count: u64) -> Traced<Job> {
+    Traced::current(Job::Keep(commissions(STEVE, count, at(0))))
 }
 
 #[tokio::test]
@@ -72,14 +73,20 @@ async fn the_core_learns_of_each_failed_write_and_of_the_first_that_works_again(
     let (priority, mut events) = linked();
     let (entries, worker) = spawn(file(&folder), FOREVER, priority);
     // SQLite stores no NaN.
-    let refused = || Traced::current(PlayerHistoryEntry::Networth(total(f64::NAN, at(0))));
+    let refused = || {
+        let networth = PlayerHistoryEntry::Networth(total(f64::NAN, at(0)));
+        Traced::current(Job::Keep(networth))
+    };
     let without_data = r#"{"success":true,"player":null}"#;
     let without_data = answer(Fetch::Player(STEVE), without_data, at(0));
     entries.send(read(1)).await.unwrap();
     entries.send(refused()).await.unwrap();
     entries.send(refused()).await.unwrap();
     // It is no write, so it does not say that the writes work again.
-    entries.send(Traced::current(without_data)).await.unwrap();
+    entries
+        .send(Traced::current(Job::Keep(without_data)))
+        .await
+        .unwrap();
     entries.send(refused()).await.unwrap();
     entries.send(read(2)).await.unwrap();
     entries.send(read(3)).await.unwrap();
@@ -94,6 +101,39 @@ async fn the_core_learns_of_each_failed_write_and_of_the_first_that_works_again(
     let failed = || written(Err("NOT NULL constraint failed: networths.total".into()));
     assert_eq!(news, [failed(), failed(), failed(), written(Ok(()))]);
     assert_eq!(rows(&folder).len(), 3);
+}
+
+#[tokio::test]
+async fn a_question_reads_what_the_worker_wrote_before_it_and_a_failed_read_says_so() {
+    let folder = Folder::new("history-worker-reads");
+    let (priority, mut events) = linked();
+    let (jobs, _worker) = spawn(file(&folder), FOREVER, priority);
+    let profiles = Fetch::Profiles(POLARBLUNK);
+    let day_after = question().since + Duration::from_secs(86_400);
+    let entry = answer(profiles, &stoneworms(379), day_after);
+    let read = |earlier| Event::PlayerHistoryRead {
+        question: question().id,
+        earlier,
+    };
+    jobs.send(Traced::current(Job::Keep(entry))).await.unwrap();
+    let ask = || Traced::current(Job::Read(question()));
+    jobs.send(ask()).await.unwrap();
+    let (event, _) = events.recv().await.unwrap();
+    assert_eq!(event, read(Some(vec![Some(379), Some(0)])));
+    let connection = Connection::open(file(&folder)).unwrap();
+    // A damaged record is no failure while another one has the numbers.
+    let damaged = "INSERT INTO player_reads (kind, player, profile, first_at, last_at, data)
+                   SELECT kind, player, profile, first_at - 60, last_at - 60, x'00'
+                   FROM player_reads";
+    connection.execute_batch(damaged).unwrap();
+    jobs.send(ask()).await.unwrap();
+    let (event, _) = events.recv().await.unwrap();
+    assert_eq!(event, read(Some(vec![Some(379), Some(0)])));
+    let without_table = "ALTER TABLE player_reads RENAME TO moved";
+    connection.execute_batch(without_table).unwrap();
+    jobs.send(ask()).await.unwrap();
+    let (event, _) = events.recv().await.unwrap();
+    assert_eq!(event, read(None));
 }
 
 #[tokio::test]

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
-    BotAccess, Fetched, HeadEmoji, HeadUpload, Link, Mark, MessageRef, NetworthFailure,
+    BotAccess, Fetched, HeadEmoji, HeadUpload, Link, Mark, MessageRef, NetworthFailure, Numbers,
     PlayerHistoryNews, PlayerUuid, PostOutcome, PostTag, Reaction, StopReason, SyncOutcome,
 };
 
@@ -130,6 +130,11 @@ pub enum Event {
     // The outcome of each Action::BackUp.
     BackedUp(Result<(), String>),
     PlayerHistory(PlayerHistoryNews),
+    // The earlier numbers for the question with this ID, or None when the read failed.
+    PlayerHistoryRead {
+        question: u64,
+        earlier: Option<Numbers>,
+    },
     // The application's emojis at the start, or None when Discord did not list them.
     HeadEmojis(Option<Vec<HeadEmoji>>),
     HeadEmojiUploaded {

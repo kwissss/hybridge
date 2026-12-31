@@ -101,6 +101,10 @@ What an answer says about a player can be an hour old, so a new level or another
 
 Hybridge also stores what it read about a player, for 7 days if the host sets no other time. [Player history](operations.md#player-history) says what is in it.
 
+A `(+N)` after a number says how much it went up in the last 7 days: `PolarBlunk (Apple) killed 380 (+1) Stoneworms`. It counts from the oldest answer of those days that Hybridge stored about the same profile. So for a player whom nobody looked up in that time, no number shows a gain, and after one lookup 2 days ago the gain covers 2 days.
+
+When the line gets too long for the game, only a bridge channel shows the gains. The commands with such gains are `!scatha`, `!trees`, `!nucleus`, `!corpses`, `!ores`, `!diana`, `!fishing`, `!kuudra`, `!gifts`, and `!safari`.
+
 While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. Hybridge has room for the last few players that somebody looked up, and forgets them when it restarts.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.

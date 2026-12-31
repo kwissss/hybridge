@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use rusqlite::InterruptHandle;
@@ -8,7 +8,7 @@ use tokio::sync::{Notify, mpsc};
 use tokio::task::{JoinHandle, spawn_blocking};
 
 use super::PlayerHistory;
-use crate::bridge::{Event, PlayerHistoryEntry, PlayerHistoryNews};
+use crate::bridge::{Event, GainQuestion, PlayerHistoryEntry, PlayerHistoryNews};
 use crate::config::{HistoryKeep, Setting};
 use crate::instruments::Queue;
 use crate::telemetry::{Linked, Traced};
@@ -19,6 +19,11 @@ const QUEUE: usize = 4;
 // SQLite ends no commit and no rollback early, and a slow disk can take long for one.
 const INTERRUPTING: Duration = Duration::from_secs(3);
 
+pub enum Job {
+    Keep(PlayerHistoryEntry),
+    Read(GainQuestion),
+}
+
 pub struct Worker {
     task: JoinHandle<()>,
     stop: Arc<Stop>,
@@ -27,7 +32,7 @@ pub struct Worker {
 #[derive(Default)]
 struct Stop {
     out_of_time: AtomicBool,
-    // Wakes a worker that waits for an entry, because a core that hangs never closes the queue.
+    // Wakes a worker that waits for a job, because a core that hangs never closes the queue.
     wake: Notify,
     connection: OnceLock<InterruptHandle>,
 }
@@ -55,15 +60,19 @@ impl Worker {
     }
 }
 
+fn locked(history: &Mutex<PlayerHistory>) -> MutexGuard<'_, PlayerHistory> {
+    history.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 // It opens the file itself, because the first deletes and the vacuum of a large file take time that
 // the start of the bridge must not wait for. The worker ends when it cannot use the file, and the
-// closed queue then drops each entry.
+// closed queue then drops each job.
 pub fn spawn(
     path: PathBuf,
     keep: Setting<HistoryKeep>,
     priority: Linked<Event>,
-) -> (mpsc::Sender<Traced<PlayerHistoryEntry>>, Worker) {
-    let (entries, mut queue) = mpsc::channel::<Traced<PlayerHistoryEntry>>(QUEUE);
+) -> (mpsc::Sender<Traced<Job>>, Worker) {
+    let (jobs, mut queue) = mpsc::channel::<Traced<Job>>(QUEUE);
     let stop = Arc::new(Stop::default());
     let stopped = stop.clone();
     let task = tokio::spawn(async move {
@@ -100,12 +109,29 @@ pub fn spawn(
             }
         };
         while let Some(queued) = next().await {
-            let (entry, span) = queued.start(Queue::PlayerHistory);
+            let (job, span) = queued.start(Queue::PlayerHistory);
             let (history, job_span) = (history.clone(), span.clone());
+            let entry = match job {
+                Job::Keep(entry) => entry,
+                Job::Read(question) => {
+                    let id = question.id;
+                    let read =
+                        move || job_span.in_scope(|| locked(&history).earlier(&question).ok());
+                    let earlier = spawn_blocking(read).await.unwrap_or_default();
+                    if !out_of_time() {
+                        span.in_scope(|| {
+                            priority.send(Event::PlayerHistoryRead {
+                                question: id,
+                                earlier,
+                            })
+                        });
+                    }
+                    continue;
+                }
+            };
             let written = spawn_blocking(move || {
                 job_span.in_scope(|| {
-                    let mut history = history.lock().unwrap_or_else(PoisonError::into_inner);
-                    let written = history.write(&entry, SystemTime::now())?;
+                    let written = locked(&history).write(&entry, SystemTime::now())?;
                     Some(written.map_err(|err| err.to_string()))
                 })
             })
@@ -119,5 +145,5 @@ pub fn spawn(
             }
         }
     });
-    (entries, Worker { task, stop })
+    (jobs, Worker { task, stop })
 }

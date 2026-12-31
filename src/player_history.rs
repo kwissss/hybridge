@@ -6,7 +6,10 @@ use std::time::{Duration, SystemTime};
 use rusqlite::{Connection, ErrorCode, InterruptHandle, OptionalExtension, Transaction, params};
 use serde_json::Value;
 
-use crate::bridge::{NetworthTotal, PLAYER_TTL, PlayerHistoryEntry, PlayerRecord, player_records};
+use crate::bridge::{
+    GainQuestion, NetworthTotal, Numbers, PLAYER_TTL, PlayerHistoryEntry, PlayerRecord,
+    player_records,
+};
 use crate::config::{HistoryKeep, Setting, Source};
 use crate::sqlite::{self, unix};
 use crate::telemetry;
@@ -15,7 +18,7 @@ mod schema;
 mod worker;
 
 use schema::MIGRATIONS;
-pub use worker::{Worker, spawn};
+pub use worker::{Job, Worker, spawn};
 
 pub const FILE: &str = "/config/player-history.db";
 
@@ -155,6 +158,28 @@ impl PlayerHistory {
         })
     }
 
+    // What the numbers of an answer were. A failed read logs a warning.
+    pub fn earlier(&self, question: &GainQuestion) -> rusqlite::Result<Numbers> {
+        let read = || {
+            let mut statement = self.connection.prepare(
+                "SELECT data FROM player_reads
+                 WHERE kind = 'profile' AND profile = ?1 AND player = ?2 AND last_at >= ?3
+                 ORDER BY last_at, id",
+            )?;
+            let profile = question.profile.to_string();
+            let records = statement.query_map(
+                params![profile, question.player, unix(question.since)],
+                |row| Ok(decompressed(&row.get::<_, Vec<u8>>(0)?)),
+            )?;
+            question.earlier(records)
+        };
+        read().inspect_err(|err| {
+            if !interrupted(err) {
+                telemetry::warn_failed!(err, "cannot read the player history");
+            }
+        })
+    }
+
     fn change(
         &mut self,
         now: SystemTime,
@@ -168,14 +193,18 @@ impl PlayerHistory {
                 transaction.commit()
             })
             .inspect_err(|err| {
-                // Only a stop interrupts, and it logs a warning of its own.
-                if err.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
+                if interrupted(err) {
                     return;
                 }
                 telemetry::warn_failed!(err, "cannot write to the player history");
                 telemetry::failed_write("player history");
             })
     }
+}
+
+// Only a stop interrupts, and it logs a warning of its own.
+fn interrupted(err: &rusqlite::Error) -> bool {
+    err.sqlite_error_code() == Some(ErrorCode::OperationInterrupted)
 }
 
 fn covers_long(connection: &Connection) -> rusqlite::Result<bool> {
@@ -267,6 +296,13 @@ fn same_json(kept: &[u8], new: &str) -> bool {
 
 fn compressed(data: &str) -> Vec<u8> {
     zstd::encode_all(data.as_bytes(), ZSTD_LEVEL).expect("writing to a Vec does not fail")
+}
+
+// Empty for a record that cannot be read, which then has no number.
+fn decompressed(data: &[u8]) -> String {
+    (zstd::decode_all(data).ok())
+        .and_then(|data| String::from_utf8(data).ok())
+        .unwrap_or_default()
 }
 
 fn write_networth(transaction: &Transaction<'_>, total: &NetworthTotal) -> rusqlite::Result<()> {
