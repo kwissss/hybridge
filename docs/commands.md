@@ -8,6 +8,8 @@ While the bridge account is muted or outside the guild, a command with the prefi
 
 Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the pet of `pet`, the crop of `garden`, the item of `collection` or `sack`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
+`me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank` and `dice stats`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `/link`, and the commands of officers and admins take only a name.
+
 `help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page. `!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
 
 | Command                                                                                                              | What it does                                                                                                                            |
@@ -143,7 +145,7 @@ Hypixel removes runs from a profile at some point, so a player who played before
 
 ## Bestiary
 
-`!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one. The first word is always the player, also when you ask about yourself.
+`!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one.
 
 An area works in place of a family, such as `!be PolarBlunk lotus atoll`, and shows its families with the most kills first. The line in the game holds only as many as fit, and a page after the name shows the next ones: `!be PolarBlunk catacombs 2`. A bridge channel shows the command for the next page and how many families are left. A family has one page, so a number after its name is ignored.
 
@@ -153,7 +155,7 @@ The names come from the list of mobs of [NotEnoughUpdates](https://github.com/No
 
 ## Collections
 
-`!collection <player> <item>` (or `!coll`) answers with the tier of a collection, the amount that the player collected, and the amount that the next tier needs: `!coll PolarBlunk mithril`. At the last tier, it shows only the amount. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `redsand` finds Red Sand.
+`!collection <player> <item>` (or `!coll`) answers with the tier of a collection, the amount that the player collected, and the amount that the next tier needs: `!coll PolarBlunk mithril`. At the last tier, it shows only the amount. The search is the one of [`bz`](#prices), so `redsand` finds Red Sand.
 
 A co-op shares its tiers, so what every member collected counts toward the next one. The amount is only the player's own, and a bridge channel also shows the total of the co-op. For some co-op members, such as one who left, Hypixel gives no collections. The total is not known then, so the bridge channel leaves it out.
 
@@ -161,7 +163,7 @@ The names and the tiers come from Hypixel. Hybridge reads them at most once a da
 
 ## Sacks
 
-`!sack <player> <item>` (or `!sacks`) answers with how much of an item the player has in their sacks: `!sack PolarBlunk mithril`. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `ench mith` finds Enchanted Mithril, and a name that fits several items means one in the player's sacks first.
+`!sack <player> <item>` (or `!sacks`) answers with how much of an item the player has in their sacks: `!sack PolarBlunk mithril`. The search is the one of [`bz`](#prices), so `ench mith` finds Enchanted Mithril, and a name that fits several items means one in the player's sacks first.
 
 Hypixel gives the sacks only with the Inventory API. A player who never had a sack looks the same as one who turned it off, so both get the answer that it is off.
 
