@@ -1,6 +1,6 @@
 // What the other lines of the game and of the bridge do while a run is on its way.
 use super::moderation::officer_slash;
-use super::privacy_run::{CONFIRM, NOTHING, Run, STARTED, stopped};
+use super::privacy_run::{CONFIRM, GOES_BACK, NOTHING, Run, STARTED, done};
 use super::queries::{INFO, info_shown};
 use super::raw_lines::{admin_raw, raw_settings};
 use super::*;
@@ -31,9 +31,10 @@ fn the_confirmation_in_a_players_chat_counts_for_nothing() {
         assert_eq!(run.menu(2, "None"), NOTHING, "{line}");
         run.line(&line);
         let seen = run.wait(5000);
-        let result = "Hypixel didn't confirm the click in 5 seconds. The menu showed None last. \
-            The bridge account goes back to Limbo.";
-        assert_eq!(seen[1..3], stopped(result), "{line}");
+        let result = format!(
+            "Hypixel didn't confirm the click in 5 seconds. The menu showed None last. {GOES_BACK}"
+        );
+        assert_eq!(seen[1..3], done(&result), "{line}");
     }
 }
 

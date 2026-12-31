@@ -33,8 +33,8 @@ struct OpenMenu {
     state_id: u32,
     // Empty until Hypixel sends them, right after it opens the menu.
     items: Vec<ItemStack>,
-    // The core does not know the menu yet.
-    new: bool,
+    // What the core knows of the menu.
+    reported: Option<GameMenu>,
 }
 
 impl OpenMenu {
@@ -53,7 +53,12 @@ impl OpenMenu {
     // What Minecraft sends for a left click on an item with an empty cursor: the item leaves its
     // slot for the cursor. Hypixel does not let it leave, and sends its own state afterwards.
     fn click(&self, slot: u16) -> Option<ServerboundContainerClick> {
-        let item = (self.items.get(usize::from(slot))).filter(|item| item.is_present())?;
+        let item = self.items.get(usize::from(slot))?;
+        let now = menu_item(slot, item)?;
+        // Hypixel can change the items of an open menu, and the core chose by what it read.
+        if !self.reported.as_ref()?.items.contains(&now) {
+            return None;
+        }
         Some(ServerboundContainerClick {
             container_id: self.container,
             state_id: self.state_id,
@@ -86,9 +91,11 @@ impl Menus {
     pub(super) fn take(&self) -> Option<Event> {
         let mut seen = self.lock();
         let closed = std::mem::take(&mut seen.closed);
-        if let Some(menu) = seen.open.as_mut().filter(|menu| menu.new) {
-            menu.new = false;
-            return Some(Event::GameMenuOpened(menu.seen()));
+        if let Some(menu) =
+            (seen.open.as_mut()).filter(|menu| menu.reported.is_none() && !menu.items.is_empty())
+        {
+            let reported = menu.reported.insert(menu.seen());
+            return Some(Event::GameMenuOpened(reported.clone()));
         }
         closed.then_some(Event::GameMenuClosed)
     }
@@ -98,14 +105,31 @@ impl Menus {
         *self.lock() = Seen::default();
     }
 
-    // What the core has to know about the input.
+    pub(super) fn read(&self, packet: &ClientboundGamePacket) {
+        match packet {
+            ClientboundGamePacket::OpenScreen(open) => self.opened(open),
+            ClientboundGamePacket::ContainerSetContent(content) => self.filled(content),
+            ClientboundGamePacket::ContainerSetSlot(change) => self.slot_changed(change),
+            // Minecraft closes the open menu, whichever ID the packet names.
+            ClientboundGamePacket::ContainerClose(_) => self.closed(),
+            // A move to another server closes it without that packet.
+            ClientboundGamePacket::Login(_)
+            | ClientboundGamePacket::Respawn(_)
+            | ClientboundGamePacket::StartConfiguration(_) => self.closed(),
+            _ => {}
+        }
+    }
+
+    pub(super) fn click(&self, container: i32, slot: u16) -> Option<ServerboundContainerClick> {
+        (self.lock().open.as_ref())
+            .filter(|menu| menu.container == container)?
+            .click(slot)
+    }
+
     pub(super) fn run(&self, client: &Client, input: MenuInput) -> Option<Event> {
         match input {
             MenuInput::Click { container, slot } => {
-                let click = (self.lock().open.as_ref())
-                    .filter(|menu| menu.container == container)
-                    .and_then(|menu| menu.click(slot));
-                let Some(click) = click else {
+                let Some(click) = self.click(container, slot) else {
                     return Some(Event::GameMenuNotOpen);
                 };
                 client.write_packet(click);
@@ -130,7 +154,7 @@ impl Menus {
             title: chat_text(&open.title).text,
             state_id: 0,
             items: Vec::new(),
-            new: false,
+            reported: None,
         });
     }
 
@@ -140,8 +164,6 @@ impl Menus {
         else {
             return;
         };
-        // Hypixel can send all items again, which opens no menu.
-        menu.new |= menu.items.is_empty();
         menu.items.clone_from(&content.items);
         menu.state_id = content.state_id;
     }
@@ -180,16 +202,8 @@ impl Plugin for GameMenus {
 
 fn read_menus(mut packets: MessageReader<ReceiveGamePacketEvent>, states: Query<&State>) {
     for event in packets.read() {
-        let Ok(State { menus, .. }) = states.get(event.entity) else {
-            continue;
-        };
-        match &*event.packet {
-            ClientboundGamePacket::OpenScreen(open) => menus.opened(open),
-            ClientboundGamePacket::ContainerSetContent(content) => menus.filled(content),
-            ClientboundGamePacket::ContainerSetSlot(change) => menus.slot_changed(change),
-            // Minecraft closes the open menu, whichever ID the packet names.
-            ClientboundGamePacket::ContainerClose(_) => menus.closed(),
-            _ => {}
+        if let Ok(State { menus, .. }) = states.get(event.entity) {
+            menus.read(&event.packet);
         }
     }
 }

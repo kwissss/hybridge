@@ -87,7 +87,6 @@ impl Panels {
         self.open.get(&panel)?.asks.as_ref()
     }
 
-    // The page asks no more, and the next redraw shows it.
     pub(super) fn end_question(&mut self, panel: NonZeroU64) {
         if let Some(open) = self.open.get_mut(&panel) {
             open.asks = None;

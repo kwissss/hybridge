@@ -35,7 +35,8 @@ pub enum Event {
     GameMenuOpened(GameMenu),
     // The menu of the bridge account closed, and not by Action::CloseGameMenu.
     GameMenuClosed,
-    // Action::ClickInGameMenu named a menu that is no longer open, so no click went out.
+    // Action::ClickInGameMenu named a menu that is no longer open, or an item that changed since
+    // the menu opened, so no click went out.
     GameMenuNotOpen,
     // Why the bridge stops, for its trace.
     ShuttingDown(StopReason),

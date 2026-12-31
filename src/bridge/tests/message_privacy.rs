@@ -1,7 +1,5 @@
 use super::panel::{AVATAR, labels, panel_of, panel_press, text, values};
-use super::privacy_run::{
-    CONFIRM, GOES_BACK, NOTHING, Run, STARTED, done, item, other_item, stopped,
-};
+use super::privacy_run::{CONFIRM, GOES_BACK, NOTHING, Run, STARTED, done, item, other_item};
 use super::*;
 
 const SECTION: &str = "Let anyone message the bridge account";
@@ -258,8 +256,17 @@ fn a_lobby_that_no_location_event_shows_stops_the_run_after_10_seconds() {
     let mut run = Run::ready();
     run.press(CONFIRM);
     assert_eq!(run.wait(9900), NOTHING);
-    let [reply, audit] = stopped(&format!(
+    let [reply, audit] = done(&format!(
         "The bridge account didn't reach a lobby in 10 seconds. {GOES_BACK}"
     ));
     assert_eq!(run.wait(100), [reply, audit, "limbo".into()]);
+}
+
+// Without a location event, the bridge cannot see whether a `limbo` worked.
+#[test]
+fn a_run_that_never_saw_the_lobby_sends_one_limbo() {
+    let mut run = Run::ready();
+    run.press(CONFIRM);
+    let sent = run.wait(1_300_000);
+    assert_eq!(sent.iter().filter(|sent| *sent == "limbo").count(), 1);
 }

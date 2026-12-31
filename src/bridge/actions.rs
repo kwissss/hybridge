@@ -247,7 +247,8 @@ pub enum Action {
         day: String,
         keep: u32,
     },
-    // One left click. Event::GameMenuNotOpen answers when that menu is not open.
+    // One left click. Event::GameMenuNotOpen answers when that menu is not open, or its item is
+    // another one than in Event::GameMenuOpened.
     ClickInGameMenu {
         container: i32,
         slot: u16,

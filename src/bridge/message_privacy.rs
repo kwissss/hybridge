@@ -19,10 +19,15 @@ const CURRENT: char = '➠';
 const WARNING: &str = "The bridge account leaves Limbo, opens a menu in a lobby, and clicks in it. \
     Hypixel has published no permission for this. It can lead to a ban of the account.";
 const STARTED: &str = "Started. The result shows here within a minute.";
-const CLOSED: &str = "The menu closed before the click.";
+const CLOSED: &str = "The menu closed or changed before the click.";
 const BUSY: &str = "The bridge is already on it. Try again in a minute.";
-const ADVICE: &str =
-    "Try again on the Bridge page, or run /privacy in the game as the bridge account.";
+// The next steps of a stop. They also say where the account is, unless the reason does.
+const RETRY: &str = "The bridge account goes back to Limbo, so try again in a minute.";
+const RETRY_NOW: &str = "Try again.";
+const RETRY_CONNECTED: &str = "Try again once the bridge is connected.";
+// Another run would find the same menu.
+const BY_HAND: &str =
+    "The bridge account goes back to Limbo. Use /privacy in the game on that account instead.";
 
 // Each counts from when the line went out.
 const LOBBY_WAIT: Duration = Duration::from_secs(10);
@@ -68,7 +73,6 @@ impl Privacy {
         Privacy::ALL.into_iter().find(|value| value.name() == name)
     }
 
-    // What one click sets.
     fn next(self) -> Privacy {
         match self {
             Privacy::None => Privacy::Max,
@@ -80,7 +84,6 @@ impl Privacy {
     }
 }
 
-// The item in one opening of the menu.
 struct Shown {
     container: i32,
     slot: u16,
@@ -103,11 +106,8 @@ impl OwnLine {
 enum Stage {
     // For the answers of the guild commands and the guild reads that went out.
     Waiting,
-    // `lobby`
     Leaving(OwnLine),
-    // `privacy`
     Opening(OwnLine),
-    // The menu shows a value other than None, and the click waits.
     Reading(Shown),
     // Hypixel confirms a click with a line and opens the menu again, in either order.
     Clicked {
@@ -118,7 +118,6 @@ enum Stage {
     },
 }
 
-// Where the account is once the run ended.
 #[derive(Clone, Copy, PartialEq)]
 enum Place {
     OnItsWayBack,
@@ -126,18 +125,7 @@ enum Place {
     Offline,
 }
 
-impl Place {
-    fn text(self) -> &'static str {
-        match self {
-            Place::OnItsWayBack => "The bridge account goes back to Limbo.",
-            Place::InLimbo => "The bridge account is in Limbo.",
-            Place::Offline => "The bridge account is offline.",
-        }
-    }
-}
-
 struct Run {
-    // The reply to the admin who confirmed, which the result edits.
     requester: Requester,
     admin: NonZeroU64,
     avatar: String,
@@ -145,7 +133,6 @@ struct Run {
     stage: Stage,
     // The container of the menu that is open, whichever menu it is.
     open: Option<i32>,
-    // The values that the first menu and the last one showed.
     first: Option<Privacy>,
     last: Option<Privacy>,
 }
@@ -155,7 +142,6 @@ struct Run {
 #[derive(Default)]
 pub(super) struct MessagePrivacy {
     run: Option<Run>,
-    // Since when the account is on its way back to Limbo after a run.
     returning: Option<Instant>,
 }
 
@@ -171,7 +157,6 @@ impl MessagePrivacy {
         }
     }
 
-    // Whether the run needs the account in the lobby.
     pub(super) fn keeps_in_lobby(&self) -> bool {
         (self.run.as_ref()).is_some_and(|run| !matches!(run.stage, Stage::Waiting))
     }
@@ -239,7 +224,6 @@ impl Core {
         }]
     }
 
-    // None when a run can start.
     pub(super) fn message_privacy_refused(&mut self, press: &Press) -> Option<Vec<Action>> {
         let why = if self.message_privacy.holds_commands() {
             BUSY
@@ -334,7 +318,6 @@ impl Core {
         }
     }
 
-    // A location event came.
     pub(super) fn message_privacy_moved(&mut self, in_limbo: bool, now: Instant) -> Vec<Action> {
         if in_limbo {
             self.message_privacy.returning = None;
@@ -350,8 +333,8 @@ impl Core {
             // The answer of the registration can name Limbo after a `lobby` went out.
             Stage::Waiting | Stage::Leaving(_) => vec![],
             Stage::Opening(_) | Stage::Reading(_) | Stage::Clicked { .. } if in_limbo => {
-                let saw = "Hypixel moved the bridge account out of the lobby.";
-                self.stop_message_privacy_at(saw, Place::InLimbo, now)
+                let saw = "Hypixel moved the bridge account back to Limbo.";
+                self.stop_message_privacy_at(saw, RETRY_NOW, Place::InLimbo, now)
             }
             _ => vec![],
         }
@@ -371,7 +354,9 @@ impl Core {
         }
         let seen = match shown(menu, now) {
             Ok(seen) => seen,
-            Err(saw) => return self.stop_message_privacy(&saw, now),
+            Err(saw) => {
+                return self.stop_message_privacy_at(&saw, BY_HAND, Place::OnItsWayBack, now);
+            }
         };
         run.first.get_or_insert(seen.value);
         run.last = Some(seen.value);
@@ -401,7 +386,6 @@ impl Core {
         self.click_answered(now)
     }
 
-    // Goes on once the line and the menu have both come.
     fn click_answered(&mut self, now: Instant) -> Vec<Action> {
         let Some(run) = &mut self.message_privacy.run else {
             return vec![];
@@ -453,7 +437,6 @@ impl Core {
         self.end_message_privacy(&result, reply, Place::OnItsWayBack, now)
     }
 
-    // The adapter did not click.
     pub(super) fn game_menu_not_open(&mut self, now: Instant) -> Vec<Action> {
         if (self.message_privacy.run.as_ref())
             .is_some_and(|run| matches!(run.stage, Stage::Clicked { .. }))
@@ -466,7 +449,7 @@ impl Core {
     pub(super) fn message_privacy_disconnected(&mut self, now: Instant) -> Vec<Action> {
         self.message_privacy.returning = None;
         let saw = "The bridge lost the connection to Hypixel.";
-        self.stop_message_privacy_at(saw, Place::Offline, now)
+        self.stop_message_privacy_at(saw, RETRY_CONNECTED, Place::Offline, now)
     }
 
     pub(super) fn message_privacy_stopping(&mut self, now: Instant) -> Vec<Action> {
@@ -474,22 +457,29 @@ impl Core {
             // The tick at the end of the stop would send a `limbo` from the lobby.
             self.limbo.disconnected();
         }
-        self.stop_message_privacy_at("The bridge stopped.", Place::Offline, now)
+        let saw = "The bridge stopped.";
+        self.stop_message_privacy_at(saw, RETRY_CONNECTED, Place::Offline, now)
     }
 
     fn stop_message_privacy(&mut self, saw: &str, now: Instant) -> Vec<Action> {
-        self.stop_message_privacy_at(saw, Place::OnItsWayBack, now)
+        self.stop_message_privacy_at(saw, RETRY, Place::OnItsWayBack, now)
     }
 
-    fn stop_message_privacy_at(&mut self, saw: &str, place: Place, now: Instant) -> Vec<Action> {
+    fn stop_message_privacy_at(
+        &mut self,
+        saw: &str,
+        next: &str,
+        place: Place,
+        now: Instant,
+    ) -> Vec<Action> {
         let Some(run) = &self.message_privacy.run else {
             return vec![];
         };
         let last = run.last.map_or(String::new(), |last| {
             format!(" The menu showed {} last.", last.name())
         });
-        let result = format!("{saw}{last} {}", place.text());
-        let reply = failure_card(TITLE, &format!("{result}\n{ADVICE}"));
+        let result = format!("{saw}{last} {next}");
+        let reply = failure_card(TITLE, &result);
         self.end_message_privacy(&result, reply, place, now)
     }
 
@@ -512,7 +502,13 @@ impl Core {
         }
         if place == Place::OnItsWayBack {
             self.message_privacy.returning = Some(now);
-            self.return_to_limbo(now);
+            // Without a location event for the lobby, none may come for the way back either, and
+            // the tries would never end.
+            if matches!(run.stage, Stage::Waiting | Stage::Leaving(_)) {
+                self.send_to_limbo();
+            } else {
+                self.return_to_limbo(now);
+            }
         }
         let entry = Card::entry(
             reply.color.unwrap_or(RED),

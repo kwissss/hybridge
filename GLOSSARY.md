@@ -33,8 +33,8 @@ The Minecraft account that the bridge logs in with to read and write guild chat 
 _Avoid_: Alt
 
 **Game menu**:
-A window of items that Hypixel opens for the bridge account, such as Social Settings. A click on an item can change a setting of the account.
-_Avoid_: Menu alone (that is a select menu on Discord), container, inventory
+A window of items that Hypixel opens for the bridge account, such as Social Settings, in code and in a text about it also "menu" where no select menu on Discord can be meant. A click on an item can change a setting of the account. In code, `container` is Hypixel's number for one opening of it.
+_Avoid_: Container for the window itself, inventory (that is what the bridge account carries)
 
 **Officer**:
 A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the pages of `/config` that are not only for admins.

@@ -4,9 +4,8 @@ use super::*;
 
 pub(super) const CONFIRM: &str = "confirm_message_privacy:account";
 pub(super) const STARTED: &str = "Started. The result shows here within a minute.";
-pub(super) const GOES_BACK: &str = "The bridge account goes back to Limbo.";
-const ADVICE: &str =
-    "Try again on the Bridge page, or run /privacy in the game as the bridge account.";
+pub(super) const GOES_BACK: &str =
+    "The bridge account goes back to Limbo, so try again in a minute.";
 
 pub(super) struct Run {
     pub(super) core: Core,
@@ -120,14 +119,6 @@ fn seen(actions: &[Action]) -> Vec<String> {
 
 pub(super) fn done(result: &str) -> [String; 2] {
     [format!("result: {result}"), format!("audit: {result}")]
-}
-
-// The reply of a stop says what to do next too.
-pub(super) fn stopped(result: &str) -> [String; 2] {
-    [
-        format!("result: {result}\n{ADVICE}"),
-        format!("audit: {result}"),
-    ]
 }
 
 // The text lines of the item, captured on 2026-12-30 with the value None.
