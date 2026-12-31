@@ -3,7 +3,6 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::chat_line::Notification;
 use super::directory::{Announcement, Player, Waiting};
-use super::member_list::Membership;
 use super::stops;
 use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
@@ -291,7 +290,7 @@ impl Core {
         }
         self.last_seen.check = false;
         let gone: Vec<PlayerUuid> = (self.last_seen.uuids())
-            .filter(|uuid| self.sure_membership(*uuid) == Membership::Outside)
+            .filter(|uuid| self.membership(*uuid).may_take_away())
             .collect();
         for uuid in gone {
             self.last_seen.remove(uuid);

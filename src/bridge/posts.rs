@@ -5,6 +5,7 @@ use std::time::Instant;
 use super::blank_marks::BlankMarkPost;
 use super::chat_posts::ChatPost;
 use super::chat_posts::{LinePost, WebhookRefusal};
+use super::link_message::LinkMessage;
 use super::{Action, Card, Core, PlayerUuid, PostOutcome, Stage};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
@@ -115,7 +116,7 @@ impl Core {
                 self.sign_up_posted(channel, shown, outcome, now)
             }
             (Waiting::Owner(Owner::LinkMessage(channel)), _) => {
-                self.link_message_posted(channel, outcome)
+                self.standing_posted::<LinkMessage>(channel, outcome, now)
             }
             (Waiting::Owner(Owner::Approval(request)), message) => {
                 self.approval_posted(request, message)
