@@ -42,14 +42,6 @@ fn asked(core: &mut Core, now: Instant) -> String {
 }
 
 // An admin's /logout after a login with a saved token failed, and its press on Confirm.
-fn confirmed() -> (Core, Instant, Vec<Action>) {
-    let (mut core, now) = started();
-    core.handle(login_failed(true), now);
-    core.handle(admin_slash("logout", "t1"), now);
-    let actions = core.handle(press("confirm:600", "b1"), now);
-    (core, now, actions)
-}
-
 fn replaced(token: &str, text: &str, color: u32) -> Action {
     Action::Respond {
         interaction: button_interaction(token),
@@ -267,7 +259,10 @@ fn a_press_after_another_admin_removed_the_saved_login_sends_no_logout() {
 // The account can log in just before the press, and the core hears of it only after the press.
 #[test]
 fn a_login_right_after_the_press_says_that_the_saved_login_stays() {
-    let (mut core, now, _) = confirmed();
+    let (mut core, now) = started();
+    core.handle(login_failed(true), now);
+    core.handle(admin_slash("logout", "t1"), now);
+    core.handle(press("confirm:600", "b1"), now);
     let logged_in = core.handle(account_login("Snow_Fox_"), now);
     assert_eq!(
         logged_in,

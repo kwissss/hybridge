@@ -196,7 +196,7 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
                     telemetry::log_error!(warn, err, "cannot refresh the cached Microsoft token");
                     ended(Ended::Failed(step));
                     let problem = if refresh_refused(&err) {
-                        "Microsoft no longer accepts the stored login, so the bridge asks for a new one when it next needs it. To log in now, use the login link in the log channel, or /logout if there is none.".into()
+                        "Microsoft no longer accepts the saved login, so the bridge asks for a new one when it next needs it. To log in now, use the login link in the log channel, or /logout if there is none.".into()
                     } else {
                         format!(
                             "Cannot refresh the cached Microsoft token. The bridge tries again in an hour: {}",
@@ -238,7 +238,7 @@ async fn microsoft_token(
                     "Microsoft refused to refresh the token, starting a new login"
                 )
             }
-            // The stored login can still be good, so nobody has to log in again.
+            // The saved login can still be good, so nobody has to log in again.
             Err(err) => {
                 return Err(LoginError::Failed {
                     step,

@@ -108,7 +108,7 @@ impl Core {
 
     fn saved_login_kept(&self) -> String {
         if let Some(name) = self.bridge_account.name() {
-            return saved_login_stays(name);
+            return login_stays_text(name);
         }
         if self.bridge_account.login_link().is_some() {
             return "There is a new login link already. Press Log in on /config.".into();
@@ -125,7 +125,7 @@ impl Core {
         let (_, reply) = self
             .logout_reply
             .take_if(|(logout, _)| *logout == Logout::SavedLogin)?;
-        let text = saved_login_stays(self.bridge_account.name()?);
+        let text = login_stays_text(self.bridge_account.name()?);
         self.answer_officer(reply, Card::titled(LOGOUT.title, &text, GREEN))
     }
 
@@ -137,6 +137,6 @@ impl Core {
     }
 }
 
-fn saved_login_stays(account: &OutsideText) -> String {
+fn login_stays_text(account: &OutsideText) -> String {
     format!("The bridge logged in as **{account}**, so the saved login stays.")
 }
