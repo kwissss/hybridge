@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::answer_style::thousands;
-use super::cached::{Cached, State};
+use super::cached::Cached;
 use super::fetches::{Fetch, unavailable};
 use super::{Action, Core, PlayerUuid};
 
@@ -101,12 +101,20 @@ impl Reading {
     }
 }
 
-#[derive(Default)]
 pub(super) struct ColeweightReads {
     // The last answer about each player, with its time.
     answers: HashMap<PlayerUuid, (Instant, Reading)>,
     // The weight of each place on the leaderboard, from the first one on.
     weights: Cached<Vec<f64>>,
+}
+
+impl Default for ColeweightReads {
+    fn default() -> Self {
+        Self {
+            answers: HashMap::new(),
+            weights: Cached::fresh_only(LEADERBOARD_COUNTS),
+        }
+    }
 }
 
 impl ColeweightReads {
@@ -148,8 +156,7 @@ impl Core {
     // The read of the leaderboard that must come first. None when it is there, and while it can't
     // be read.
     pub(super) fn ask_leaderboard(&mut self, now: Instant) -> Option<Vec<Action>> {
-        let reads = self.settings.coleweight()
-            && self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing;
+        let reads = self.settings.coleweight() && self.coleweight.weights.state(now).is_missing();
         reads
             .then(|| self.fetch_unless_paused(Fetch::ColeweightLeaderboard, now))
             .flatten()
@@ -162,13 +169,10 @@ impl Core {
         place: u32,
         now: Instant,
     ) -> Option<f64> {
-        let weights = &self.coleweight.weights;
-        if weights.state(LEADERBOARD_COUNTS, now) != State::Ready {
-            return None;
-        }
+        let weights = self.coleweight.weights.state(now).ready()?;
         let weight_at = |place: u32| {
             let index = usize::try_from(place).ok()?.checked_sub(1)?;
-            weights.value()?.get(index).copied()
+            weights.get(index).copied()
         };
         let own = match own {
             OwnWeight::AtPlace(place) => weight_at(place)?,
