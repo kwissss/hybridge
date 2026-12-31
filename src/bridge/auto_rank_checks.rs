@@ -69,7 +69,8 @@ impl Core {
             rule: rule.clone(),
             by: Some(by),
         };
-        self.rank_line(&promotion.name, &promotion.to).ok()?;
+        self.rank_line(&promotion.name, promotion.uuid, &promotion.to)
+            .ok()?;
         Some(promotion)
     }
 }

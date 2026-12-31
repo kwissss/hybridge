@@ -12,6 +12,7 @@ use crate::bridge::directory::{Missing, Player};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::line_parser::Subject;
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Core, answer_style};
 
@@ -75,7 +76,11 @@ fn invite_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
 }
 
 fn invited(reply: &Reply) -> bool {
-    names_player(reply, &["You invited ", "You sent an offline invite to "])
+    names_player(
+        reply,
+        &Subject::AfterMarker,
+        &["You invited ", "You sent an offline invite to "],
+    )
 }
 
 // Hypixel's invite lasts this long, for an offline player once they come online.

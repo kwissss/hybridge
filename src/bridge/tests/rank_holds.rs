@@ -53,12 +53,12 @@ fn next_run(core: &mut Core, now: Instant, carl: &str) -> Vec<Action> {
     let started = core.handle(Event::Tick, due);
     let (later, ended) = read_list(core, started, due, list_with_carl_as(carl));
     (sends_over_time(core, ended, later).into_iter())
-        .filter(|sent| matches!(sent, Action::SendInGame(line) if line.contains(" Carl ")))
+        .filter(|sent| matches!(sent, Action::SendInGame(line) if line.contains(CARL.as_str())))
         .collect()
 }
 
 fn promotes_carl() -> [Action; 1] {
-    [Action::SendInGame("g setrank Carl Officer".into())]
+    [Action::SendInGame(format!("g setrank {CARL} Officer"))]
 }
 
 #[test]
@@ -138,7 +138,7 @@ pub(super) fn run_with_two_promotions() -> (Core, Instant) {
     let (later, ended) = read_list(&mut core, started, now, list_with_carl_as("Elite"));
     assert_eq!(
         sends(ended),
-        [Action::SendInGame("g setrank Alex Elite".into())]
+        [Action::SendInGame(format!("g setrank {ALEX} Elite"))]
     );
     (core, later)
 }
@@ -160,7 +160,7 @@ fn a_demotion_keeps_a_rank_change_that_an_officer_asked_for() {
     let demoted = core.handle(line(DEMOTED), now);
     assert_eq!(
         sends_over_time(&mut core, demoted, now),
-        [Action::SendInGame("g setrank Carl Member".into())]
+        [Action::SendInGame(format!("g setrank {CARL} Member"))]
     );
 }
 

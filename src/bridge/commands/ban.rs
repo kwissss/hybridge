@@ -1,14 +1,14 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    Argument, Definition, GUILD_MEMBER, Kind, Level, ModerationCommand, Run, failure_card,
+    Argument, Definition, Kind, Level, MEMBER_OR_UUID, ModerationCommand, Run, failure_card,
 };
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::{Action, Core, Settings};
 
 pub const BAN: Definition = Definition {
     arguments: &[
-        GUILD_MEMBER,
+        MEMBER_OR_UUID,
         Argument {
             name: "reason",
             description: "The reason",
@@ -39,12 +39,13 @@ pub const BAN: Definition = Definition {
 fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action> {
     let ModerationCommand {
         arguments,
+        player,
         asker,
         reply,
         ..
     } = command;
     let refused = reply.clone();
-    let started = core.start_ban(&arguments, asker, reply, now);
+    let started = core.start_ban(&arguments, player, asker, reply, now);
     started.unwrap_or_else(|text| {
         let answer = core.answer_officer(refused, failure_card(BAN.title, &text));
         answer.into_iter().collect()

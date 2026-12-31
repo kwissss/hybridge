@@ -151,7 +151,7 @@ impl Core {
                 id: Control::Page(Area::Bans, "save".into()).id(panel),
                 title: "Ban a player".into(),
                 fields: vec![
-                    field("Player", 16, true),
+                    field("Player", 36, true),
                     field("Reason", 100, true),
                     field("Duration, such as 30d. Empty for forever", 32, false),
                 ],
@@ -159,7 +159,7 @@ impl Core {
             "save" => {
                 let asker = Asker::on_panel(press);
                 let reply = Reply::New(press.interaction.clone());
-                let started = self.start_ban(&press.values, asker, reply, now);
+                let started = self.start_ban(&press.values, None, asker, reply, now);
                 started.map_or_else(Answer::Refusal, Answer::Reply)
             }
             _ => Answer::Redraw(vec![]),

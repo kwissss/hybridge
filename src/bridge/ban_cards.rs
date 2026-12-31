@@ -135,6 +135,7 @@ impl Core {
         let kick = ModerationCommand {
             definition: &kick::KICK,
             arguments: vec![self.shown_name(&uuid).plain().into(), ban.reason.clone()],
+            player: Some(uuid),
             asker: Asker::command(press.user, press.name, press.roles),
             reply: Reply::New(press.interaction),
             names: None,

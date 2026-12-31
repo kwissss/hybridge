@@ -121,7 +121,7 @@ impl Core {
         }
         let mut actions = Vec::new();
         if let Some(rank) = &invite.rank {
-            let line = self.guild_line(&SETRANK, player, rank.as_str());
+            let line = self.guild_line(&SETRANK, player, Some(uuid), rank.as_str());
             let given = InviteRank {
                 player: player.into(),
                 uuid,
@@ -150,6 +150,10 @@ impl EntryCommand for InviteRank {
 
     fn player(&self) -> &str {
         &self.player
+    }
+
+    fn uuid(&self) -> Option<PlayerUuid> {
+        Some(self.uuid)
     }
 
     // A failed rank leaves the player at the guild's default rank, which an officer fixes by

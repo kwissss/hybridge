@@ -62,7 +62,7 @@
         "description_localizations": null,
         "required": true,
         "autocomplete": true,
-        "max_length": 16
+        "max_length": 36
       },
       {
         "type": 3,

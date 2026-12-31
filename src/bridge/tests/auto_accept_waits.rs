@@ -209,7 +209,7 @@ fn an_offer_while_the_coleweight_is_on_its_way_lets_the_player_in() {
             assert_eq!(sends(queued), [Action::SendInGame("g info".into())]);
             feed(&mut core, info("Members: 124/125"), now);
             let invite = sends(core.handle(Event::Tick, later));
-            assert_eq!(invite, [Action::SendInGame("g invite Steve".into())]);
+            assert_eq!(invite, [Action::SendInGame(format!("g invite {STEVE}"))]);
             core.handle(line(INVITED), later);
         }
         let place_5001 = fetched(coleweight(STEVE), &at_place(5_001));

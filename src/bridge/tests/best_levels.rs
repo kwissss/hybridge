@@ -29,7 +29,7 @@ pub(super) fn polarblunk_asks(start: impl Start, profiles: &str) -> Vec<Action> 
 fn auto_accept_takes_a_player_whose_best_profile_has_the_minimum_level() {
     assert_eq!(
         polarblunk_asks(auto_accept(539), &new_profile_selected(POLARBLUNK)),
-        [Action::SendInGame("g accept PolarBlunk".into())]
+        [Action::SendInGame(format!("g accept {POLARBLUNK}"))]
     );
 }
 

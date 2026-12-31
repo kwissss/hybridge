@@ -41,7 +41,7 @@ type Case<'a> = (
     &'a [&'a str],
     &'a [u64],
     Kept,
-    Result<&'a str, &'a str>,
+    Result<String, &'a str>,
 );
 
 const OFFICER_ONLY: &[u64] = &[OFFICER_ROLE];
@@ -61,7 +61,7 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
             &["Bob", "senior member"],
             OFFICER_ONLY,
             named_members(),
-            Ok("g setrank Bob senior member"),
+            Ok(format!("g setrank {BOB} senior member")),
         ),
         (
             "setrank",
@@ -96,14 +96,14 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
             &["Dave"],
             OFFICER_ONLY,
             named_members(),
-            Ok("g promote Dave"),
+            Ok(format!("g promote {DAVE}")),
         ),
         (
             "promote",
             &["dave"],
             OFFICER_ONLY,
             named_members(),
-            Ok("g promote Dave"),
+            Ok(format!("g promote {DAVE}")),
         ),
         (
             "promote",
@@ -118,14 +118,14 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
             &["Bob"],
             ADMIN,
             named_members(),
-            Ok("g promote Bob"),
+            Ok(format!("g promote {BOB}")),
         ),
         (
             "demote",
             &["Bob"],
             OFFICER_ONLY,
             named_members(),
-            Ok("g demote Bob"),
+            Ok(format!("g demote {BOB}")),
         ),
         (
             "demote",
@@ -152,7 +152,7 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
         match expected {
             Ok(line) => assert_eq!(
                 sends_over_time(&mut core, actions, now),
-                [Action::SendInGame(line.into())],
+                [Action::SendInGame(line)],
                 "{label}"
             ),
             Err(text) => {
@@ -202,9 +202,9 @@ fn deferred() -> Action {
 
 #[test]
 fn a_rank_before_the_member_list_waits_for_the_list() {
-    let cases: [(&str, &[&str], &str); 2] = [
-        ("invite", &["Steve", "Veteran"], "g invite Steve"),
-        ("promote", &["Dave"], "g promote Dave"),
+    let cases: [(&str, &[&str], String); 2] = [
+        ("invite", &["Steve", "Veteran"], format!("g invite {STEVE}")),
+        ("promote", &["Dave"], format!("g promote {DAVE}")),
     ];
     for (name, arguments, line) in cases {
         let (mut core, now) = ready_core_with(named_members());
@@ -215,7 +215,7 @@ fn a_rank_before_the_member_list_waits_for_the_list() {
         assert_eq!(
             sends_over_time(&mut core, listed, later),
             [
-                Action::SendInGame(line.into()),
+                Action::SendInGame(line),
                 Action::SendInGame("g mypermissions".into()),
                 Action::SendInGame("g info".into())
             ],
@@ -241,7 +241,7 @@ fn a_rank_waits_for_the_uuid_of_a_member_whom_the_directory_does_not_know() {
     let actions = core.handle(fetched(Fetch::UuidOfName("dave".into()), &found), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g promote Dave".into())]
+        [Action::SendInGame(format!("g promote {DAVE}"))]
     );
 }
 

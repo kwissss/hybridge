@@ -108,7 +108,7 @@ fn the_button_invites_the_player_as_the_slash_command_does() {
     );
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     let reply = "Invited Steve, who has 5m to accept.";
     let facts = [("Player", "Steve"), ("By", "<@7>")];
@@ -147,7 +147,7 @@ fn a_press_after_a_restart_still_invites_and_changes_no_card() {
     let actions = core.handle(invite_press(), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     let answered = core.handle(line(INVITED), now + Duration::from_secs(5));
     assert_eq!(

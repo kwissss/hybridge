@@ -165,7 +165,7 @@ fn an_online_read_refused_for_speed_twice_fails_at_once_and_leaves_the_next_comm
     let (mut core, now) = settled_core_with(knows_steve());
     let at = |ms| now + Duration::from_millis(ms);
     let online = || Action::SendInGame("g online".into());
-    let unmute = || Action::SendInGame("g unmute Steve".into());
+    let unmute = || Action::SendInGame(format!("g unmute {STEVE}"));
     let steps = [
         (
             line("Guild > [VIP] Steve [Member]: !online"),

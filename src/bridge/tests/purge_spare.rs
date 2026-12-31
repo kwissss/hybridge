@@ -58,7 +58,7 @@ fn a_wrong_number_starts_nothing_and_the_right_one_starts_the_purge() {
     );
     assert_eq!(
         kicks(&sends_over_time(&mut core, started, now)),
-        ["g kick Alex Did not meet the stay conditions"]
+        [format!("g kick {ALEX} Did not meet the stay conditions")]
     );
 }
 
@@ -141,7 +141,7 @@ fn a_spared_member_stays_on_the_list_and_is_not_kicked() {
     sent.extend(sends_over_time(&mut core, ended, later));
     assert_eq!(
         kicks(&sent),
-        ["g kick Bob Did not meet the stay conditions"]
+        [format!("g kick {BOB} Did not meet the stay conditions")]
     );
 }
 

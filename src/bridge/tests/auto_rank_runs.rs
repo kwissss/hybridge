@@ -73,7 +73,7 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
     let (later, listed) = read(&mut core, started, now);
     assert_eq!(
         sends_over_time(&mut core, listed, later),
-        [Action::SendInGame("g setrank Alex Elite".into())]
+        [Action::SendInGame(format!("g setrank {ALEX} Elite"))]
     );
     let promoted = "[MVP+] Alex was promoted from Member to Elite";
     let replied = core.handle(line(promoted), later + Duration::from_secs(6));
@@ -211,7 +211,10 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_after_a_failed_lookup() {
         assert_eq!(answered.contains(&skipped), !promoted, "{answered:?}");
         let sent = sends_over_time(&mut core, answered, later + Duration::from_secs(6));
         match promoted {
-            true => assert_eq!(sent, [Action::SendInGame("g setrank Alex Elite".into())]),
+            true => assert_eq!(
+                sent,
+                [Action::SendInGame(format!("g setrank {ALEX} Elite"))]
+            ),
             false => assert_eq!(sent, []),
         }
     }

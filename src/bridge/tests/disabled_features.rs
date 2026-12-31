@@ -260,7 +260,7 @@ const GATED: [Gated; 11] = [
             let joined = core.handle(line(JOINED), now);
             sent(core, joined, now)
                 .iter()
-                .any(|action| matches!(action, Action::SendInGame(kick) if kick.starts_with("g kick Steve")))
+                .any(|action| matches!(action, Action::SendInGame(kick) if kick.starts_with(&format!("g kick {STEVE}"))))
         },
     },
     Gated {

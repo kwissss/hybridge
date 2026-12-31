@@ -7,7 +7,7 @@ use super::commands::moderation::Credit;
 use super::commands::{Definition, guild, replies};
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
-use super::{Action, Core};
+use super::{Action, Core, PlayerUuid};
 
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
 
@@ -33,6 +33,11 @@ pub(super) trait GuildCommand: Send + 'static {
         None
     }
 
+    // The name of the player whom the command is about.
+    fn about(&self) -> Option<&str> {
+        None
+    }
+
     // The plain words for Hypixel's refusal of a repeated message. None for a line that sends no
     // message.
     fn repeat_refusal(&self) -> Option<&'static str> {
@@ -49,6 +54,9 @@ pub(super) struct ReplyLine<'a> {
     pub(super) account: Option<&'a str>,
     // The line is the guild's join line of the bridge account, by the player's UUID.
     pub(super) own_join: bool,
+    // Whether the player directory gives the name another UUID, or another guild command in flight
+    // is about the player with that name.
+    pub(super) somebody_elses: &'a dyn Fn(&str, PlayerUuid) -> bool,
 }
 
 // A guild command of a definition with a `Guild`, which gives its kind, how it reads Hypixel's one
@@ -56,8 +64,11 @@ pub(super) struct ReplyLine<'a> {
 pub(super) trait EntryCommand: Send + 'static {
     fn definition(&self) -> &'static Definition;
 
-    // The player as the game line names them.
+    // The player's name.
     fn player(&self) -> &str;
+
+    // The player's UUID, if the game line has it instead of the name.
+    fn uuid(&self) -> Option<PlayerUuid>;
 
     // Whether a reply of Hypixel's shows that the command worked.
     fn succeeded(&self, reply: &Reply) -> bool {
@@ -79,7 +90,8 @@ impl<T: EntryCommand> GuildCommand for T {
     fn read(&self, line: &ReplyLine) -> Option<Outcome> {
         let guild = guild::of(self.definition());
         let player = self.player();
-        let (reply, success) = replies::answer(|reply| self.succeeded(reply), player, line)?;
+        let succeeded = |reply: &Reply| self.succeeded(reply);
+        let (reply, success) = replies::answer(succeeded, player, self.uuid(), line)?;
         let forbidden = !success && replies::lacks_permission(&reply);
         let reply = (guild.explain)(player, reply);
         Some(match (success, forbidden) {
@@ -95,6 +107,10 @@ impl<T: EntryCommand> GuildCommand for T {
 
     fn credit(&self, outcome: &Outcome) -> Option<Credit> {
         EntryCommand::credit(self, outcome)
+    }
+
+    fn about(&self) -> Option<&str> {
+        Some(self.player())
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
