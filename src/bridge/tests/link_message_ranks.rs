@@ -145,7 +145,7 @@ fn an_old_rank_button_says_why_the_bridge_gives_no_ranks() {
         (off, "Officers give the ranks in this guild.", GREEN),
         (
             without_key,
-            "Automatic ranks need a Hypixel key. Ask an admin to set one.",
+            "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.",
             RED,
         ),
     ] {

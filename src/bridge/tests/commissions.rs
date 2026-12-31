@@ -142,7 +142,7 @@ fn an_answer_that_link_reads_ends_the_minute_of_a_failed_one() {
 }
 
 #[test]
-fn a_question_without_a_key_says_to_ask_an_admin() {
+fn a_question_without_a_key_says_what_is_missing() {
     for question in from_both("!commissions PolarBlunk") {
         let start = settings().with_lookups(false);
         let (mut core, now) = settled_core_with((start, knows_both()));
@@ -150,7 +150,9 @@ fn a_question_without_a_key_says_to_ask_an_admin() {
         assert_eq!(fetches(&actions), [] as [&Fetch; 0]);
         assert_eq!(
             answers(&mut core, actions, now),
-            [gc("Lookups need a Hypixel key. Ask an admin to set one.")]
+            [gc(
+                "Lookups need a Hypixel key. The person who hosts the bridge can set one."
+            )]
         );
     }
 }

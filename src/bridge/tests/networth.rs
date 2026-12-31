@@ -356,7 +356,7 @@ fn a_player_without_a_profile_has_no_networth() {
 #[test]
 fn without_a_key_no_request_goes_out() {
     let mut world = World::with(settings().with_lookups(false));
-    let expected = "Lookups need a Hypixel key. Ask an admin to set one.";
+    let expected = "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
     assert_eq!(world.asks(0), (expected.to_string(), vec![]));
 }
 

@@ -15,7 +15,8 @@ use super::player_api::{ActiveProfiles, ListedProfile, OtherMember, Profile};
 use super::questions::{PlayerRead, Question};
 use super::{Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, Requester, Settings};
 
-pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
+pub(super) const NO_API_KEY: &str =
+    "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
 
 // A player's data on one profile, for a lookup.
 pub struct MemberProfile {

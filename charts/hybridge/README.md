@@ -11,8 +11,9 @@ helm install hybridge oci://ghcr.io/kwissss/charts/hybridge \
   --set discord.existingSecret=hybridge-discord
 ```
 
-Then find the Microsoft login link in the pod log, log in with the bridge
-account, and run `/config` on Discord.
+Then run `/config` on Discord, and press Log in to connect the bridge account.
+The Microsoft login link is also in the pod log. The first page of `/config`
+shows the other steps.
 
 The chart runs one pod, because Hypixel allows one session per account.
 `replicaCount` accepts only `0` or `1`, and upgrades use `Recreate`.
