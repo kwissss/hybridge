@@ -35,6 +35,12 @@ pub(in crate::bridge) struct SignUp {
     requester: Requester,
 }
 
+impl LevelChecks {
+    pub(in crate::bridge) fn read_ended(&mut self, good: bool, now: Instant) {
+        self.failed_at = (!good).then_some(now);
+    }
+}
+
 impl Core {
     pub(super) fn join_pressed(&mut self, press: Press, now: Instant) -> Vec<Action> {
         let cause = Cause::Waitlist(press.user);
@@ -89,7 +95,6 @@ impl Core {
         read: &PlayerRead<Option<ActiveProfiles>>,
         now: Instant,
     ) -> Vec<Action> {
-        self.waitlist.level_checks.failed_at = read.is_err().then_some(now);
         let Some(sign_up) = sign_up else {
             return vec![];
         };
