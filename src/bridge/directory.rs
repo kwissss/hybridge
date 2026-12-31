@@ -311,10 +311,9 @@ impl Core {
         self.directory.fresh_since = wall.checked_sub(FRESH);
     }
 
-    // At the start, a stale name that no link, ban, kick, last seen time, dice stats, chips, or
-    // At the start, a stale name that no link, ban, mute, kick, last seen time, dice stats, or
-    // competition shows goes, so the names do not grow without end. A page that still needs a name
-    // gets it back through find_name.
+    // At the start, a stale name that no link, ban, mute, kick, last seen time, dice stats, chips,
+    // or competition shows goes, so the names do not grow without end. A page that still needs a
+    // name gets it back through find_name.
     pub(super) fn forget_unused_names(&mut self) -> Vec<Action> {
         let shown: HashSet<PlayerUuid> = (self.links.all().iter())
             .chain(&self.link_notices.waiting)
