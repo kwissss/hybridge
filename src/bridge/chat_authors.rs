@@ -18,8 +18,8 @@ pub(super) struct ChatAuthors {
 
 pub(super) struct Line {
     number: u64,
-    chat: Chat,
-    command: Option<Typed>,
+    pub(super) chat: Chat,
+    pub(super) command: Option<Typed>,
     at: SystemTime,
 }
 
@@ -111,16 +111,26 @@ impl Core {
         if let Some(uuid) = uuid {
             self.seen_in_chat(uuid, line.at);
         }
+        match line.command {
+            Some(command) => self.author_command_found(line.chat, command, found, now),
+            None => vec![],
+        }
+    }
+
+    pub(super) fn author_command_found(
+        &mut self,
+        chat: Chat,
+        command: Typed,
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
         // A muted account cannot answer, and Discord must not show a reply the game never saw.
-        let Some(command) = line.command else {
-            return actions;
-        };
         if !self.bridge_account.can_speak() {
             return actions;
         }
         let requester = if self.settings.game_commands() {
-            Requester::game(line.chat)
+            Requester::game(chat)
         } else if command.definition.always_in_game {
             Requester::unanswered()
         } else {
@@ -132,7 +142,7 @@ impl Core {
                 let invocation = Invocation {
                     requester,
                     profile: command.profile,
-                    ..Invocation::in_game(command.definition, command.arguments, caller, line.chat)
+                    ..Invocation::in_game(command.definition, command.arguments, caller, chat)
                 };
                 actions.extend(self.run_command(invocation, now));
             }

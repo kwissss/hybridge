@@ -107,6 +107,7 @@ pub(super) fn discord_message(
             })
             .collect(),
         voice_message,
+        poll: (message.poll).map(|poll| poll.question.text.unwrap_or_default()),
         names,
         server: message.guild_id.map(Id::into_nonzero),
     }
