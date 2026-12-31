@@ -41,7 +41,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        (self.commissions_commands.asking).push(uuid, (requester, name));
+        (self.lookup_commands.commissions.asking).push(uuid, (requester, name));
         self.ask_hypixel(Question::Achievements(uuid), cause, now)
     }
 
@@ -52,7 +52,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (requester, name) in self.commissions_commands.asking.collect(uuid) {
+        for (requester, name) in self.lookup_commands.commissions.asking.collect(uuid) {
             actions.extend(match or_old(read) {
                 Ok((found, time)) => {
                     let answer = CommandAnswer::in_game(commissions_line(&name, found.commissions));

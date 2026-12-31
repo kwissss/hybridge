@@ -19,6 +19,8 @@ use crate::telemetry::{self, Linked, Traced, start_action_span};
 
 mod apply;
 mod edits;
+#[cfg(test)]
+mod full_sync_tests;
 mod game_lines;
 mod key_requests;
 mod networth;
@@ -105,10 +107,14 @@ impl Effects {
         }
     }
 
-    // A full queue means a long disconnect, and a line that waited that long is stale.
+    // A full queue means a long disconnect. The new line or menu input is lost, because one that
+    // waited that long would be stale.
     fn to_game(&self, message: ToMinecraft) {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
-            telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
+            telemetry::warn_failed!(
+                "the queue to Minecraft is full",
+                "a line or a menu input is lost"
+            );
             self.instruments.dropped(Queue::ToMinecraft);
         }
     }

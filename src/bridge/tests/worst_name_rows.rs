@@ -1,8 +1,9 @@
 // The rows of worst_names.rs for the other commands.
 use super::accounts::{code_of, link_slash};
 use super::auto_ranks::rule;
+use super::bingo::{bingo, event};
 use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
-use super::coleweight_next_ranks::{climbing, level_and_place_read};
+use super::coleweight_next_rank_lines::{climbing, level_and_place_read};
 use super::coleweight_top::guild_of_13_named;
 use super::commissions::did;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
@@ -13,8 +14,9 @@ use super::guild_of::guild;
 use super::next_rank_old_names::list_shows_old_steve;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
-use super::worst_name_profiles::{PROFILE_ID, asks, profiles};
+use super::worst_name_profiles::asks;
 use super::worst_names::{Asked, Row, longest_competition, members_of, types};
+use super::worst_profile::{PROFILE_ID, profiles};
 use super::*;
 
 fn known(player: &str) -> Kept {
@@ -139,6 +141,16 @@ fn a_garden(player: &str) -> Asked {
     let body = garden(9_999_999_999, 123_456_789, 1_234_567);
     let answers = vec![profiles(), fetched(garden_of(PROFILE_ID), &body)];
     asks(player, "!garden", answers)
+}
+
+// The numbers are far above those of any player.
+fn a_bingo(player: &str) -> Asked {
+    let events: Vec<_> = (0..1_234).map(|key| (key, 100_000, 20)).collect();
+    let answers = vec![
+        fetched(Fetch::Bingo(POLARBLUNK), &bingo(&events)),
+        fetched(Fetch::BingoEvent, &event()),
+    ];
+    asks(player, "!bingo", answers)
 }
 
 fn linked(player: &str) -> Asked {
@@ -449,6 +461,13 @@ pub(super) const ROWS: &[Row] = &[
         a_garden,
         &[
             "{player} (Pomegranate) Garden level 15 (1,000,008 with overflow), 123,456,789 visitors served, 1,234,567 unique visitors",
+        ],
+    ),
+    (
+        "bingo",
+        a_bingo,
+        &[
+            "{player} has 123,400,000 Bingo points from 1,234 events, and 20 of 20 goals in the current one.",
         ],
     ),
     ("boop", boop, &["Booped {player}."]),

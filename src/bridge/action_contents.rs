@@ -77,6 +77,8 @@ impl Action {
             | Action::ForgetSettings(_)
             | Action::RecordChange(_)
             | Action::BackUp { .. }
+            | Action::ClickInGameMenu { .. }
+            | Action::CloseGameMenu(_)
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)
@@ -141,6 +143,8 @@ impl Action {
             | Action::ForgetSettings(_)
             | Action::RecordChange(_)
             | Action::BackUp { .. }
+            | Action::ClickInGameMenu { .. }
+            | Action::CloseGameMenu(_)
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)

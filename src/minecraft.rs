@@ -1,15 +1,15 @@
 mod chat_text;
+mod game_schedules;
 mod location;
+mod menu;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use azalea::app::{App, Main, Plugin, PluginGroup};
+use azalea::app::PluginGroup;
 use azalea::auto_reconnect::{AutoReconnectDelay, InternalReconnectAfter};
 use azalea::bot::DefaultBotPlugins;
 use azalea::chat_signing::ChatSigningPlugin;
-use azalea::ecs::prelude::{Local, World};
-use azalea::ecs::schedule::{ScheduleLabel, Schedules, SingleThreadedExecutor};
 use azalea::prelude::*;
 use azalea::task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
 use azalea::{ClientBuilder, DefaultPlugins, Event as GameEvent, NoState};
@@ -23,7 +23,10 @@ use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_clien
 use crate::store::Store;
 use crate::telemetry::{FULL_ERROR, Traced, queue_waited};
 use chat_text::chat_text;
+use game_schedules::{SingleThreadedSchedules, SlowerMain};
 use location::{LocationEvents, NewLocation, registration};
+pub use menu::MenuInput;
+use menu::{GameMenus, Menus};
 
 const SERVER: &str = "mc.hypixel.net";
 
@@ -41,6 +44,7 @@ const REGISTER_DELAY: Duration = Duration::from_secs(5);
 
 pub enum ToMinecraft {
     Send(Traced<String>),
+    Menu(Traced<MenuInput>),
     // With the time it was asked, because the client reads it only on a game tick.
     Reconnect(Instant),
 }
@@ -69,6 +73,7 @@ struct State {
     to_minecraft: Option<Arc<Mutex<mpsc::Receiver<ToMinecraft>>>>,
     session: Arc<Mutex<Session>>,
     location: NewLocation,
+    menus: Menus,
 }
 
 fn backoff(failures: u32) -> Duration {
@@ -130,6 +135,7 @@ pub async fn run(
                 to_minecraft: Some(to_minecraft.clone()),
                 session: session.clone(),
                 location: NewLocation::default(),
+                menus: Menus::default(),
             })
             .start(account, SERVER);
         tokio::pin!(client);
@@ -188,53 +194,6 @@ pub async fn run(
     }
 }
 
-// The bridge only reads and writes chat, so 20 runs a second are enough, like Minecraft's own ticks.
-const MAIN_INTERVAL: Duration = Duration::from_millis(50);
-
-#[derive(Clone, Debug, PartialEq, Eq, Hash, ScheduleLabel)]
-struct MainWhenDue;
-
-// azalea's loop makes about 110 passes a second, also in Limbo, and each pass runs the update
-// schedule, which is Main by default. The loop forgets a removed component after two passes, so a
-// system in Main can miss a removal from before its own run. azalea's login needs only the
-// removals of the same run.
-struct SlowerMain;
-
-impl Plugin for SlowerMain {
-    fn build(&self, app: &mut App) {
-        app.add_systems(MainWhenDue, run_main_when_due);
-        app.main_mut().update_schedule = Some(MainWhenDue.intern());
-    }
-}
-
-fn run_main_when_due(world: &mut World, mut due: Local<Option<Instant>>) {
-    let now = Instant::now();
-    let due_at = due.unwrap_or(now);
-    if now < due_at {
-        return;
-    }
-    // The passes come up to 18 ms late, so the next run counts from the time when this one was due.
-    *due = Some((due_at + MAIN_INTERVAL).max(now));
-    world.run_schedule(Main);
-}
-
-// Main and GameTick each run 20 times a second, also in Limbo. The multi-threaded executor wakes
-// the threads of its pool for each run, which costs more than the systems themselves, most of all
-// on an older CPU, so the systems run on azalea's own thread.
-struct SingleThreadedSchedules;
-
-impl Plugin for SingleThreadedSchedules {
-    fn build(&self, _app: &mut App) {}
-
-    // The other plugins add their schedules in build, so they all exist here.
-    fn cleanup(&self, app: &mut App) {
-        let mut schedules = app.world_mut().resource_mut::<Schedules>();
-        for (_, schedule) in schedules.iter_mut() {
-            schedule.set_executor(SingleThreadedExecutor::new());
-        }
-    }
-}
-
 fn client_builder() -> ClientBuilder<NoState, ()> {
     let one = TaskPoolThreadAssignmentPolicy {
         min_threads: 1,
@@ -255,6 +214,7 @@ fn client_builder() -> ClientBuilder<NoState, ()> {
         .add_plugins(DefaultPlugins.set(pools).disable::<ChatSigningPlugin>())
         .add_plugins(DefaultBotPlugins)
         .add_plugins(LocationEvents)
+        .add_plugins(GameMenus)
         .add_plugins(SlowerMain)
         .add_plugins(SingleThreadedSchedules)
 }
@@ -272,7 +232,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         return;
     };
     // The next handler needs the lock, so it is released before a send waits for room.
-    let (closed, event) = {
+    let events_in_order = {
         let mut session = state
             .session
             .lock()
@@ -280,7 +240,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         if session.client.is_none() {
             session.client = Some(client.clone());
         }
-        let mut closed = None;
+        let mut news = Vec::new();
         let event = match event {
             GameEvent::Tick => {
                 if session.failures > 0
@@ -309,6 +269,11 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                             Ok(ToMinecraft::Send(queued)) => {
                                 let (line, span) = queued.start(Queue::ToMinecraft);
                                 (line, span, false)
+                            }
+                            Ok(ToMinecraft::Menu(queued)) => {
+                                let (input, span) = queued.start(Queue::ToMinecraft);
+                                news.extend(span.in_scope(|| state.menus.run(&client, input)));
+                                continue;
                             }
                             Ok(ToMinecraft::Reconnect(asked)) => {
                                 queue_waited(Queue::ToMinecraft, asked.elapsed());
@@ -344,10 +309,13 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                         client.write_command_packet(&line);
                     });
                 }
-                let Some(in_limbo) = state.location.take() else {
+                // A move ends before Hypixel opens a menu in the new place.
+                news.extend(state.location.take().map(Event::InLimbo));
+                news.extend(state.menus.take());
+                let Some(last) = news.pop() else {
                     return;
                 };
-                Event::InLimbo(in_limbo)
+                last
             }
             GameEvent::Login => {
                 session.since = Some(Instant::now());
@@ -370,8 +338,9 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 session.forced = false;
                 session.since = None;
                 session.registered = false;
-                // The core forgets the place at a disconnect, so none may come after it.
+                // The core forgets the place and the menu at a disconnect, so none may come after it.
                 state.location.take();
+                state.menus.clear();
                 set_reconnect_delay(&client, backoff(session.failures));
                 // azalea has planned its reconnect before this handler runs, so the stop cancels
                 // it here and cannot wait for the core.
@@ -389,7 +358,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     client.exit();
                 }
                 if !reason.is_empty() {
-                    closed = Some(Event::Closed(reason));
+                    news.push(Event::Closed(reason));
                 }
                 Event::Disconnected(Side::Minecraft)
             }
@@ -402,11 +371,12 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             }
             _ => return,
         };
-        (closed, event)
+        news.push(event);
+        news
     };
     // azalea starts the handlers in order on one thread, and a full queue gives room in the
     // order that the handlers wait, so the events keep their order.
-    for event in closed.into_iter().chain([event]) {
+    for event in events_in_order {
         let _ = events.send(event).await;
     }
 }

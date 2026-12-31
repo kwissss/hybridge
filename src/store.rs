@@ -32,6 +32,7 @@ mod last_seen;
 mod left_server;
 mod limits;
 mod link_message;
+mod linked_accounts;
 mod links;
 mod microsoft_token;
 mod migration;
@@ -291,6 +292,8 @@ mod deleting_migration_tests;
 mod dice_stats_tests;
 #[cfg(test)]
 mod eight_ball_answer_tests;
+#[cfg(test)]
+mod failed_migration_tests;
 #[cfg(test)]
 mod guild_rank_tests;
 #[cfg(test)]

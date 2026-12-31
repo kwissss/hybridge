@@ -12,7 +12,7 @@ use crate::bridge::{
 };
 use crate::discord::panel::Dm;
 use crate::discord::role_sync::{QueuedJob, RoleJob};
-use crate::minecraft::ToMinecraft;
+use crate::minecraft::{MenuInput, ToMinecraft};
 use crate::store::StoreJob;
 use crate::telemetry::{LOGIN_CODE, Traced, start_action_span};
 
@@ -92,6 +92,14 @@ impl Effects {
                 .await;
             }
             Action::SendInGame(text) => self.to_game(ToMinecraft::Send(Traced::current(text))),
+            Action::ClickInGameMenu { container, slot } => {
+                let click = MenuInput::Click { container, slot };
+                self.to_game(ToMinecraft::Menu(Traced::current(click)));
+            }
+            Action::CloseGameMenu(container) => {
+                let close = MenuInput::Close { container };
+                self.to_game(ToMinecraft::Menu(Traced::current(close)));
+            }
             // The posts must not wait for the lookup. The lock of the webhooks keeps a post to the
             // same channel from making a second webhook meanwhile.
             Action::PrepareWebhook(channel) => {
