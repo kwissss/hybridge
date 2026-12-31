@@ -97,7 +97,7 @@ A player can hide parts of their SkyBlock data, and a lookup then says which API
 
 Hybridge keeps what Hypixel says about a player for an hour, so a new level or another selected profile can show late. `!seen`, `!guildof`, `!guild`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
 
-While Hypixel's API doesn't answer, a command shows the last data that Hybridge read about the player, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen` and `!nextrank` never use data this old. Hybridge has room for the last few players that somebody looked up, and forgets them when it restarts.
+While Hypixel's API doesn't answer, a command about a player's stats shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. Hybridge has room for the last few players that somebody looked up, and forgets them when it restarts.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 
