@@ -1,0 +1,59 @@
+// What the two SQLite files of the bridge share: hybridge.db and player-history.db.
+use std::fs::{OpenOptions, Permissions};
+use std::io;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::path::Path;
+
+use rusqlite::Connection;
+use tracing::warn;
+
+// Makes the file when it is missing. Only the bridge user may read it, and SQLite gives its journal
+// the same mode. The mode applies only to a new file, so a file restored or copied in with a wider
+// mode is narrowed.
+pub fn private_file(path: &Path) -> io::Result<()> {
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .mode(0o600)
+        .open(path)?;
+    let mode = file.metadata()?.permissions().mode();
+    // The mask covers setuid, setgid, the sticky bit, the owner's execute bit, and any access of
+    // the group and others.
+    if mode & 0o7177 != 0
+        && let Err(err) = file.set_permissions(Permissions::from_mode(0o600))
+    {
+        warn!(
+            error = %err,
+            file = %path.display(),
+            "cannot make the database readable by its owner only"
+        );
+    }
+    Ok(())
+}
+
+// The program that the file belongs to, and the number of entries that it ran. A new file has 0
+// for both.
+pub fn application_and_version(connection: &Connection) -> rusqlite::Result<(i64, usize)> {
+    let id = connection.query_row("PRAGMA application_id", [], |row| row.get(0))?;
+    let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    Ok((id, usize::try_from(version).unwrap_or(usize::MAX)))
+}
+
+// One transaction for all pending entries: a failed entry leaves the version that the previous
+// release knows, so that release still starts on the file.
+pub fn run_pending(
+    connection: &mut Connection,
+    migrations: &[&str],
+    found: usize,
+) -> rusqlite::Result<()> {
+    let transaction = connection.transaction()?;
+    for (applied, migration) in migrations.iter().enumerate().skip(found) {
+        transaction.execute_batch(migration)?;
+        transaction.pragma_update(
+            None,
+            "user_version",
+            i64::try_from(applied + 1).unwrap_or(i64::MAX),
+        )?;
+    }
+    transaction.commit()
+}

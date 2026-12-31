@@ -6,6 +6,7 @@ use rusqlite::{Connection, ErrorCode};
 use tracing::{info, warn};
 
 use super::{DATABASE, MIGRATIONS};
+use crate::sqlite;
 
 #[derive(Debug)]
 pub enum OpenError {
@@ -63,13 +64,10 @@ impl From<rusqlite::Error> for OpenError {
 const APPLICATION_ID: i64 = 0x4859_4252;
 
 pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<(), OpenError> {
-    let id: i64 = connection.query_row("PRAGMA application_id", [], |row| row.get(0))?;
+    let (id, found) = sqlite::application_and_version(connection)?;
     if id != 0 && id != APPLICATION_ID {
         return Err(OpenError::Foreign(id));
     }
-    let found: usize = connection
-        .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
-        .map(|version| usize::try_from(version).unwrap_or(usize::MAX))?;
     if found > MIGRATIONS.len() {
         return Err(OpenError::Newer {
             found,
@@ -79,18 +77,7 @@ pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<(), Op
     if found > 0 && found < MIGRATIONS.len() {
         back_up(connection, path, found)?;
     }
-    // One transaction for all pending entries: a failed entry leaves the version that the
-    // previous release knows, so that release still starts on the database.
-    let transaction = connection.transaction()?;
-    for (applied, migration) in MIGRATIONS.iter().enumerate().skip(found) {
-        transaction.execute_batch(migration)?;
-        transaction.pragma_update(
-            None,
-            "user_version",
-            i64::try_from(applied + 1).unwrap_or(i64::MAX),
-        )?;
-    }
-    transaction.commit()?;
+    sqlite::run_pending(connection, MIGRATIONS, found)?;
     rewrite_if_due(connection);
     Ok(())
 }

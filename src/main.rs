@@ -11,6 +11,7 @@ mod microsoft_login;
 mod minecraft;
 mod networth;
 mod spans;
+mod sqlite;
 mod store;
 mod telemetry;
 
