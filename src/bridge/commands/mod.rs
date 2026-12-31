@@ -3,15 +3,19 @@ mod accessory_power;
 pub(super) mod approvals;
 mod auctions;
 mod back;
+mod balance;
+mod baltop;
 pub(super) mod ban;
 mod bazaar;
 pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
+mod bet;
 pub(super) mod bingo;
 pub(super) mod boop;
 mod calc;
 mod calc_sum;
 pub(super) mod catacombs;
+mod chips;
 mod chocolate;
 mod coinflip;
 pub(super) mod coleweight;
@@ -21,6 +25,7 @@ pub(super) mod commissions;
 mod competition;
 pub(super) mod confirmations;
 mod corpses;
+mod daily;
 mod damage;
 mod deaths;
 mod definition;
@@ -84,6 +89,7 @@ mod next_rank_text;
 pub(super) mod nucleus;
 pub(super) mod online;
 mod ores;
+mod pay;
 mod pet;
 pub(super) mod pet_levels;
 mod pick;
@@ -111,6 +117,7 @@ mod shards;
 pub(super) mod skills;
 pub(super) mod skyblock;
 pub(super) mod slayer;
+mod slots;
 mod slow;
 mod status;
 mod timed_list;
@@ -212,6 +219,12 @@ const COMMANDS: &[Definition] = &[
     dice_stats::DICE_STATS,
     dice_top::DICE_TOP,
     calc::CALC,
+    balance::BALANCE,
+    daily::DAILY,
+    baltop::BALTOP,
+    pay::PAY,
+    bet::BET,
+    slots::SLOTS,
     status::STATUS,
     help::HELP,
     reconnect::RECONNECT,

@@ -5,7 +5,7 @@ use super::{Definition, Invocation};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::lookup_answers::{AskedPlayer, Lookup, NO_API_KEY};
 use crate::bridge::requester::Caller;
-use crate::bridge::{Action, Cause, Core, Requester};
+use crate::bridge::{Action, Cause, Core, PlayerUuid, Requester};
 
 // What a command about a player does once the player is known.
 pub(in crate::bridge) enum PlayerCommand {
@@ -14,6 +14,9 @@ pub(in crate::bridge) enum PlayerCommand {
     // With whoever asked, as the audit entry of a promotion names them.
     NextRank(Caller),
     DiceStats,
+    Balance,
+    // The player of the command gets the chips.
+    Pay { from: Player, chips: u64 },
     Seen,
     GuildOf,
     Commissions,
@@ -40,6 +43,15 @@ pub(in crate::bridge) struct PlayerCommands {
     // One list for all these commands, so those that wait for one name go on in the order of the
     // questions.
     pub(in crate::bridge) finding: Waiting<PendingCommand>,
+}
+
+impl PlayerCommands {
+    // Whether a payment of this player still waits for the name of the player who gets it.
+    pub(super) fn payment_waits(&self, payer: PlayerUuid) -> bool {
+        self.finding.any(|pending| {
+            matches!(&pending.command, PlayerCommand::Pay { from, .. } if from.uuid == payer)
+        })
+    }
 }
 
 impl Core {
@@ -126,6 +138,8 @@ impl Core {
             PlayerCommand::Coleweight => self.coleweight_of(requester, player, now),
             PlayerCommand::NextRank(by) => self.next_rank_of(requester, player, by, now),
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
+            PlayerCommand::Balance => self.balance_of(requester, &player),
+            PlayerCommand::Pay { from, chips } => self.pay_player(requester, &from, &player, chips),
             PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
             PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
             PlayerCommand::Commissions => self.commissions_of(requester, player, cause, now),

@@ -93,6 +93,26 @@ pub(super) static COMMANDS: Page = Page {
     )
 };
 
+pub(super) static CHIPS: Page = Page {
+    summary: Some(Summary {
+        text: |core, _| {
+            format!(
+                "Chips\nChips {} · An hour online {} · Daily {}",
+                core.shown(Key::Chips),
+                core.shown(Key::ChipsPerHour),
+                core.shown(Key::DailyChips),
+            )
+        },
+        button: EDIT,
+    }),
+    ..Page::new(
+        "chips",
+        Level::Admin,
+        Mark::PageChips,
+        Blocks::Settings("## Chips\nPlay money that members earn online and bet for fun."),
+    )
+};
+
 pub(super) static CHAT_LOOK: Page = Page {
     summary: Some(Summary {
         text: |core, _| {

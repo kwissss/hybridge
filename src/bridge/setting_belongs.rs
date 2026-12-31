@@ -19,6 +19,7 @@ impl Key {
             Key::ColeweightLeaderboards => (Key::Coleweight, |s, _| s.coleweight()),
             Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
             Key::DemoteLostPlace => (Key::AutoRanks, |s, _| s.auto_ranks()),
+            Key::ChipsPerHour | Key::DailyChips => (Key::Chips, |s, _| s.chips()),
             Key::CardHead
             | Key::PlayerPost
             | Key::ChatTime
