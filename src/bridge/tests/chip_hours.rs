@@ -1,6 +1,7 @@
 use super::chips::{MEMBERS, chips_core, members_with, on, saves};
 use super::fun::steve_types;
 use super::members_page::feed;
+use super::other_guild::{World, confirmed, moved};
 use super::*;
 
 // Three hours with a tick each minute, in which Steve writes nothing. Each read of the member list
@@ -54,4 +55,29 @@ fn a_chat_line_starts_the_hourly_chips_again_without_a_list() {
     assert!(last.is_empty(), "{last:?}");
     let spoke = core.handle(steve_types("hi"), at(71));
     assert_eq!(saves(&spoke).len(), 1, "{spoke:?}");
+}
+
+// Carl of the other guild writes in guild chat. Gives how often the bridge read the member list in
+// 90 minutes, and Carl's chips at the end.
+#[test]
+fn another_guild_brings_no_hourly_chips_and_no_reads_until_an_admin_confirms_it() {
+    let mut world = World::with(on(), "other-guild-chips");
+    moved(&mut world);
+    let carl_writes = |world: &mut World| {
+        let mut actions = world.line("Guild > Carl [Member]: hi");
+        for _ in 0..90 {
+            world.now += Duration::from_secs(60);
+            actions.extend(world.handle(Event::Tick));
+        }
+        let list = Action::SendInGame("g members".into());
+        let reads = actions.iter().filter(|action| **action == list).count();
+        let mut paid = saves(&actions).into_iter().flatten();
+        let chips = paid.rfind(|row| row.uuid == CARL);
+        (reads, chips.map(|row| row.balance))
+    };
+    assert_eq!(carl_writes(&mut world), (0, None));
+    confirmed(&mut world);
+    let (reads, chips) = carl_writes(&mut world);
+    assert!(reads > 0);
+    assert_eq!(chips, Some(608));
 }

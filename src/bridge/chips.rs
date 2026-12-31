@@ -172,7 +172,9 @@ impl Core {
 
     // Pays the guild members whom the bridge sees online for the time since the last pay.
     pub(super) fn chips_tick(&mut self, now: Instant) -> Vec<Action> {
-        let per_hour = (self.settings.chips_per_hour()).filter(|_| self.settings.chips());
+        // The members of another guild do not count until an admin confirms it.
+        let pays = self.settings.chips() && !self.guild_unconfirmed();
+        let per_hour = (self.settings.chips_per_hour()).filter(|_| pays);
         let Some(per_hour) = per_hour else {
             self.chips.paid_at = None;
             return vec![];
