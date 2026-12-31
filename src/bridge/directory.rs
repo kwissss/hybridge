@@ -308,7 +308,7 @@ impl Core {
         self.directory.fresh_since = wall.checked_sub(FRESH);
     }
 
-    // At the start, a stale name that no link, ban, kick, last seen time, dice stats, or
+    // At the start, a stale name that no link, ban, mute, kick, last seen time, dice stats, or
     // competition shows goes, so the names do not grow without end. A page that still needs a name
     // gets it back through find_name.
     pub(super) fn forget_unused_names(&mut self) -> Vec<Action> {
@@ -316,6 +316,7 @@ impl Core {
             .chain(&self.link_notices.waiting)
             .map(|link| link.uuid)
             .chain(self.bans.all().iter().map(|ban| ban.uuid))
+            .chain(self.mutes.uuids())
             .chain(self.last_seen.uuids())
             .chain(self.kicker_uuids())
             .chain(self.dice_stats.uuids())

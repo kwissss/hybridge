@@ -140,7 +140,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 23).unwrap();
+    connection.pragma_update(None, "user_version", 24).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
@@ -148,7 +148,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 23, but this Hybridge knows only up to 22, so \
+        "/config/hybridge.db has schema version 24, but this Hybridge knows only up to 23, so \
          start the newer Hybridge that wrote it"
     );
 }
@@ -211,6 +211,7 @@ fn a_failed_write_reports_its_error_and_keeps_nothing() {
         at: UNIX_EPOCH,
         until: None,
         left_to_officer: false,
+        accounts: [].into(),
     };
     // SQLite cannot create its journal where a folder has the journal's name.
     let journal = folder.0.join("hybridge.db-journal");
@@ -251,8 +252,10 @@ fn a_failed_read_stops_the_start() {
         "links",
         "link_notices",
         "mutes",
+        "mute_accounts",
         "last_seen",
         "bans",
+        "ban_accounts",
         "ban_cards",
         "waitlist",
         "sign_up",
@@ -328,6 +331,7 @@ fn a_damaged_database_stops_the_start() {
         at: UNIX_EPOCH,
         until: None,
         left_to_officer: false,
+        accounts: [].into(),
     };
     save(&store, Part::Bans((1..200).map(ban).collect()));
     drop(store);

@@ -8,8 +8,8 @@ use super::guild_data::GuildRead;
 use super::lookups::{GUILD_TTL, PLAYER_TTL};
 use super::online_status::{LastLogout, Session};
 use super::player_api::{
-    Achievements, ActiveProfiles, Garden, Profiles, achievements_of, discord_name_of, garden_of,
-    museums_of, profiles_of,
+    Achievements, ActiveProfiles, BingoEntry, Garden, Profiles, achievements_of, bingo_of,
+    discord_name_of, garden_of, museums_of, profiles_of,
 };
 use super::{PlayerUuid, ProfileId};
 
@@ -35,6 +35,8 @@ pub(super) enum Question {
     Museum(PlayerUuid, ProfileId),
     // The Garden of the SkyBlock profile, which a co-op shares.
     Garden(PlayerUuid, ProfileId),
+    // What the player did in the Bingo events.
+    Bingo(PlayerUuid),
 }
 
 // What the API said about a player.
@@ -76,6 +78,8 @@ pub(super) enum Answer {
     Museum(PlayerUuid, ProfileId, PlayerRead<Option<Value>>),
     // None when the profile has no Garden.
     Garden(PlayerUuid, ProfileId, PlayerRead<Option<Garden>>),
+    // Empty for a player who never played Bingo.
+    Bingo(PlayerUuid, PlayerRead<Vec<BingoEntry>>),
 }
 
 impl Question {
@@ -89,6 +93,7 @@ impl Question {
             | Question::LastLogout(uuid)
             | Question::Achievements(uuid)
             | Question::GuildOf(uuid)
+            | Question::Bingo(uuid)
             | Question::Museum(uuid, _)
             | Question::Garden(uuid, _) => Some(uuid),
         }
@@ -106,6 +111,7 @@ impl Question {
             Question::Session(uuid) => Fetch::OnlineStatus(uuid),
             Question::Museum(_, profile) => Fetch::Museum(profile),
             Question::Garden(_, profile) => Fetch::Garden(profile),
+            Question::Bingo(uuid) => Fetch::Bingo(uuid),
         }
     }
 
@@ -165,6 +171,10 @@ impl Question {
                 let found = |body: &str| garden_of(body).ok();
                 Answer::Garden(uuid, profile, read_or_old(body, old, text, found))
             }
+            Question::Bingo(uuid) => {
+                let found = |body: &str| bingo_of(body).ok();
+                Answer::Bingo(uuid, read_or_old(body, old, text, found))
+            }
         }
     }
 
@@ -177,6 +187,7 @@ impl Question {
                 | Question::Achievements(_)
                 | Question::Museum(..)
                 | Question::Garden(..)
+                | Question::Bingo(_)
         )
     }
 
@@ -191,6 +202,7 @@ impl Question {
             Question::Achievements(_) => (PLAYER_TTL, achievements_of(body).is_ok()),
             Question::Museum(..) => (PLAYER_TTL, museums_of(body).is_some()),
             Question::Garden(..) => (PLAYER_TTL, garden_of(body).is_ok()),
+            Question::Bingo(_) => (PLAYER_TTL, bingo_of(body).is_ok()),
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
             // The command keeps its own answer for 15 minutes, and a failed one for 60 seconds.
             Question::Session(_)

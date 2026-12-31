@@ -106,14 +106,15 @@ fn a_database_of_version_15_loses_the_refused_links_and_the_setting_also_from_th
 
 // Each unlink of an auto-link added a refusal, and a new link took the refusal of its member away,
 // as release 0.1.10 saved them. It replaced all rows each time, so SQLite moved them between pages
-// and left copies in the pages that it freed.
+// and left copies in the pages that it freed. There are enough of them that the new tables of later
+// entries do not write over all copies.
 fn refusals_saved_often(connection: &Connection) {
     let refusal = |i: u64| {
         let scattered = u128::from(i + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15_f39c_c060_5ced_c835);
         (format!("{scattered:032x}"), format!("harbor.moth.{i:04}"))
     };
-    let grown = (1..=200).map(|count| 0..count);
-    let shrunk = (1..=100).map(|gone| gone..200);
+    let grown = (1..=400).map(|count| 0..count);
+    let shrunk = (1..=300).map(|gone| gone..400);
     for rows in grown.chain(shrunk) {
         connection
             .execute_batch("BEGIN; DELETE FROM link_refusals")

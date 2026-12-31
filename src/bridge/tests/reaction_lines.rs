@@ -1,4 +1,5 @@
 // The lines about reactions in the send queue, and what the bridge records of them.
+use super::mute_sync::mute;
 use super::reaction_bridge::{Bridge, POST, WAIT, outcomes, reaction, results, seen, steve_known};
 use super::*;
 
@@ -377,7 +378,7 @@ fn a_reaction_of_a_banned_or_muted_member_is_recorded_with_its_timings() {
             uuid: super::player_links::uuid_for("Bob"),
             ..super::bans::ban("griefing", None)
         }],
-        mutes: vec![(ALEX, Duration::from_secs(100_000))],
+        mutes: vec![mute(ALEX, 100_000, &[])],
         ..Kept::default()
     });
     bridge.steve_says(0, Chat::Guild, POST);
@@ -410,7 +411,7 @@ fn a_reaction_of_a_banned_or_muted_member_is_recorded_with_its_timings() {
 fn the_time_since_the_first_reaction_starts_with_one_that_counts() {
     let mut bridge = Bridge::new(Kept {
         links: vec![super::player_links::link(9, "Alex")],
-        mutes: vec![(ALEX, Duration::from_secs(100_000))],
+        mutes: vec![mute(ALEX, 100_000, &[])],
         ..steve_known()
     });
     bridge.steve_says(0, Chat::Guild, POST);

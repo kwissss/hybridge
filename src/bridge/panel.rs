@@ -50,7 +50,7 @@ struct OpenPanel {
     roles: Vec<NonZeroU64>,
     changes: Vec<String>,
     // The pressed control that the page asks about first: Reset to defaults, Move to another
-    // server, or a switch that cancels competitions.
+    // server, the run of Private Message Privacy, or a switch that cancels competitions.
     asks: Option<Control>,
     // The view state of the page that the panel shows.
     view: PageView,
@@ -85,6 +85,12 @@ impl Panels {
 
     pub(super) fn asks(&self, panel: NonZeroU64) -> Option<&Control> {
         self.open.get(&panel)?.asks.as_ref()
+    }
+
+    pub(super) fn end_question(&mut self, panel: NonZeroU64) {
+        if let Some(open) = self.open.get_mut(&panel) {
+            open.asks = None;
+        }
     }
 
     // The view state of the page, while the panel shows it.
@@ -300,7 +306,7 @@ impl Core {
             return private(press.interaction, &format!("{why}."));
         }
         let asks = match &control {
-            Control::Reset(_) | Control::Move => true,
+            Control::Reset(_) | Control::Move | Control::MessagePrivacy => true,
             Control::Toggle(key) => self.cancelled_by_turning_off(*key).is_some(),
             _ => false,
         };
@@ -351,7 +357,14 @@ impl Core {
             Control::Reset(_)
             | Control::CancelQuestion(_)
             | Control::Move
-            | Control::CancelMove => {}
+            | Control::CancelMove
+            | Control::CancelMessagePrivacy => {}
+            Control::MessagePrivacy => {
+                if let Some(refused) = self.message_privacy_refused(&press) {
+                    return refused;
+                }
+            }
+            Control::ConfirmMessagePrivacy => return self.start_message_privacy(id, &press, now),
             Control::ConfirmMove => {
                 if let Some(actions) = self.move_server(id, &press, now) {
                     return actions;

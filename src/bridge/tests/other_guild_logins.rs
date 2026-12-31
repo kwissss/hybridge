@@ -1,4 +1,5 @@
 // Between a login and the next whole member list, the bridge account can be in another guild.
+use super::accounts::unlink_slash;
 use super::auto_ranks::rule;
 use super::members_page::four_members;
 use super::motd_schedule::{END, officer_posts, schedule};
@@ -10,6 +11,7 @@ use super::other_guild::{
 use super::other_guild_commands::{MUST_CONFIRM, answers, by_admin, opens, overview, runs};
 use super::other_guild_lists::mojang_answer;
 use super::panel::{panel_of, panel_press, text};
+use super::player_links::id;
 use super::roles::synced_settings;
 use super::*;
 
@@ -225,6 +227,21 @@ fn a_leave_between_a_login_and_the_list_counts_once_the_list_shows_the_guild() {
     world.line(STEVE_KICKED);
     world.list(other_guild());
     assert_eq!(world.records(), all_records());
+}
+
+// The mute waits for the list, and the member unlinks in the meantime.
+#[test]
+fn a_mute_between_a_login_and_the_list_keeps_a_member_who_unlinks_out_of_the_game() {
+    let mut world = World::new("other-guild-login-mute");
+    world.reconnect();
+    world.line("[MVP++] Boss has muted [VIP] Alex for 1h");
+    world.handle(unlink_slash(8, "", &[]));
+    world.list(four_members());
+    let mutes = world.store.kept(wall(2)).unwrap().mutes;
+    let accounts: Vec<_> = (mutes.iter())
+        .map(|mute| (mute.uuid, Vec::from_iter(mute.accounts.clone())))
+        .collect();
+    assert_eq!(accounts, [(ALEX, vec![id(8)])]);
 }
 
 // The lookup of the player ends after the account was kicked from the other guild too.

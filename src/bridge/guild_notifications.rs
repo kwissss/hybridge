@@ -9,7 +9,9 @@ use super::held_posts::HeadWait;
 use super::invites::SentInvite;
 use super::login_notices::login_text;
 use super::member_list::News;
-use super::{Action, Card, Core, GREEN, LoginNotices, NamedPlayer, PlayerLog, RED, notification};
+use super::{
+    Action, Card, Core, GREEN, Link, LoginNotices, NamedPlayer, PlayerLog, RED, notification,
+};
 
 // The guild notifications that wait for the UUID of their player, one lookup for each line.
 #[derive(Default)]
@@ -40,6 +42,8 @@ pub(super) struct Line {
     at: SystemTime,
     // The news of another guild change no list, role, or record.
     news: News,
+    // The links at the time of a mute, because the member can unlink during the lookup.
+    links: Vec<Link>,
     // The join needs no check, and the welcome went before the lookup.
     welcomed: bool,
     // The card went out before the lookup to keep its place, and waits for it as a held post.
@@ -83,6 +87,10 @@ impl Core {
             news: match kind.is_login_notice() && self.guild_asked_about().is_none() {
                 true => News::Counts,
                 false => self.guild_news(),
+            },
+            links: match kind {
+                Notification::Muted => self.links.all().to_vec(),
+                _ => Vec::new(),
             },
             welcomed: false,
             held: false,
@@ -210,7 +218,7 @@ impl Core {
             line.now,
             now,
         ));
-        actions.extend(self.mute_notification(kind, text, player, line.now, now));
+        actions.extend(self.mute_notification(kind, text, player, &line.links, line.now, now));
         actions.extend(self.seen_notification(kind, player, line.at));
         if let Some(player) = player {
             actions.extend(self.rank_moved(kind, player.uuid, now));

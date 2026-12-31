@@ -273,7 +273,7 @@ impl Core {
         match self.membership(uuid) {
             Membership::In => Eligibility::InGuild,
             Membership::Outside | Membership::Unknown | Membership::MaybeRenamed
-                if self.bans.of(uuid).is_some() =>
+                if self.bans.of(uuid).is_some() || self.bans.hold_for(member) =>
             {
                 Eligibility::Banned
             }

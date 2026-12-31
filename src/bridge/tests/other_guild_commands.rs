@@ -298,3 +298,14 @@ fn the_overview_shows_the_question_and_its_button_to_admins() {
     assert!(!text(&shown).contains(problem), "{}", text(&shown));
     assert!(!buttons(&shown).contains(&button));
 }
+
+#[test]
+fn the_overview_shows_the_question_and_a_mute_of_the_bridge_account() {
+    let mut world = World::new("other-guild-muted");
+    moved(&mut world);
+    world.line("Your mute will expire in 6d 23h 59m");
+    let shown = text(&overview(&mut world, ADMIN_ROLE));
+    let problems = "↳ ⚠️ **The bridge account is in another guild:** MyGuild. An admin must confirm that it replaces Quiet Harbor Lanterns.\n\
+        ↳ ⚠️ **The bridge account is muted,** so Discord messages don't reach the game.";
+    assert!(shown.contains(problems), "{shown}");
+}
