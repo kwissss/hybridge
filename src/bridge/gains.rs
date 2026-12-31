@@ -143,7 +143,8 @@ impl GainQuestion {
 // An answer that waits for the player history.
 struct WaitingAnswer {
     question: u64,
-    since: Instant,
+    // It goes out then without gains.
+    until: Instant,
     requester: Requester,
     lookup: Lookup,
     profile: MemberProfile,
@@ -173,7 +174,7 @@ impl Core {
         let question = waits.last_question + 1;
         let waiting = WaitingAnswer {
             question,
-            since: now,
+            until: now + WAIT,
             requester,
             lookup,
             profile,
@@ -184,6 +185,7 @@ impl Core {
         };
         waits.last_question = question;
         let (player, read_at) = (waiting.profile.uuid, waiting.profile.read_at);
+        let until = waiting.until;
         let numbers = waiting.numbers.clone();
         waits.answers.push(waiting);
         vec![Action::ReadPlayerHistory(GainQuestion {
@@ -191,7 +193,7 @@ impl Core {
             player,
             profile: id,
             since: self.wall_time(read_at) - WEEK,
-            until: now + WAIT,
+            until,
             reader,
             numbers,
         })]
@@ -215,7 +217,7 @@ impl Core {
     pub(super) fn gains_tick(&mut self, now: Instant) -> Vec<Action> {
         let waits = &mut self.lookup_commands.gain_waits;
         let over: Vec<WaitingAnswer> = (waits.answers)
-            .extract_if(.., |waiting| now.duration_since(waiting.since) >= WAIT)
+            .extract_if(.., |waiting| now >= waiting.until)
             .collect();
         (over.into_iter())
             .flat_map(|waiting| self.answer_after_wait(waiting, vec![], now))
