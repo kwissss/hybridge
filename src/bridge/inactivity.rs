@@ -204,6 +204,8 @@ impl Core {
             actions.push(self.inactivity_notices.save_graces());
         }
         let length = duration(length);
+        // Only a private slash command names another member, so no line in the game has their
+        // escaped name.
         let set = match officer {
             Some(_) => format!("Set the inactivity notice of {name} for {length}"),
             None => format!("Inactivity notice set for {length}"),
