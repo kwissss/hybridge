@@ -65,8 +65,10 @@ struct Pending {
     profile: String,
     profile_id: Option<ProfileId>,
     coins: Coins,
-    // The time of the older of the two answers, the profile and the museum.
+    // The time of the profile.
     read_at: DataTime,
+    // None without an answer about the museum.
+    museum_at: Option<DataTime>,
     // The engine takes it.
     member: Value,
     // None until it is known. The engine takes the value of a shown one.
@@ -156,6 +158,7 @@ impl Core {
             profile_id: found.id,
             coins: Coins::of(found),
             read_at,
+            museum_at: None,
             member: found.member.clone(),
             museum: None,
             calculating: false,
@@ -190,9 +193,7 @@ impl Core {
         else {
             return vec![];
         };
-        if let Ok((_, time)) = or_old(&museum) {
-            pending.read_at = pending.read_at.older(time);
-        }
+        pending.museum_at = or_old(&museum).ok().map(|(_, time)| time);
         let museum = museum.or_else(|failed| failed.old.ok_or(()));
         pending.museum = Some(match museum.map(|read| read.found) {
             Ok(Some(museum)) => Museum::Shown(museum),
@@ -289,12 +290,16 @@ impl Core {
             coins,
             museum,
             read_at,
+            museum_at,
             ..
         }) = calculated
         else {
             return vec![];
         };
-        let age = self.data_age(read_at, now);
+        // An unreadable item can't come from a museum that is hidden.
+        let museum_counts = total.is_ok() || matches!(museum, Some(Museum::Shown(_)));
+        let time = (museum_at.filter(|_| museum_counts)).map_or(read_at, |at| read_at.older(at));
+        let age = self.data_age(time, now);
         (asked_by.into_iter())
             .flat_map(|(requester, name)| {
                 let answer = match total {

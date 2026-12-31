@@ -7,8 +7,8 @@ use super::fun::steve_types;
 use super::guild_key_refusals::{INVALID, OUTSIDE, alerts, refused};
 use super::guild_keys::{ONLY_MEMBERS, keys, steve_in_the_guild};
 use super::lookup_fetches::{no_profiles, random_text};
-use super::lookups::prefix_from;
-use super::next_rank_promotions::failed;
+use super::lookups::{answers, prefix_from};
+use super::next_rank_promotions::{check, failed};
 use super::player_links::directory_knows;
 use super::rejected_keys::API_KEY_REFUSED;
 use super::*;
@@ -68,6 +68,14 @@ fn good(fetch: &Fetch) -> Event {
         fetch => panic!("{fetch:?}"),
     };
     fetched(fetch.clone(), &body)
+}
+
+// Only the read of the profiles works.
+fn only_profiles(fetch: &Fetch) -> Event {
+    match fetch {
+        Fetch::Profiles(_) => good(fetch),
+        _ => failed(fetch),
+    }
 }
 
 fn rejected_key(fetch: &Fetch) -> Event {
@@ -358,39 +366,78 @@ fn an_answer_from_two_reads_shows_the_age_of_the_older_one() {
         Fetch::Player(_) => fetched(fetch.clone(), &achievements(0)),
         _ => good(fetch),
     };
-    let only_profiles = |fetch: &Fetch| match fetch {
-        Fetch::Profiles(_) => good(fetch),
-        _ => failed(fetch),
-    };
     let only_the_rest = |fetch: &Fetch| match fetch {
         Fetch::Profiles(_) => failed(fetch),
         _ => good(fetch),
     };
+    let no_profile = |fetch: &Fetch| match fetch {
+        Fetch::Profiles(_) => fetched(fetch.clone(), &no_profiles("")),
+        _ => failed(fetch),
+    };
     type Answers<'a> = &'a dyn Fn(&Fetch) -> Event;
-    for (command, first, later, age) in [
+    for (command, first, later, line) in [
         (
             "!networth PolarBlunk",
             &good as Answers,
             &only_profiles as Answers,
-            " (5h old)",
+            "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden (5h old)",
         ),
-        ("!networth PolarBlunk", &good, &only_the_rest, " (5h old)"),
-        ("!museum PolarBlunk", &good, &only_profiles, " (5h old)"),
-        ("!garden PolarBlunk", &good, &only_the_rest, " (5h old)"),
-        ("!nucleus PolarBlunk", &good, &only_profiles, " (5h old)"),
-        ("!nucleus PolarBlunk", &good, &only_the_rest, " (5h old)"),
+        (
+            "!networth PolarBlunk",
+            &good,
+            &only_the_rest,
+            "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden (5h old)",
+        ),
+        (
+            "!museum PolarBlunk",
+            &good,
+            &only_profiles,
+            "PolarBlunk (Apple) donated 2 items to the museum, worth 4.2M. (5h old)",
+        ),
+        (
+            "!garden PolarBlunk",
+            &good,
+            &only_the_rest,
+            "PolarBlunk (Apple) Garden level 12, 1,480 visitors served, 84 unique visitors (5h old)",
+        ),
+        (
+            "!nucleus PolarBlunk",
+            &good,
+            &only_profiles,
+            "PolarBlunk (Apple) 58 Crystal Nucleus runs, 950 Mines of Divan treasures on all profiles (5h old)",
+        ),
+        (
+            "!nucleus PolarBlunk",
+            &good,
+            &only_the_rest,
+            "PolarBlunk (Apple) 58 Crystal Nucleus runs, 950 Mines of Divan treasures on all profiles (5h old)",
+        ),
+        // The old treasures are not in these lines.
         (
             "!nucleus PolarBlunk",
             &without_treasures,
             &only_profiles,
-            "",
+            "PolarBlunk (Apple) 58 Crystal Nucleus runs",
+        ),
+        (
+            "!nucleus PolarBlunk Mango",
+            &good,
+            &only_profiles,
+            "PolarBlunk has no profile Mango, only Apple.",
+        ),
+        (
+            "!nucleus PolarBlunk",
+            &good,
+            &no_profile,
+            "PolarBlunk has no SkyBlock profile.",
         ),
     ] {
         let mut world = World::new();
-        let fresh = world.asks(0, command, first);
+        world.asks(0, command, first);
         let shown = world.asks(5 * HOUR, command, later);
-        assert_eq!(shown.line, format!("{}{age}", fresh.line), "{command}");
-        assert_eq!(shown.post.ends_with(UPDATED), !age.is_empty(), "{command}");
+        assert_eq!(shown.line, line, "{command}");
+        let old = line.ends_with(" (5h old)");
+        assert_eq!(shown.post.ends_with(UPDATED), old, "{line}");
     }
     // The museum came an hour after the profiles, and both are old.
     let mut world = World::new();
@@ -398,6 +445,66 @@ fn an_answer_from_two_reads_shows_the_age_of_the_older_one() {
     world.asks(HOUR - 1, "!museum PolarBlunk", &good);
     let line = world.line(3 * HOUR, "!museum PolarBlunk", &failed);
     assert!(line.ends_with(" (3h old)"), "{line}");
+}
+
+// The calculation of PolarBlunk's networth ends 2 seconds after the question.
+fn networth(
+    world: &mut World,
+    second: u64,
+    reads: &dyn Fn(&Fetch) -> Event,
+    total: Result<f64, NetworthFailure>,
+) -> Vec<Action> {
+    let now = world.start + Duration::from_secs(second);
+    let answer = |fetch: &Fetch| {
+        if is_read(fetch) {
+            reads(fetch)
+        } else {
+            good(fetch)
+        }
+    };
+    let asks = prefix_from(99, "!networth PolarBlunk");
+    let mut actions = check(&mut world.core, asks, &answer, now);
+    let ended = now + Duration::from_secs(2);
+    let calculated = Event::NetworthCalculated {
+        player: POLARBLUNK,
+        profile: "Apple".into(),
+        total,
+    };
+    actions.extend(world.core.handle(calculated, ended));
+    answers(&mut world.core, actions, ended)
+}
+
+#[test]
+fn a_networth_that_ends_after_its_data_is_a_day_old_shows_23_hours() {
+    let mut world = World::new();
+    world.asks(0, "!networth PolarBlunk", &good);
+    let line = "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden (23h old)";
+    let shown = networth(&mut world, 24 * HOUR - 1, &failed, Ok(7_000_000.0));
+    assert!(shown.contains(&gc(line)), "{shown:?}");
+}
+
+#[test]
+fn a_networth_with_an_unreadable_item_is_as_old_as_the_data_that_can_hold_the_item() {
+    let hidden_museum = |fetch: &Fetch| match fetch {
+        Fetch::Museum(_) => fetched(fetch.clone(), r#"{"success":true,"members":{}}"#),
+        _ => good(fetch),
+    };
+    for (first, line) in [
+        (
+            &good as &dyn Fn(&Fetch) -> Event,
+            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known. (5h old)",
+        ),
+        (
+            &hidden_museum,
+            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.",
+        ),
+    ] {
+        let mut world = World::new();
+        world.asks(0, "!networth PolarBlunk", first);
+        let unreadable = Err(NetworthFailure::Undecodable);
+        let shown = networth(&mut world, 5 * HOUR, &only_profiles, unreadable);
+        assert!(shown.contains(&gc(line)), "{shown:?}");
+    }
 }
 
 #[test]

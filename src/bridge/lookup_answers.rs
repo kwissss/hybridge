@@ -225,26 +225,24 @@ impl Core {
         let wall = self.wall_time(now);
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
-            // An answer is as old as its oldest data.
-            let time = (data.ok()).map(|(_, time)| match lookup.other_data_at {
-                Some(other) => time.older(other),
-                None => time,
-            });
-            let age = time.and_then(|time| self.data_age(time, now));
-            let found = data.map(|(found, _)| found);
-            let profile = needed(found, &player).and_then(|active| {
+            let found = needed(data.map(|(found, _)| found), &player).and_then(|active| {
                 let found = asked_profile(active, &player, lookup.profile)?;
-                Ok(MemberProfile {
-                    uuid,
-                    player,
-                    profile: found.name.clone(),
-                    member: found.member.clone(),
-                    bank: found.bank,
-                    bought_minion_slots: found.bought_minion_slots,
-                    others: found.others.clone(),
-                    listed: active.listed(),
-                    age,
-                })
+                Ok((active, found))
+            });
+            // An answer is as old as its oldest data. Without a profile, it shows no other data.
+            let other = lookup.other_data_at.filter(|_| found.is_ok());
+            let time = (data.ok()).map(|(_, time)| other.map_or(time, |other| time.older(other)));
+            let age = time.and_then(|time| self.data_age(time, now));
+            let profile = found.map(|(active, found)| MemberProfile {
+                uuid,
+                player,
+                profile: found.name.clone(),
+                member: found.member.clone(),
+                bank: found.bank,
+                bought_minion_slots: found.bought_minion_slots,
+                others: found.others.clone(),
+                listed: active.listed(),
+                age,
             });
             let answer = (profile
                 .and_then(|profile| (lookup.answer)(&profile, &self.settings, wall)))
