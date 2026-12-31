@@ -191,7 +191,9 @@ impl Core {
             )),
             Block::Divider { big: false },
             self.key_block(),
+            Block::Divider { big: false },
         ]);
+        parts.extend(self.message_privacy_blocks(panel));
         let moves = self.move_blocks(panel);
         if !moves.is_empty() {
             parts.push(Block::Divider { big: false });

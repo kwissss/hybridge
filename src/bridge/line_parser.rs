@@ -299,6 +299,9 @@ pub fn parse(line: &str) -> Option<ChatLine> {
     if let Some(left) = account_left(line) {
         return Some(left);
     }
+    if let Some(value) = message_privacy_set(line) {
+        return Some(value);
+    }
     // Hypixel frames a join request with a hint to accept it.
     let request = line
         .lines()
@@ -381,6 +384,16 @@ fn account_left(line: &str) -> Option<ChatLine> {
                         .is_some_and(|master| !master.is_empty())
         })
         .map(|text| ChatLine::AccountLeft { text: text.into() })
+}
+
+// Only Hypixel writes a whole line of these words, because a line of chat starts with a name.
+fn message_privacy_set(line: &str) -> Option<ChatLine> {
+    let value = line
+        .strip_prefix("Private Message Privacy is now set to ")?
+        .strip_suffix('!')?;
+    Some(ChatLine::MessagePrivacySet {
+        value: value.into(),
+    })
 }
 
 fn parse_message(line: &str) -> Option<ChatLine> {

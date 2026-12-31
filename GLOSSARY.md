@@ -32,6 +32,10 @@ _Avoid_: Bot (ambiguous between the Minecraft and Discord sides)
 The Minecraft account that the bridge logs in with to read and write guild chat and officer chat, in running text also "bot" where the Minecraft side is clear.
 _Avoid_: Alt
 
+**Game menu**:
+A window of items that Hypixel opens for the bridge account, such as Social Settings. A click on an item can change a setting of the account.
+_Avoid_: Menu alone (that is a select menu on Discord), container, inventory
+
 **Officer**:
 A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the pages of `/config` that are not only for admins.
 _Avoid_: Moderator

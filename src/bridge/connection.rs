@@ -258,6 +258,7 @@ impl Core {
         }
         if side == Side::Minecraft && !up {
             self.limbo.disconnected();
+            actions.extend(self.message_privacy_disconnected(now));
             let error = self.mark_reaction(Mark::Error);
             actions.extend(self.send_queue.connection_lost(error, now));
             actions.extend(self.after_lines(now));
