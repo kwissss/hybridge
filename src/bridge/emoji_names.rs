@@ -15,11 +15,19 @@ pub(super) fn without_emoji(text: &str) -> String {
         if kept == word {
             return Some(kept);
         }
-        // The invisible joiner stays when the crate knows the emoji only one by one.
-        let kept = kept.trim_matches('\u{200d}');
+        let kept = kept.trim_matches(only_in_emoji);
         (!kept.is_empty()).then(|| kept.to_string())
     });
     words.collect::<Vec<_>>().join(" ")
+}
+
+// What stays of a sequence that the crate does not know as one emoji: the joiner, the mark of the
+// emoji form, a skin tone, and the tags of a flag. None of them shows as a name.
+fn only_in_emoji(letter: char) -> bool {
+    matches!(
+        letter,
+        '\u{200d}' | '\u{fe0f}' | '\u{1f3fb}'..='\u{1f3ff}' | '\u{e0020}'..='\u{e007f}'
+    )
 }
 
 fn replace_emoji(text: &str, replacement: impl Fn(&'static Emoji) -> String) -> String {
