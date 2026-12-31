@@ -10,7 +10,9 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 `me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank` and `dice stats`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `/link`, and the commands of officers and admins take only a name.
 
-`help` shows the commands of a category in one line of the game, or in one card on Discord, when they fit. A longer list ends with the command for its next page, and a page on Discord holds more commands. A page after the last one shows the last page. `!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
+`help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. On Discord, a page holds up to 20 commands, and a longer list has the buttons Previous and Next. A page after the last one shows the last page.
+
+`!help guild` lists the Guild commands, and `!help !guild` explains the command `!guild`.
 
 | Command                                                                                                              | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |

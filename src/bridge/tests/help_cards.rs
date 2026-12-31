@@ -41,7 +41,7 @@ fn help_on_discord_shows_the_section_of_a_category() {
         "{skyblock}"
     );
     assert!(
-        skyblock.contains("\n-# Commands with `!` work in the bridge channels."),
+        skyblock.ends_with("\n-# Commands with `!` work in the bridge channels."),
         "{skyblock}"
     );
     // These two work only on Discord, so the game does not list them.

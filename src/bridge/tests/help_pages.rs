@@ -2,6 +2,7 @@
 use super::help::IN_THE_GAME;
 use super::help_cards::card_for;
 use super::help_words::answer_in_game;
+use super::player_links::press;
 use super::repeat_endings::tries_of;
 use super::*;
 
@@ -88,33 +89,73 @@ fn the_pages_of_help_name_each_command_once_and_fit_in_the_game() {
     }
 }
 
-// The pages of a category on Discord, without the lines for the next page. Discord must accept each.
-fn cards(settings: &Settings, category: &str) -> Vec<String> {
-    let mut pages = Vec::new();
-    for page in 1.. {
-        let card = card_for(settings.clone(), &format!("{category} {page}"));
-        let [text] = card.sections.as_slice() else {
-            panic!("{category} {page}: {card:?}");
-        };
-        let size = text.chars().count();
-        assert!(size <= 4000, "{category} {page} has {size}: {text}");
-        let next = format!("\nFor more, use `/help {category} {}`.", page + 1);
-        let Some(list) = text.strip_suffix(&next) else {
-            pages.push(text.clone());
-            break;
-        };
-        pages.push(list.into());
+// The card of /help with these words, which the interaction with this token opened.
+fn opened(core: &mut Core, words: &str, token: u64, now: Instant) -> Card {
+    let mut event = slash_in(OTHER_CHANNEL, "help", Some(words));
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.interaction.id = NonZeroU64::new(token).unwrap();
     }
-    pages
+    match core.handle(event, now).remove(0) {
+        Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        } => card,
+        other => panic!("{words}: {other:?}"),
+    }
+}
+
+// The card that replaces the one with this button.
+fn turned(core: &mut Core, card: &Card, label: &str, now: Instant) -> Card {
+    let button = card.buttons.iter().find(|button| button.label == label);
+    let event = press(&button.expect(label).id, 7);
+    match core.handle(event, now).remove(0) {
+        Action::Respond {
+            response: Response::UpdateCard(card),
+            ..
+        } => card,
+        other => panic!("{label}: {other:?}"),
+    }
+}
+
+// The page line of the card, and which of its buttons are greyed out.
+fn place(card: &Card) -> (String, Vec<(&'static str, bool)>) {
+    let text = card_text(card);
+    let line = text.lines().find(|line| line.starts_with("-# Page "));
+    let buttons = card.buttons.iter();
+    let greyed = buttons.map(|button| (button.label, button.disabled));
+    (line.unwrap_or_default().into(), greyed.collect())
+}
+
+const START: [(&str, bool); 2] = [("Previous", true), ("Next", false)];
+const MIDDLE: [(&str, bool); 2] = [("Previous", false), ("Next", false)];
+const END: [(&str, bool); 2] = [("Previous", false), ("Next", true)];
+
+// The rows of all pages of a category on Discord, which Next leads through. Discord must accept
+// each page.
+fn rows_on_discord(category: &str) -> Vec<String> {
+    let (mut core, now) = ready_core_with(all_on());
+    let mut card = opened(&mut core, category, 1, now);
+    let mut rows = Vec::new();
+    loop {
+        let text = card_text(&card);
+        let size = text.chars().count();
+        assert!(size <= 4000, "{category} has {size}: {text}");
+        let commands = text.lines().filter(|line| line.starts_with('`'));
+        rows.extend(commands.map(String::from));
+        if !card
+            .buttons
+            .iter()
+            .any(|button| button.label == "Next" && !button.disabled)
+        {
+            return rows;
+        }
+        card = turned(&mut core, &card, "Next", now);
+    }
 }
 
 #[test]
 fn the_cards_of_help_show_each_command_once_and_fit_on_discord() {
-    let pages = ["skyblock", "guild", "fun"].map(|category| cards(&all_on(), category));
-    let text = pages.concat().join("\n");
-    let rows: Vec<&str> = (text.lines())
-        .filter(|line| !line.starts_with("**") && !line.starts_with("-# "))
-        .collect();
+    let rows = ["skyblock", "guild", "fun"].map(rows_on_discord).concat();
     let mut expected = 0;
     for definition in all_commands().filter(|definition| definition.category.is_some()) {
         let name = match definition.name {
@@ -128,39 +169,87 @@ fn the_cards_of_help_show_each_command_once_and_fit_on_discord() {
             .filter_map(|row| row.strip_prefix(name))
             .filter(|rest| rest.starts_with([' ', '`']))
             .count();
-        assert_eq!(shown, 1, "{name}: {text}");
+        assert_eq!(shown, 1, "{name}: {rows:?}");
         expected += 1;
     }
-    assert_eq!(rows.len(), expected, "{text}");
+    assert_eq!(rows.len(), expected, "{rows:?}");
 }
 
 #[test]
-fn the_card_of_a_long_category_goes_on_at_the_next_page() {
+fn previous_and_next_turn_the_card_of_a_long_category_and_stop_at_the_ends() {
+    let (mut core, now) = ready_core_with(all_on());
+    let first = opened(&mut core, "skyblock", 1, now);
+    assert_eq!(place(&first), ("-# Page 1 of 3".into(), START.to_vec()));
+    assert!(card_text(&first).starts_with("`!level "), "{first:?}");
     let note = "\n-# Commands with `!` work in the bridge channels.";
-    let card = |word: &str| card_for(all_on(), word);
-    let first = card("skyblock");
-    let next = format!("{note}\nFor more, use `/help skyblock 2`.");
-    assert!(card_text(&first).ends_with(&next), "{first:?}");
-    for word in ["skyblock 1", "skyblock 0", "skyblock x7f"] {
-        assert_eq!(card(word), first, "{word}");
+    assert!(card_text(&first).ends_with(note), "{first:?}");
+    let second = turned(&mut core, &first, "Next", now);
+    assert_eq!(place(&second), ("-# Page 2 of 3".into(), MIDDLE.to_vec()));
+    // The second of two quick presses comes from the card before it.
+    for _ in 0..2 {
+        let last = turned(&mut core, &second, "Next", now);
+        assert_eq!(place(&last), ("-# Page 3 of 3".into(), END.to_vec()));
     }
-    let pages = cards(&all_on(), "skyblock").len();
-    let last = card(&format!("skyblock {pages}"));
-    assert_ne!(last, first);
-    assert!(card_text(&last).ends_with(note), "{last:?}");
-    for page in [
-        (pages + 1).to_string(),
-        "99999999999999999999999".to_string(),
-    ] {
-        assert_eq!(card(&format!("skyblock {page}")), last, "{page}");
+    assert_eq!(turned(&mut core, &second, "Previous", now), second);
+    for _ in 0..2 {
+        assert_eq!(turned(&mut core, &second, "Previous", now), first);
     }
 }
 
 #[test]
-fn the_card_of_a_category_that_fits_has_one_page() {
+fn a_number_opens_the_card_of_help_at_its_page() {
+    for (words, line) in [
+        ("skyblock 0", "-# Page 1 of 3"),
+        ("skyblock x7f", "-# Page 1 of 3"),
+        ("skyblock 1", "-# Page 1 of 3"),
+        ("skyblock 2", "-# Page 2 of 3"),
+        ("skyblock 4", "-# Page 3 of 3"),
+        ("skyblock 99999999999999999999999", "-# Page 3 of 3"),
+    ] {
+        let (mut core, now) = ready_core_with(all_on());
+        let card = opened(&mut core, words, 1, now);
+        assert_eq!(place(&card).0, line, "{words}");
+    }
+    let (mut core, now) = ready_core_with(all_on());
+    let last = opened(&mut core, "skyblock 9", 1, now);
+    let second = turned(&mut core, &last, "Previous", now);
+    assert_eq!(place(&second).0, "-# Page 2 of 3");
+}
+
+#[test]
+fn each_card_of_help_keeps_its_own_page() {
+    let (mut core, now) = ready_core_with(all_on());
+    let one = opened(&mut core, "skyblock", 1, now);
+    // After the cooldown of /help.
+    let now = now + Duration::from_secs(10);
+    let other = opened(&mut core, "skyblock 3", 2, now);
+    assert_eq!(
+        place(&turned(&mut core, &one, "Next", now)).0,
+        "-# Page 2 of 3"
+    );
+    let other = turned(&mut core, &other, "Previous", now);
+    assert_eq!(place(&other).0, "-# Page 2 of 3");
+    assert_eq!(
+        place(&turned(&mut core, &one, "Next", now)).0,
+        "-# Page 3 of 3"
+    );
+}
+
+#[test]
+fn a_card_of_help_from_before_a_restart_turns_from_its_first_page() {
+    let (mut core, now) = ready_core_with(all_on());
+    let card = opened(&mut core, "skyblock 3", 1, now);
+    let (mut core, now) = ready_core_with(all_on());
+    let card = turned(&mut core, &card, "Previous", now);
+    assert_eq!(place(&card).0, "-# Page 1 of 3");
+    let card = turned(&mut core, &card, "Next", now);
+    assert_eq!(place(&card).0, "-# Page 2 of 3");
+}
+
+#[test]
+fn the_card_of_a_category_that_fits_has_one_page_without_buttons() {
     let first = card_for(settings(), "fun");
-    let text = card_text(&first);
-    assert!(!text.contains("For more"), "{text}");
+    assert_eq!(place(&first), (String::new(), vec![]));
     for page in ["1", "2", "9"] {
         assert_eq!(
             card_for(settings(), &format!("fun {page}")),
