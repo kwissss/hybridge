@@ -211,6 +211,7 @@ fn a_failed_write_reports_its_error_and_keeps_nothing() {
         at: UNIX_EPOCH,
         until: None,
         left_to_officer: false,
+        accounts: [].into(),
     };
     // SQLite cannot create its journal where a folder has the journal's name.
     let journal = folder.0.join("hybridge.db-journal");
@@ -251,8 +252,10 @@ fn a_failed_read_stops_the_start() {
         "links",
         "link_notices",
         "mutes",
+        "mute_accounts",
         "last_seen",
         "bans",
+        "ban_accounts",
         "ban_cards",
         "waitlist",
         "sign_up",
@@ -327,6 +330,7 @@ fn a_damaged_database_stops_the_start() {
         at: UNIX_EPOCH,
         until: None,
         left_to_officer: false,
+        accounts: [].into(),
     };
     save(&store, Part::Bans((1..200).map(ban).collect()));
     drop(store);

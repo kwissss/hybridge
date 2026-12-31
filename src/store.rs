@@ -33,6 +33,7 @@ mod last_seen;
 mod left_server;
 mod limits;
 mod link_message;
+mod linked_accounts;
 mod links;
 mod microsoft_token;
 mod migration;

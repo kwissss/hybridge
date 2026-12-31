@@ -253,11 +253,10 @@ pub(super) const MIGRATIONS: &[&str] = &["
     DELETE FROM settings WHERE key IN ('soopy.enabled', 'soopy.prefix');
     CREATE TABLE IF NOT EXISTS file_rewrite_due (id INTEGER) STRICT;
 ", "
-    CREATE TABLE chips (
-        uuid TEXT NOT NULL PRIMARY KEY,
-        balance INTEGER NOT NULL,
-        online_parts INTEGER NOT NULL,
-        last_daily INTEGER,
-        streak INTEGER NOT NULL
-    ) STRICT;
+    CREATE TABLE ban_accounts (uuid TEXT NOT NULL, discord INTEGER NOT NULL, PRIMARY KEY (uuid, discord)) STRICT;
+    CREATE TABLE mute_accounts (uuid TEXT NOT NULL, discord INTEGER NOT NULL, PRIMARY KEY (uuid, discord)) STRICT;
+    INSERT INTO ban_accounts (uuid, discord)
+        SELECT bans.uuid, links.discord FROM bans JOIN links ON links.uuid = bans.uuid;
+    INSERT INTO mute_accounts (uuid, discord)
+        SELECT mutes.uuid, links.discord FROM mutes JOIN links ON links.uuid = mutes.uuid;
 "];

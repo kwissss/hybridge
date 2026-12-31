@@ -10,6 +10,7 @@ mod bazaar;
 pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 mod bet;
+pub(super) mod bingo;
 pub(super) mod boop;
 mod calc;
 mod calc_sum;
@@ -207,6 +208,7 @@ const COMMANDS: &[Definition] = &[
     mayor::MAYOR,
     next_mayor::NEXT_MAYOR,
     events::EVENTS,
+    bingo::BINGO,
     fire_sale::FIRE_SALE,
     weather::WEATHER,
     boop::BOOP,
