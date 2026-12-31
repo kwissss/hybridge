@@ -2,7 +2,6 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
 use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
@@ -12,11 +11,10 @@ use crate::bridge::answer_style::{noun, shortened, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
-use crate::bridge::fetches::unavailable;
 use crate::bridge::lookup_answers::failure;
 use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::ActiveProfiles;
-use crate::bridge::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
+use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
 
 pub const MUSEUM: Definition = lookup(
     "museum",
@@ -30,18 +28,6 @@ pub const MUSEUM: Definition = lookup(
 pub(in crate::bridge) struct Museums {
     profile_asks: Asking<ProfileAsk>,
     museum_asks: Asking<FoundProfile>,
-    // The networth reads the same museums, so the pause counts for both.
-    failed: FailedReads<ProfileId>,
-}
-
-impl Museums {
-    pub(in crate::bridge) fn pauses(&self, profile: ProfileId, now: Instant) -> bool {
-        self.failed.get(&profile, now).is_some()
-    }
-
-    pub(in crate::bridge) fn read_failed(&mut self, profile: ProfileId, text: &str, now: Instant) {
-        self.failed.insert(profile, text, now);
-    }
 }
 
 fn museum(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -96,11 +82,6 @@ impl Core {
                 }
             };
             let id = found.id;
-            if self.museums.pauses(id, now) {
-                let text = unavailable(&Fetch::Museum(id));
-                actions.extend(self.lookup_failure(&MUSEUM, found.requester, text));
-                continue;
-            }
             self.museums.museum_asks.push(uuid, found);
             actions.extend(self.ask_hypixel(Question::Museum(uuid, id), cause, now));
         }

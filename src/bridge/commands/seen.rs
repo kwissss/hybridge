@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::failed_reads::FAILURE_COUNTS;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, PLAYER, Run};
 use crate::bridge::answer_style::duration;
@@ -9,6 +8,7 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::calendar::date_and_time;
 use crate::bridge::directory::Player;
+use crate::bridge::failed_reads::FAILURE_COUNTS;
 use crate::bridge::lookup_answers::{AskedPlayer, NO_API_KEY, OLD_READ};
 use crate::bridge::lookups::Question;
 use crate::bridge::online_status::{LastLogout, Place, Session};

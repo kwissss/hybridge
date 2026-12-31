@@ -3,6 +3,7 @@ use super::player_links::{id, press};
 use super::waitlist::{
     ONE, SIGN_UP_CHANNEL, SIGN_UP_MESSAGE, open_waitlist, saved, sign_up, sign_up_access,
 };
+use super::waitlist::{edited, sign_up_ref, state};
 use super::*;
 
 fn at(message: u64) -> MessageRef {
@@ -177,4 +178,83 @@ fn a_waitlist_that_closes_before_the_id_closes_the_sign_up_message() {
         ),
         "{named:?}"
     );
+}
+
+// The channel is out of reach for a moment while Discord still posts the message.
+#[test]
+fn access_that_comes_back_before_the_id_brings_one_edit_and_no_second_sign_up_message() {
+    let (settings, kept) = open_waitlist();
+    let waitlist = state(&[9], None);
+    let (mut core, now) = connected_core_with((settings, Kept { waitlist, ..kept }));
+    let first = core.handle(sign_up_access(true), now);
+    core.handle(sign_up_access(false), now);
+    assert_eq!(core.handle(sign_up_access(true), now), []);
+    let edit = Action::EditMessage {
+        message: at(61),
+        card: sign_up(ONE, "1 player is waiting."),
+        enabled: true,
+        pings: Vec::new(),
+    };
+    assert_eq!(
+        core.handle(posted(&first, Some(at(61))), now),
+        [saved(&[9], Some(at(61))), edit]
+    );
+    assert_eq!(core.handle(sign_up_access(true), now), []);
+}
+
+// A removal takes the access away without an `Event::BotAccess`.
+#[test]
+fn a_queue_that_changes_while_the_bot_is_off_the_server_shows_once_it_is_back() {
+    let (settings, kept) = super::offers::queued(&[8, 9]);
+    let bridge_server = Some(SERVER);
+    let kept = Kept {
+        bridge_server,
+        ..kept
+    };
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(sign_up_access(true), now);
+    core.handle(Event::RemovedFromServer(SERVER), now);
+    let edits = |actions: Vec<Action>| -> Vec<Action> {
+        (actions.into_iter())
+            .filter(|action| matches!(action, Action::EditMessage { .. }))
+            .collect()
+    };
+    let left = core.handle(press("waitlist:leave", 8), now);
+    assert!(
+        left.contains(&saved(&[9], Some(sign_up_ref()))),
+        "control: {left:?}"
+    );
+    assert_eq!(edits(left), []);
+    let mut back = core.handle(sign_up_access(true), now);
+    back.extend(core.handle(sign_up_access(true), now));
+    assert_eq!(edits(back), [edited(ONE, "1 player is waiting.")]);
+}
+
+#[test]
+fn another_sign_up_channel_closes_the_message_before_it_gets_a_new_one() {
+    let (mut core, now) = ready_core_with(open_waitlist());
+    let access = BotAccess {
+        channels: [(id(SIGN_UP_CHANNEL), true), (id(51), true)].into(),
+        ..BotAccess::default()
+    };
+    core.handle(bot_access(access), now);
+    let open = member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1");
+    core.handle(open, now);
+    let picked = panel_press("set:joining.waitlist_channel", &["51"], "b1");
+    let steps: Vec<&str> = (core.handle(picked, now).iter())
+        .filter_map(|action| match action {
+            Action::EditMessage {
+                message,
+                enabled: false,
+                ..
+            } if *message == sign_up_ref() => Some("closed"),
+            Action::Save(Part::Waitlist(kept)) if kept.sign_up.is_none() => Some("saved"),
+            Action::Post {
+                post: Post::Card { channel, .. },
+                ..
+            } if *channel == id(51) => Some("posted"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(steps, ["closed", "saved", "posted"]);
 }

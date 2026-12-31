@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::commands::failure_card;
+use super::link_message::LinkMessage;
 use super::setting::Settings;
 use super::{Action, Chat, Core, Interaction, Part, Response};
 
@@ -140,14 +141,6 @@ impl<'a> Access<'a> {
 
     pub(super) fn log_channel(&self) -> Option<NonZeroU64> {
         self.postable(self.settings.log_channel())
-    }
-
-    pub(super) fn waitlist_channel(&self) -> Option<NonZeroU64> {
-        self.postable(self.settings.waitlist_channel())
-    }
-
-    pub(super) fn link_channel(&self) -> Option<NonZeroU64> {
-        self.postable(self.settings.link_channel())
     }
 
     // Where officers see what needs them.
@@ -294,7 +287,6 @@ impl Core {
     ) -> Vec<Action> {
         let able = self.able();
         let above = self.bot_reach().synced_roles_out_of_reach();
-        let sign_up_reached = self.sign_up_reached();
         let before = self.discord_access.servers.insert(server, access);
         if !self.is_other_server(server) {
             self.forget_ended_role_refusals(before.as_ref());
@@ -310,8 +302,8 @@ impl Core {
         actions.extend(self.send_kept_removals());
         actions.extend(self.sync_roles_below_bot(&above));
         actions.extend(self.send_held_renames());
-        actions.extend(self.waitlist_access(sign_up_reached, now));
-        actions.extend(self.link_message_access());
+        actions.extend(self.waitlist_access(now));
+        actions.extend(self.standing_access::<LinkMessage>(now));
         self.competitions.access_changed();
         actions
     }
