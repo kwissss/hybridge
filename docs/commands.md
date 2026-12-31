@@ -101,7 +101,7 @@ What an answer says about a player can be an hour old, so a new level or another
 
 Hybridge also stores what it read about a player, for 7 days if the host sets no other time. [Player history](operations.md#player-history) says what is in it.
 
-While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. Hybridge has room for the last few players that somebody looked up, and forgets them when it restarts.
+While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. For this, Hybridge uses only the last few players that somebody looked up since it started, and not the player history.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 
