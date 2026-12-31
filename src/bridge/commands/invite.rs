@@ -6,7 +6,7 @@ use super::guild::{
     plain, player,
 };
 use super::replies::lacks_permission;
-use super::{Argument, Definition, Kind, PLAYER};
+use super::{Argument, Definition, Kind, PLAYER_OR_MENTION};
 use crate::bridge::cards::unix;
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::discord_text::OutsideText;
@@ -21,7 +21,7 @@ pub const INVITE: Definition = officer(
     "Invite",
     "Invite a player to the guild",
     &[
-        PLAYER,
+        PLAYER_OR_MENTION,
         Argument {
             name: "rank",
             description: "Their rank once they join",
@@ -49,7 +49,7 @@ fn invitable(core: &Core, player: &Player) -> Result<(), String> {
     let Player { uuid, name } = player;
     let member = match core.membership(*uuid) {
         Membership::In => true,
-        Membership::Outside => false,
+        Membership::Outside | Membership::MaybeRenamed => false,
         // Without the member list's answer, a member's last seen time shows that they are in
         // the guild.
         Membership::Unknown => core.last_seen.has(*uuid),

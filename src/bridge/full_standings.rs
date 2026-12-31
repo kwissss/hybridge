@@ -1,11 +1,10 @@
-use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::auto_ranks::DAY;
 use super::cards::GREEN;
 use super::coleweight_gains::{MONTH, WEEK};
 use super::components::{PAGE_ROWS, Paging};
+use super::private_pages::turn_buttons;
 use super::{Action, Button, Card, Core, Press, Requester, Response};
 
 const BUTTON: &str = "standings:";
@@ -49,16 +48,6 @@ pub(super) struct Standings {
     pub note: Option<String>,
 }
 
-// The page that a member reads on a private card.
-struct Reading {
-    page: usize,
-    at: Instant,
-}
-
-// The private cards, by the ID of the interaction that opened each one.
-#[derive(Default)]
-pub(super) struct FullStandings(HashMap<NonZeroU64, Reading>);
-
 // A press on "Full standings", or on Previous or Next of the private card that it opened.
 pub(super) struct StandingsPress {
     board: Board,
@@ -75,20 +64,15 @@ pub(super) fn standings_button(id: &str) -> Option<StandingsPress> {
     Some(StandingsPress { board, turn })
 }
 
-fn button(id: String, label: &'static str, disabled: bool) -> Button {
-    Button {
-        id,
-        label,
-        danger: false,
-        emoji: None,
-        disabled,
-    }
-}
-
 // The button of a card that leaves out some of the board's rows.
 pub(super) fn full_button(board: Board, left_out: usize) -> Option<Button> {
-    let id = format!("{BUTTON}{}", board.word());
-    (left_out > 0).then(|| button(id, "Full standings", false))
+    (left_out > 0).then(|| Button {
+        id: format!("{BUTTON}{}", board.word()),
+        label: "Full standings",
+        danger: false,
+        emoji: None,
+        disabled: false,
+    })
 }
 
 impl Core {
@@ -123,8 +107,7 @@ impl Core {
         let (card, page) = match &pressed.turn {
             None => (press.interaction.id, first),
             Some((card, action)) => {
-                let reading = self.full_standings.0.get(card);
-                let shown = reading.map_or(first, |reading| reading.page);
+                let shown = self.private_pages.page(*card).unwrap_or(first);
                 let turned = Paging::of_rows(&rows, shown).turned(action);
                 (*card, turned.unwrap_or(shown))
             }
@@ -135,10 +118,10 @@ impl Core {
         if !small.is_empty() {
             sections.push(small.join("\n"));
         }
-        let answer = Card::new(GREEN, None, sections, turns(&paging, pressed.board, card));
-        let readings = &mut self.full_standings.0;
-        readings.retain(|_, reading| now.saturating_duration_since(reading.at) < DAY);
-        readings.insert(card, Reading { page, at: now });
+        let board = pressed.board.word();
+        let turns = turn_buttons(&paging, |action| format!("{BUTTON}{board}:{card}:{action}"));
+        let answer = Card::new(GREEN, None, sections, turns);
+        self.private_pages.keep(card, page, now);
         vec![Action::Respond {
             interaction: press.interaction,
             response: match pressed.turn {
@@ -147,15 +130,4 @@ impl Core {
             },
         }]
     }
-}
-
-fn turns(paging: &Paging, board: Board, card: NonZeroU64) -> Vec<Button> {
-    let id = |action| format!("{BUTTON}{}:{card}:{action}", board.word());
-    if paging.pages() == 1 {
-        return Vec::new();
-    }
-    vec![
-        button(id("prev"), "Previous", paging.number() == 1),
-        button(id("next"), "Next", paging.number() == paging.pages()),
-    ]
 }

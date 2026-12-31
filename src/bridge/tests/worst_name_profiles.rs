@@ -64,7 +64,7 @@ fn set_longest_values(member: &mut Value) {
     crimson_isle["mages_reputation"] = (-1_234_567).into();
     crimson_isle["barbarians_reputation"] = (-1_234_567).into();
     member["pets_data"]["pets"] = json!([{
-        "type": "FRACTURED_MONTEZUMA_SOUL",
+        "type": "WITHER_SKELETON",
         "exp": EXPERIENCE,
         "active": true,
         "tier": "VERY_SPECIAL",
@@ -446,7 +446,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "pet",
         |player| asks(player, "!pet", vec![longest_item(), profiles()]),
         &[
-            "{player} (Pomegranate) has a level 100 Very Special Fractured Montezuma Soul out (5,386 with overflow), with an Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Umber Sand.",
+            "{player} (Pomegranate) has a level 100 Very Special Wither Skeleton out (5,386 with overflow), with an Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Umber Sand.",
         ],
     ),
     (

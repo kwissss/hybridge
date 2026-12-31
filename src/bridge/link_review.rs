@@ -247,7 +247,7 @@ impl Core {
         let player = self.shown_name(&uuid);
         match self.membership(uuid) {
             Membership::In => {}
-            Membership::Outside => {
+            Membership::Outside | Membership::MaybeRenamed => {
                 if let Some(review) = self.review_mut(panel) {
                     review.skipped += 1;
                 }

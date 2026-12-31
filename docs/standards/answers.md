@@ -12,15 +12,18 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 
 ## Rules
 
-1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `!level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge. The exception is `!collection` at the last tier: the shape needs the tier, which says nothing more there, so the answer is `PolarBlunk (Apple) has 6,075,164 Mithril.`
-2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.`
+1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `!level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge. One exception is `!collection` at the last tier: the shape needs the tier, which says nothing more there, so the answer is `PolarBlunk (Apple) has 6,075,164 Mithril.` The other one is the age of old data in rule 10.
+2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.` The age of old data is an exception here too.
 3. One answer is one line. A sentence ends with a period, and a line that is not a sentence has none. A line that ends with a version has none, so that the period does not read as a part of the version: `Hypixel connected, Discord connected, up 20s, version 0.1.4`.
 4. A number over 999 has a comma as the thousands separator: `12,345`. A very large value can use `K`, `M`, or from a billion on `B`, with at most one decimal: `1.2M`.
-5. A duration uses short units: `3d 4h`, `5m`, `12s`. It shows at most two parts, the largest part that is not zero and the part after it, and it leaves out a part that is zero. So 1 hour and 7 seconds is `1h`. The one exception is the age of an old "online" answer of `!seen`, which is written out: `Steve was online 12 minutes ago`.
+5. A duration uses short units: `3d 4h`, `5m`, `12s`. It shows at most two parts, the largest part that is not zero and the part after it, and it leaves out a part that is zero. So 1 hour and 7 seconds is `1h`. One exception is the age of an old "online" answer of `!seen`, which is written out: `Steve was online 12 minutes ago`. The other one is the age of old data in rule 10.
 6. A count of a total is `12 of 40`, never `12/40`.
 7. Apart from the Pridge shapes of rule 1, the parts of an answer are joined with commas or a new sentence. An answer has no `|`, no `·`, and no emojis. The only marker symbol is `➩`, which Pridge needs for split messages.
 8. The same kind of answer uses the same wording. For example, the game's answer to /online with a rank is `2 with the rank Officer online.`, as the count on Discord is. When the list went to Discord, after a slash command, the prefix in a bridge channel, or the prefix in the game, `List sent to Discord.` follows. The list for the prefix in the game goes to the guild channel, and while the bridge cannot post there, the game gets only the count. An error says what to do next.
 9. An answer has no filler words. It starts with its subject, and then gives the values: `Alex (Apple) skill average 48.2, Farming 50, Mining 60`, and not "Skill average for Alex (Apple) is 48.2, with". A board starts with what it ranks, with its days as `(7d)`, and then gives each player's place, name, and value: `Top coleweight (7d), #1 Alex +37.84, #2 Steve +15.91 (3d)`. A line can stay a short sentence where that reads better, such as `Steve flipped heads.`
+10. After a failed read of the Hypixel API, a stat command shows the last good data about the player, and the line ends with its age: `Steve (Apple) killed 412 Stoneworms and 98 Scathas (19%). (5h old)`. The age is in whole hours, rounded down, from `1h` to `23h`.
+    - A line in a shape of rule 1 ends with it too, although Pridge then takes the age as a part of a value. `!trophyfish` matches no shape then, so its line shows as a Discord message.
+    - `CommandAnswer::read_at` adds the age, and no command does it itself. A command that fills the line up asks `MemberProfile::line_fits`, which leaves room for it.
 
 ## The text in a bridge channel
 
@@ -28,7 +31,7 @@ A bridge channel shows the line of the game, with its result in bold. An answer 
 
 - A live time in place of a duration or a date: `ends <t:1700352000:R>` for `ends in 1d 23h`. It can be a countdown, a clock time, or both, as `!seen` and `!events` show them. A live time is not bold, because Discord marks it already.
 - Line breaks, such as one line for each entry. A line break can take the place of a comma or a period, so the mayor and the minister show on a line each, and a line that is not a sentence has no period.
-- One line of detail in small text (`-#`), at the end. The time of data from Hypixel about a player joins it once the data is 5 minutes old: `-# Tier 10 of 15, 30 kills to tier 11. Updated <t:1700000003:R>.`
+- One line of detail in small text (`-#`), at the end. The time of data from Hypixel about a player joins it once the data is 5 minutes old: `-# Tier 10 of 15, 30 kills to tier 11. Updated <t:1700000003:R>.` The text does not have the age of rule 10, because this time says the same.
 
 The line in the game always holds the main result, so nobody in the game misses it.
 

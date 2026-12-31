@@ -1,10 +1,11 @@
 use std::time::Instant;
 
 use super::Definition;
+use crate::bridge::data_ages::{DataTime, or_old};
 use crate::bridge::fetches::unavailable;
 use crate::bridge::lookup_answers::{asked_profile, failure, needed};
-use crate::bridge::lookups::Read;
 use crate::bridge::player_api::ActiveProfiles;
+use crate::bridge::questions::PlayerRead;
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Cause, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
@@ -25,7 +26,7 @@ pub(super) struct FoundProfile {
     pub profile: String,
     pub id: ProfileId,
     // The time of the profiles.
-    pub read_at: Instant,
+    pub read_at: DataTime,
 }
 
 impl ProfileAsk {
@@ -51,16 +52,17 @@ impl Core {
         command: &'static Definition,
         uuid: PlayerUuid,
         ask: ProfileAsk,
-        read: &Result<Read<Option<ActiveProfiles>>, String>,
+        read: &PlayerRead<Option<ActiveProfiles>>,
         now: Instant,
     ) -> Result<(FoundProfile, Cause), Vec<Action>> {
-        let read_at = read.as_ref().map_or(now, |read| read.at);
-        let found = needed(read, &ask.player)
+        let data = or_old(read);
+        let read_at = data.map_or(now.into(), |(_, time)| time);
+        let found = needed(data.map(|(found, _)| found), &ask.player)
             .and_then(|active| asked_profile(active, &ask.player, ask.profile));
         let found = match found {
             Ok(found) => found,
             Err(text) => {
-                let answer = failure(command, text).read_at(self.old_read(read_at, now));
+                let answer = failure(command, text).read_at(self.data_age(read_at, now));
                 return Err(self.answer(ask.requester, answer));
             }
         };

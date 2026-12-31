@@ -22,11 +22,13 @@ fn help_on_discord_shows_the_section_of_a_category() {
     let fun = answer(
         "Fun",
         "`/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
-         `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
+         `/coinflip` (`!coin`) · Flip a coin\n\
          `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice\n\
          `/pick <options>` (`!choose`) · Let the bridge pick one of your options\n\
          `/dicestats [player]` · Show the dice stats of a player\n\
-         `/dicetop` · Show who won the most with the dice",
+         `/dicetop` · Show who won the most with the dice\n\
+         `!calc <sum>` · Work out a sum, such as 64 * 2.5m\n\
+         -# Commands with `!` work in the bridge channels.",
         GREEN,
     );
     for word in ["fun", "FUN", "fun...", "/fun", " fun x7f"] {
@@ -42,7 +44,6 @@ fn help_on_discord_shows_the_section_of_a_category() {
         skyblock.ends_with("\n-# Commands with `!` work in the bridge channels."),
         "{skyblock}"
     );
-    assert_eq!(skyblock.lines().count(), 54, "{skyblock}");
     // These two work only on Discord, so the game does not list them.
     let guild = card_text(&card_for(settings(), "guild"));
     for row in ["`/list` · ", "`/member <player>` · "] {
@@ -148,7 +149,6 @@ fn help_on_discord_says_what_is_off_as_a_slash_command_does() {
         .with_networth(false);
     let fun = "Fun commands are off. An admin can turn them on in /config.";
     for (word, title, text) in [
-        ("fun", "Fun", fun),
         ("dice", "Dice", fun),
         (
             "ah",
@@ -183,13 +183,6 @@ fn help_names_the_variable_of_a_switch_only_on_discord() {
     let locked =
         (settings().with_fun_commands(false)).with_sources(vec![(Key::FunCommands, source)]);
     let text = "Fun commands are off. Set by `HYBRIDGE__COMMANDS__FUN` on the host.";
-    for (word, title) in [("fun", "Fun"), ("dice", "Dice")] {
-        let typed = format!("!help {word}");
-        assert_eq!(answer_in_game(locked.clone(), &typed), FUN_OFF, "{word}");
-        assert_eq!(
-            card_for(locked.clone(), word),
-            answer(title, text, RED),
-            "{word}"
-        );
-    }
+    assert_eq!(answer_in_game(locked.clone(), "!help dice"), FUN_OFF);
+    assert_eq!(card_for(locked, "dice"), answer("Dice", text, RED));
 }

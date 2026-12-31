@@ -67,8 +67,7 @@ impl Core {
     // The verified role stays with a link outside the guild, so there it is no join role that
     // the member still has to lose.
     fn join_role_ends(&self, uuid: PlayerUuid, role: NonZeroU64) -> bool {
-        self.settings.verified_role() != Some(role)
-            || self.sure_membership(uuid) != Membership::Outside
+        self.settings.verified_role() != Some(role) || !self.membership(uuid).may_take_away()
     }
 
     // Whether the player has the join role from the bridge once Discord answered the syncs that

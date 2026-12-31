@@ -4,7 +4,7 @@ use super::next_mayor::{NEXT_MAYOR, next_mayor_answer};
 use super::{Category, Definition, Invocation, Level, Run};
 use crate::bridge::answer_style::and_list;
 use crate::bridge::bold::{bold, on_discord};
-use crate::bridge::cached::{Cached, State};
+use crate::bridge::cached::Cached;
 use crate::bridge::fetches::{Fetch, unavailable};
 use crate::bridge::skyblock_election::{Election, Politician};
 use crate::bridge::{Action, CommandAnswer, Core, Requester};
@@ -24,7 +24,6 @@ pub const MAYOR: Definition = Definition {
 // An answer of Hypixel counts for this long.
 const FRESH: Duration = Duration::from_secs(300);
 
-#[derive(Default)]
 pub(in crate::bridge) struct Mayors {
     // The members who wait for the election read in flight, which answers them all.
     asked: Vec<(Question, Requester)>,
@@ -37,14 +36,23 @@ enum Question {
     NextMayor,
 }
 
+impl Default for Mayors {
+    fn default() -> Self {
+        Self {
+            asked: Vec::new(),
+            election: Cached::fresh_only(FRESH),
+        }
+    }
+}
+
 impl Mayors {
     pub(super) fn is_missing(&self, now: Instant) -> bool {
-        self.election.state(FRESH, now) == State::Missing
+        self.election.state(now).is_missing()
     }
 
     // None while no answer counts.
     pub(super) fn election(&self, now: Instant) -> Option<&Election> {
-        (self.election.value()).filter(|_| self.election.state(FRESH, now) == State::Ready)
+        self.election.state(now).ready()
     }
 }
 
@@ -127,11 +135,16 @@ fn post(election: &Election) -> String {
 
 fn with_perks(politician: &Politician) -> String {
     let name = bold(politician.name.plain());
-    let perks: Vec<String> = (politician.perks.iter())
-        .map(|perk| perk.name.plain().into())
-        .collect();
+    let perks = perk_list(politician);
     if perks.is_empty() {
         return name;
     }
-    format!("{name} with {}", and_list(&perks))
+    format!("{name} with {perks}")
+}
+
+pub(super) fn perk_list(politician: &Politician) -> String {
+    let perks: Vec<&str> = (politician.perks.iter())
+        .map(|perk| perk.name.plain())
+        .collect();
+    and_list(&perks)
 }

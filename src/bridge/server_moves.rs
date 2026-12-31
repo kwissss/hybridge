@@ -2,10 +2,12 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
+use super::link_message::LinkMessage;
 use super::member_searches::MemberSearches;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key};
+use super::waitlist::Waitlist;
 use super::{Action, Core, Event, Part};
 use crate::config::Source;
 
@@ -127,8 +129,8 @@ impl Core {
         actions.extend(self.forget_server_roles());
         self.member_searches = MemberSearches::default();
         self.join_links.forget_searches();
-        actions.extend(self.forget_sign_up(on_server, now));
-        actions.extend(self.forget_link_message(on_server));
+        actions.extend(self.forget_standing::<Waitlist>(on_server, now));
+        actions.extend(self.forget_standing::<LinkMessage>(on_server, now));
         actions.extend(self.competitions_moved(on_server));
         actions.extend(self.close_all_panels());
         actions

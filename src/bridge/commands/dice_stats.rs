@@ -25,10 +25,10 @@ pub const DICE_STATS: Definition = fun(
 const NO_LINK: &str = "Link your Minecraft account with /link first. Then your rolls count.";
 
 fn dice_stats(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let argument = invocation.argument();
+    let asked = core.asked_player(&DICE_STATS, &invocation);
     let requester = invocation.requester;
     let cause = Cause::command(&DICE_STATS, &invocation.caller);
-    let asked = match core.asked_player(&DICE_STATS, argument, invocation.caller) {
+    let asked = match asked {
         Ok(AskedPlayer::Known(player)) => return core.dice_stats_of(requester, &player),
         Ok(asked) => asked,
         Err(_) => return core.lookup_failure(&DICE_STATS, requester, NO_LINK.into()),

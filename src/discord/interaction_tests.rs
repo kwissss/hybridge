@@ -375,6 +375,30 @@ fn discord_gets_the_raw_command_only_while_raw_commands_are_on() {
     assert_eq!(options, [("line", Some(true), Some(255))]);
 }
 
+// Discord offers no member to mention in an option with suggestions.
+#[test]
+fn a_mention_fits_only_in_a_player_option_without_suggestions() {
+    let commands = commands(false);
+    for (name, max_length, suggests) in [
+        ("invite", 24, false),
+        ("accept", 24, false),
+        ("unban", 24, false),
+        ("back", 24, false),
+        ("unlink", 24, false),
+        ("mute", 16, true),
+        ("link", 16, false),
+    ] {
+        let command = commands.iter().find(|c| c.name == name).unwrap();
+        let player = &command.options[0];
+        assert_eq!(
+            (player.name.as_str(), player.max_length),
+            ("player", Some(max_length)),
+            "{name}"
+        );
+        assert_eq!(player.autocomplete.unwrap_or(false), suggests, "{name}");
+    }
+}
+
 #[test]
 fn dice_offers_its_kinds_as_a_menu() {
     let commands = commands(false);

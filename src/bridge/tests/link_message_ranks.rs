@@ -123,8 +123,16 @@ fn a_second_press_at_once_after_a_failed_read_sends_no_request() {
     // The command shares the wait.
     let typed = core.handle(asked(""), now);
     assert_eq!(fetches(&typed), Vec::<&Fetch>::new());
+    // Then the pause of the lookups holds the request back.
     let later = now + Duration::from_secs(3);
-    let again = core.handle(press(RANK, 7), later);
+    let again = check(&mut core, press(RANK, 7), &failed, later);
+    assert_eq!(fetches(&again), Vec::<&Fetch>::new());
+    assert_eq!(
+        answered(&again),
+        "Alex's next rank is Elite.\nSkyBlock level unknown of 200"
+    );
+    let after = now + Duration::from_secs(60);
+    let again = core.handle(press(RANK, 7), after);
     assert_eq!(fetches(&again), [&Fetch::Profiles(ALEX)]);
 }
 

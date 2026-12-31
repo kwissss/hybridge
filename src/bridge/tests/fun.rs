@@ -295,7 +295,6 @@ fn an_answer_uses_the_name_that_guild_chat_shows() {
 fn short_names_run_the_fun_commands() {
     for (command, script, answer) in [
         ("8b Will it drop?", &[(12, 4)][..], ", signs point to yes."),
-        ("cf", &[(2, 0)], " flipped heads."),
         ("coin", &[(2, 0)], " flipped heads."),
         (
             "roll",

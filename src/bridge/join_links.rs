@@ -4,9 +4,9 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::asking::Asking;
 use super::cards::GREEN;
-use super::lookups::{Question, Read};
 use super::member_list::Membership;
 use super::member_searches::discord_username;
+use super::questions::{Question, Read};
 use super::{Action, Card, CardHead, Cause, Core, Link, MemberSearch, Part, PlayerUuid};
 
 const NAME_KEPT: Duration = Duration::from_secs(7 * 24 * 3600);
@@ -214,7 +214,7 @@ impl Core {
     }
 
     fn can_link_member(&self, uuid: PlayerUuid) -> bool {
-        self.sure_membership(uuid) == Membership::In && self.can_auto_link(uuid)
+        self.membership(uuid) == Membership::In && self.can_auto_link(uuid)
     }
 
     // Link members searches too, and nobody here waits for its answers.
@@ -243,7 +243,7 @@ impl Core {
             .filter(|name| named(name))
             .map(|name| name.uuid)
             .collect();
-        let unsure = |uuid: &PlayerUuid| self.sure_membership(*uuid) == Membership::Unknown;
+        let unsure = |uuid: &PlayerUuid| self.membership(*uuid).leave_as_is();
         match players[..] {
             [] => vec![],
             _ if self.links.of_discord(member).is_some() => {

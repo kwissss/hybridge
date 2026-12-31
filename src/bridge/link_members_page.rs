@@ -7,7 +7,7 @@ use super::components::{Paging, Parts};
 use super::disabled::notice;
 use super::link_review::LinkReview;
 use super::link_suggestions::{ServerMember, ServerMemberRead, Source, Suggested, Suggestion};
-use super::member_list::{ListWanted, Membership};
+use super::member_list::ListWanted;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::{Action, Core, Link, Mark, PlayerUuid};
@@ -410,7 +410,7 @@ impl Core {
         };
         if links
             .iter()
-            .any(|link| self.membership(link.uuid) == Membership::Unknown)
+            .any(|link| self.membership(link.uuid).wait_for_list())
         {
             if let Some(Shows::Preview { waited, .. }) =
                 self.link_view_mut(panel).map(|view| &mut view.shows)
@@ -422,7 +422,7 @@ impl Core {
         let mut actions = Vec::new();
         let mut linked = 0;
         for link in links {
-            if self.membership(link.uuid) == Membership::Outside {
+            if self.membership(link.uuid).treat_as_outsider() {
                 continue;
             }
             if let Ok(made) = self.link_from_page(link, pressed_by) {

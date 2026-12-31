@@ -3,17 +3,13 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::failed_reads::FailedReads;
 use super::fetches::{Fetch, Fetched, unavailable};
-use super::guild_api::{NamedGuild, PlayerGuild, guild_of, named_guild_of, player_guild_of};
-use super::guild_data::GuildRead;
+use super::guild_api::guild_of;
 use super::hypixel_keys::KeyState;
 use super::kept_answers::KeptAnswers;
-use super::online_status::{LastLogout, Session};
-use super::player_api::{
-    Achievements, ActiveProfiles, Garden, Profiles, achievements_of, discord_name_of, garden_of,
-    museums_of, profiles_of,
-};
-use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
+use super::questions::{Answer, Question};
+use super::{ByKey, Cause, HypixelKey};
 
 // Hypixel's API policy recommends to cache the data about a player for at least a few hours, and
 // data in general for a reasonable time that depends on its nature. The bridge never reads a player
@@ -32,181 +28,6 @@ pub(super) const OUTSIDE_GUILD: &str = "Target is outside this key's guild";
 
 pub(super) const ONLY_MEMBERS: &str =
     "The bridge's Guild key reads only guild members. Ask an admin to set an API key too.";
-
-// What a feature asks the Hypixel API about a player.
-#[derive(Debug, Clone, PartialEq)]
-pub(super) enum Question {
-    // The player's SkyBlock profiles.
-    Profile(PlayerUuid),
-    // The Discord username that the player's Hypixel profile names.
-    DiscordName(PlayerUuid),
-    // The guild of the bridge account, with its UUID.
-    Guild(PlayerUuid),
-    // The guild of any player. The answer changes nothing that the bridge knows of its own guild.
-    GuildOf(PlayerUuid),
-    // Any guild, by the name that a member typed.
-    GuildByName(String),
-    // Whether the player is online, and where.
-    Session(PlayerUuid),
-    LastLogout(PlayerUuid),
-    // What Hypixel counts for the player over all profiles.
-    Achievements(PlayerUuid),
-    // What the player donated to the museum of the SkyBlock profile.
-    Museum(PlayerUuid, ProfileId),
-    // The Garden of the SkyBlock profile, which a co-op shares.
-    Garden(PlayerUuid, ProfileId),
-}
-
-// What the API said about a player.
-#[derive(Clone)]
-pub(super) struct Read<T> {
-    pub found: T,
-    // When the API gave it, also for an answer from the cache.
-    pub at: Instant,
-}
-
-// The Hypixel API's answer to a question, Err when it did not answer.
-pub(super) enum Answer {
-    // None when the player has no SkyBlock profile.
-    Profile(PlayerUuid, Result<Read<Option<ActiveProfiles>>, String>),
-    // None when the Hypixel profile names no Discord account.
-    DiscordName(PlayerUuid, Result<Read<Option<String>>, String>),
-    Guild(Result<GuildRead, String>),
-    // None when the player is in no guild.
-    GuildOf(PlayerUuid, Result<Option<PlayerGuild>, String>),
-    // None when no guild has the name.
-    GuildByName(String, Result<Option<NamedGuild>, String>),
-    Session(PlayerUuid, Result<Session, String>),
-    LastLogout(PlayerUuid, Result<LastLogout, String>),
-    Achievements(PlayerUuid, Result<Read<Achievements>, String>),
-    // None when the player hides the museum or never used it, which Hypixel does not tell apart.
-    Museum(PlayerUuid, ProfileId, Result<Read<Option<Value>>, String>),
-    // None when the profile has no Garden.
-    Garden(PlayerUuid, ProfileId, Result<Read<Option<Garden>>, String>),
-}
-
-impl Question {
-    // Whose data the answer holds. None for a guild that the question names itself.
-    pub fn player(&self) -> Option<PlayerUuid> {
-        match *self {
-            Question::Guild(_) | Question::GuildByName(_) => None,
-            Question::Profile(uuid)
-            | Question::DiscordName(uuid)
-            | Question::Session(uuid)
-            | Question::LastLogout(uuid)
-            | Question::Achievements(uuid)
-            | Question::GuildOf(uuid)
-            | Question::Museum(uuid, _)
-            | Question::Garden(uuid, _) => Some(uuid),
-        }
-    }
-
-    fn fetch(&self) -> Fetch {
-        match *self {
-            Question::Profile(uuid) => Fetch::Profiles(uuid),
-            Question::DiscordName(uuid)
-            | Question::LastLogout(uuid)
-            | Question::Achievements(uuid) => Fetch::Player(uuid),
-            Question::Guild(uuid) => Fetch::Guild(uuid),
-            Question::GuildOf(uuid) => Fetch::GuildOf(uuid),
-            Question::GuildByName(ref name) => Fetch::GuildByName(name.clone()),
-            Question::Session(uuid) => Fetch::OnlineStatus(uuid),
-            Question::Museum(_, profile) => Fetch::Museum(profile),
-            Question::Garden(_, profile) => Fetch::Garden(profile),
-        }
-    }
-
-    fn failed(self, text: String) -> Answer {
-        match self {
-            Question::Profile(uuid) => Answer::Profile(uuid, Err(text)),
-            Question::DiscordName(uuid) => Answer::DiscordName(uuid, Err(text)),
-            Question::Guild(_) => Answer::Guild(Err(text)),
-            Question::GuildOf(uuid) => Answer::GuildOf(uuid, Err(text)),
-            Question::GuildByName(name) => Answer::GuildByName(name, Err(text)),
-            Question::Session(uuid) => Answer::Session(uuid, Err(text)),
-            Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
-            Question::Achievements(uuid) => Answer::Achievements(uuid, Err(text)),
-            Question::Museum(uuid, profile) => Answer::Museum(uuid, profile, Err(text)),
-            Question::Garden(uuid, profile) => Answer::Garden(uuid, profile, Err(text)),
-        }
-    }
-
-    // The API gave the body at this time.
-    fn answer(self, body: &str, at: Instant) -> Answer {
-        let text = unavailable(&self.fetch());
-        match self {
-            Question::Profile(uuid) => {
-                let found = match profiles_of(body, uuid) {
-                    Profiles::NotAList => Err(text),
-                    Profiles::NoProfile => Ok(None),
-                    Profiles::Found(profile) => Ok(Some(*profile)),
-                };
-                Answer::Profile(uuid, found.map(|found| Read { found, at }))
-            }
-            Question::DiscordName(uuid) => Answer::DiscordName(
-                uuid,
-                discord_name_of(body)
-                    .map(|found| Read { found, at })
-                    .map_err(|()| text),
-            ),
-            Question::Guild(_) => Answer::Guild(
-                guild_of(body)
-                    .map(|guild| GuildRead { guild, at })
-                    .map_err(|()| text),
-            ),
-            Question::GuildOf(uuid) => {
-                Answer::GuildOf(uuid, player_guild_of(body, uuid).map_err(|()| text))
-            }
-            Question::GuildByName(name) => {
-                Answer::GuildByName(name, named_guild_of(body).map_err(|()| text))
-            }
-            Question::Session(uuid) => Answer::Session(uuid, Session::read(body).ok_or(text)),
-            Question::LastLogout(uuid) => {
-                Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
-            }
-            Question::Achievements(uuid) => {
-                let found = achievements_of(body).map(|found| Read { found, at });
-                Answer::Achievements(uuid, found.map_err(|()| text))
-            }
-            Question::Museum(uuid, profile) => Answer::Museum(
-                uuid,
-                profile,
-                museums_of(body)
-                    .map(|mut museums| Read {
-                        found: museums.remove(uuid.as_str()),
-                        at,
-                    })
-                    .ok_or(text),
-            ),
-            Question::Garden(uuid, profile) => {
-                let found = garden_of(body).map(|found| Read { found, at });
-                Answer::Garden(uuid, profile, found.map_err(|()| text))
-            }
-        }
-    }
-
-    // How long the cache keeps the body. None for one that cannot answer the question, so the next
-    // lookup asks again.
-    fn counts_for(&self, body: &str) -> Option<Duration> {
-        let (ttl, usable) = match *self {
-            Question::Profile(uuid) => (
-                PLAYER_TTL,
-                !matches!(profiles_of(body, uuid), Profiles::NotAList),
-            ),
-            Question::DiscordName(_) => (PLAYER_TTL, discord_name_of(body).is_ok()),
-            Question::Achievements(_) => (PLAYER_TTL, achievements_of(body).is_ok()),
-            Question::Museum(..) => (PLAYER_TTL, museums_of(body).is_some()),
-            Question::Garden(..) => (PLAYER_TTL, garden_of(body).is_ok()),
-            Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
-            // The command keeps its own answer for 15 minutes, and a failed one for 60 seconds.
-            Question::Session(_)
-            | Question::LastLogout(_)
-            | Question::GuildOf(_)
-            | Question::GuildByName(_) => return None,
-        };
-        usable.then_some(ttl)
-    }
-}
 
 pub(super) enum Outcome {
     // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
@@ -239,6 +60,8 @@ pub struct Lookups {
     // answer about a player sets that to Working.
     pub guild_key_elsewhere: bool,
     cache: KeptAnswers,
+    // Only the reads for a question that pauses.
+    failed_reads: FailedReads,
     // The fetches that wait for their answer.
     waiting: HashMap<Fetch, OpenFetch>,
 }
@@ -260,8 +83,26 @@ impl Lookups {
         cause: Cause,
         now: Instant,
     ) -> Vec<Outcome> {
+        let fetch = question.fetch();
+        if question.pauses()
+            && !self.waiting.contains_key(&fetch)
+            && self.failed_reads.counts(&fetch, now)
+        {
+            return self.failed(&[question], &unavailable(&fetch), now);
+        }
+        self.ask_despite_failure(question, key, cause, now)
+    }
+
+    // Sends a request also within the minute after a failed read.
+    pub fn ask_despite_failure(
+        &mut self,
+        question: Question,
+        key: Option<HypixelKey>,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Outcome> {
         if let Some(kept) = self.kept(&question, now) {
-            return vec![kept];
+            return vec![answered(kept)];
         }
         self.request(question, key, cause, now)
     }
@@ -275,30 +116,45 @@ impl Lookups {
         now: Instant,
     ) -> Vec<Outcome> {
         if key.is_none() {
-            return self.ask(question, key, cause, now);
+            return self.ask_despite_failure(question, key, cause, now);
         }
         self.request(question, key, cause, now)
     }
 
-    pub fn kept(&self, question: &Question, now: Instant) -> Option<Outcome> {
+    fn kept(&self, question: &Question, now: Instant) -> Option<Answer> {
         // The kept answer of a Discord name holds a logout too, but the player can have logged out
         // again since.
         if matches!(question, Question::LastLogout(_)) {
             return None;
         }
-        let (body, at) = self.cache.get(&question.fetch(), now)?;
-        let answer = question.clone().answer(&body, at);
-        Some(Outcome::Answer(Box::new(answer)))
+        let fetch = question.fetch();
+        let (body, at) = self.cache.get(&fetch, now)?;
+        let text = unavailable(&fetch);
+        Some((question.clone()).answer(Some((&body, at)), || None, &text))
     }
 
-    // The kept answers that still count, and a failure with the text for the other questions.
+    // The kept answers that still count, and a failure with the text for the other questions, which
+    // holds the old answer where one may stand in.
     fn failed(&self, questions: &[Question], text: &str, now: Instant) -> Vec<Outcome> {
         (questions.iter())
             .map(|asked| {
-                let failed = || Outcome::Answer(Box::new(asked.clone().failed(text.into())));
-                self.kept(asked, now).unwrap_or_else(failed)
+                let old = || self.cache.old(&asked.fetch(), now);
+                let failed = || asked.clone().answer(None, old, text);
+                answered(self.kept(asked, now).unwrap_or_else(failed))
             })
             .collect()
+    }
+
+    fn read_failed(&mut self, fetch: Fetch, questions: &[Question], now: Instant) -> Vec<Outcome> {
+        let text = unavailable(&fetch);
+        self.pause(fetch, questions, now);
+        self.failed(questions, &text, now)
+    }
+
+    fn pause(&mut self, fetch: Fetch, questions: &[Question], now: Instant) {
+        if questions.iter().any(Question::pauses) {
+            self.failed_reads.insert(fetch, now);
+        }
     }
 
     fn request(
@@ -316,7 +172,8 @@ impl Lookups {
             }
             Some(key) => key,
             None if waits => HypixelKey::Guild,
-            None => return self.failed(&[question], ONLY_MEMBERS, now),
+            // Old data would look as if a later question could get new data.
+            None => return vec![answered(question.answer(None, || None, ONLY_MEMBERS))],
         };
         let questions = &mut self.wait_for(fetch.clone(), cause).questions;
         if !questions.contains(&question) {
@@ -360,10 +217,9 @@ impl Lookups {
         let questions: Vec<Question> = (waiting.iter())
             .flat_map(|waiting| waiting.questions.clone())
             .collect();
-        let not_available = unavailable(&fetch);
         let response = match result {
             Ok(response) => response,
-            Err(_) => return self.failed(&questions, &not_available, now),
+            Err(_) => return self.read_failed(fetch, &questions, now),
         };
         match response.status {
             _ if response.answers(&fetch) => {
@@ -378,16 +234,21 @@ impl Lookups {
                 self.cache.drop_expired(now);
                 // Two members of a co-op can ask for the same museum, which is kept once.
                 let ttl = (questions.iter()).find_map(|asked| asked.counts_for(&response.body));
-                if let Some(ttl) = ttl {
-                    self.cache.keep(fetch, &response.body, now, ttl);
-                }
-                (questions.into_iter())
+                let text = unavailable(&fetch);
+                // Before the new body replaces the old one.
+                let outcomes = (questions.iter())
                     .map(|asked| {
-                        let kept = (ttl.is_none()).then(|| self.kept(&asked, now)).flatten();
-                        let new = || Outcome::Answer(Box::new(asked.answer(&response.body, now)));
-                        kept.unwrap_or_else(new)
+                        let kept = (ttl.is_none()).then(|| self.kept(asked, now)).flatten();
+                        let new = Some((response.body.as_str(), now));
+                        let old = || self.cache.old(&fetch, now);
+                        answered(kept.unwrap_or_else(|| asked.clone().answer(new, old, &text)))
                     })
-                    .collect()
+                    .collect();
+                match ttl {
+                    Some(ttl) => self.cache.keep(fetch, &response.body, now, ttl),
+                    None => self.pause(fetch, &questions, now),
+                }
+                outcomes
             }
             403 => {
                 let reason = refusal_reason(&response.body);
@@ -402,8 +263,8 @@ impl Lookups {
                         };
                         return waiting.into_iter().flat_map(outside).collect();
                     }
-                    let mut outcomes = vec![Outcome::Refused(fetch, reason)];
-                    outcomes.extend(self.failed(&questions, &not_available, now));
+                    let mut outcomes = vec![Outcome::Refused(fetch.clone(), reason)];
+                    outcomes.extend(self.read_failed(fetch, &questions, now));
                     return outcomes;
                 }
                 // One alert for each time the key stops working, not one for each lookup.
@@ -419,7 +280,7 @@ impl Lookups {
                 outcomes.extend(self.failed(&questions, &key.rejected_text(), now));
                 outcomes
             }
-            _ => self.failed(&questions, &not_available, now),
+            _ => self.read_failed(fetch, &questions, now),
         }
     }
 
@@ -432,6 +293,10 @@ impl Lookups {
     pub fn forget_guild(&mut self) {
         self.cache.forget_guild();
     }
+}
+
+fn answered(answer: Answer) -> Outcome {
+    Outcome::Answer(Box::new(answer))
 }
 
 fn refusal_reason(body: &str) -> String {
