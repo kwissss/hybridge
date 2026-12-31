@@ -195,6 +195,24 @@ fn an_admin_can_confirm_the_kept_guild_while_hypixel_shows_no_list() {
     assert_eq!(answers(&late), ["This question is out of date."]);
 }
 
+// An admin confirmed the old guild by mistake, and Hypixel shows only a cut list after that.
+#[test]
+fn a_cut_list_of_another_guild_after_a_wrong_confirmation_asks_again() {
+    let mut world = World::new("other-guild-wrong-confirmation");
+    world.reconnect();
+    world.wait(12);
+    world.handle(press(CONFIRM_KEPT, ADMIN_ROLE));
+    // The next failed read.
+    world.wait(12);
+    world.next_list(cut(other_guild()));
+    assert!(has_button(&overview(&mut world, ADMIN_ROLE), CONFIRM));
+    let muted = runs(&mut world, "mute", &["Carl", "1h"]);
+    assert_eq!(answers(&muted), [MUST_CONFIRM]);
+    assert!(!sends_mute(&muted));
+    world.line(STEVE_KICKED);
+    assert_eq!(world.records(), all_records());
+}
+
 // The confirmed guild has only cut lists, so the members of the old one keep everything.
 #[test]
 fn commands_work_in_a_confirmed_guild_whose_lists_stay_cut() {

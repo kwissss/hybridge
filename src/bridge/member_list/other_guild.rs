@@ -248,7 +248,8 @@ impl Core {
             check.closed();
         } else if kept.confirmed(name) {
             check.checked();
-        } else if check.unchecked {
+        } else {
+            check.unchecked = true;
             check.cut = Some(name.into());
         }
         let mut actions = self.late_news_counted(now);

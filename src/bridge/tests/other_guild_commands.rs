@@ -249,6 +249,16 @@ fn a_purge_waits_for_a_whole_list_of_the_confirmed_guild() {
     assert_eq!(answers(&actions), [NOT_WHOLE]);
 }
 
+#[test]
+fn a_purge_review_after_a_login_waits_for_the_member_list() {
+    let mut world = purge_world("other-guild-login-purge");
+    opens(&mut world, "purge", super::members_page::four_members());
+    world.reconnect();
+    let actions = world.handle(panel_press("purge:review", &[], "b1"));
+    let why = "Hybridge is checking which guild the bridge account is in. Try again in a minute.";
+    assert_eq!(answers(&actions), [why]);
+}
+
 fn officer_ranks() -> Part {
     Part::RolePermissions(ranked_kept().role_permissions)
 }

@@ -206,10 +206,13 @@ impl Core {
             before_leave,
         };
         actions.extend(self.list_announced(listed, now));
-        if !before_leave {
-            // After the list's guild name, which the join alert shows.
-            actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        // The account can be in no guild now. The next list checks every member.
+        if before_leave {
+            self.bans.kick_missed = true;
+            return actions;
         }
+        // After the list's guild name, which the join alert shows.
+        actions.extend(self.account_listed(true, &OutsideText::default(), now));
         // After the reads that the account's standing sends, which a kick would delay.
         let checked = match std::mem::take(&mut self.bans.kick_missed) {
             true => self.member_list.members.keys().copied().collect(),

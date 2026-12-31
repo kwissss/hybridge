@@ -200,6 +200,25 @@ fn a_free_slot_after_a_login_waits_only_for_the_guild() {
     }
 }
 
+// The slots can be of the guild that the account was in when the read went out.
+#[test]
+fn free_slots_read_before_a_join_are_read_again() {
+    let mut world = with_polarblunk(waitlist_settings(), vec![], "other-guild-early-slots");
+    world.handle(sign_up_access(true));
+    // The world would answer the read at once.
+    let mut asked = world.core.handle(press("waitlist:join", 9), world.now);
+    for _ in 0..5 {
+        world.now += Duration::from_secs(1);
+        asked.extend(world.core.handle(Event::Tick, world.now));
+    }
+    assert!(sends(&asked, "g info"), "{asked:?}");
+    world.line(ACCOUNT_JOINED);
+    let actions = world.line(&super::queries::INFO.join("\n"));
+    assert!(!sends(&actions, "g invite "), "{actions:?}");
+    let actions = world.list(four_members());
+    assert!(sends(&actions, "g invite "), "{actions:?}");
+}
+
 #[test]
 fn a_banned_member_of_the_other_guild_is_kicked_only_after_the_confirmation() {
     let banned = |uuid| Ban {
@@ -273,7 +292,11 @@ fn guild_saves(actions: &[Action]) -> usize {
 fn guild_data_read(world: &mut World) -> Vec<Action> {
     world.now += Duration::from_secs(2 * 3_600);
     let opened = world.handle(member_press("open:purge", &[], &[ADMIN_ROLE], false, "t1"));
-    assert!(fetches(&opened).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
+    assert!(
+        fetches(&opened).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)),
+        "{:?} {opened:?}",
+        world.now
+    );
     world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, STEVE, CARL]))
 }
 
@@ -401,6 +424,36 @@ fn a_banned_player_whom_a_failed_list_saved_is_kicked_by_the_next_one() {
         let actions = world.next_list(listed());
         assert!(!sends(&actions, "g kick "), "{case}: {actions:?}");
     }
+}
+
+// The list was on its way when the account was kicked.
+#[test]
+fn a_list_from_before_a_leave_kicks_nobody_and_the_next_one_does() {
+    let listed = || {
+        list_of_guild(
+            "Quiet Harbor Lanterns",
+            &["Steve", "Alex", "Bob", "PolarBlunk"],
+        )
+    };
+    let bans = Part::Bans(vec![Ban {
+        uuid: POLARBLUNK,
+        ..ban("griefing", None)
+    }]);
+    let mut world = World::keeping(synced_settings().0, vec![bans], "other-guild-leave-ban");
+    world.line("[MVP+] PolarBlunk joined the guild!");
+    world.reconnect();
+    world.wait(12);
+    world.handle(mojang_finds("PolarBlunk", POLARBLUNK));
+    let mut actions = Vec::new();
+    while !sends(&actions, "g members") {
+        actions.extend(world.wait(1));
+    }
+    actions.extend(world.line(KICKED));
+    actions.extend(world.list(listed()));
+    assert!(!sends(&actions, "g kick "), "{actions:?}");
+    let mut actions = world.line(ACCOUNT_JOINED);
+    actions.extend(world.list(listed()));
+    assert!(sends(&actions, "g kick "), "{actions:?}");
 }
 
 // The line between the join of the account and its first member list can be of either guild.
