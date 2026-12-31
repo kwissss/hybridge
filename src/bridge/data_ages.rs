@@ -80,7 +80,7 @@ impl Core {
         })
     }
 
-    // The age of the kept guild data, which has no limit.
+    // The age of the kept guild data. It has no limit of its own.
     pub(super) fn guild_data_age(&self, now: Instant) -> Option<DataAge> {
         let read = self.guild_data.last()?;
         let hours = (now - read.at).as_secs() / 3600;

@@ -140,7 +140,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!guild` finds any guild on Hypixel, in upper or lower case, and an answer can be 15 minutes old. It leaves out the Guild Master when their name doesn't come within 3 seconds.
 
-`!gexp` works for the members of the bridge account's guild and needs a Hypixel key. The guild data behind it can be an hour old, or older while Hypixel's API doesn't answer. Then the line in the game ends with the age, as for other stats.
+`!gexp` works for the members of the bridge account's guild and needs a Hypixel key. The guild data behind it can be an hour old, or up to a day old while Hypixel's API doesn't answer. Then the line in the game ends with the age, as for other stats.
 
 ## Pings from the game
 

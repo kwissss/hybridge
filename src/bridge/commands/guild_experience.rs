@@ -1,13 +1,17 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;
+use crate::bridge::guild_data::GuildDataState;
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, Requester};
+
+// A stat command shows data that stands in for a failed read for less than a day.
+const OLDEST: Duration = Duration::from_secs(86_400);
 
 pub const GUILD_EXPERIENCE: Definition = Definition {
     category: Some(Category::Guild),
@@ -19,6 +23,9 @@ pub const GUILD_EXPERIENCE: Definition = Definition {
         Level::Everyone,
         CORRECTION_COOLDOWN,
         Run::Chat(|core, invocation, now| {
+            if let Some(text) = core.no_guild_experience() {
+                return core.lookup_failure(&GUILD_EXPERIENCE, invocation.requester, text.into());
+            }
             let command = PlayerCommand::GuildExperience;
             core.start_player_command(&GUILD_EXPERIENCE, invocation, command, false, now)
         }),
@@ -33,6 +40,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
+        // The account can leave its guild while the bridge looks up the player's name.
         if let Some(text) = self.no_guild_experience() {
             return self.lookup_failure(&GUILD_EXPERIENCE, requester, text.into());
         }
@@ -58,7 +66,11 @@ impl Core {
         player: &Player,
         now: Instant,
     ) -> Vec<Action> {
-        if let Some(why) = self.guild_data.state().waiting() {
+        let state = match self.guild_data.state() {
+            GuildDataState::Old(at) if now - at >= OLDEST => GuildDataState::Failed,
+            state => state,
+        };
+        if let Some(why) = state.waiting() {
             return self.lookup_failure(&GUILD_EXPERIENCE, requester, why.into());
         }
         let name = player.name.plain();

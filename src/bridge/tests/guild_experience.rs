@@ -9,6 +9,7 @@ use super::worst_names::{Row, types};
 use super::*;
 
 const MINUTE: Duration = Duration::from_secs(60);
+const MISSING: &str = "The Hypixel API didn't answer, so the guild data is missing.";
 const STEVE_EARNED: &str = "gc Steve earned 45,678 guild experience in 7 days.";
 
 // The player directory knows the players, and member 7 is linked to Steve. The core has no guild
@@ -175,7 +176,7 @@ fn within_an_hour_the_kept_guild_data_answers() {
 
 #[test]
 fn after_a_failed_read_the_last_guild_data_shows_its_age() {
-    for (hours, age) in [(2, "2h"), (30, "30h")] {
+    for (hours, age) in [(2, "2h"), (23, "23h")] {
         let (mut core, now) = gexp_core();
         let mut actions = core.handle(steve_types("!gexp"), now);
         actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], now));
@@ -199,16 +200,28 @@ fn after_a_failed_read_the_last_guild_data_shows_its_age() {
 }
 
 #[test]
+fn guild_data_of_a_day_ago_answers_no_question() {
+    let (mut core, now) = gexp_core();
+    let mut actions = core.handle(steve_types("!gexp"), now);
+    actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], now));
+    answers(&mut core, actions, now);
+    let later = now + 24 * 60 * MINUTE;
+    let mut actions = core.handle(steve_types("!gexp"), later);
+    actions.extend(guild_fails(&mut core, later));
+    let (line, _) = told(shown_over_time(&mut core, actions, later));
+    assert_eq!(line, format!("gc {MISSING}"));
+}
+
+#[test]
 fn a_failed_first_read_says_so_and_pauses_the_next_one() {
-    let missing = "The Hypixel API didn't answer, so the guild data is missing.";
     let (mut core, now) = gexp_core();
     let mut actions = core.handle(steve_types("!gexp"), now);
     actions.extend(guild_fails(&mut core, now));
-    assert_eq!(answers(&mut core, actions, now), [gc(missing)]);
+    assert_eq!(answers(&mut core, actions, now), [gc(MISSING)]);
     let soon = now + 4 * MINUTE;
     let actions = core.handle(alex_types("!gexp"), soon);
     assert!(!reads_guild(&actions), "{actions:?}");
-    assert_eq!(answers(&mut core, actions, soon), [gc(missing)]);
+    assert_eq!(answers(&mut core, actions, soon), [gc(MISSING)]);
 }
 
 fn bridge_answer(core: &mut Core, now: Instant) -> String {
@@ -222,10 +235,13 @@ fn bridge_answer(core: &mut Core, now: Instant) -> String {
 #[test]
 fn gexp_says_what_it_needs_and_asks_no_api() {
     let no_key = "Guild experience in 7 days needs a Hypixel key. Ask an admin to set one.";
-    let (mut core, now) = settled_core_with((settings().with_lookups(false), kept()));
-    let actions = core.handle(steve_types("!gexp"), now);
-    assert!(!reads_guild(&actions), "{actions:?}");
-    assert_eq!(answers(&mut core, actions, now), [gc(no_key)]);
+    // Carl's name would need a lookup.
+    for asks in ["!gexp", "!gexp Carl"] {
+        let (mut core, now) = settled_core_with((settings().with_lookups(false), kept()));
+        let actions = core.handle(steve_types(asks), now);
+        assert_eq!(fetches(&actions), Vec::<&Fetch>::new(), "{asks}");
+        assert_eq!(answers(&mut core, actions, now), [gc(no_key)], "{asks}");
+    }
 
     let (mut core, now) = gexp_core();
     core.handle(line(KICKED), now);
