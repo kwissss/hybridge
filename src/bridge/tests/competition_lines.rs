@@ -116,3 +116,43 @@ fn no_line_holds_the_colon_of_a_name_before_a_space() {
         }
     }
 }
+
+// The game shows a line of up to 252 bytes, and the second try has an ending of dots.
+#[test]
+fn the_line_of_a_long_name_keeps_the_way_to_sign_up_on_both_tries() {
+    let planned = "starts on 2023-11-16";
+    let started = "has started";
+    let join = "Sign up with !comp join";
+    let until = "Sign up with !comp join by the end of 2023-11-16 UTC";
+    let (mut said, mut expected) = (vec![], vec![]);
+    for (index, (first, sign_up_until, begins, sign_up, trees, dots)) in [
+        ("2023-11-16", "", planned, join, 26, 27),
+        ("2023-11-16", "2023-11-16", planned, until, 18, 31),
+        ("2023-11-14", "", started, join, 28, 26),
+        ("2023-11-14", "2023-11-16", started, until, 20, 30),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut world = World::new(&format!("lines-long-{index}"));
+        world.chat_works = false;
+        let name = "🎄".repeat(40);
+        let plan = [name.as_str(), first, "2023-11-18", sign_up_until];
+        let saved = world.on_page("competitions", "competitions:save", &plan);
+        assert_eq!(super::competition_world::refusal(&saved), None);
+        world.wait(1);
+        world.handle(line(REPEAT));
+        world.wait(1);
+        let shown = format!(
+            "{}… {begins}. Whoever gains the most coleweight by the end of 2023-11-18 UTC wins. \
+             {sign_up}.",
+            "🎄".repeat(trees)
+        );
+        let again = format!("{shown} {}", ".".repeat(dots));
+        expected.extend([shown, again]);
+        said.append(&mut world.lines);
+        // The card has room for the whole name.
+        assert!(world.posts[0].sections[0].contains(&name));
+    }
+    assert_eq!(said, expected);
+}
