@@ -192,6 +192,7 @@ mod mark_slots;
 mod market_prices;
 mod marks;
 mod mayor;
+mod me_in_commands;
 mod member_card;
 mod member_card_buttons;
 mod member_list;
