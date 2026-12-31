@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::{Category, Definition, Invocation, Level, Run};
 use crate::bridge::answer_style::{duration, noun, thousands};
 use crate::bridge::bold::{bold, on_discord, without_bold};
-use crate::bridge::cached::{Cached, State};
+use crate::bridge::cached::Cached;
 use crate::bridge::cards::unix;
 use crate::bridge::fetches::{Fetch, unavailable};
 use crate::bridge::in_game::GameLine;
@@ -28,11 +28,19 @@ pub const FIRE_SALE: Definition = Definition {
 // An answer of Hypixel counts for this long.
 const FRESH: Duration = Duration::from_secs(300);
 
-#[derive(Default)]
 pub(in crate::bridge) struct FireSales {
     // The members who wait for the read in flight, which answers them all.
     asked: Vec<Requester>,
     sales: Cached<Vec<Sale>>,
+}
+
+impl Default for FireSales {
+    fn default() -> Self {
+        Self {
+            asked: Vec::new(),
+            sales: Cached::fresh_only(FRESH),
+        }
+    }
 }
 
 // One item, which Hypixel sells in a limited number.
@@ -82,7 +90,7 @@ fn read(body: &str) -> Option<Vec<Sale>> {
 }
 
 fn fire_sale(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    if core.fire_sales.sales.state(FRESH, now) != State::Missing {
+    if !core.fire_sales.sales.state(now).is_missing() {
         return core.fire_sale_answer(invocation.requester, now);
     }
     let (wait, requester) = invocation.requester.waits(false);
@@ -101,7 +109,7 @@ impl Core {
         let sales = body.and_then(read);
         let wall = self.wall_time(now);
         let needs_names = (sales.iter().flatten()).any(|sale| sale.end > wall)
-            && self.item_list.state(now) == State::Missing;
+            && self.item_list.state(now).is_missing();
         self.fire_sales.sales.store(sales, now);
         let mut actions: Vec<Action> = std::mem::take(&mut self.fire_sales.asked)
             .into_iter()
@@ -115,12 +123,11 @@ impl Core {
     }
 
     fn fire_sale_answer(&mut self, requester: Requester, now: Instant) -> Vec<Action> {
-        let sales = &self.fire_sales.sales;
-        let Some(sales) = (sales.value()).filter(|_| sales.state(FRESH, now) == State::Ready)
-        else {
+        let Some(sales) = self.fire_sales.sales.state(now).ready() else {
             return self.lookup_failure(&FIRE_SALE, requester, unavailable(&Fetch::FireSales));
         };
-        let names = self.item_list.value().map(|items| &*items.names_by_id);
+        // A name of any age is better than the words of the ID, and nobody waits for the list.
+        let names = self.item_list.at_any_age().map(|items| &*items.names_by_id);
         let answer = answer(
             sales,
             names,

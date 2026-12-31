@@ -32,7 +32,7 @@ fn steves_profiles() -> String {
 
 // The game line of the answer, where each request about Steve and for a list works. Any other
 // request fails the test, such as one to Mojang.
-fn game_line(kept: Kept, event: Event) -> String {
+pub(super) fn game_line(kept: Kept, event: Event) -> String {
     let (mut core, now) = settled_core_with((settings().with_coleweight(true), kept));
     let profiles = steves_profiles();
     let mut actions = core.handle(event, now);
