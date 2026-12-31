@@ -110,6 +110,10 @@ impl<T> Waiting<T> {
         (self.0.iter()).any(|(asked, entry)| asked.eq_ignore_ascii_case(name) && matches(entry))
     }
 
+    pub fn any(&self, matches: impl Fn(&T) -> bool) -> bool {
+        self.0.iter().any(|(_, entry)| matches(entry))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
