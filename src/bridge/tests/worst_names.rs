@@ -46,10 +46,6 @@ const ON_DISCORD: &str = "Its answer is only on Discord.";
 const FOR_OFFICERS: &str = "Officers and admins run it on Discord, which shows the answer.";
 
 const EXCEPTIONS: &[(&str, &str)] = &[
-    (
-        "nextrank",
-        "#548: its line loses its end on the second try. The row comes with the fix.",
-    ),
     ("online", NO_NAME),
     ("mayor", NO_NAME),
     ("nextmayor", NO_NAME),

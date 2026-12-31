@@ -35,7 +35,7 @@ fn sack(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Action
         return core.ask_list::<ItemList>(&typed, invocation, now);
     }
     let prefix = core.settings.command_prefix();
-    let hint = format!("Name a player and an item, for example {prefix}sack PolarBlunk Mithril.");
+    let hint = format!("Name a player and an item, for example {prefix}sack me Mithril.");
     core.answer(invocation.requester, CommandAnswer::in_game(hint))
 }
 

@@ -254,3 +254,33 @@ fn the_result_of_a_competition_ends_with_the_whole_note_in_the_bridge_channel() 
         )
     );
 }
+
+// A cut name is the same in both, and the card has room for the whole one.
+#[test]
+fn a_long_competition_name_is_cut_in_the_bridge_channel_as_in_the_game_but_not_on_the_card() {
+    let trees = |count: usize| "🎄".repeat(count);
+    let mut world = World::new("live-long-name");
+    let name = trees(40);
+    let plan = [&name, "2023-11-16", "2023-11-18", "2023-11-16"];
+    world.on_page("competitions", "competitions:save", &plan);
+    world.in_game("Alex", "!comp join");
+    let [asks, _] = from_both("!comp");
+    let cut = trees(32);
+    let hint = "1 member has signed up. Sign up with !comp join by the end of 2023-11-16 UTC.";
+    assert_eq!(
+        competition(&mut world, asks),
+        (
+            format!("{cut}… starts in 1d 1h. {hint}"),
+            format!("**{cut}…** starts <t:1700092800:R>. {hint}")
+        )
+    );
+    world.go_to(november(17, 1, 0));
+    // Member 7 is Alex.
+    assert_eq!(
+        world.on_discord("leave"),
+        format!(
+            "**Competition**\nAlex is no longer signed up for {name}, and can't sign up again, \
+             because sign-ups are closed."
+        )
+    );
+}
