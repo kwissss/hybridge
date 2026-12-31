@@ -1,4 +1,5 @@
 use super::daily_limits::counted;
+use super::other_guild::guild_saved;
 use super::*;
 
 // The reply texts come from research of Hypixel's guild commands, not yet captured,
@@ -278,6 +279,10 @@ fn setrank_runs_and_names_the_officer() {
                 &[("Player", "Steve"), ("By", "<@7>")],
                 3
             ),
+            guild_saved(&[
+                (super::members_page::BRIDGE_ACCOUNT, Some("Guild Master")),
+                (STEVE, Some("Officer")),
+            ]),
             card_to(
                 GUILD_CHANNEL,
                 notification(

@@ -74,6 +74,7 @@ mod guild_commands;
 mod guild_data;
 mod guild_info;
 mod guild_notifications;
+mod guild_question;
 mod guild_ranks;
 mod guild_reads;
 mod head_emojis;
@@ -342,6 +343,7 @@ pub use market_prices::{BazaarRow, LowestBinRow};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
+pub use member_list::{KeptGuild, NewGuild};
 use member_searches::MemberSearches;
 pub use member_sync::MemberSync;
 use mentions::NameCheck;
@@ -522,6 +524,7 @@ impl Core {
             waiting_role_removals,
             rank_rules,
             guild_ranks,
+            kept_guild,
             last_rank_run,
             rank_holds,
             ranks_adopted,
@@ -548,7 +551,7 @@ impl Core {
             link_message: LinkMessage::new(link_message),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
-            member_list: MemberList::new(guild_ranks),
+            member_list: MemberList::new(guild_ranks, kept_guild),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::default(),
             role_queue: RoleQueue::default(),

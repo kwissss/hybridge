@@ -11,7 +11,16 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = self.rank_changed(&announcement, now);
+        // One save for the names whose lookups end one after the other, and one for a join.
+        let more = match announcement {
+            ListAnnouncement::Named(_) => self.member_list_finding(),
+            ListAnnouncement::Joined => true,
+            _ => false,
+        };
         actions.extend(self.announced(announcement, now));
+        if !more {
+            actions.extend(self.save_kept_guild());
+        }
         actions
     }
 

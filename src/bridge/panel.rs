@@ -166,7 +166,12 @@ impl Core {
         self.open_panel(command.interaction, server, opener, area, true, now)
     }
 
-    fn panel_level(&self, manager: bool, user: NonZeroU64, roles: &[NonZeroU64]) -> Level {
+    pub(super) fn panel_level(
+        &self,
+        manager: bool,
+        user: NonZeroU64,
+        roles: &[NonZeroU64],
+    ) -> Level {
         if manager {
             Level::Admin
         } else {

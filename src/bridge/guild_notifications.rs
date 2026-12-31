@@ -35,6 +35,8 @@ pub(super) struct Line {
     // The time of the line.
     now: Instant,
     at: SystemTime,
+    // False while no admin confirmed another guild, whose news change no list, role, or record.
+    counts: bool,
     // The join needs no check, and the welcome went before the lookup.
     welcomed: bool,
     // The card went out before the lookup to keep its place, and waits for it as a held post.
@@ -74,6 +76,7 @@ impl Core {
             officer,
             now,
             at: self.wall_time(now),
+            counts: !self.guild_unconfirmed(),
             welcomed: false,
             held: false,
         };
@@ -89,8 +92,10 @@ impl Core {
             self.account_joined(None);
             return vec![];
         }
-        line.welcomed = kind == Notification::JoinedGuild && self.guild_joined(&player);
-        self.slot_freed(kind, now);
+        if line.counts {
+            line.welcomed = kind == Notification::JoinedGuild && self.guild_joined(&player);
+            self.slot_freed(kind, now);
+        }
         // Made before the lookup, and posted only while it waits.
         let held = self.notification_card(&line, Some(HeadWait::Notification(number)), None);
         let grouped = line.grouped(Who::Finding);
@@ -113,7 +118,6 @@ impl Core {
         found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
-        let mut actions = Vec::new();
         let player = found.as_ref().ok().cloned();
         let player = player.as_ref();
         let kind = line.kind;
@@ -122,6 +126,43 @@ impl Core {
             None => NamedPlayer::unknown(&line.player),
         }
         .and_then(|player| PlayerLog::of_notification(kind, player));
+        let (invite, mut actions) = match line.counts {
+            true => self.notification_recorded(&line, found, now),
+            false => (None, vec![]),
+        };
+        // The notice names the officer, so the bridge account's head would mislead.
+        let head = player
+            .filter(|player| line.officer.is_none() || !self.bridge_account.is(player.uuid))
+            .map(|player| player.uuid);
+        match line.held {
+            true => {
+                let invited = invite.as_ref().map(invited_by).into_iter().collect();
+                self.held_card_found(HeadWait::Notification(line.number), head, invited);
+                actions.extend(self.grouped_player_found(line.number, head, now));
+            }
+            false => {
+                let card =
+                    self.notification_card(&line, head.map(HeadWait::Emoji), invite.as_ref());
+                let grouped = line.grouped(head.map_or(Who::Unknown, Who::Player));
+                actions.extend(self.post_notification(kind, card, grouped, now));
+            }
+        }
+        actions.extend(log.map(Action::LogPlayer));
+        actions
+    }
+
+    // What the line changes in the member list, the roles, and the records, and the invite that a
+    // player who joined took.
+    fn notification_recorded(
+        &mut self,
+        line: &Line,
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> (Option<SentInvite>, Vec<Action>) {
+        let mut actions = Vec::new();
+        let player = found.as_ref().ok().cloned();
+        let player = player.as_ref();
+        let kind = line.kind;
         let invite = match player {
             Some(player) if kind == Notification::JoinedGuild => {
                 self.take_invite_and_give_rank(player, now)
@@ -159,25 +200,7 @@ impl Core {
                 actions.extend(self.read_joined_profile(uuid, line.at, line.number, now));
             }
         }
-        // The notice names the officer, so the bridge account's head would mislead.
-        let head = player
-            .filter(|player| line.officer.is_none() || !self.bridge_account.is(player.uuid))
-            .map(|player| player.uuid);
-        match line.held {
-            true => {
-                let invited = invite.as_ref().map(invited_by).into_iter().collect();
-                self.held_card_found(HeadWait::Notification(line.number), head, invited);
-                actions.extend(self.grouped_player_found(line.number, head, now));
-            }
-            false => {
-                let card =
-                    self.notification_card(&line, head.map(HeadWait::Emoji), invite.as_ref());
-                let grouped = line.grouped(head.map_or(Who::Unknown, Who::Player));
-                actions.extend(self.post_notification(kind, card, grouped, now));
-            }
-        }
-        actions.extend(log.map(Action::LogPlayer));
-        actions
+        (invite, actions)
     }
 
     fn post_notification(

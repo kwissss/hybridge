@@ -243,6 +243,7 @@ fn each_alert_kind_logs_at_its_level() {
         (AlertKind::Muted, AlertLevel::Warn),
         (AlertKind::OfferDmFailed, AlertLevel::Warn),
         (AlertKind::OfferInviteFailed, AlertLevel::Warn),
+        (AlertKind::OtherGuild, AlertLevel::Error),
         (AlertKind::OutsideGuild, AlertLevel::Error),
         (AlertKind::Problem, AlertLevel::Error),
         (AlertKind::Reconnecting, AlertLevel::Info),

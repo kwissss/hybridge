@@ -1,0 +1,320 @@
+// What the bridge does on its own while no admin confirmed the other guild.
+use super::account_leaves::KICKED;
+use super::auto_ranks::rule;
+use super::bans::ban;
+use super::join_requests::polarblunk_request;
+use super::members_page::{BRIDGE_ACCOUNT, fetches, four_members};
+use super::offers::offer;
+use super::old_name_bridge::guild_named;
+use super::other_guild::{
+    World, all_records, changes, confirmed, moved, no_records, other_guild, role_syncs, sent,
+};
+use super::other_guild_commands::MUST_CONFIRM;
+use super::panel::member_press;
+use super::player_links::{directory_knows, link, press};
+use super::roles::synced_settings;
+use super::waitlist::{SIGN_UP_CHANNEL, sign_up_access, sign_up_ref, state};
+use super::*;
+
+const NOTHING: [&str; 0] = [];
+
+fn posted(actions: &[Action]) -> Vec<String> {
+    (actions.iter())
+        .filter_map(|action| match action {
+            Action::PostCard { card, .. } => Some(card.sections.join("\n")),
+            Action::Post {
+                post: Post::Card { card, .. },
+                ..
+            } => Some(card.sections.join("\n")),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn an_old_member_who_joins_the_other_guild_and_is_kicked_there_loses_nothing() {
+    let settings = synced_settings().0.with_welcome(true);
+    let mut world = World::with(settings, "other-guild-old-member");
+    moved(&mut world);
+    for (line, shown) in [
+        ("[VIP] Steve joined the guild!", "joined the guild!"),
+        (
+            "[VIP] Steve was promoted from Member to Officer",
+            "was promoted",
+        ),
+        (
+            "[VIP] Steve was kicked from the guild by [VIP] Dave!",
+            "was kicked",
+        ),
+        ("[VIP] Alex left the guild!", "left the guild!"),
+    ] {
+        let mut actions = world.line(line);
+        actions.extend(world.wait(3));
+        let posts = posted(&actions);
+        assert!(
+            matches!(posts.as_slice(), [post] if post.contains(shown)),
+            "{line}: {actions:?}"
+        );
+        assert_eq!(role_syncs(&actions), Vec::<&MemberSync>::new(), "{line}");
+        assert_eq!(sent(&actions), NOTHING, "{line}");
+        assert_eq!(world.records(), all_records(), "{line}");
+    }
+    confirmed(&mut world);
+    assert_eq!(world.records(), no_records());
+    world.next_list(other_guild());
+    world.line("[VIP] Steve joined the guild!");
+    assert_ne!(world.records(), no_records());
+}
+
+const DAY: u64 = 86_400;
+
+// Whether one of the lines goes to Hypixel.
+fn sends(actions: &[Action], start: &str) -> bool {
+    sent(actions).iter().any(|line| line.starts_with(start))
+}
+
+// Steve and Alex are members, and PolarBlunk is linked and outside both guilds.
+fn with_polarblunk(settings: Settings, more: Vec<Part>, name: &str) -> World {
+    let mut parts = vec![
+        Part::Links(vec![
+            link(7, "Steve"),
+            link(8, "Alex"),
+            link(9, "PolarBlunk"),
+        ]),
+        Part::PlayerNames(changes(directory_knows(&["PolarBlunk"]))),
+    ];
+    parts.extend(more);
+    World::keeping(settings.with_lookups(false), parts, name)
+}
+
+fn requests(world: &mut World) -> Vec<Action> {
+    let mut actions = world.handle(polarblunk_request());
+    actions.extend(world.wait(3));
+    actions
+}
+
+fn polarblunk_holds_an_offer() -> Part {
+    let held = Offer {
+        member: NonZeroU64::new(9).unwrap(),
+        uuid: POLARBLUNK,
+        ..offer(Duration::from_secs(10 * DAY), None)
+    };
+    Part::Waitlist(WaitlistState {
+        offers: vec![held],
+        ..state(&[], Some(sign_up_ref()))
+    })
+}
+
+#[test]
+fn the_holder_of_an_offer_gets_no_other_invite_before_the_confirmation() {
+    let parts = vec![polarblunk_holds_an_offer()];
+    let mut world = with_polarblunk(waitlist_settings(), parts, "other-guild-offer-press");
+    moved(&mut world);
+    let mut actions = world.handle(press("offer:invite", 9));
+    actions.extend(world.wait(3));
+    let refused = Action::Respond {
+        interaction: interaction("b1"),
+        response: Response::PrivateCard(answer("Waitlist", MUST_CONFIRM, RED)),
+    };
+    assert_eq!(actions, [refused]);
+    confirmed(&mut world);
+    let mut actions = world.handle(press("offer:invite", 9));
+    actions.extend(world.wait(3));
+    assert!(sends(&actions, "g invite "), "{actions:?}");
+}
+
+#[test]
+fn a_join_request_goes_to_the_officers_before_the_confirmation() {
+    let accepted = synced_settings().0.with_auto_accept(true);
+    for (case, settings, parts) in [
+        ("auto-accept", accepted, vec![]),
+        (
+            "offer",
+            waitlist_settings(),
+            vec![polarblunk_holds_an_offer()],
+        ),
+    ] {
+        let mut world = with_polarblunk(settings, parts, &format!("other-guild-{case}"));
+        moved(&mut world);
+        let actions = requests(&mut world);
+        assert_eq!(sent(&actions), NOTHING, "{case}");
+        assert_eq!(posted(&actions).len(), 1, "{case}: {actions:?}");
+        confirmed(&mut world);
+        assert!(sends(&requests(&mut world), "g accept "), "{case}");
+    }
+}
+
+fn waitlist_settings() -> Settings {
+    let channel = NonZeroU64::new(SIGN_UP_CHANNEL);
+    synced_settings().0.with_waitlist_channel(channel)
+}
+
+#[test]
+fn a_free_slot_of_the_other_guild_goes_to_nobody_before_the_confirmation() {
+    let mut world = with_polarblunk(waitlist_settings(), vec![], "other-guild-slots");
+    world.handle(sign_up_access(true));
+    moved(&mut world);
+    let mut actions = world.handle(press("waitlist:join", 9));
+    actions.extend(world.wait(3));
+    world.now += Duration::from_secs(2 * 3_600);
+    actions.extend(world.wait(3));
+    assert!(!sends(&actions, "g invite "), "{actions:?}");
+    let mut actions = confirmed(&mut world);
+    world.now += Duration::from_secs(2 * 3_600);
+    actions.extend(world.wait(5));
+    assert!(sends(&actions, "g invite "), "{actions:?}");
+}
+
+#[test]
+fn a_banned_member_of_the_other_guild_is_kicked_only_after_the_confirmation() {
+    let banned = |uuid| Ban {
+        uuid,
+        ..ban("griefing", None)
+    };
+    let bans = Part::Bans(vec![banned(CARL)]);
+    let mut world = with_polarblunk(synced_settings().0, vec![bans], "other-guild-ban");
+    let mut actions = moved(&mut world);
+    actions.extend(world.line("[VIP] Carl joined the guild!"));
+    actions.extend(world.wait(3));
+    assert!(!sends(&actions, "g kick "), "{actions:?}");
+    assert!(sends(&confirmed(&mut world), "g kick "));
+}
+
+fn run_starts(actions: &[Action]) -> bool {
+    (actions.iter()).any(|action| matches!(action, Action::Save(Part::LastRankRun(Some(_)))))
+}
+
+fn ranks_world(name: &str) -> World {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Officer", None, Some(1), None),
+    ];
+    let settings = synced_settings().0.with_auto_ranks(true);
+    let mut world = World::keeping(settings, vec![Part::RankRules(rules)], name);
+    // The read of the first run.
+    world.list(four_members());
+    world
+}
+
+#[test]
+fn automatic_ranks_run_only_after_the_confirmation() {
+    let mut world = ranks_world("other-guild-ranks");
+    moved(&mut world);
+    world.now += Duration::from_secs(2 * DAY);
+    let actions = world.wait(5);
+    assert!(!run_starts(&actions), "{actions:?}");
+    assert!(run_starts(&confirmed(&mut world)));
+}
+
+#[test]
+fn a_run_of_automatic_ranks_stops_when_the_account_moves_and_starts_again_later() {
+    let mut world = ranks_world("other-guild-running-ranks");
+    world.now += Duration::from_secs(2 * DAY);
+    assert!(run_starts(&world.handle(Event::Tick)));
+    world.line(KICKED);
+    let mut actions = world.line(ACCOUNT_JOINED);
+    // The read of the run, which went out before the kick, and the read of the join.
+    for event in other_guild() {
+        actions.extend(world.handle(event));
+    }
+    actions.extend(world.list(other_guild()));
+    assert!(!sends(&actions, "g setrank "), "{actions:?}");
+    assert!(!run_starts(&actions), "{actions:?}");
+    assert!(run_starts(&confirmed(&mut world)));
+}
+
+fn guild_saves(actions: &[Action]) -> usize {
+    (actions.iter())
+        .filter(|action| {
+            matches!(
+                action,
+                Action::Save(Part::JoinDates(_) | Part::GuildRanks(_))
+            )
+        })
+        .count()
+}
+
+// The purge page reads the guild, and Hypixel answers with the guild of the bridge account.
+fn guild_data_read(world: &mut World) -> Vec<Action> {
+    world.now += Duration::from_secs(2 * 3_600);
+    let opened = world.handle(member_press("open:purge", &[], &[ADMIN_ROLE], false, "t1"));
+    assert!(fetches(&opened).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
+    world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, STEVE, CARL]))
+}
+
+#[test]
+fn the_guild_data_of_the_other_guild_counts_only_after_the_confirmation() {
+    let mut world = World::new("other-guild-data");
+    moved(&mut world);
+    let records = world.store.kept(wall(2)).unwrap().join_dates;
+    assert_eq!(guild_saves(&guild_data_read(&mut world)), 0);
+    assert_eq!(world.store.kept(wall(2)).unwrap().join_dates, records);
+    confirmed(&mut world);
+    assert_ne!(guild_saves(&guild_data_read(&mut world)), 0);
+
+    // Before the first list after a start, only the name can tell.
+    let mut world = World::new("other-guild-early-data").restart();
+    assert_eq!(guild_saves(&guild_data_read(&mut world)), 0);
+}
+
+#[test]
+fn no_anniversary_goes_to_the_chat_of_the_other_guild() {
+    // The members joined on 2023-07-22.
+    let anniversary = Duration::from_secs(1_721_646_000 - 1_700_000_000);
+    let mut world = World::new("other-guild-anniversary");
+    moved(&mut world);
+    world.now += anniversary;
+    let actions = world.wait(5);
+    assert_eq!(world.records(), all_records());
+    assert!(!sends(&actions, "gc "), "{actions:?}");
+}
+
+// The guild info went out in the old guild, and its answer comes in the other one.
+#[test]
+fn slots_that_were_asked_for_before_the_move_go_to_nobody() {
+    let mut world = with_polarblunk(waitlist_settings(), vec![], "other-guild-late-slots");
+    world.handle(sign_up_access(true));
+    let asked = world
+        .core
+        .handle(press("waitlist:join", 9), world.now + DAY_AND_MORE);
+    assert_eq!(sent(&asked), ["g info"]);
+    world.now += DAY_AND_MORE;
+    world.line(KICKED);
+    let mut actions = world.line(ACCOUNT_JOINED);
+    actions.extend(world.line(&super::queries::INFO.join("\n")));
+    actions.extend(world.wait(3));
+    let offers = |action: &Action| matches!(action, Action::Post { .. });
+    assert!(!actions.iter().any(offers), "{actions:?}");
+}
+
+const DAY_AND_MORE: Duration = Duration::from_secs(DAY + 60);
+
+#[test]
+fn a_banned_player_who_joined_before_the_move_is_not_kicked_after_it() {
+    let bans = Part::Bans(vec![Ban {
+        uuid: POLARBLUNK,
+        ..ban("griefing", None)
+    }]);
+    let settings = synced_settings().0;
+    let mut world = World::keeping(settings, vec![bans], "other-guild-late-ban");
+    world.line("[MVP+] PolarBlunk joined the guild!");
+    moved(&mut world);
+    let mojang = fetched(
+        Fetch::UuidOfName("polarblunk".into()),
+        super::player_links::MOJANG_POLARBLUNK,
+    );
+    let actions = world.handle(mojang);
+    let alerts = |action: &Action| matches!(action, Action::Alert { .. });
+    assert!(!actions.iter().any(alerts), "{actions:?}");
+}
+
+// The line between the join of the account and its first member list can be of either guild.
+#[test]
+fn a_leave_before_the_first_list_of_a_new_guild_takes_nothing() {
+    let mut world = World::new("other-guild-early-leave");
+    world.line(KICKED);
+    world.line(ACCOUNT_JOINED);
+    let actions = world.line("[VIP] Steve left the guild!");
+    assert_eq!(role_syncs(&actions), Vec::<&MemberSync>::new());
+    assert_eq!(world.records(), all_records());
+}

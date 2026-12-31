@@ -1,4 +1,4 @@
-use super::guild::{GuildInput, LineError, Reply, officer, plain, valid_name};
+use super::guild::{Guild, GuildInput, LineError, Reply, officer, plain, valid_name};
 use super::{Argument, Definition, Kind, Level};
 use crate::bridge::chat_line::ChatLine;
 use crate::bridge::in_game::GameLine;
@@ -16,7 +16,10 @@ pub const JOIN: Definition = Definition {
             required: true,
             kind: Kind::Text,
         }],
-        plain("g join", join_line, joined),
+        Guild {
+            changes_guild: false,
+            ..plain("g join", join_line, joined)
+        },
     )
 };
 

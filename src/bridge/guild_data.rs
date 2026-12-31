@@ -215,6 +215,13 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
+        // The members and the ranks of a guild that no admin confirmed do not count.
+        let read = read.and_then(|read| match &read.guild {
+            Some(guild) if self.guild_not_counted(&guild.name) => {
+                Err("The guild isn't confirmed.".into())
+            }
+            _ => Ok(read),
+        });
         self.guild_data.asking = false;
         self.guild_data.failed_at = read.is_err().then_some(now);
         let Ok(read) = read else {

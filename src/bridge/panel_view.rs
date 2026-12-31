@@ -286,10 +286,11 @@ impl Core {
         }
     }
 
-    // The disabled features, the waitlist's missing level check, the ladder ranks out of
-    // the rank reach, the roles above the bot's, and the deleted roles.
+    // The guild that waits for an admin, the disabled features, the waitlist's missing level check,
+    // the ladder ranks out of the rank reach, the roles above the bot's, and the deleted roles.
     pub(super) fn problems(&self) -> Vec<String> {
-        let mut lines = self.disabled_lines();
+        let mut lines = Vec::from_iter(self.guild_problem());
+        lines.extend(self.disabled_lines());
         lines.extend(self.unchecked_minimums());
         if self.settings.auto_ranks() {
             lines.extend(self.closed_ranks(&self.auto_ranks.rules));
@@ -346,7 +347,15 @@ impl Core {
             blocks.push(Block::Divider { big: false });
         }
         if let Some(problems) = self.needs_attention() {
-            blocks.extend([Block::Text(problems), Block::Divider { big: false }]);
+            let confirm = (self.guild_confirm_button()).filter(|_| level == Level::Admin);
+            blocks.push(match confirm {
+                Some(button) => Block::Section {
+                    text: problems,
+                    button,
+                },
+                None => Block::Text(problems),
+            });
+            blocks.push(Block::Divider { big: false });
         }
         blocks.extend(self.sub_page_sections(panel, Area::Overview, level));
         blocks.push(Block::Divider { big: true });

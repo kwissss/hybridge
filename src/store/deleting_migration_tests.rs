@@ -112,8 +112,8 @@ fn refusals_saved_often(connection: &Connection) {
         let scattered = u128::from(i + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15_f39c_c060_5ced_c835);
         (format!("{scattered:032x}"), format!("harbor.moth.{i:04}"))
     };
-    let grown = (1..=100).map(|count| 0..count);
-    let shrunk = (1..=50).map(|gone| gone..100);
+    let grown = (1..=200).map(|count| 0..count);
+    let shrunk = (1..=100).map(|gone| gone..200);
     for rows in grown.chain(shrunk) {
         connection
             .execute_batch("BEGIN; DELETE FROM link_refusals")

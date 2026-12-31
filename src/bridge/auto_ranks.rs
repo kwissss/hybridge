@@ -335,6 +335,13 @@ impl Core {
             self.auto_ranks.running = false;
             return actions;
         }
+        if self.guild_unconfirmed() {
+            // The run that is on starts again once a list counts.
+            if std::mem::take(&mut self.auto_ranks.running) {
+                self.run_ranks_again();
+            }
+            return actions;
+        }
         let rules = self.auto_ranks.rules.clone();
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);

@@ -220,7 +220,9 @@ impl Core {
     pub(in crate::bridge) fn slots_read(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
         self.waitlist.checking = false;
         // The offer goes in a DM, and the hourly check reads the slots again.
-        let Some(free) = line_parser::free_slots(lines).filter(|_| !self.server_left()) else {
+        let Some(free) = line_parser::free_slots(lines)
+            .filter(|_| !self.server_left() && !self.guild_unconfirmed())
+        else {
             return vec![];
         };
         let mut open = free.saturating_sub(self.waitlist.offers.len());
@@ -397,6 +399,9 @@ impl Core {
         };
         match action {
             "invite" => {
+                if let Some(text) = self.guild_refusal() {
+                    return vec![reply(text, RED)];
+                }
                 let failed = self.invite_on_own(player.plain(), uuid, member);
                 let text = format!(
                     "Hybridge invited {player} again. Accept it in the game within 5 minutes of logging in."

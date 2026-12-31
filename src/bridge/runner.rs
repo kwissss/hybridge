@@ -106,6 +106,10 @@ impl Work {
         matches!(self, Work::Read { .. })
     }
 
+    fn changes_guild(&self) -> bool {
+        matches!(self, Work::Command { command, .. } if command.changes_guild())
+    }
+
     // Whether the entry fails once its line waited too long. A read that only feeds the bridge
     // waits for the connection instead.
     fn asked(&self) -> bool {
@@ -221,11 +225,13 @@ impl Runner {
 
     // The guild commands and the reads that someone waits for, whose lines did not go out.
     fn unsent_asked(&mut self, lines: &[LineId]) -> VecDeque<Entry> {
+        self.unsent(|entry| entry.work.asked() && lines.contains(&entry.queued))
+    }
+
+    fn unsent(&mut self, which: impl Fn(&Entry) -> bool) -> VecDeque<Entry> {
         let (unsent, rest) = std::mem::take(&mut self.entries)
             .into_iter()
-            .partition(|entry| {
-                entry.sent.is_none() && entry.work.asked() && lines.contains(&entry.queued)
-            });
+            .partition(|entry| entry.sent.is_none() && which(entry));
         self.entries = rest;
         unsent
     }
@@ -431,9 +437,23 @@ impl Core {
     // A command that went out gets its own timeout.
     pub(super) fn in_flight_late(&mut self, now: Instant) -> Vec<Action> {
         let late = self.send_queue.late(now);
-        let reason = self.late_reason();
+        let entries = self.runner.unsent_asked(&late);
+        self.fail_unsent(entries, self.late_reason(), now)
+    }
+
+    // The last gate before the game: no line that changes the guild goes out while the bridge
+    // account can be in another one, whoever asked for it.
+    pub(super) fn in_flight_unconfirmed(&mut self, now: Instant) -> Vec<Action> {
+        let Some(reason) = self.guild_refusal() else {
+            return vec![];
+        };
+        let entries = self.runner.unsent(|entry| entry.work.changes_guild());
+        self.fail_unsent(entries, reason, now)
+    }
+
+    fn fail_unsent(&mut self, entries: VecDeque<Entry>, reason: &str, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        for entry in self.runner.unsent_asked(&late) {
+        for entry in entries {
             self.send_queue.remove(entry.queued);
             actions.extend(entry.fail(self, reason, now));
         }

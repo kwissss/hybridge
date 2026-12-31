@@ -9,6 +9,7 @@ use super::commands::help::help_button;
 use super::commands::invitation::invitation_button;
 use super::competitions::cards::competition_button;
 use super::full_standings::standings_button;
+use super::guild_question::guild_button;
 use super::join_cards::{accept_button, invite_button};
 use super::link_message::link_message_button;
 use super::link_notice::{NoticeButton, old_notice_button};
@@ -54,6 +55,9 @@ impl Core {
         }
         if let Some(inviter) = invitation_button(&id) {
             return self.invitation_pressed(press, inviter.into(), now);
+        }
+        if let Some(guild) = guild_button(&id) {
+            return self.guild_confirm_pressed(press, guild, now);
         }
         if let Some(player) = ban_kick_button(&id) {
             return self.ban_kick_pressed(press, player, now);

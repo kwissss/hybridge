@@ -252,4 +252,12 @@ pub(super) const MIGRATIONS: &[&str] = &["
     PRAGMA secure_delete = ON;
     DELETE FROM settings WHERE key IN ('soopy.enabled', 'soopy.prefix');
     CREATE TABLE IF NOT EXISTS file_rewrite_due (id INTEGER) STRICT;
+", "
+    CREATE TABLE kept_guild (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        name TEXT NOT NULL,
+        new_guild TEXT,
+        confirmed INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE kept_guild_members (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT) STRICT;
 "];

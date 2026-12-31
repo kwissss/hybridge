@@ -72,6 +72,12 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
+        // A ban is Hybridge's own record, and its kick comes here too.
+        let changes_guild =
+            !matches!(action.work, Work::Ban { .. }) && guild::of(action.definition).changes_guild;
+        if let Some(text) = self.guild_refusal().filter(|_| changes_guild) {
+            return self.refused(&action, reply, text);
+        }
         let limit = action.limit;
         if let Some((text, alert)) =
             self.over_limit(action.officer.asker.id, limit, &action.command, now)

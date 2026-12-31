@@ -22,6 +22,7 @@ pub const LOGOUT: Definition = Definition {
             }),
             offline: true,
             logs_out: true,
+            changes_guild: false,
             ..plain("logout", logout_line, never)
         },
     )

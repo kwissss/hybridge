@@ -9,7 +9,7 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 54] = [
+const SCHEMA: [&str; 56] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
@@ -38,6 +38,8 @@ const SCHEMA: [&str; 54] = [
     "CREATE TABLE invites ( uuid TEXT NOT NULL PRIMARY KEY, officer INTEGER NOT NULL, rank TEXT, until INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE join_dates (uuid TEXT NOT NULL PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER) STRICT",
     "CREATE TABLE join_links (uuid TEXT NOT NULL PRIMARY KEY, username TEXT NOT NULL, until INTEGER NOT NULL) STRICT",
+    "CREATE TABLE kept_guild ( id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL, new_guild TEXT, confirmed INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE kept_guild_members (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT) STRICT",
     "CREATE TABLE last_seen (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT",
     "CREATE TABLE left_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
     "CREATE TABLE limit_uses ( officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",

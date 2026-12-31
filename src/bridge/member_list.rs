@@ -10,8 +10,12 @@ use super::shown_name::ShownName;
 use super::{Action, Core, Part, PlayerUuid};
 
 mod old_names;
+mod other_guild;
 mod pending;
 mod read;
+
+use other_guild::GuildCheck;
+pub use other_guild::{KeptGuild, NewGuild};
 
 // A full look at the member list catches changes that guild notifications missed.
 const REFRESH: Duration = Duration::from_secs(6 * 3600);
@@ -143,12 +147,14 @@ pub(super) struct MemberList {
     read_at: Option<Instant>,
     next_refresh: Option<Instant>,
     new_members: NewMembers,
+    guild: GuildCheck,
 }
 
 impl MemberList {
-    pub(super) fn new(named: NamedRanks) -> Self {
+    pub(super) fn new(named: NamedRanks, kept: Option<KeptGuild>) -> Self {
         Self {
             ranks: GuildRanks::new(named),
+            guild: GuildCheck::new(kept),
             ..Self::default()
         }
     }

@@ -281,7 +281,7 @@ impl Core {
             Need::Channels(permission, channels) => channels
                 .iter()
                 .all(|&channel| self.access().has_in(channel, *permission)),
-            Need::Game(permission) => self.may_in_game(*permission),
+            Need::Game(permission) => !self.guild_unconfirmed() && self.may_in_game(*permission),
             Need::HypixelKey => self.settings.lookups(),
         }
     }
@@ -305,7 +305,7 @@ impl Core {
                     what: row.what,
                     until: self.disabled_until(&row)?,
                     permission: match row.need {
-                        Need::Game(permission) => Some(permission),
+                        Need::Game(permission) if !self.guild_unconfirmed() => Some(permission),
                         _ => None,
                     },
                 })
@@ -333,6 +333,9 @@ impl Core {
                     let permission = permission.name();
                     format!("until the bot has {permission} in <#{channel}>.{instead}")
                 }),
+            Need::Game(_) if self.guild_unconfirmed() => {
+                Some("until an admin confirms the bridge account's new guild.".into())
+            }
             Need::Game(permission) => Some(format!(
                 "until the bridge account's rank has {}.",
                 permission.name()

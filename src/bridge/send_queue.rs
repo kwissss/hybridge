@@ -379,6 +379,7 @@ impl Core {
         let error = self.mark_reaction(Mark::Error);
         let mut actions = self.send_queue.unanswered(now, error);
         actions.extend(self.in_flight_late(now));
+        actions.extend(self.in_flight_unconfirmed(now));
         actions.extend(self.send_queue.drop_late_chat(now, error));
         actions.extend(self.after_lines(now));
         if !self.connections.minecraft() {

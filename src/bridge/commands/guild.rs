@@ -170,6 +170,9 @@ pub struct Guild {
     // Hypixel reads the line as accepting a join request only inside a guild, and as accepting
     // an invitation outside one.
     pub(in crate::bridge) accepts_join_request: bool,
+    // Changes the guild that the bridge account is in, so it waits until an admin confirms
+    // another guild.
+    pub(in crate::bridge) changes_guild: bool,
 }
 
 // What the player must be for the command to run, checked once the player directory gives the
@@ -201,6 +204,7 @@ pub(super) const fn plain(
         names_guild: false,
         logs_out: false,
         accepts_join_request: false,
+        changes_guild: true,
     }
 }
 

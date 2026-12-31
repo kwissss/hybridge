@@ -30,7 +30,7 @@ impl GuildRead for MemberListRead {
     ) -> Vec<Action> {
         let before_leave = self.leaves != core.bridge_account.leaves();
         match answer {
-            Some(answer) => core.member_list_read(&answer, before_leave, now),
+            Some(answer) => core.member_list_read(answer, before_leave, now),
             None => core.member_list_failed(now),
         }
     }
@@ -81,7 +81,7 @@ impl Core {
 
     fn member_list_read(
         &mut self,
-        answer: &Answer,
+        answer: Answer,
         before_leave: bool,
         now: Instant,
     ) -> Vec<Action> {
@@ -106,6 +106,22 @@ impl Core {
             actions.extend(self.member_list_failed(now));
             return actions;
         }
+        self.member_list_came(answer, before_leave, false, now)
+    }
+
+    // The held list, once the lookups of its names ended.
+    pub(super) fn member_list_looked_up(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
+        self.member_list_came(answer, false, true, now)
+    }
+
+    fn member_list_came(
+        &mut self,
+        answer: Answer,
+        before_leave: bool,
+        looked_up: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        let shown = answer.list();
         self.shown_guild.listed(&shown);
         let mut members = HashMap::new();
         let mut pending = HashMap::new();
@@ -124,8 +140,20 @@ impl Core {
                 }
             }
         }
-        let ranks = shown.groups.iter().map(|(rank, _)| rank.clone()).collect();
+        let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
+        names.sort_by_key(|name| name.to_ascii_lowercase());
         let account = self.bridge_account.uuid();
+        if let Some(guild) = &shown.name
+            && self.member_list.guild.is_other(guild, account, &members)
+        {
+            return match (before_leave, looked_up) {
+                (true, _) => self.list_not_counted(now),
+                (false, true) => self.ask_about_guild(guild),
+                (false, false) => self.list_held(answer, guild, names, now),
+            };
+        }
+        self.member_list.guild.counted(shown.name, before_leave);
+        let ranks = shown.groups.iter().map(|(rank, _)| rank.clone()).collect();
         let rank_of = |members: &HashMap<PlayerUuid, Option<Rank>>| {
             account.and_then(|uuid| members.get(&uuid).cloned().flatten())
         };
@@ -145,8 +173,6 @@ impl Core {
         list.cut_logged = false;
         list.reading = false;
         list.read_at = Some(now);
-        let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
-        names.sort_by_key(|name| name.to_ascii_lowercase());
         list.pending = pending;
         let (members, pending) = (&list.members, &list.pending);
         list.new_members.listed(|joined| match joined {
