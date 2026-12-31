@@ -159,23 +159,29 @@ impl Core {
             Some(asked) => return Ok(asked),
             None => {}
         }
-        match &invocation.caller {
+        let caller = self.player_of_caller(&invocation.caller);
+        caller.map(AskedPlayer::Known).ok_or_else(|| {
+            let mut arguments = definition.arguments.iter();
+            let item = if arguments.any(|argument| argument.name == "item") {
+                " Mithril"
+            } else {
+                ""
+            };
+            format!(
+                "Name a player, for example {} PolarBlunk{item}, or link your Minecraft account with /link.",
+                commands::example(definition, self.settings.command_prefix())
+            )
+        })
+    }
+
+    // None for a member without a link.
+    pub(super) fn player_of_caller(&self, caller: &Caller) -> Option<Player> {
+        match caller {
             // In the game, the author's lookup already found the author.
-            Caller::Game(author) => Ok(AskedPlayer::Known(author.clone())),
-            Caller::Discord(member) => (self.links.of_discord(*member))
-                .map(|link| AskedPlayer::Known(self.player_of_link(link)))
-                .ok_or_else(|| {
-                    let mut arguments = definition.arguments.iter();
-                    let item = if arguments.any(|argument| argument.name == "item") {
-                        " Mithril"
-                    } else {
-                        ""
-                    };
-                    format!(
-                        "Name a player, for example {} PolarBlunk{item}, or link your Minecraft account with /link.",
-                        commands::example(definition, self.settings.command_prefix())
-                    )
-                }),
+            Caller::Game(author) => Some(author.clone()),
+            Caller::Discord(member) => {
+                (self.links.of_discord(*member)).map(|link| self.player_of_link(link))
+            }
         }
     }
 
