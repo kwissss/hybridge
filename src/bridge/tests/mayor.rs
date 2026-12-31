@@ -196,3 +196,50 @@ fn a_read_for_the_command_announces_a_new_mayor_only_while_the_news_is_on() {
         assert_eq!(cached, [], "{on}");
     }
 }
+
+// The mayor of the old answer can be out of office.
+#[test]
+fn an_answer_older_than_5_minutes_does_not_count_after_a_failed_read() {
+    for (label, failure) in failures() {
+        let (mut core, start) = settled_core();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        core.handle(asked(1), start);
+        let first = core.handle(fetched(Fetch::Election, ELECTION), start);
+        assert_eq!(answers(&mut core, first, start), [gc(PAUL_LINE)], "{label}");
+        let again = core.handle(asked(2), at(300));
+        assert_eq!(fetches(&again), [&Fetch::Election], "{label}");
+        let failed = core.handle(failure, at(300));
+        assert_eq!(answers(&mut core, failed, at(300)), [gc(FAILED)], "{label}");
+        let paused = core.handle(asked(3), at(330));
+        assert_eq!(fetches(&paused), [] as [&Fetch; 0], "{label}");
+        assert_eq!(answers(&mut core, paused, at(330)), [gc(FAILED)], "{label}");
+    }
+}
+
+#[test]
+fn an_answer_within_5_minutes_still_counts_after_a_failed_read_of_the_news() {
+    for (label, failure) in failures() {
+        let (mut core, start) = settled_core_with(settings().with_new_mayor(true));
+        let at = |seconds| start + Duration::from_secs(seconds);
+        core.handle(Event::Tick, start);
+        core.handle(answered(Fetch::Election, 503, "<html>"), start);
+        let first = core.handle(asked(1), at(200));
+        assert_eq!(fetches(&first), [&Fetch::Election], "{label}");
+        let first = core.handle(fetched(Fetch::Election, ELECTION), at(200));
+        assert_eq!(
+            answers(&mut core, first, at(200)),
+            [gc(PAUL_LINE)],
+            "{label}"
+        );
+        let news = core.handle(Event::Tick, at(300));
+        assert_eq!(fetches(&news), [&Fetch::Election], "{label}");
+        core.handle(failure, at(300));
+        let cached = core.handle(asked(2), at(330));
+        assert_eq!(fetches(&cached), [] as [&Fetch; 0], "{label}");
+        assert_eq!(
+            answers(&mut core, cached, at(330)),
+            [gc(PAUL_LINE)],
+            "{label}"
+        );
+    }
+}

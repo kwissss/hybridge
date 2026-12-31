@@ -462,3 +462,30 @@ fn the_longest_game_line_that_fits_keeps_the_missing_coleweight() {
         assert!(sent.contains(&Action::SendInGame(expected)), "{sent:?}");
     }
 }
+
+#[test]
+fn an_old_leaderboard_gives_no_amount_after_a_failed_read() {
+    let (mut core, now) = with_guild_data(elite_at(5));
+    let failed = answered(Fetch::ColeweightLeaderboard, 502, "");
+    for (second, board, amount) in [
+        (0, Some(leaderboard()), " and 24,613.24 more coleweight"),
+        (600, Some(failed), ""),
+        (650, None, ""),
+    ] {
+        let at = now + Duration::from_secs(second);
+        let mut actions = core.handle(asked("Alex"), at);
+        actions.extend(core.handle(alex(&one_profile()), at));
+        let read = asked_service(&actions).contains(&Fetch::ColeweightLeaderboard);
+        assert_eq!(read, board.is_some(), "{second}");
+        if let Some(board) = board {
+            actions.extend(core.handle(board, at));
+        }
+        assert_eq!(
+            card_text(&answer_card(actions)),
+            format!(
+                "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5{amount})"
+            ),
+            "{second}"
+        );
+    }
+}
