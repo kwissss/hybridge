@@ -108,6 +108,13 @@ impl BridgeAccount {
         self.name = None;
         self.uuid = None;
         self.login_link = None;
+        // The next account can be another one. The gauges get its state once Hypixel shows it.
+        self.mute = None;
+        // Outside a guild, the old guild's name is still stored and must not show again.
+        if !self.outside_guild() {
+            self.in_guild = None;
+            self.next_speak_check = None;
+        }
     }
 
     // A prompt can also come by itself, when Microsoft no longer accepts the stored login.
@@ -178,7 +185,7 @@ impl BridgeAccount {
     }
 
     // A mute shows before the member list does.
-    fn state(&self) -> Option<AccountState> {
+    pub(super) fn state(&self) -> Option<AccountState> {
         match (self.in_guild, &self.mute) {
             (Some(false), _) => Some(AccountState::OutsideGuild),
             (_, Some(_)) => Some(AccountState::Muted),

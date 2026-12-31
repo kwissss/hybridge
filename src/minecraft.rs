@@ -1,5 +1,6 @@
 mod chat_text;
 mod location;
+mod menu;
 mod new_login;
 
 use std::sync::{Arc, Mutex};
@@ -25,6 +26,8 @@ use crate::store::Store;
 use crate::telemetry::{FULL_ERROR, Traced, queue_waited};
 use chat_text::chat_text;
 use location::{LocationEvents, NewLocation, registration};
+pub use menu::MenuInput;
+use menu::{GameMenus, Menus};
 use new_login::after_disconnect;
 
 const SERVER: &str = "mc.hypixel.net";
@@ -43,6 +46,7 @@ const REGISTER_DELAY: Duration = Duration::from_secs(5);
 
 pub enum ToMinecraft {
     Send(Traced<String>),
+    Menu(Traced<MenuInput>),
     // With the time it was asked, because the client reads it only on a game tick.
     Reconnect(Instant),
 }
@@ -73,6 +77,7 @@ struct State {
     to_minecraft: Option<Arc<Mutex<mpsc::Receiver<ToMinecraft>>>>,
     session: Arc<Mutex<Session>>,
     location: NewLocation,
+    menus: Menus,
 }
 
 fn backoff(failures: u32) -> Duration {
@@ -134,6 +139,7 @@ pub async fn run(
                 to_minecraft: Some(to_minecraft.clone()),
                 session: session.clone(),
                 location: NewLocation::default(),
+                menus: Menus::default(),
             })
             .start(account, SERVER);
         tokio::pin!(client);
@@ -286,6 +292,7 @@ fn client_builder() -> ClientBuilder<NoState, ()> {
         .add_plugins(DefaultPlugins.set(pools).disable::<ChatSigningPlugin>())
         .add_plugins(DefaultBotPlugins)
         .add_plugins(LocationEvents)
+        .add_plugins(GameMenus)
         .add_plugins(SlowerMain)
         .add_plugins(SingleThreadedSchedules)
 }
@@ -303,7 +310,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         return;
     };
     // The next handler needs the lock, so it is released before a send waits for room.
-    let (closed, event) = {
+    let events_in_order = {
         let mut session = state
             .session
             .lock()
@@ -311,7 +318,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
         if session.client.is_none() {
             session.client = Some(client.clone());
         }
-        let mut closed = None;
+        let mut news = Vec::new();
         let event = match event {
             GameEvent::Tick => {
                 if session.failures > 0
@@ -340,6 +347,11 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                             Ok(ToMinecraft::Send(queued)) => {
                                 let (line, span) = queued.start(Queue::ToMinecraft);
                                 (line, span, false)
+                            }
+                            Ok(ToMinecraft::Menu(queued)) => {
+                                let (input, span) = queued.start(Queue::ToMinecraft);
+                                news.extend(span.in_scope(|| state.menus.run(&client, input)));
+                                continue;
                             }
                             Ok(ToMinecraft::Reconnect(asked)) => {
                                 queue_waited(Queue::ToMinecraft, asked.elapsed());
@@ -375,10 +387,13 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                         client.write_command_packet(&line);
                     });
                 }
-                let Some(in_limbo) = state.location.take() else {
+                // A move ends before Hypixel opens a menu in the new place.
+                news.extend(state.location.take().map(Event::InLimbo));
+                news.extend(state.menus.take());
+                let Some(last) = news.pop() else {
                     return;
                 };
-                Event::InLimbo(in_limbo)
+                last
             }
             GameEvent::Login => {
                 session.since = Some(Instant::now());
@@ -403,8 +418,9 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 let (tries, log_in) = after_disconnect(session.tries, reached_game, &reason);
                 session.tries = tries;
                 session.registered = false;
-                // The core forgets the place at a disconnect, so none may come after it.
+                // The core forgets the place and the menu at a disconnect, so none may come after it.
                 state.location.take();
+                state.menus.clear();
                 set_reconnect_delay(&client, backoff(session.failures));
                 // azalea has planned its reconnect before this handler runs, so the stop cancels
                 // it here and cannot wait for the core.
@@ -422,7 +438,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     client.exit();
                 }
                 if !reason.is_empty() {
-                    closed = Some(Event::Closed(reason));
+                    news.push(Event::Closed(reason));
                 }
                 Event::Disconnected(Side::Minecraft)
             }
@@ -435,11 +451,12 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             }
             _ => return,
         };
-        (closed, event)
+        news.push(event);
+        news
     };
     // azalea starts the handlers in order on one thread, and a full queue gives room in the
     // order that the handlers wait, so the events keep their order.
-    for event in closed.into_iter().chain([event]) {
+    for event in events_in_order {
         let _ = events.send(event).await;
     }
 }
