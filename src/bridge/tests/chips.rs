@@ -413,6 +413,7 @@ fn the_board_and_a_balance_show_the_chips_in_the_game_and_on_discord() {
             "Most chips of those who used them, #1 Alex 40K, #2 Bob 1.3K, #2 Steve 1.3K",
         ),
         ("!balance", "Steve has 1,250 chips."),
+        ("!bal me", "Steve has 1,250 chips."),
         ("!bal Alex", "Alex has 40,000 chips."),
     ] {
         assert_eq!(steve(rows(), &[], typed).0, expected);

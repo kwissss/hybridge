@@ -1,5 +1,5 @@
 use super::chips::{MEMBERS, account, chips_core, on, saves, steve};
-use super::fun::steve_types;
+use super::fun::{alex_types, steve_types};
 use super::interaction_answers::slash_with;
 use super::next_ranks::answer_card;
 use super::panel::{open, panel_press};
@@ -95,9 +95,8 @@ fn a_payer_whose_payment_waits_for_a_name_cannot_pay_again() {
 fn payments_of_two_players_can_wait_for_one_name() {
     let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
     core.handle(steve_types("!pay Zoe 200"), now);
-    let alex = line("Guild > [VIP] Alex [Member]: !pay Zoe 100");
     let later = now + Duration::from_secs(4);
-    core.handle(alex, later);
+    core.handle(alex_types("!pay Zoe 100"), later);
     let found = core.handle(mojang("Zoe"), later);
     let paid = [
         [account("Steve", 300), account("Zoe", 700)],

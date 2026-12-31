@@ -230,7 +230,7 @@ fn only_guild_has_the_name_of_a_category() {
             .chain(definition.prefix_names.iter().copied().flatten())
             .chain([&definition.name]);
         for name in names {
-            for category in ["skyblock", "guild", "fun"] {
+            for category in ["skyblock", "guild", "fun", "chips"] {
                 if name.eq_ignore_ascii_case(category) {
                     shared.push(*name);
                 }
