@@ -200,6 +200,8 @@ mod member_list_order;
 mod member_list_reads;
 mod members_page;
 mod membership;
+mod mentioned_names;
+mod mentions;
 mod mining;
 mod moderation;
 mod moderation_replies;

@@ -6,7 +6,7 @@ use super::guild::{
     plain, player,
 };
 use super::replies::lacks_permission;
-use super::{Argument, Definition, Kind, PLAYER};
+use super::{Argument, Definition, Kind, PLAYER_OR_MENTION};
 use crate::bridge::cards::unix;
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::discord_text::OutsideText;
@@ -21,7 +21,7 @@ pub const INVITE: Definition = officer(
     "Invite",
     "Invite a player to the guild",
     &[
-        PLAYER,
+        PLAYER_OR_MENTION,
         Argument {
             name: "rank",
             description: "Their rank once they join",

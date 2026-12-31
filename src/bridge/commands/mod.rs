@@ -132,7 +132,10 @@ pub use definition::{
     Argument, Category, Definition, GameHelp, Invocation, Kind, Level, ModerationCommand, Query,
     Run, Switch,
 };
-use definition::{GUILD_MEMBER, OPTIONAL_PLAYER, PLAYER, PLAYER_OR_EVERYONE};
+use definition::{
+    GUILD_MEMBER, OPTIONAL_PLAYER, OPTIONAL_PLAYER_OR_MENTION, PLAYER, PLAYER_OR_EVERYONE,
+    PLAYER_OR_MENTION,
+};
 
 // Every command but /raw, in the order in which help shows them.
 const COMMANDS: &[Definition] = &[

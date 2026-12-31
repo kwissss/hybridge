@@ -150,6 +150,7 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
         .map(|argument: &Argument| {
             let kind = match argument.kind {
                 Kind::Text
+                | Kind::Player
                 | Kind::Choice(_)
                 | Kind::GuildMember
                 | Kind::Rank
@@ -163,6 +164,7 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
             let text = matches!(
                 argument.kind,
                 Kind::Text
+                    | Kind::Player
                     | Kind::GuildMember
                     | Kind::Rank
                     | Kind::Rest

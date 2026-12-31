@@ -3,7 +3,9 @@ use std::time::{Duration, Instant};
 
 use super::all;
 use super::guild::Guild;
+use crate::bridge::directory::Player;
 use crate::bridge::limits::DailyLimit;
+use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::{
@@ -55,6 +57,8 @@ pub struct Invocation {
     pub(in crate::bridge) names: MentionNames,
     // The profile that a lookup reads, or None for the selected one.
     pub(in crate::bridge) profile: Option<&'static str>,
+    // The linked player of the member whom the player argument mentions.
+    pub(in crate::bridge) mentioned: Option<Player>,
 }
 
 impl Invocation {
@@ -75,6 +79,7 @@ impl Invocation {
             display_name: String::new(),
             names: MentionNames::default(),
             profile: None,
+            mentioned: None,
         }
     }
 
@@ -97,6 +102,7 @@ impl Invocation {
             display_name: author.display_name.clone(),
             names: MentionNames::default(),
             profile: None,
+            mentioned: None,
         }
     }
 
@@ -107,6 +113,12 @@ impl Invocation {
             .filter(|argument| !argument.is_empty())
             .cloned()
     }
+
+    // The player whom the first argument names or mentions.
+    pub(in crate::bridge) fn named_player(&self) -> Option<AskedPlayer> {
+        (self.mentioned.clone().map(AskedPlayer::Known))
+            .or_else(|| self.argument().map(AskedPlayer::Named))
+    }
 }
 
 // A moderation command as a member asked for it, before its first gate works out their level.
@@ -115,6 +127,9 @@ pub struct ModerationCommand {
     pub(in crate::bridge) arguments: Vec<String>,
     pub(in crate::bridge) asker: Asker,
     pub(in crate::bridge) reply: Reply,
+    // The names of the mentions in a message with the prefix. None for another entry, whose private
+    // answer shows a mention.
+    pub(in crate::bridge) names: Option<MentionNames>,
 }
 
 // Higher levels can use everything that lower levels can.
@@ -295,6 +310,8 @@ pub struct Argument {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
     Text,
+    // A player's name as text, or a mention of a linked Discord member.
+    Player,
     // A yes or no choice, which comes as "true" or "false".
     Flag,
     // A Discord member, which comes as their ID. Only slash commands take one.
@@ -333,7 +350,7 @@ pub(super) const PLAYER: Argument = Argument {
     description: "Minecraft name",
     max_length: 16,
     required: true,
-    kind: Kind::Text,
+    kind: Kind::Player,
 };
 
 // Hypixel reads everyone as the whole guild chat.
@@ -353,6 +370,17 @@ pub(super) const GUILD_MEMBER: Argument = Argument {
 pub(super) const OPTIONAL_PLAYER: Argument = Argument {
     required: false,
     ..PLAYER
+};
+
+// A mention with `!` and an ID of 20 digits, the longest that Discord can have, has 24 characters.
+pub(super) const PLAYER_OR_MENTION: Argument = Argument {
+    max_length: 24,
+    ..PLAYER
+};
+
+pub(super) const OPTIONAL_PLAYER_OR_MENTION: Argument = Argument {
+    required: false,
+    ..PLAYER_OR_MENTION
 };
 
 // The cooldown of a command whose answer can show that the player's name was wrong, so that the

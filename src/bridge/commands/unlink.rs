@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{Category, Definition, GameHelp, Invocation, Level, OPTIONAL_PLAYER, Run};
+use super::{Category, Definition, GameHelp, Invocation, Level, OPTIONAL_PLAYER_OR_MENTION, Run};
 use crate::bridge::{Action, Caller, Core};
 
 pub const UNLINK: Definition = Definition {
@@ -9,7 +9,7 @@ pub const UNLINK: Definition = Definition {
         arguments: "",
         description: "Remove your link",
     }),
-    arguments: &[OPTIONAL_PLAYER],
+    arguments: &[OPTIONAL_PLAYER_OR_MENTION],
     link_hint: true,
     ..Definition::new(
         "unlink",

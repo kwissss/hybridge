@@ -211,6 +211,7 @@ impl Core {
             display_name: press.name,
             names: MentionNames::default(),
             profile: None,
+            mentioned: None,
         };
         self.run_command(invocation, now)
     }
