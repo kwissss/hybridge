@@ -159,11 +159,11 @@ impl SendQueue {
         self.chat_from = Some(now + LOGIN_HOLD);
     }
 
-    fn take_next(&mut self, commands_held: bool, now: Instant) -> Option<Line> {
+    fn take_next(&mut self, commands_held: bool, waiting: &[LineId], now: Instant) -> Option<Line> {
         let chat_held = self.chat_from.is_some_and(|from| now < from);
         let next = (self.lines.iter()).position(|line| match line.sort {
             Sort::Chat | Sort::Probe => !chat_held,
-            Sort::Command | Sort::Other => !commands_held,
+            Sort::Command | Sort::Other => !commands_held && !waiting.contains(&line.id),
             Sort::Move => true,
         });
         if let Some(next) = next {
@@ -175,7 +175,13 @@ impl SendQueue {
         self.reaction_lines.pop_front()
     }
 
-    pub(super) fn next(&mut self, commands_held: bool, now: Instant) -> Option<Sent> {
+    // The lines in `waiting` stay, and the others pass them.
+    pub(super) fn next(
+        &mut self,
+        commands_held: bool,
+        waiting: &[LineId],
+        now: Instant,
+    ) -> Option<Sent> {
         if self
             .last_send
             .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
@@ -183,7 +189,7 @@ impl SendQueue {
         {
             return None;
         }
-        let mut line = self.take_next(commands_held, now)?;
+        let mut line = self.take_next(commands_held, waiting, now)?;
         line.went_out = true;
         self.last_send = Some(now);
         let answer_due = line.sort.is_chat().then_some(now + ANSWER_WAIT);
@@ -389,13 +395,15 @@ impl Core {
         let error = self.mark_reaction(Mark::Error);
         let mut actions = self.send_queue.unanswered(now, error);
         actions.extend(self.in_flight_late(now));
+        actions.extend(self.in_flight_unconfirmed(now));
         actions.extend(self.send_queue.drop_late_chat(now, error));
         actions.extend(self.after_lines(now));
         if !self.connections.minecraft() {
             return actions;
         }
         let commands_held = self.message_privacy.holds_commands();
-        let Some(mut sent) = self.send_queue.next(commands_held, now) else {
+        let waiting = self.guild_lines_waiting();
+        let Some(mut sent) = self.send_queue.next(commands_held, &waiting, now) else {
             return actions;
         };
         let mut version_save = None;

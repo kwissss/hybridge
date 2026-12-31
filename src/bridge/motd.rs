@@ -178,6 +178,10 @@ impl GuildCommand for MotdStep {
         Some(GamePermission::ModifyMotd)
     }
 
+    fn changes_guild(&self) -> bool {
+        true
+    }
+
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
         core.motd_step_answered(outcome)
     }

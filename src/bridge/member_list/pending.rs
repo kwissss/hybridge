@@ -24,6 +24,7 @@ impl Core {
             actions.extend(self.ask_about_old_names(now));
             actions.extend(self.list_announced(ListAnnouncement::Settled, now));
         }
+        actions.extend(self.held_list_found(announcement, now));
         actions
     }
 

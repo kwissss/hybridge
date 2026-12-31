@@ -174,6 +174,10 @@ impl Core {
 
     // The guild info shows the free slots. One read at a time.
     pub(in crate::bridge) fn read_slots(&mut self, now: Instant) {
+        if self.guild_unconfirmed() {
+            self.waitlist.waits_for_list = true;
+            return;
+        }
         if !self.waitlist_open() || !self.can_run(Feature::WaitlistOffers) || self.waitlist.checking
         {
             return;
@@ -184,12 +188,13 @@ impl Core {
     }
 
     // The free slots wait while the member list can't tell whether the first player in the
-    // queue is in the guild.
+    // queue is in the guild, or which guild the slots are of.
     pub(in crate::bridge) fn slots_after_list(&mut self, now: Instant) {
         let first = (self.waitlist.queue.first())
             .and_then(|member| self.links.of_discord(*member))
             .map(|link| link.uuid);
         if self.waitlist.waits_for_list
+            && !self.guild_unconfirmed()
             && first.is_none_or(|uuid| !self.membership(uuid).wait_for_list())
         {
             self.waitlist.waits_for_list = false;
@@ -219,6 +224,10 @@ impl Core {
     // Each offer holds a slot, so only the slots beyond them go to the queue.
     pub(in crate::bridge) fn slots_read(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
         self.waitlist.checking = false;
+        if self.guild_unconfirmed() {
+            self.waitlist.waits_for_list = true;
+            return vec![];
+        }
         // The offer goes in a DM, and the hourly check reads the slots again.
         let Some(free) = line_parser::free_slots(lines).filter(|_| !self.server_left()) else {
             return vec![];
@@ -397,6 +406,9 @@ impl Core {
         };
         match action {
             "invite" => {
+                if let Some(text) = self.guild_refusal() {
+                    return vec![reply(text, RED)];
+                }
                 let failed = self.invite_on_own(player.plain(), uuid, member);
                 let text = format!(
                     "Hybridge invited {player} again. Accept it in the game within 5 minutes of logging in."

@@ -75,7 +75,8 @@ fn a_member_who_would_not_be_listed_now_is_not_kicked() {
     }
 }
 
-const UNCHECKED: &str = "Stopped, because the stay conditions can't be checked now.";
+const GUILD_UNKNOWN: &str =
+    "Stopped, because Hybridge doesn't know which guild the bridge account is in.";
 
 // Bob could have logged in during the disconnect, which only a new member list shows.
 #[test]
@@ -87,7 +88,7 @@ fn no_kick_starts_between_a_reconnect_and_the_member_list() {
     actions.extend(core.handle(panel_press("purge:kick_count", &["2"], "b2"), back));
     let sent = sends_over_time(&mut core, actions, back);
     assert_eq!(kicks(&sent), Vec::<&str>::new());
-    let expected = format!("{UNCHECKED} Kicked 0 of 2 members.");
+    let expected = format!("{GUILD_UNKNOWN} Kicked 0 of 2 members.");
     assert_eq!(summary(&mut core, back), expected);
 }
 
@@ -105,7 +106,7 @@ fn a_purge_does_not_go_on_after_a_short_disconnect() {
     }
     assert_eq!(kicks(&sends(sent)), Vec::<&str>::new());
     let shown = summary(&mut core, after(30));
-    assert!(shown.starts_with(UNCHECKED), "{shown}");
+    assert!(shown.starts_with(GUILD_UNKNOWN), "{shown}");
 }
 
 #[test]

@@ -47,6 +47,7 @@ alert_kinds! {
     Muted,
     OfferDmFailed,
     OfferInviteFailed,
+    OtherGuild,
     OutsideGuild,
     Problem,
     Reconnecting,
@@ -108,6 +109,7 @@ impl AlertKind {
             | AlertKind::DatabaseFailing
             | AlertKind::GuildMaster
             | AlertKind::LinkMessageNotPosted
+            | AlertKind::OtherGuild
             | AlertKind::OutsideGuild
             | AlertKind::Problem
             | AlertKind::ReconnectsStopped
@@ -151,6 +153,7 @@ impl AlertKind {
             AlertKind::Muted => "muted",
             AlertKind::OfferDmFailed => "offer_dm_failed",
             AlertKind::OfferInviteFailed => "offer_invite_failed",
+            AlertKind::OtherGuild => "other_guild",
             AlertKind::OutsideGuild => "outside_guild",
             AlertKind::Problem => "problem",
             AlertKind::Reconnecting => "reconnecting",

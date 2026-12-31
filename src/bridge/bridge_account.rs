@@ -358,11 +358,13 @@ impl Core {
         reply: &OutsideText,
         now: Instant,
     ) -> Vec<Action> {
-        if !in_guild {
-            self.account_outside(now);
-        }
+        let closed = match in_guild {
+            true => None,
+            false => self.account_outside(now),
+        };
         let guild = self.shown_guild.name();
-        let actions = self.bridge_account.listed(in_guild, reply, guild, now);
+        let mut actions = self.bridge_account.listed(in_guild, reply, guild, now);
+        actions.extend(closed);
         self.send_reads_due();
         actions
     }
@@ -394,6 +396,7 @@ impl Core {
         let new = self.bridge_account.joined();
         self.shown_guild.joined(new, guild);
         if new {
+            self.guild_unchecked();
             self.probe(Probe::First);
             self.member_list_joined();
         }
@@ -404,16 +407,19 @@ impl Core {
     // roles from every member.
     pub(super) fn account_left(&mut self, reply: OutsideText, now: Instant) -> Vec<Action> {
         self.bridge_account.leaves += 1;
-        self.account_outside(now);
+        let closed = self.account_outside(now);
         let guild = self.shown_guild.name();
-        self.bridge_account.listed(false, &reply, guild, now)
+        let mut actions = self.bridge_account.listed(false, &reply, guild, now);
+        actions.extend(closed);
+        actions
     }
 
-    fn account_outside(&mut self, now: Instant) {
+    fn account_outside(&mut self, now: Instant) -> Option<Action> {
         self.start_gap(now);
         self.bridge_account.listed_rank = None;
         self.lookups.guild_key_elsewhere = false;
         self.join_links.wait_for_list();
+        self.guild_left()
     }
 
     pub(super) fn speak_check_tick(&mut self, now: Instant) {
