@@ -114,7 +114,6 @@ impl Invocation {
             .cloned()
     }
 
-    // The player whom the first argument names or mentions.
     pub(in crate::bridge) fn named_player(&self) -> Option<AskedPlayer> {
         (self.mentioned.clone().map(AskedPlayer::Known))
             .or_else(|| self.argument().map(AskedPlayer::Named))

@@ -140,7 +140,6 @@ impl Core {
         Ok(())
     }
 
-    // With the UUID of a player whom the command mentioned.
     fn run_moderation(
         &mut self,
         command: PassedCommand,
