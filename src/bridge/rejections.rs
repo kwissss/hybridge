@@ -7,7 +7,10 @@ pub enum Rejection {
     TooFast,
     TooMany,
     Spam,
-    Message,
+    Advertising,
+    // Hypixel's chat filter blocked the text.
+    Blocked,
+    NoOfficerChat,
     Muted,
     OutsideGuild,
     // The bridge account turned guild chat off for itself, with /guild toggle.
@@ -17,14 +20,14 @@ pub enum Rejection {
 // Hypixel's replies to a message that it does not deliver.
 const REJECTIONS: [(&str, Rejection); 11] = [
     ("You cannot say the same message twice!", Rejection::Repeat),
-    ("Advertising is against the rules.", Rejection::Message),
-    ("We blocked your comment \"", Rejection::Message),
+    ("Advertising is against the rules.", Rejection::Advertising),
+    ("We blocked your comment \"", Rejection::Blocked),
     ("You are sending commands too fast!", Rejection::TooFast),
     ("You are sending too many commands!", Rejection::TooMany),
     ("Blocked excessive spam!", Rejection::Spam),
     (
         "You don't have access to the officer chat!",
-        Rejection::Message,
+        Rejection::NoOfficerChat,
     ),
     ("Your mute will expire in ", Rejection::Muted),
     ("You're currently guild muted for ", Rejection::Muted),
