@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::game_answers::AfterLine;
@@ -357,6 +358,20 @@ impl SendQueue {
         // Hypixel can still show or refuse the line on its way.
         if let Some(InFlight { line, .. }) = &mut self.in_flight
             && line.reaction.take().is_some()
+        {
+            line.goes_again = false;
+            line.retried = true;
+        }
+    }
+
+    // The queue forgets the Discord messages that were deleted, so no later answer marks one.
+    pub(super) fn drop_deleted(&mut self, messages: &[NonZeroU64]) {
+        let deleted = |origin: &Origin| messages.contains(&origin.message.message);
+        (self.lines).retain(|line| !line.origin.as_ref().is_some_and(deleted));
+        self.late_answers.forget_origins(deleted);
+        // Hypixel can still show or refuse the line on its way.
+        if let Some(InFlight { line, .. }) = &mut self.in_flight
+            && line.origin.take_if(|origin| deleted(origin)).is_some()
         {
             line.goes_again = false;
             line.retried = true;
