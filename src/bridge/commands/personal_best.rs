@@ -15,6 +15,7 @@ pub const PERSONAL_BEST: Definition = Definition {
         OPTIONAL_PLAYER,
         choice("floor", "One floor, such as M7", &FLOORS),
     ],
+    word_first: true,
     ..lookup(
         "pb",
         &[],

@@ -120,6 +120,9 @@ impl Core {
         let profile = (definition.takes_profile)
             .then(|| take_profile(&mut words))
             .flatten();
+        if definition.word_first {
+            player_first(definition, &mut words);
+        }
         let mut words = words.into_iter();
         // Only text arguments can be written in chat, and the first other kind ends them.
         let mut arguments: Vec<String> = named.into_iter().map(String::from).collect();
@@ -139,7 +142,7 @@ impl Core {
                 commands::Kind::Word(known) => words
                     .next()
                     .map(|word| without_signs(word).to_string())
-                    .filter(|word| known.iter().any(|name| name.eq_ignore_ascii_case(word))),
+                    .filter(|word| is_one_of(known, word)),
                 commands::Kind::RankFilter => {
                     let rest = words.by_ref().collect::<Vec<_>>().join(" ");
                     (self.guild_ranks().typed(&rest)).filter(|rank| !rank.is_empty())
@@ -415,5 +418,22 @@ pub(in crate::bridge) fn cooldown_owner(caller: &Caller) -> CooldownOwner {
     match caller {
         Caller::Discord(member) => CooldownOwner::Member(*member),
         Caller::Game(author) => CooldownOwner::Player(author.uuid),
+    }
+}
+
+fn is_one_of(known: &[&str], word: &str) -> bool {
+    known.iter().any(|name| name.eq_ignore_ascii_case(word))
+}
+
+// Two known words stay as typed, because a player can have the name of one, such as M7.
+fn player_first(definition: &commands::Definition, words: &mut [&str]) {
+    if let [_, argument, ..] = definition.arguments
+        && let commands::Kind::Word(known) = argument.kind
+        && let [first, second, ..] = words
+        && is_one_of(known, without_signs(first))
+        && !without_signs(second).is_empty()
+        && !is_one_of(known, without_signs(second))
+    {
+        std::mem::swap(first, second);
     }
 }

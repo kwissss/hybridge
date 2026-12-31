@@ -94,6 +94,30 @@ fn pb_without_a_player_is_about_the_player_who_asks() {
 }
 
 #[test]
+fn pb_takes_the_floor_before_the_player_too() {
+    let runs = completed(&[3], &[7]);
+    let pear =
+        json!({"cute_name": "Pear", "selected": false, "members": {POLARBLUNK.as_str(): runs}});
+    let mut body: Value = serde_json::from_str(&polarblunk_profiles(json!({}))).unwrap();
+    body["profiles"].as_array_mut().unwrap().push(pear);
+    for (words, start) in [
+        ("m7 PolarBlunk", "PolarBlunk (Apple) has no M7 "),
+        ("M7 PolarBlunk pear", "M7 data for PolarBlunk (Pear): "),
+        ("f3 pear PolarBlunk", "F3 data for PolarBlunk (Pear): "),
+    ] {
+        let answer = game_answer(&format!("!pb {words}"), &body.to_string());
+        assert!(answer.starts_with(start), "{words}: {answer}");
+    }
+    for command in ["!pb m1 me", "!pb m1 :)"] {
+        let line = game_line(knows_steve(), steve_types(command));
+        assert!(
+            line.starts_with("M1 data for Steve (Apple): "),
+            "{command}: {line}"
+        );
+    }
+}
+
+#[test]
 fn a_player_with_the_name_of_a_floor_needs_the_floor_too() {
     let mojang = super::skyblock_lookups::MOJANG_POLARBLUNK.replace("PolarBlunk", "M7");
     let answer = game_answer_about("m7", &mojang, "!pb M7 f3", HYPIXEL_MEMBER_PROFILES);

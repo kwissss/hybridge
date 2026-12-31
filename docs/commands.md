@@ -157,7 +157,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
-A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. Except for a floor after [`!pb`](#best-times), the first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, `!gexp`, `!bingo`, and `coleweight` take no profile.
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. Except for a [floor before the player](#best-times), the first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, `!gexp`, `!bingo`, and `coleweight` take no profile.
 
 ## Main levels
 
@@ -179,7 +179,7 @@ Above level 50, the game counts on, and each level of the Catacombs or of a clas
 
 ## Best times
 
-`!pb Steve m7` gives the same answer as `!m7 Steve`. Without a floor, `!pb` takes the highest one that the player completed: first from M7 down to M1, then from F7 down to F1.
+`!pb Steve m7` and `!pb m7 Steve` give the same answer as `!m7 Steve`. Without a floor, `!pb` takes the highest one that the player completed: first from M7 down to M1, then from F7 down to F1.
 
 `!pb m7` is about your own runs of M7. So for a player who is named M7, type the floor too, such as `!pb M7 f7`.
 
