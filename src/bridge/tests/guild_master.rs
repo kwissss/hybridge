@@ -6,6 +6,9 @@ use super::*;
 const TRANSFER: &str = "[MVP+] Steve transferred Guild Master rank to [VIP+] TIDEWATERRRRRRRR";
 const REFUSAL: &str = "You must be in a guild to use this command!";
 const HARBOR: &str = "Quiet Harbor Lanterns";
+const RENAMED: &str = "Loud Harbor Lanterns";
+const ACCOUNT: &str = "[VIP+] TIDEWATERRRRRRRR";
+const STEVE: &str = "[MVP+] Steve";
 const G_MEMBERS: &str = "g members";
 
 fn guild_master_alert() -> Action {
@@ -16,20 +19,33 @@ fn guild_master_alert() -> Action {
     )
 }
 
-// The account and Steve are the guild, and one of them is its Guild Master.
-fn list(guild: &str, master: bool) -> Vec<Event> {
-    let mut players = ["[MVP+] Steve ●  ", "[VIP+] TIDEWATERRRRRRRR ●  "];
-    if master {
-        players.reverse();
+// The first member is the Guild Master.
+fn list_with(guild: &str, members: &[&str]) -> Vec<Event> {
+    let mut rows = Vec::new();
+    for (rank, members) in [("Guild Master", &members[..1]), ("Member", &members[1..])] {
+        if !members.is_empty() {
+            rows.push(line(&format!("                             -- {rank} --")));
+            let names: String = (members.iter())
+                .map(|member| format!("{member} ●  "))
+                .collect();
+            rows.push(listed(&names, &vec![true; members.len()]));
+        }
     }
-    let mut events = list_of(vec![
-        line("                             -- Guild Master --"),
-        listed(players[0], &[true]),
-        line("                             -- Member --"),
-        listed(players[1], &[true]),
-    ]);
+    let mut events = list_of(rows);
     events[1] = line(&format!("Guild Name: {guild}"));
     events
+}
+
+// The account and one other member are the guild, and one of them is its Guild Master.
+fn list_of_two(guild: &str, other: &str, master: bool) -> Vec<Event> {
+    match master {
+        true => list_with(guild, &[ACCOUNT, other]),
+        false => list_with(guild, &[other, ACCOUNT]),
+    }
+}
+
+fn list(guild: &str, master: bool) -> Vec<Event> {
+    list_of_two(guild, STEVE, master)
 }
 
 fn alerts(actions: Vec<Action>) -> Vec<Action> {
@@ -48,11 +64,15 @@ fn alerts(actions: Vec<Action>) -> Vec<Action> {
 
 // Hypixel answers the read after the login with this list.
 fn started(master: bool) -> (Core, Instant, Vec<Action>) {
+    started_with(list(HARBOR, master))
+}
+
+fn started_with(list: Vec<Event>) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = ready_core_with(Kept {
-        player_names: directory_knows(&["Steve"]),
+        player_names: directory_knows(&["Steve", "Alex", "Bob", "Carl", "Dave"]),
         ..Kept::default()
     });
-    let actions = feed(&mut core, list(HARBOR, master), now);
+    let actions = feed(&mut core, list, now);
     all_permissions(&mut core, now);
     let later = guild_info_answered(&mut core, now);
     (core, later, alerts(actions))
@@ -73,14 +93,16 @@ fn next_read(core: &mut Core, now: &mut Instant, answer: Vec<Event>) -> Vec<Acti
 
 #[test]
 fn a_transfer_to_the_bridge_account_alerts_with_the_new_list() {
-    let (mut core, now, first) = started(false);
-    assert_eq!(first, []);
-    let now = now + Duration::from_secs(60);
-    let transferred = core.handle(line(TRANSFER), now);
-    assert_eq!(sends(transferred), [Action::SendInGame(G_MEMBERS.into())]);
-    let later = now + Duration::from_secs(1);
-    let actions = feed(&mut core, list(HARBOR, true), later);
-    assert_eq!(alerts(actions), [guild_master_alert()]);
+    for (case, guild) in [("the same name", HARBOR), ("a rename before", RENAMED)] {
+        let (mut core, now, first) = started(false);
+        assert_eq!(first, [], "{case}");
+        let now = now + Duration::from_secs(60);
+        let transferred = core.handle(line(TRANSFER), now);
+        assert_eq!(sends(transferred), [Action::SendInGame(G_MEMBERS.into())]);
+        let later = now + Duration::from_secs(1);
+        let actions = feed(&mut core, list(guild, true), later);
+        assert_eq!(alerts(actions), [guild_master_alert()], "{case}");
+    }
 }
 
 // Hypixel may show the account another line for a transfer, or the bridge can miss it.
@@ -126,19 +148,86 @@ fn the_alert_comes_once_for_each_time_that_a_list_shows_the_account_as_the_new_g
     }
 }
 
+// Only the members show whether a list with another name is of the same guild.
+#[test]
+fn a_transfer_in_a_renamed_guild_alerts_while_half_of_the_other_members_are_in_it() {
+    let (alex, bob, carl, dave) = ("[VIP] Alex", "[VIP] Bob", "[VIP] Carl", "[VIP] Dave");
+    // The player directory knows neither name.
+    let (old_name, new_name) = ("[VIP] OldLantern", "[VIP] NewLantern");
+    for (case, before, after, alerted) in [
+        (
+            "the same members",
+            vec![STEVE, ACCOUNT, alex],
+            vec![ACCOUNT, STEVE, alex],
+            true,
+        ),
+        (
+            "half of the others",
+            vec![STEVE, ACCOUNT, alex],
+            vec![ACCOUNT, alex, bob, carl],
+            true,
+        ),
+        (
+            "fewer than half of the others",
+            vec![STEVE, ACCOUNT, alex, bob],
+            vec![ACCOUNT, alex, carl, dave],
+            false,
+        ),
+        (
+            "none of the others",
+            vec![STEVE, ACCOUNT, alex],
+            vec![ACCOUNT],
+            false,
+        ),
+        (
+            "a member without a UUID in both lists",
+            vec![STEVE, ACCOUNT, old_name],
+            vec![ACCOUNT, old_name],
+            true,
+        ),
+        (
+            "a member with a new name",
+            vec![STEVE, ACCOUNT, alex],
+            vec![ACCOUNT, new_name, alex],
+            true,
+        ),
+    ] {
+        let (mut core, mut now, first) = started_with(list_with(HARBOR, &before));
+        assert_eq!(first, [], "{case}");
+        let shown = next_read(&mut core, &mut now, list_with(RENAMED, &after));
+        assert_eq!(
+            shown,
+            Vec::from_iter(alerted.then(guild_master_alert)),
+            "{case}"
+        );
+    }
+}
+
+// A Guild Master can leave only after a transfer, so the account is the Guild Master of the old
+// guild when everybody else left it.
+#[test]
+fn a_transfer_in_a_renamed_guild_alerts_when_the_last_other_member_left() {
+    let (mut core, mut now, first) = started(false);
+    assert_eq!(first, []);
+    core.handle(line("[MVP+] Steve left the guild!"), now);
+    let shown = next_read(&mut core, &mut now, list_with(RENAMED, &[ACCOUNT]));
+    assert_eq!(shown, [guild_master_alert()]);
+}
+
 // The account can make a guild with the name of its old one.
 #[test]
 fn a_new_guild_whose_guild_master_is_the_bridge_account_gives_no_alert() {
     type Before = fn(&mut Core, &mut Instant);
-    let rows: [(&str, Before, &str, bool); 6] = [
-        ("the same guild", |_, _| {}, HARBOR, true),
-        ("another guild", |_, _| {}, "MyGuild", false),
+    let harbor = (HARBOR, STEVE);
+    let rows: [(&str, Before, (&str, &str), bool); 6] = [
+        ("the same guild", |_, _| {}, harbor, true),
+        ("another guild", |_, _| {}, ("MyGuild", "[VIP] Alex"), false),
         (
             "a leave",
             |core, now| {
                 core.handle(line(LEFT), *now);
             },
-            HARBOR,
+            harbor,
             false,
         ),
         (
@@ -147,7 +236,7 @@ fn a_new_guild_whose_guild_master_is_the_bridge_account_gives_no_alert() {
                 let shown = next_read(core, now, vec![line(REFUSAL)]);
                 assert_eq!(shown, []);
             },
-            HARBOR,
+            harbor,
             false,
         ),
         (
@@ -159,7 +248,7 @@ fn a_new_guild_whose_guild_master_is_the_bridge_account_gives_no_alert() {
                 core.handle(line(KICKED), *now);
                 feed(core, list(HARBOR, false), *now);
             },
-            HARBOR,
+            harbor,
             false,
         ),
         (
@@ -167,25 +256,25 @@ fn a_new_guild_whose_guild_master_is_the_bridge_account_gives_no_alert() {
             |core, now| {
                 core.handle(account_login("Steve"), *now);
             },
-            HARBOR,
+            harbor,
             false,
         ),
     ];
-    for (case, before, guild, alerted) in rows {
+    for (case, before, (guild, other), alerted) in rows {
         let (mut core, mut now, first) = started(false);
         assert_eq!(first, []);
         before(&mut core, &mut now);
         // Steve is the Guild Master of the list without the bridge account's transfer.
         let master = !case.starts_with("another account");
-        let shown = next_read(&mut core, &mut now, list(guild, master));
+        let shown = next_read(&mut core, &mut now, list_of_two(guild, other, master));
         assert_eq!(
             shown,
             Vec::from_iter(alerted.then(guild_master_alert)),
             "{case}"
         );
         // The new guild has a first list now, so a later transfer in it counts.
-        next_read(&mut core, &mut now, list(guild, !master));
-        let shown = next_read(&mut core, &mut now, list(guild, master));
+        next_read(&mut core, &mut now, list_of_two(guild, other, !master));
+        let shown = next_read(&mut core, &mut now, list_of_two(guild, other, master));
         assert_eq!(shown, [guild_master_alert()], "{case}");
     }
 }

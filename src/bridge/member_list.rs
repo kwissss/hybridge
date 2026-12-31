@@ -49,6 +49,8 @@ pub(super) enum ListAnnouncement {
     Listed {
         online: Vec<String>,
         account_rank_changed: bool,
+        // At least half of the other members of the last list are in this one.
+        others_stayed: bool,
         // The bridge account left its guild after the bridge asked for the list.
         before_leave: bool,
     },

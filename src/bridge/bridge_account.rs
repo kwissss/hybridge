@@ -356,14 +356,18 @@ impl Core {
     }
 
     // The first list of a guild gives no alert, because in some guilds the account is the Guild
-    // Master on purpose.
-    pub(super) fn guild_master_listed(&mut self) -> Option<Action> {
+    // Master on purpose. A guild can get a new name, but a guild that the account just made or
+    // joined does not have the members of the old one.
+    pub(super) fn guild_master_listed(&mut self, others_stayed: bool) -> Option<Action> {
         let uuid = self.bridge_account.uuid?;
         let master = *self.listed_rank(uuid)? == GUILD_MASTER.into();
         let guild = self.shown_guild.name().cloned();
         let shown = (uuid, guild.clone(), master);
         let before = self.bridge_account.listed_rank.replace(shown);
-        (master && before == Some((uuid, guild, false))).then(|| {
+        let given = before.is_some_and(|(account, name, was_master)| {
+            account == uuid && !was_master && (name == guild || others_stayed)
+        });
+        (master && given).then(|| {
             let text = "The bridge account is now the Guild Master. Whoever controls the account \
                         controls the guild. Give the rank to a player you trust.";
             Action::alert(AlertKind::GuildMaster, alert(text.into(), RED))
