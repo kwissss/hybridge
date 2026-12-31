@@ -212,6 +212,7 @@ mod to_discord;
 mod to_game;
 mod topic_pages;
 mod trace_note;
+mod typed_uuids;
 mod unhandled;
 mod version_notice;
 mod waitlist;

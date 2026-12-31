@@ -71,7 +71,7 @@ fn only_a_player_who_is_not_banned_gets_the_welcome_message() {
     core.handle(line(JOINED), now);
     let actions = core.handle(steve(), now);
     assert!(
-        actions.contains(&Action::SendInGame("g kick Steve griefing".into())),
+        actions.contains(&Action::SendInGame(format!("g kick {STEVE} griefing"))),
         "{actions:?}"
     );
     assert!(

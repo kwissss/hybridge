@@ -136,8 +136,8 @@ pub use definition::{
     Run, Switch,
 };
 use definition::{
-    GUILD_MEMBER, OPTIONAL_PLAYER, OPTIONAL_PLAYER_OR_MENTION, PLAYER, PLAYER_OR_EVERYONE,
-    PLAYER_OR_MENTION,
+    GUILD_MEMBER, MEMBER_OR_UUID, OPTIONAL_PLAYER, OPTIONAL_PLAYER_OR_MENTION, PLAYER,
+    PLAYER_OR_EVERYONE, PLAYER_OR_MENTION,
 };
 
 // Every command but /raw, in the order in which help shows them.

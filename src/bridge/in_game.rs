@@ -28,11 +28,16 @@ impl GameLine {
         format!("{} {text}", chat.chat_prefix())
     }
 
-    // A line with free text at its end, such as a kick's reason.
-    pub fn free_text(start: &str, text: &str, filtered_words: &[String]) -> Result<Self, TooLong> {
+    // A line with free text at its end, such as a kick's reason. The spare bytes stay free.
+    pub fn free_text(
+        start: &str,
+        text: &str,
+        spare: usize,
+        filtered_words: &[String],
+    ) -> Result<Self, TooLong> {
         let (text, _) = censor(text, filtered_words);
         let line = format!("{start} {text}");
-        if line.len() > LINE_LIMIT {
+        if line.len() + spare > LINE_LIMIT {
             return Err(TooLong(line));
         }
         Ok(Self(line))

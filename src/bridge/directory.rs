@@ -368,6 +368,12 @@ impl Core {
         }
         match fetch {
             Fetch::UuidOfName(name) => self.name_fetched(name, answer, now),
+            Fetch::NameOfUuid(uuid) => {
+                let missing = answer.as_ref().err().copied();
+                let mut actions = self.directory_answer(fetch, answer, now);
+                actions.extend(self.mojang_named_uuid(uuid, missing, now));
+                actions
+            }
             fetch => self.directory_answer(fetch, answer, now),
         }
     }

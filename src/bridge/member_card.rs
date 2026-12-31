@@ -234,7 +234,8 @@ impl Core {
                         let player = self.shown_name(&uuid);
                         let mut arguments = vec![player.plain().to_string()];
                         arguments.extend(press.values.iter().cloned());
-                        self.run_from_card(panel, action.definition, arguments, asker, reply, now)
+                        let command = (action.definition, uuid, arguments);
+                        self.run_from_card(panel, command, asker, reply, now)
                     }
                     None => Answer::Redraw(vec![]),
                 }
@@ -275,7 +276,8 @@ impl Core {
         let card = shown.id;
         let arguments = vec![player.plain().to_string()];
         if action.fields().is_empty() {
-            return self.run_from_card(panel, action.definition, arguments, asker, reply, now);
+            let command = (action.definition, shown.uuid, arguments);
+            return self.run_from_card(panel, command, asker, reply, now);
         }
         // A form that the first gate would refuse wastes the member's time.
         if let Err(refused) = self.pass_level(action.definition, asker, &arguments, reply, None) {
@@ -303,8 +305,7 @@ impl Core {
     fn run_from_card(
         &mut self,
         panel: NonZeroU64,
-        definition: &'static Definition,
-        arguments: Vec<String>,
+        (definition, uuid, arguments): (&'static Definition, PlayerUuid, Vec<String>),
         asker: Asker,
         reply: Reply,
         now: Instant,
@@ -316,6 +317,7 @@ impl Core {
         let command = ModerationCommand {
             definition,
             arguments,
+            player: Some(uuid),
             asker,
             reply,
             names: None,
