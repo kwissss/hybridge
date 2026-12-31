@@ -2,10 +2,10 @@ use super::auto_rank_runs::logged_in;
 use super::auto_ranks::members;
 use super::coleweight_gains::gained;
 use super::coleweight_rounds::leaderboards_on;
+use super::fun::{alex_types, steve_types};
 use super::interaction_answers::slash_with;
 use super::lookups::{deferred, edited};
 use super::panel::{member_press, open, panel_of, panel_press, text};
-use super::soopy::{alex_types, steve_types};
 use super::*;
 
 // Recorded on 2026-12-26 from ninjune.dev, for the owner of the service.

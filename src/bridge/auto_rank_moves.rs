@@ -7,9 +7,9 @@ use super::cards::GREEN;
 use super::commands::guild::{self, LineError, Reply};
 use super::commands::set_rank::SETRANK;
 use super::commands::{Definition, replies};
+use super::guild_commands::{EntryCommand, Outcome};
 use super::in_game::GameLine;
 use super::requester::Caller;
-use super::runner::{EntryCommand, Outcome};
 use super::shown_name::ShownName;
 use super::{Action, Core, PendingDemotion, PlayerUuid, Rank};
 

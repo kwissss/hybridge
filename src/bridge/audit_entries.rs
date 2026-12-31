@@ -4,9 +4,9 @@ use super::cards::{GREEN, unix};
 use super::commands::approvals::Approval;
 use super::commands::{Definition, audit_entry, guild};
 use super::discord_text::OutsideText;
+use super::guild_commands::{EntryCommand, Outcome};
 use super::officer_actions::{OfficerAction, Work};
 use super::requester::Caller;
-use super::runner::{EntryCommand, Outcome};
 use super::{Action, Card, CardHead, Core, PlayerUuid};
 
 // A moderation entry beside the player's head, with the player's UUID in the footer.

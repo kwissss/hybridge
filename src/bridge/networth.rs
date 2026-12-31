@@ -1,22 +1,20 @@
-use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
+use super::asking::Asking;
 use super::cached::{Cached, State};
 use super::commands::networth::{Coins, NETWORTH, networth_answer};
 use super::commands::skyblock::api_off;
 use super::directory::Player;
 use super::fetches::unavailable;
 use super::lookup_answers::{asked_profile, failure, needed};
-use super::lookups::{Asking, Question, Read};
-use super::market_prices::NAMES_COUNT;
+use super::lookups::{Question, Read};
 use super::player_api::{ActiveProfiles, Profile};
 use super::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);
-// Any member can cause a read, so a failed one stops the next one for this long.
-const MUSEUM_PAUSE: Duration = Duration::from_secs(60);
+const ITEMS_COUNT: Duration = Duration::from_secs(86_400);
 
 // The two tables that a total needs. The API adapter gives them to the engine, because the core
 // uses nothing of them.
@@ -82,7 +80,6 @@ pub(super) struct Networths {
     items: Cached<()>,
     asking: Asking<ProfileAsk>,
     pending: Vec<Pending>,
-    failed_museums: HashMap<ProfileId, Instant>,
 }
 
 impl Networths {
@@ -163,11 +160,7 @@ impl Core {
         });
         // Without prices, the museum is not asked for.
         let mut actions = self.networth_step(now);
-        let failed_museums = &self.networths.failed_museums;
-        let readable = found.id.filter(|id| {
-            let failed_at = failed_museums.get(id);
-            failed_at.is_none_or(|at| now.duration_since(*at) >= MUSEUM_PAUSE)
-        });
+        let readable = found.id.filter(|id| !self.museums.pauses(*id, now));
         let Some(pending) = self.networths.of_profile(uuid, &found.name) else {
             return actions;
         };
@@ -181,25 +174,21 @@ impl Core {
         actions
     }
 
-    pub(super) fn museum_read(
+    pub(super) fn networth_museum(
         &mut self,
         uuid: PlayerUuid,
         profile: ProfileId,
         museum: Result<Read<Option<Value>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let networths = &mut self.networths;
-        let Some(pending) = (networths.pending.iter_mut())
-            .find(|one| one.player == uuid && one.profile_id == Some(profile))
+        let Some(pending) = (self.networths.pending.iter_mut())
+            // A read for !museum can come after the networth has its museum.
+            .find(|one| {
+                one.player == uuid && one.profile_id == Some(profile) && one.museum.is_none()
+            })
         else {
             return vec![];
         };
-        if museum.is_err() {
-            networths
-                .failed_museums
-                .retain(|_, at| now.duration_since(*at) < MUSEUM_PAUSE);
-            networths.failed_museums.insert(profile, now);
-        }
         if let Ok(read) = &museum {
             pending.read_at = pending.read_at.min(read.at);
         }
@@ -234,7 +223,7 @@ impl Core {
         }
         let prices = networths.prices.state(PRICES_COUNT, now);
         // The items change rarely, so the old ones still count while Hypixel gives no new ones.
-        let items = match networths.items.state(NAMES_COUNT, now) {
+        let items = match networths.items.state(ITEMS_COUNT, now) {
             State::Failed if networths.items.value().is_some() => State::Ready,
             state => state,
         };

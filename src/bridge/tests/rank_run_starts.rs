@@ -3,9 +3,9 @@ use super::auto_ranks::guild;
 use super::coleweight::{asked, at_place, coleweight, throttled};
 use super::coleweight_ranks::promotions;
 use super::coleweight_rounds::{COSTS, both_on, costs, placed_alex};
+use super::fun::steve_types;
 use super::panel::{member_press, panel_press};
 use super::rank_graces::DAY;
-use super::soopy::steve_types;
 use super::*;
 
 const ANSWER: Duration = Duration::from_secs(2);

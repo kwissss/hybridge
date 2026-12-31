@@ -31,7 +31,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let key = self.key_for(question);
+        let key = self.key_for(&question);
         let outcomes = self.lookups.ask(question, key, cause, now);
         let mut actions = Vec::new();
         let mut rest = Vec::new();
@@ -54,7 +54,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let key = self.key_for(question);
+        let key = self.key_for(&question);
         let outcomes = self.lookups.ask_again(question, key, cause, now);
         self.hypixel_outcomes(outcomes, now)
     }
@@ -90,6 +90,8 @@ impl Core {
             Answer::Profile(uuid, read) => {
                 let mut actions = self.lookup_answered(uuid, &read, now);
                 actions.extend(self.networth_profile(uuid, &read, now));
+                actions.extend(self.museum_profile(uuid, &read, now));
+                actions.extend(self.garden_profile(uuid, &read, now));
                 actions.extend(self.join_level_found(uuid, &read, now));
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
                     actions.extend(self.sign_up_level_found(sign_up, uuid, &read, now));
@@ -105,8 +107,22 @@ impl Core {
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
+            Answer::Achievements(uuid, read) => {
+                let mut actions = self.commissions_read(uuid, &read, now);
+                actions.extend(self.nucleus_read(uuid, &read, now));
+                actions
+            }
             Answer::GuildOf(uuid, guild) => self.guild_of_read(uuid, guild, now),
-            Answer::Museum(uuid, profile, read) => self.museum_read(uuid, profile, read, now),
+            Answer::GuildByName(name, guild) => self.guild_by_name_read(&name, guild, now),
+            Answer::Museum(uuid, profile, read) => {
+                if let Err(text) = &read {
+                    self.museums.read_failed(profile, text, now);
+                }
+                let mut actions = self.museum_read(uuid, profile, &read, now);
+                actions.extend(self.networth_museum(uuid, profile, read, now));
+                actions
+            }
+            Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);

@@ -131,7 +131,7 @@ fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave
         let mut last = Vec::new();
         for (event, at) in [
             (line("Guild > [VIP] Steve [Member]: !level PolarBlunk"), now),
-            (polarblunk_request(), now + HOUR),
+            (polarblunk_request(), now + HOUR - Duration::from_secs(1)),
         ] {
             last = core.handle(event, at);
             for (fetch, status, body) in [
@@ -302,7 +302,7 @@ fn nextrank_shows_the_time_of_its_own_read_once_that_is_old() {
     ] {
         let (mut core, now) = with_guild_data(start(vec![member_start(), elite.clone()]));
         // The second answer comes from the cache.
-        for (at, age) in [(now, ""), (now + HOUR, age)] {
+        for (at, age) in [(now, ""), (now + HOUR - Duration::from_secs(1), age)] {
             let mut actions = core.handle(asked("Alex"), at);
             let mut next = 0;
             while next < actions.len() {
@@ -326,12 +326,9 @@ fn nextrank_shows_the_time_of_its_own_read_once_that_is_old() {
 fn the_card_of_help_ends_with_the_notice_about_hypixel_only_without_a_word() {
     const NOTICE: &str =
         "\n-# Hybridge is not affiliated with Hypixel, and Hypixel does not endorse it.";
-    for soopy in [false, true] {
-        let settings = || settings().with_soopy_commands(soopy);
-        assert!(card_text(&card_for(settings(), "")).ends_with(NOTICE));
-        for word in ["guild", "level", "config"] {
-            let card = card_for(settings(), word);
-            assert!(!card_text(&card).contains("affiliated"), "{word}");
-        }
+    assert!(card_text(&card_for(settings(), "")).ends_with(NOTICE));
+    for word in ["guild", "level", "config"] {
+        let card = card_for(settings(), word);
+        assert!(!card_text(&card).contains("affiliated"), "{word}");
     }
 }

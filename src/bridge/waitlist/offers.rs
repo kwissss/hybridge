@@ -9,10 +9,10 @@ use crate::bridge::commands::invite::INVITE;
 use crate::bridge::disabled::Feature;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::editable_post::EditablePost;
+use crate::bridge::guild_commands::{EntryCommand, Outcome};
 use crate::bridge::guild_info::GuildInfoRead;
 use crate::bridge::member_list::{ListWanted, Membership};
 use crate::bridge::posts::Owner;
-use crate::bridge::runner::{EntryCommand, Outcome};
 use crate::bridge::send_queue::LineId;
 use crate::bridge::{
     Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, PostOutcome, PostTag,

@@ -17,6 +17,9 @@ pub const SAFARI: Definition = lookup(
     },
 );
 
+// The critters of the Critterdex, from the wiki page Critter Safari.
+const CRITTERDEX: usize = 37;
+
 const BIOMES: [&str; 4] = ["Cavern", "Forest", "Icy", "Haunted"];
 
 fn safari_answer(profile: &MemberProfile) -> Answer {
@@ -31,15 +34,18 @@ fn safari_answer(profile: &MemberProfile) -> Answer {
     biomes.sort_by_key(|(_, count)| Reverse(*count));
     let critters = noun(total, "critter", "critters");
     let biomes = biomes.map(|(biome, count)| format!("{biome} {}", thousands(count)));
+    let critterdex = (safari["discovered_critters"].as_array())
+        .map(|found| format!(", Critterdex {} of {CRITTERDEX}", found.len()))
+        .unwrap_or_default();
     let mut line = format!(
-        "{} ({name}) {} {critters}, {}",
+        "{} ({name}) {} {critters}{critterdex}, {}",
         bold(player),
         bold(thousands(total)),
         biomes.join(", ")
     );
     let sparkling = experience(&safari["total_captured_sparkling_critters"]);
     if sparkling > 0 {
-        line.push_str(&format!(", {} sparkling", thousands(sparkling)));
+        line.push_str(&format!(", {} sparkling", bold(thousands(sparkling))));
     }
     Ok(line)
 }

@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use super::{Category, Definition, Invocation, Level, PLAYER, Run, valid_player_name};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::directory::INVALID_NAME;
+use crate::bridge::guild_commands::{GuildCommand, Outcome, ReplyLine};
 use crate::bridge::in_game::GameLine;
-use crate::bridge::runner::{GuildCommand, Outcome, ReplyLine};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub const BOOP: Definition = Definition {

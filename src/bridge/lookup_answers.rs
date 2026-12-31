@@ -3,11 +3,12 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use super::answer_style::and_list;
+use super::asking::Asking;
 use super::commands::player_commands::PlayerCommand;
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, Question, Read};
+use super::lookups::{Question, Read};
 use super::player_api::{ActiveProfiles, ListedProfile, OtherMember, Profile};
 use super::{Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, Requester, Settings};
 
@@ -81,6 +82,8 @@ pub struct Lookup {
     answer: Box<AnswerOf>,
     // The name of the profile, or None for the selected one.
     profile: Option<&'static str>,
+    // When Hypixel gave other data that the answer shows too.
+    other_data_at: Option<Instant>,
 }
 
 impl Lookup {
@@ -95,7 +98,18 @@ impl Lookup {
             definition,
             answer: Box::new(answer),
             profile: None,
+            other_data_at: None,
         }
+    }
+
+    pub(super) fn with_profile(mut self, name: Option<&'static str>) -> Self {
+        self.profile = name;
+        self
+    }
+
+    pub(super) fn with_other_data_at(mut self, at: Option<Instant>) -> Self {
+        self.other_data_at = at;
+        self
     }
 
     // For an answer that is only a line in the game.
@@ -117,14 +131,15 @@ pub(super) fn failure(definition: &Definition, text: String) -> CommandAnswer {
 }
 
 impl Core {
-    // Without a name, the player is the caller. Err for a member without a link.
+    // Without a name, or with the word me, the player is the caller. No Minecraft name of today is
+    // that short. Err for a member without a link.
     pub(super) fn asked_player(
         &self,
         definition: &Definition,
         argument: Option<String>,
         caller: Caller,
     ) -> Result<AskedPlayer, String> {
-        if let Some(name) = argument {
+        if let Some(name) = argument.filter(|name| !name.eq_ignore_ascii_case("me")) {
             return Ok(AskedPlayer::Named(name));
         }
         match caller {
@@ -138,8 +153,14 @@ impl Core {
                     })
                 })
                 .ok_or_else(|| {
+                    let mut arguments = definition.arguments.iter();
+                    let item = if arguments.any(|argument| argument.name == "item") {
+                        " Mithril"
+                    } else {
+                        ""
+                    };
                     format!(
-                        "Name a player, for example {} PolarBlunk, or link your Minecraft account with /link.",
+                        "Name a player, for example {} PolarBlunk{item}, or link your Minecraft account with /link.",
                         commands::example(definition, self.settings.command_prefix())
                     )
                 }),
@@ -197,7 +218,7 @@ impl Core {
         read: &Result<Read<Option<ActiveProfiles>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let at = (read.as_ref().ok()).and_then(|read| self.old_read(read.at, now));
+        let read_at = read.as_ref().ok().map(|read| read.at);
         let wall = self.wall_time(now);
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
@@ -214,6 +235,9 @@ impl Core {
                     listed: active.listed(),
                 })
             });
+            // An answer is as old as its oldest data.
+            let at = read_at.map(|at| lookup.other_data_at.map_or(at, |other| at.min(other)));
+            let at = at.and_then(|at| self.old_read(at, now));
             let answer = (profile
                 .and_then(|profile| (lookup.answer)(&profile, &self.settings, wall)))
             .unwrap_or_else(|text| failure(lookup.definition, text));

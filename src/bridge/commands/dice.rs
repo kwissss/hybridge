@@ -32,6 +32,8 @@ fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let kind = invocation.argument().unwrap_or_default();
     let dice = match kind.trim() {
         "" => Some(Dice::Normal),
+        // Members type this for the High Class dice. The hint and the help name only high.
+        kind if kind.eq_ignore_ascii_case("roll") => Some(Dice::High),
         kind => Dice::from_name(kind),
     };
     let Some(dice) = dice else {

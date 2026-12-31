@@ -1,8 +1,8 @@
 use super::auto_rank_runs::logged_in;
 use super::auto_ranks::members;
 use super::coleweight_rounds::{leaderboards_on, round, weights};
+use super::fun::steve_types;
 use super::interaction_answers::slash_with;
-use super::soopy::steve_types;
 use super::*;
 
 fn first_round(rows: &[(PlayerUuid, f64)]) -> (Core, Instant) {

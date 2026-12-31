@@ -300,7 +300,7 @@ fn nextrank_reads_no_leaderboard_until_a_throttle_ends() {
     let (mut core, now) = with_guild_data(elite_at(5));
     let wait = Duration::from_secs(30);
     core.handle(asked("Alex"), now);
-    let other = core.handle(soopy::steve_types("!cw"), now);
+    let other = core.handle(fun::steve_types("!cw"), now);
     assert_eq!(asked_service(&other), [coleweight(STEVE)]);
     core.handle(coleweight::throttled(STEVE, Some(wait)), now);
     let without_amount = "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5)";

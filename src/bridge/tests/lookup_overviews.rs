@@ -21,7 +21,52 @@ fn catacombs_leave_out_the_secrets_of_a_profile_without_them() {
 fn catacombs_count_one_secret() {
     let one = apple_with(|member| member["dungeons"]["secrets"] = 1.into());
     let answer = game_answer("!catacombs PolarBlunk", &one);
-    assert!(answer.contains(" 40, 1 secret, class"), "{answer}");
+    assert!(
+        answer.contains(" 40, 1 secret (0.0 per run), class"),
+        "{answer}"
+    );
+}
+
+// Level 50 takes 569,809,640 XP, and each one above it 200,000,000.
+#[test]
+fn catacombs_count_on_above_level_50_and_say_so() {
+    let answer = |command: &str, catacombs: u64, tank: u64| {
+        let profiles = apple_with(|member| {
+            let dungeons = &mut member["dungeons"];
+            dungeons.as_object_mut().unwrap().remove("secrets");
+            dungeons["dungeon_types"]["catacombs"]["experience"] = catacombs.into();
+            for class in ["healer", "mage", "berserk", "archer"] {
+                dungeons["player_classes"][class]["experience"] = 569_809_640.into();
+            }
+            dungeons["player_classes"]["tank"]["experience"] = tank.into();
+        });
+        game_answer(command, &profiles)
+    };
+    let four = "Healer 50, Mage 50, Berserk 50, Archer 50";
+    for (catacombs, tank, expected) in [
+        (
+            769_809_639,
+            769_809_639,
+            format!("Catacombs 50, class average 50.0, {four}, Tank 50"),
+        ),
+        (
+            769_809_640,
+            569_809_640,
+            format!("Catacombs 51, class average 50.0, {four}, Tank 50 (counting overflow)"),
+        ),
+        (
+            569_809_640,
+            1_569_809_640,
+            format!("Catacombs 50, class average 51.0, {four}, Tank 55 (counting overflow)"),
+        ),
+    ] {
+        let line = answer("!catacombs PolarBlunk", catacombs, tank);
+        assert_eq!(line, format!("PolarBlunk (Apple) {expected}"));
+    }
+    assert_eq!(
+        answer("!catacombs PolarBlunk tank", 0, 1_569_809_640),
+        "Tank level for PolarBlunk (Apple): 55 | Total XP: 1,569,809,640 | Overflow XP: 1,000,000,000"
+    );
 }
 
 #[test]
@@ -105,8 +150,8 @@ fn both_overviews_fit_one_message_with_the_longest_name_and_high_numbers() {
     let cases = [
         (
             "!catacombs WWWWWWWWWWWWWWWW",
-            "WWWWWWWWWWWWWWWW (Pomegranate) Catacombs 50, 1,234,567 secrets, class average 50.0, \
-             Healer 50, Mage 50, Berserk 50, Archer 50, Tank 50",
+            "WWWWWWWWWWWWWWWW (Pomegranate) Catacombs 52, 1,234,567 secrets (189.4 per run), class average 52.0, \
+             Healer 52, Mage 52, Berserk 52, Archer 52, Tank 52 (counting overflow)",
         ),
         (
             "!slayer WWWWWWWWWWWWWWWW",

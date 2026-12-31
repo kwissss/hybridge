@@ -7,6 +7,7 @@ mod anniversaries;
 mod answer_pages;
 mod answer_style;
 mod art;
+mod asking;
 mod audit_entries;
 mod auto_rank_checks;
 mod auto_rank_moves;
@@ -67,6 +68,7 @@ mod game_text;
 mod global_places;
 mod grouped_notices;
 mod guild_api;
+mod guild_commands;
 mod guild_data;
 mod guild_info;
 mod guild_notifications;
@@ -82,14 +84,17 @@ mod hypixel_news;
 mod in_game;
 mod inactivity;
 mod invites;
+mod item_list;
 mod item_names;
 mod item_search;
+mod join_card_facts;
 mod join_cards;
 mod join_checks;
 mod join_links;
 mod joining;
 mod joining_page;
 mod kept;
+mod kept_answers;
 mod last_seen;
 mod late_answers;
 mod left_server;
@@ -114,6 +119,7 @@ mod lost_ranks;
 mod market_prices;
 mod marks;
 mod member_card;
+mod member_card_buttons;
 mod member_card_control;
 mod member_facts;
 mod member_list;
@@ -190,7 +196,6 @@ mod skill_tree;
 mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
-mod soopy;
 mod staff_summary;
 mod stops;
 mod suggestions;
@@ -253,12 +258,18 @@ use commands::Level;
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 use commands::coleweight::ColeweightCommands;
+use commands::commissions::CommissionsCommands;
+use commands::fire_sale::FireSales;
 use commands::forge::Forges;
 pub use commands::fun::Random;
+use commands::garden::GardenCommands;
+use commands::guild_by_name::GuildByNameCommands;
 use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
+use commands::museum::Museums;
 use commands::next_rank::NextRanks;
+use commands::nucleus::NucleusCommands;
 use commands::online::Asked;
 use commands::player_commands::PlayerCommands;
 use commands::raw::RawLines;
@@ -301,6 +312,8 @@ use inactivity::InactivityNotices;
 pub use inactivity::{InactivityGrace, InactivityNotice};
 pub use invites::Invite;
 use invites::Invites;
+use item_list::ItemList;
+pub use item_list::NameRow;
 use join_cards::JoinCards;
 pub use join_links::JoinLink;
 use join_links::JoinLinks;
@@ -321,7 +334,7 @@ use lookup_answers::LookupCommands;
 use lookups::Lookups;
 pub use lost_messages::{LostMessage, LostReason};
 use market_prices::MarketPrices;
-pub use market_prices::{BazaarRow, LowestBinRow, NameRow};
+pub use market_prices::{BazaarRow, LowestBinRow};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
@@ -362,10 +375,8 @@ use runner::Runner;
 pub use send_queue::SEND_INTERVAL;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
-pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
-use soopy::Soopy;
 pub use stops::StopReason;
 pub use sync_outcomes::{NicknameResult, RoleResult, SyncOutcome};
 pub use trace_note::{SentLine, TraceNote};
@@ -383,7 +394,7 @@ pub struct Core {
     chat_posts: ChatPosts,
     chat_authors: ChatAuthors,
     reactions: Reactions,
-    // When each one ends, by the command's name, or by soopy for all the Soopy commands.
+    // When each one ends, by the command's name.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     random: Random,
     runner: Runner,
@@ -404,13 +415,19 @@ pub struct Core {
     lookup_commands: LookupCommands,
     seen_commands: SeenCommands,
     guild_of_commands: GuildOfCommands,
+    commissions_commands: CommissionsCommands,
+    nucleus_commands: NucleusCommands,
+    guild_by_name_commands: GuildByNameCommands,
+    garden_commands: GardenCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
     forges: Forges,
-    soopy: Soopy,
+    fire_sales: FireSales,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
+    item_list: ListLookups<ItemList>,
     market_prices: MarketPrices,
+    museums: Museums,
     networths: Networths,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
@@ -580,13 +597,19 @@ impl Core {
             lookup_commands: LookupCommands::default(),
             seen_commands: SeenCommands::default(),
             guild_of_commands: GuildOfCommands::default(),
+            commissions_commands: CommissionsCommands::default(),
+            nucleus_commands: NucleusCommands::default(),
+            guild_by_name_commands: GuildByNameCommands::default(),
+            garden_commands: GardenCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),
-            soopy: Soopy::default(),
+            fire_sales: FireSales::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
+            item_list: ListLookups::default(),
             market_prices: MarketPrices::default(),
+            museums: Museums::default(),
             networths: Networths::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),

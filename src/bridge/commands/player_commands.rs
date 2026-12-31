@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::garden::Crop;
 use super::{Definition, Invocation};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::lookup_answers::{AskedPlayer, Lookup, NO_API_KEY};
@@ -18,8 +19,15 @@ pub(in crate::bridge) enum PlayerCommand {
     Pay { from: Player, chips: u64 },
     Seen,
     GuildOf,
+    Commissions,
+    // As for the networth.
+    Nucleus(Option<&'static str>),
     // With the name of the profile, or None for the selected one.
     Networth(Option<&'static str>),
+    // As for the networth.
+    Museum(Option<&'static str>),
+    // With the name of the profile, and a crop.
+    Garden(Option<&'static str>, Option<&'static Crop>),
 }
 
 pub(in crate::bridge) struct PendingCommand {
@@ -133,8 +141,18 @@ impl Core {
             PlayerCommand::Pay { from, chips } => self.pay_player(requester, &from, &player, chips),
             PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
             PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
+            PlayerCommand::Commissions => self.commissions_of(requester, player, cause, now),
+            PlayerCommand::Nucleus(profile) => {
+                self.nucleus_of(requester, player, profile, cause, now)
+            }
             PlayerCommand::Networth(profile) => {
                 self.networth_of(requester, player, profile, cause, now)
+            }
+            PlayerCommand::Garden(profile, crop) => {
+                self.garden_of(requester, player, (profile, crop), cause, now)
+            }
+            PlayerCommand::Museum(profile) => {
+                self.museum_of(requester, player, profile, cause, now)
             }
         }
     }

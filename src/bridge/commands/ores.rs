@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::time::SystemTime;
 
 use super::Definition;
@@ -23,15 +24,35 @@ pub const ORES: Definition = lookup(
 );
 
 // A profile keeps the count of an older day.
-fn today(profile: &MemberProfile, wall: SystemTime) -> u64 {
+fn today(profile: &MemberProfile, kind: &str, wall: SystemTime) -> u64 {
     let mining = &profile.member["mining_core"];
     // In days since 1970, in UTC.
-    let day = mining["daily_ores_mined_day"].as_u64();
+    let day = mining[format!("daily_ores_mined_day{kind}")].as_u64();
     if day == Some(unix(wall) / 86_400) {
-        experience(&mining["daily_ores_mined"])
+        experience(&mining[format!("daily_ores_mined{kind}")])
     } else {
         0
     }
+}
+
+// The kinds that Hypixel counts apart, by the end of their keys.
+const KINDS: [(&str, &str); 3] = [
+    ("Gemstone", "_gemstone"),
+    ("Mithril", "_mithril_ore"),
+    ("Glacite", "_glacite"),
+];
+
+fn kinds_of_today(profile: &MemberProfile, wall: SystemTime) -> String {
+    let mut kinds = KINDS.map(|(name, key)| (name, today(profile, key, wall)));
+    kinds.sort_by_key(|(_, count)| Reverse(*count));
+    let shown: Vec<String> = (kinds.iter())
+        .filter(|(_, count)| *count > 0)
+        .map(|(name, count)| format!("{name} {}", thousands(*count)))
+        .collect();
+    if shown.is_empty() {
+        return String::new();
+    }
+    format!(" ({})", shown.join(", "))
 }
 
 fn ores_answer(profile: &MemberProfile, wall: SystemTime) -> Answer {
@@ -46,9 +67,10 @@ fn ores_answer(profile: &MemberProfile, wall: SystemTime) -> Answer {
         bold(player),
         bold(thousands(total))
     );
-    let today = today(profile, wall);
+    let today = today(profile, "", wall);
     if today > 0 {
-        line.push_str(&format!(", {} today", thousands(today)));
+        let kinds = kinds_of_today(profile, wall);
+        line.push_str(&format!(", {} today{kinds}", thousands(today)));
     }
     Ok(line)
 }

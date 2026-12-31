@@ -19,7 +19,6 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - `!bz` and `!ah` answer with the bazaar price or the lowest BIN of an item. The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), which is not part of Hybridge.
 - `!nw` answers with what a player's items, pets, and coins are worth.
 - `!cw` shows a player's coleweight and its place on the leaderboard of [ninjune.dev](https://ninjune.dev), which is not part of Hybridge, and new members and automatic ranks can need a place.
-- An admin can turn on more SkyBlock commands from [Soopy](https://soopy.dev), which is not part of Hybridge.
 
 ## Quick start
 

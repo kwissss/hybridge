@@ -5,6 +5,7 @@ use super::bestiary::Bestiary;
 use super::collections::Collections;
 use super::fetches::{ApiResponse, Fetch, Fetched, Source};
 use super::hypixel_news::Listed;
+use super::item_list::ItemList;
 use super::lookups::KeyedFetch;
 use super::{Action, ByKey, Core, HypixelKey, NetworthTable};
 
@@ -21,8 +22,8 @@ const BULK_NAMES: usize = 10;
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 // A Mojang throttle without Retry-After pauses Mojang fetches for this long.
 const MOJANG_PAUSE: Duration = Duration::from_secs(60);
-// A throttle of Soopy or ninjune.dev without Retry-After stops the requests to it for this long.
-const OUTSIDE_PAUSE: Duration = Duration::from_secs(60);
+// A throttle of ninjune.dev without Retry-After stops the requests to it for this long.
+const COLEWEIGHT_PAUSE: Duration = Duration::from_secs(60);
 // A Hypixel fetch that nobody waits for goes again after a 5xx, a timeout, or a connection
 // error, once after each of these waits.
 const RETRY_DELAYS: [Duration; 3] = [
@@ -39,7 +40,6 @@ pub(super) struct FetchQueue {
     mojang: Mojang,
     // Hypixel limits each key on its own.
     hypixel: ByKey<Hypixel>,
-    soopy_paused_until: Option<Instant>,
     coleweight_paused_until: Option<Instant>,
 }
 
@@ -204,20 +204,15 @@ impl FetchQueue {
             }
         }
         // The player who asked gets a failure at once, so a throttled command does not go again.
-        let paused_until = match fetched.fetch.source() {
-            Source::Soopy => Some(&mut self.soopy_paused_until),
-            Source::Coleweight => Some(&mut self.coleweight_paused_until),
-            _ => None,
-        };
-        if let Some(paused_until) = paused_until
+        if fetched.fetch.source() == Source::Coleweight
             && let Ok(response) = &fetched.result
             && response.status == 429
         {
             // A wait past the end of the clock counts as none.
             let until = (response.retry_after)
                 .and_then(|wait| now.checked_add(wait))
-                .unwrap_or(now + OUTSIDE_PAUSE);
-            *paused_until = (*paused_until).max(Some(until));
+                .unwrap_or(now + COLEWEIGHT_PAUSE);
+            self.coleweight_paused_until = self.coleweight_paused_until.max(Some(until));
         }
         if fetched.fetch.source() == Source::Hypixel {
             let key = self.key_of(&fetched.fetch);
@@ -271,12 +266,7 @@ impl FetchQueue {
         self.asked.contains(fetch)
     }
 
-    // Soopy refused a request, and the wait that it named has not ended.
-    pub fn soopy_throttled(&self, now: Instant) -> bool {
-        self.soopy_paused_until.is_some_and(|until| now < until)
-    }
-
-    // The same for ninjune.dev, with the end of the wait.
+    // The end of the wait that ninjune.dev named when it refused a request, until it is over.
     pub fn coleweight_throttled(&self, now: Instant) -> Option<Instant> {
         self.coleweight_paused_until.filter(|until| now < *until)
     }
@@ -354,10 +344,12 @@ impl Core {
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)
             | Fetch::Museum(_)
+            | Fetch::Garden(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
             | Fetch::Guild(_)
-            | Fetch::GuildOf(_) => {
+            | Fetch::GuildOf(_)
+            | Fetch::GuildByName(_) => {
                 let outcomes = self.lookups.fetched(fetched, key, now);
                 self.hypixel_outcomes(outcomes, now)
             }
@@ -365,8 +357,12 @@ impl Core {
             Fetch::HypixelMaintenance => self.status_fetched(body, Listed::Maintenance),
             Fetch::SkyBlockVersion => self.version_fetched(body, now),
             Fetch::Election => self.election_fetched(body, now),
-            Fetch::Soopy { .. } => self.soopy_fetched(fetched),
-            Fetch::ItemNames => self.item_names_fetched(body, now),
+            Fetch::FireSales => self.fire_sales_fetched(body, now),
+            Fetch::ItemNames => {
+                let mut actions = self.list_fetched::<ItemList>(body, now);
+                actions.extend(self.prices_stored(now));
+                actions
+            }
             Fetch::Bazaar => self.bazaar_fetched(body, now),
             Fetch::LowestBins => self.lowest_bins_fetched(body, now),
             Fetch::NetworthPrices => {

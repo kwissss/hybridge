@@ -72,14 +72,13 @@ pub(super) static COMMANDS: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "Commands\nPrefix {} · In the game {} · Fun {} · Auction prices {} · Networth {} · Coleweight {} · Soopy {}",
+                "Commands\nPrefix {} · In the game {} · Fun {} · Auction prices {} · Networth {} · Coleweight {}",
                 core.shown(Key::Prefix),
                 core.shown(Key::GameCommands),
                 core.shown(Key::FunCommands),
                 core.shown(Key::AuctionPrices),
                 core.shown(Key::Networth),
                 core.shown(Key::Coleweight),
-                core.shown(Key::SoopyCommands),
             )
         },
         button: EDIT,

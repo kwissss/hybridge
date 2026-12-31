@@ -118,8 +118,8 @@ fn a_reaction_line_has_one_outcome_and_a_lost_one_gets_no_mark() {
         ),
         (
             "no answer",
-            vec![(2999, Event::Tick, vec![]), (3000, Event::Tick, vec![])],
-            outcome(Some(LostReason::NoAnswer), false, 6000),
+            vec![(3999, Event::Tick, vec![]), (4000, Event::Tick, vec![])],
+            outcome(Some(LostReason::NoAnswer), false, 7000),
         ),
         (
             "disconnected",

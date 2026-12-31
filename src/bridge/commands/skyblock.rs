@@ -101,7 +101,7 @@ pub(super) fn average_level(levels: &Levels) -> f64 {
     levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / levels.len() as f64
 }
 
-// The levels of the three lookups in one line, for the card of a join request.
+// The levels for the card of a join request, where the Catacombs stop at level 50.
 pub fn levels_line(member: &serde_json::Value) -> String {
     let average = skill_experience(member).map(|all| {
         let average = average_level(&skill_levels(member, all));
@@ -118,4 +118,12 @@ pub fn levels_line(member: &serde_json::Value) -> String {
 
 pub(in crate::bridge) fn api_off(api: &str, player: &str, profile: &str) -> String {
     format!("{player} turned off the {api} API on {profile}.")
+}
+
+// For a level above the last one of the game, which the answer shows first.
+pub(super) fn with_overflow(level: u64, last: u64) -> String {
+    if level <= last {
+        return String::new();
+    }
+    format!(" ({} with overflow)", bold(thousands(level)))
 }

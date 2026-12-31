@@ -10,7 +10,7 @@ use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK};
 use super::*;
 use crate::bridge::slash_commands;
 
-const CHAT_ONLY: [&str; 35] = [
+const CHAT_ONLY: [&str; 56] = [
     "level",
     "profiles",
     "skills",
@@ -24,18 +24,37 @@ const CHAT_ONLY: [&str; 35] = [
     "essence",
     "purse",
     "networth",
+    "museum",
     "collection",
+    "sack",
     "deaths",
+    "kills",
+    "damage",
+    "ap",
+    "diana",
+    "dragons",
+    "gifts",
+    "chocolate",
+    "pet",
+    "dojo",
+    "faction",
+    "rift",
     "fishing",
     "minions",
+    "garden",
     "safari",
+    "shards",
+    "traps",
     "powder",
     "hotm",
     "nucleus",
+    "scatha",
     "corpses",
+    "commissions",
     "ores",
     "fossils",
     "hotf",
+    "trees",
     "forge",
     "fetchur",
     "bz",
@@ -43,8 +62,10 @@ const CHAT_ONLY: [&str; 35] = [
     "mayor",
     "seen",
     "guildof",
+    "guild",
     "nextmayor",
     "events",
+    "firesale",
     "weather",
 ];
 
@@ -121,7 +142,7 @@ const ANSWERS: [(&str, &str); 13] = [
     ),
     (
         "!catacombs PolarBlunk",
-        "PolarBlunk (Apple) Catacombs 40, 8,322 secrets, class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
+        "PolarBlunk (Apple) Catacombs 40, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
     ),
     (
         "!slayer PolarBlunk",
@@ -137,7 +158,7 @@ const ANSWERS: [(&str, &str); 13] = [
     ),
     (
         "!kuudra PolarBlunk",
-        "PolarBlunk (Apple) Kuudra runs, Basic 34, Hot 133, Burning 2, Fiery 50, Infernal 420",
+        "PolarBlunk (Apple) 639 Kuudra runs, Basic 34, Hot 133, Burning 2, Fiery 50, Infernal 420",
     ),
     (
         "!trophyfish PolarBlunk",

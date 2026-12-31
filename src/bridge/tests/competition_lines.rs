@@ -9,7 +9,7 @@ fn planned_lines(world: &World) -> usize {
     lines.filter(|line| line.starts_with("Winter Rush")).count()
 }
 
-// The game answers nothing, so each message holds the queue for 3 seconds.
+// The game answers nothing, so each message holds the queue for 4 seconds.
 fn behind_messages(name: &str, count: u64) -> World {
     let mut world = World::new(name);
     world.chat_works = false;

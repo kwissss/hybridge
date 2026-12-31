@@ -49,6 +49,35 @@ fn ores_shows_the_total_and_the_count_of_today() {
     );
 }
 
+// Hypixel keeps a day of its own for each kind.
+#[test]
+fn ores_shows_the_kinds_of_today_with_the_highest_first() {
+    let of = |day: u64, mithril: u64| {
+        let mut daily = daily(42_000, TODAY);
+        for (kind, ores, day) in [
+            ("mithril_ore", mithril, TODAY),
+            ("gemstone", 30_000, day),
+            ("glacite", 3_000, day),
+        ] {
+            daily[format!("daily_ores_mined_{kind}")] = ores.into();
+            daily[format!("daily_ores_mined_day_{kind}")] = day.into();
+        }
+        game_answer("!ores PolarBlunk", &mined(1_204_300, daily))
+    };
+    let start = "PolarBlunk (Apple) 1,204,300 ores mined, 42,000 today";
+    for (day, mithril, kinds) in [
+        (
+            TODAY,
+            9_000,
+            " (Gemstone 30,000, Mithril 9,000, Glacite 3,000)",
+        ),
+        (TODAY - 1, 9_000, " (Mithril 9,000)"),
+        (TODAY - 1, 0, ""),
+    ] {
+        assert_eq!(of(day, mithril), format!("{start}{kinds}"));
+    }
+}
+
 #[test]
 fn ores_says_that_it_found_none() {
     for member in [
@@ -82,10 +111,10 @@ fn posts(daily: Value, read: u64, asked: &[u64]) -> Vec<String> {
 #[test]
 fn ores_leaves_the_count_out_once_its_day_is_over() {
     let total = "**PolarBlunk** (Apple) **1,204,300** ores mined";
-    let age = "\n-# Updated <t:1700000002:R>.";
+    let age = "\n-# Updated <t:1700003002:R>.";
     // The second answer comes from the cache, after the day ended.
     assert_eq!(
-        posts(daily(12_400, TODAY), 0, &[7_000]),
+        posts(daily(12_400, TODAY), 3_000, &[6_500]),
         [format!("{total}, 12,400 today"), format!("{total}{age}"),]
     );
     // The data is from the next day.

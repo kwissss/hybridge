@@ -35,20 +35,20 @@ fn help_on_discord_shows_the_section_of_a_category() {
     let skyblock = card_text(&card_for(settings(), "skyblock"));
     assert!(
         skyblock
-            .starts_with("`!level [player] [profile]` (`!lvl`) · Show a player's SkyBlock level\n"),
+            .starts_with("`!level [player] [profile]` (`!lvl`, `!sblvl`, `!sblevel`, `!skyblocklevel`) · Show a player's SkyBlock level\n"),
         "{skyblock}"
     );
     assert!(
         skyblock.ends_with("\n-# Commands with `!` work in the bridge channels."),
         "{skyblock}"
     );
-    assert_eq!(skyblock.lines().count(), 34, "{skyblock}");
+    assert_eq!(skyblock.lines().count(), 54, "{skyblock}");
     // These two work only on Discord, so the game does not list them.
-    let guild = card_text(&card_for(settings().with_soopy_commands(true), "guild"));
+    let guild = card_text(&card_for(settings(), "guild"));
     for row in ["`/list` · ", "`/member <player>` · "] {
         assert!(guild.contains(row), "{row}: {guild}");
     }
-    assert_eq!(guild.lines().count(), 16, "{guild}");
+    assert_eq!(guild.lines().count(), 17, "{guild}");
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn help_on_discord_explains_one_command() {
          `player` · Minecraft name\n\
          `class` · One class, such as mage\n\
          `profile` · A profile, such as Apple\n\
-         Short names: `!cata`, `!dungeons`",
+         Short names: `!cata`, `!dungeons`, `!dungeon`, `!catacomb`, `!ca`, `!classaverage`, `!secrets`",
         GREEN,
     );
     let floor = answer(
@@ -84,7 +84,7 @@ fn help_on_discord_explains_one_command() {
                  Show a player's SkyBlock level\n\
                  `player` · Minecraft name\n\
                  `profile` · A profile, such as Apple\n\
-                 Short name: `!lvl`",
+                 Short names: `!lvl`, `!sblvl`, `!sblevel`, `!skyblocklevel`",
                 GREEN,
             ),
         ),
@@ -141,30 +141,12 @@ fn help_on_discord_explains_one_command() {
 }
 
 #[test]
-fn help_on_discord_shows_the_soopy_commands_for_one_of_them() {
-    let on = settings().with_soopy_commands(true);
-    for word in ["soopy", "lbpos", "-skilllevel"] {
-        let card = card_for(on.clone(), word);
-        let text = card.sections.concat();
-        assert!(
-            text.starts_with(
-                "**From Soopy**\nType `-` before one, such as `-nw`. `/help` cannot explain them.\nnw (networth), skills, "
-            ),
-            "{word}: {text}"
-        );
-        // A card of its own has room for every short name.
-        assert!(text.contains("whatdoing (stalk)"), "{word}: {text}");
-    }
-}
-
-#[test]
 fn help_on_discord_says_what_is_off_as_a_slash_command_does() {
     let off = settings()
         .with_fun_commands(false)
         .with_auction_prices(false)
         .with_networth(false);
     let fun = "Fun commands are off. An admin can turn them on in /config.";
-    let soopy = "Soopy commands are off. An admin can turn them on in /config.";
     for (word, title, text) in [
         ("fun", "Fun", fun),
         ("dice", "Dice", fun),
@@ -178,8 +160,6 @@ fn help_on_discord_says_what_is_off_as_a_slash_command_does() {
             "Coleweight",
             "Coleweight is off. An admin can turn it on in /config.",
         ),
-        ("soopy", "From Soopy", soopy),
-        ("lbpos", "From Soopy", soopy),
         (
             "nw",
             "Networth",

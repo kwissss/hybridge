@@ -17,7 +17,7 @@ const TOTAL: f64 = 12_412_345_678.9;
 const HOUR: u64 = 3600;
 const DAY: u64 = 86_400;
 
-fn profile_id() -> ProfileId {
+pub(super) fn profile_id() -> ProfileId {
     ProfileId::parse("22222222-2222-2222-2222-222222222222").unwrap()
 }
 
@@ -37,7 +37,7 @@ fn donations() -> Value {
     json!({ "value": 1, "items": {}, "special": [] })
 }
 
-fn museums(members: Value) -> Value {
+pub(super) fn museums(members: Value) -> Value {
     json!({ "success": true, "members": members })
 }
 
@@ -92,7 +92,7 @@ impl World {
         .to_string()
     }
 
-    fn response(&self, fetch: &Fetch) -> Event {
+    pub(super) fn response(&self, fetch: &Fetch) -> Event {
         let (status, body) = match fetch {
             Fetch::UuidOfName(_) => (200, MOJANG_POLARBLUNK.into()),
             Fetch::Profiles(_) => (200, self.profiles()),
@@ -359,14 +359,14 @@ fn a_networth_of_a_trillion_has_its_own_unit() {
 }
 
 #[test]
-fn a_museum_counts_for_three_hours_and_a_failed_read_for_a_minute() {
+fn a_museum_counts_for_an_hour_and_a_failed_read_for_a_minute() {
     let mut world = World::new();
     for (seconds, status, expected, read) in [
         (0, 500, NO_MUSEUM, true),
         (50, 200, NO_MUSEUM, false),
         (60, 200, LINE, true),
-        (3 * HOUR, 500, LINE, false),
-        (3 * HOUR + 60, 500, NO_MUSEUM, true),
+        (HOUR, 500, LINE, false),
+        (HOUR + 60, 500, NO_MUSEUM, true),
     ] {
         world.museum.0 = status;
         let (line, requests) = world.asks(seconds);

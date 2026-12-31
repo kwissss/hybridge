@@ -64,6 +64,15 @@ pub(super) fn knows_steve() -> Kept {
     }
 }
 
+// Discord member 9, who writes in the bridge channel, is linked to Steve.
+pub(super) fn linked_steve() -> Kept {
+    Kept {
+        links: vec![player_links::link(9, "Steve")],
+        player_names: player_links::directory_knows(&["Steve", "Alex", "Refraction", "_Foo_"]),
+        ..Kept::default()
+    }
+}
+
 pub(super) fn ready_core_with(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);

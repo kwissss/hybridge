@@ -5,7 +5,6 @@ use crate::bridge::{Fetch, HypixelKey};
 pub(super) const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
 const STATUS: &str = "status.hypixel.net";
-const SOOPY: &str = "soopy.dev";
 const COLEWEIGHT: &str = "ninjune.dev";
 const GITHUB: &str = "raw.githubusercontent.com";
 
@@ -31,7 +30,7 @@ pub(super) enum Carries {
     Neither,
 }
 
-// The core checks the name and the UUID, so both are safe in a URL path.
+// The core checks a player's name and a UUID, so both are safe in a URL path.
 pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> OutsideRequest {
     match fetch {
         Fetch::UuidOfName(name) => get(
@@ -72,6 +71,11 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
             "/v2/skyblock/museum",
             Carries::ApiKey(key),
         ),
+        Fetch::Garden(profile) => get(
+            address(HYPIXEL, &format!("/v2/skyblock/garden?profile={profile}")),
+            "/v2/skyblock/garden",
+            Carries::ApiKey(key),
+        ),
         // The smallest Hypixel endpoint that needs a key.
         Fetch::KeyCheck | Fetch::GuildKeyCheck => {
             fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey(key))
@@ -81,6 +85,7 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
             "/v2/guild",
             Carries::ApiKey(key),
         ),
+        Fetch::GuildByName(name) => get(guild_address(name), "/v2/guild", Carries::ApiKey(key)),
         Fetch::HypixelStatus => fixed(STATUS, "/api/v2/incidents.json", Carries::Neither),
         Fetch::HypixelMaintenance => fixed(
             STATUS,
@@ -89,14 +94,7 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
         ),
         Fetch::SkyBlockVersion => fixed(HYPIXEL, "/v2/resources/skyblock/skills", Carries::Neither),
         Fetch::Election => fixed(HYPIXEL, "/v2/resources/skyblock/election", Carries::Neither),
-        // A member typed the command, so it is encoded.
-        Fetch::Soopy { user, command } => {
-            let template = "/api/guildBot/runCommand";
-            let query = [("user", user), ("cmd", command)];
-            let url = Url::parse_with_params(address(SOOPY, template).as_str(), query)
-                .expect("the URL is valid");
-            get(url, template, Carries::UserAgent)
-        }
+        Fetch::FireSales => fixed(HYPIXEL, "/v2/skyblock/firesales", Carries::Neither),
         Fetch::ItemNames | Fetch::NetworthItems => {
             fixed(HYPIXEL, "/v2/resources/skyblock/items", Carries::Neither)
         }
@@ -146,6 +144,16 @@ fn fixed(host: &str, path: &str, carries: Carries) -> OutsideRequest {
     get(address(host, path), path, carries)
 }
 
+// The name can be any text that a member typed.
+fn guild_address(name: &str) -> Url {
+    let mut url = address(HYPIXEL, "/v2/guild");
+    url.query_pairs_mut().append_pair("name", name);
+    // This encoding writes a space as "+", and a "+" of the name as "%2B".
+    let query = url.query().map(|query| query.replace('+', "%20"));
+    url.set_query(query.as_deref());
+    url
+}
+
 fn address(host: &str, path: &str) -> Url {
     Url::parse(&format!("https://{host}{path}")).expect("the URL is valid")
 }
@@ -173,21 +181,23 @@ mod tests {
             Fetch::HypixelMaintenance => 8,
             Fetch::SkyBlockVersion => 9,
             Fetch::Election => 10,
-            Fetch::Soopy { .. } => 11,
-            Fetch::ItemNames => 12,
-            Fetch::Bazaar => 13,
-            Fetch::LowestBins => 14,
-            Fetch::Coleweight(_) => 15,
-            Fetch::ColeweightLeaderboard => 16,
-            Fetch::ColeweightCosts => 17,
-            Fetch::OnlineStatus(_) => 18,
-            Fetch::BestiaryFamilies => 19,
-            Fetch::Collections => 20,
-            Fetch::Museum(_) => 21,
-            Fetch::NetworthPrices => 22,
-            Fetch::NetworthItems => 23,
-            Fetch::GuildKeyCheck => 24,
-            Fetch::GuildOf(_) => 25,
+            Fetch::ItemNames => 11,
+            Fetch::Bazaar => 12,
+            Fetch::LowestBins => 13,
+            Fetch::Coleweight(_) => 14,
+            Fetch::ColeweightLeaderboard => 15,
+            Fetch::ColeweightCosts => 16,
+            Fetch::OnlineStatus(_) => 17,
+            Fetch::BestiaryFamilies => 18,
+            Fetch::Collections => 19,
+            Fetch::Museum(_) => 20,
+            Fetch::NetworthPrices => 21,
+            Fetch::NetworthItems => 22,
+            Fetch::GuildKeyCheck => 23,
+            Fetch::GuildOf(_) => 24,
+            Fetch::GuildByName(_) => 25,
+            Fetch::Garden(_) => 26,
+            Fetch::FireSales => 27,
         }
     }
 
@@ -271,16 +281,6 @@ mod tests {
                 "https://api.hypixel.net/v2/resources/skyblock/election",
                 "/v2/resources/skyblock/election",
                 Carries::Neither,
-            ),
-            (
-                Fetch::Soopy {
-                    user: "Steve".into(),
-                    command: "skills a&b".into(),
-                },
-                Method::Get,
-                "https://soopy.dev/api/guildBot/runCommand?user=Steve&cmd=skills+a%26b",
-                "/api/guildBot/runCommand",
-                Carries::UserAgent,
             ),
             (
                 Fetch::ItemNames,
@@ -379,6 +379,27 @@ mod tests {
                 "https://api.hypixel.net/v2/guild?player=8667ba71b85a4004af54457a9734eed7",
                 "/v2/guild",
                 Carries::ApiKey(HypixelKey::Application),
+            ),
+            (
+                Fetch::GuildByName("Stone é&player=1+1#50%".into()),
+                Method::Get,
+                "https://api.hypixel.net/v2/guild?name=Stone%20%C3%A9%26player%3D1%2B1%2350%25",
+                "/v2/guild",
+                Carries::ApiKey(HypixelKey::Application),
+            ),
+            (
+                Fetch::Garden(ProfileId::parse("22222222-2222-2222-2222-222222222222").unwrap()),
+                Method::Get,
+                "https://api.hypixel.net/v2/skyblock/garden?profile=22222222222222222222222222222222",
+                "/v2/skyblock/garden",
+                Carries::ApiKey(HypixelKey::Application),
+            ),
+            (
+                Fetch::FireSales,
+                Method::Get,
+                "https://api.hypixel.net/v2/skyblock/firesales",
+                "/v2/skyblock/firesales",
+                Carries::Neither,
             ),
         ];
         let address = Url::parse(lowest_bins).unwrap();

@@ -190,8 +190,8 @@ fn a_long_throttle_ends_a_run_and_its_round_together() {
         ended.extend(core.handle(Event::Tick, now + wait + Duration::from_secs(second)));
     }
     assert_eq!(saved_places(&ended).len(), 1);
-    let count = "4 members, so they stay";
-    assert!(ended.contains(&unchecked(count)), "{ended:?}");
+    let names = "Alex, Bob, Carl, Steve";
+    assert!(ended.contains(&unchecked(names)), "{ended:?}");
 
     let mut after = ended;
     for second in 3..=400 {

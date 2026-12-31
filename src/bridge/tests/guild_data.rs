@@ -36,7 +36,8 @@ fn a_row_shows_the_join_date_without_the_guild_experience() {
 fn the_member_card_shows_the_guild_experience_once_the_guild_data_is_there() {
     let (mut core, later) = opened_with_key();
     let card = |core: &mut Core, uuid: PlayerUuid| {
-        let panel = super::member_card::card_picked(core, uuid.as_str(), &[OFFICER_ROLE], later);
+        let panel =
+            super::grey_card_buttons::card_picked(core, uuid.as_str(), &[OFFICER_ROLE], later);
         super::panel::text(&panel)
     };
     let before = card(&mut core, STEVE);

@@ -16,9 +16,7 @@ use crate::bridge::answer_style::{and_list, or_list};
 use crate::bridge::cards::GREEN;
 use crate::bridge::commands::run::without_signs;
 use crate::bridge::in_game::GameLine;
-use crate::bridge::{
-    Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, answer_pages, soopy,
-};
+use crate::bridge::{Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, answer_pages};
 
 pub const HELP: Definition = Definition {
     arguments: &[Argument {
@@ -48,17 +46,12 @@ const CATEGORIES: [Category; 4] = [
     Category::Chips,
 ];
 
-// Soopy commands have no definition, so they are a word of help, but no category.
-const SOOPY: &str = "soopy";
-const FROM_SOOPY: &str = "From Soopy";
-
 enum Topic {
     Everything,
     // With the page that the game shows.
     Category(Category, usize),
     Command(&'static Definition),
     Config,
-    Soopy,
     Unknown,
 }
 
@@ -72,20 +65,21 @@ pub(super) fn help(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<A
 fn topic(text: &str, settings: &Settings) -> Topic {
     let mut words = text.split_whitespace();
     let word = without_signs(words.next().unwrap_or_default());
-    let word = [settings.command_prefix(), settings.soopy_prefix(), "/"]
+    let command = [settings.command_prefix(), "/"]
         .iter()
-        .find_map(|start| word.strip_prefix(start))
-        .unwrap_or(word);
+        .find_map(|start| word.strip_prefix(start));
+    let word = command.unwrap_or(word);
     let is_word = |known: &str| known.eq_ignore_ascii_case(word);
     if word.is_empty() {
         return Topic::Everything;
     }
-    if let Some(category) = (CATEGORIES.into_iter()).find(|category| is_word(category.name())) {
+    // !guild has the name of a category, so `!help !guild` explains the command.
+    let names_command = command.and_then(find).is_some();
+    if let Some(category) = (CATEGORIES.into_iter()).find(|category| is_word(category.name()))
+        && !names_command
+    {
         let page = (words.next()).and_then(|word| page_number(without_signs(word)));
         return Topic::Category(category, page.unwrap_or(1));
-    }
-    if is_word(SOOPY) {
-        return Topic::Soopy;
     }
     let first = typed(word).map(|(definition, _)| definition);
     // The name of a command with names of its own for the prefix, such as floor, is only chat.
@@ -95,29 +89,26 @@ fn topic(text: &str, settings: &Settings) -> Topic {
     }
     if is_word(CONFIG) {
         Topic::Config
-    } else if soopy::is_command(word) {
-        Topic::Soopy
     } else {
         Topic::Unknown
     }
 }
 
 impl Core {
-    // The setting that turns off what the topic names, while it is off.
-    fn help_switch(&self, topic: &Topic) -> Option<Key> {
+    // The setting that turns off what the topic names, while it is off, with the title of the topic.
+    fn help_switch(&self, topic: &Topic) -> Option<(Key, &'static str)> {
         let off = |definition: &Definition| definition.off_key(&self.settings);
         match topic {
             Topic::Category(category, _) if !category.is_on(&self.settings) => {
-                category.commands().find_map(off)
+                Some((category.commands().find_map(off)?, category.name()))
             }
-            Topic::Command(definition) => off(definition),
-            Topic::Soopy if !self.settings.soopy_commands() => Some(Key::SoopyCommands),
+            Topic::Command(definition) => Some((off(definition)?, definition.title)),
             _ => None,
         }
     }
 
     fn help_line(&self, topic: &Topic) -> String {
-        if let Some(key) = self.help_switch(topic) {
+        if let Some((key, _)) = self.help_switch(topic) {
             return Self::off_in_game(key);
         }
         let prefix = self.settings.command_prefix();
@@ -126,8 +117,7 @@ impl Core {
                 let common = COMMON.map(|definition| game_name(definition, prefix));
                 let words = (CATEGORIES.into_iter())
                     .filter(|category| category.is_on(&self.settings))
-                    .map(|category| category.name().to_lowercase())
-                    .chain((self.settings.soopy_commands()).then(|| SOOPY.into()));
+                    .map(|category| category.name().to_lowercase());
                 let words: Vec<String> = words
                     .map(|word| format!("{prefix}{} {word}", HELP.name))
                     .collect();
@@ -138,13 +128,6 @@ impl Core {
             Topic::Command(definition) => command_line(definition, prefix),
             Topic::Config => {
                 format!("/{CONFIG} on Discord, for officers and admins. Open the settings panel.")
-            }
-            Topic::Soopy => {
-                let soopy = self.settings.soopy_prefix();
-                format!(
-                    "Soopy commands start with {soopy}, such as {soopy}nw. /help on Discord lists \
-                     them."
-                )
             }
             Topic::Unknown => format!("{UNKNOWN} Try {prefix}{}.", HELP.name),
         }
@@ -184,12 +167,7 @@ impl Core {
 
     fn help_card(&self, topic: &Topic) -> Card {
         let settings = &self.settings;
-        if let Some(key) = self.help_switch(topic) {
-            let title = match topic {
-                Topic::Category(category, _) => category.name(),
-                Topic::Command(definition) => definition.title,
-                _ => FROM_SOOPY,
-            };
+        if let Some((key, title)) = self.help_switch(topic) {
             return failure_card(title, &self.off_on_discord(key));
         }
         let card = |title: &str, text: &str| Card::titled(title, text.trim_end(), GREEN);
@@ -210,7 +188,6 @@ impl Core {
                 "Config",
                 &format!("`/{CONFIG} [area]` · For officers and admins\nOpen the settings panel"),
             ),
-            Topic::Soopy => card(FROM_SOOPY, &soopy::help_section(settings.soopy_prefix())),
             Topic::Unknown => failure_card(HELP.title, &format!("{UNKNOWN} Try /{}.", HELP.name)),
         }
     }
@@ -384,10 +361,6 @@ fn everything(settings: &Settings) -> Card {
     for level in [Level::Officer, Level::Admin] {
         let names = names(&mut all().filter(|definition| definition.level == level));
         text.push_str(&format!("**For {}**\n{names}\n", level.members()));
-    }
-    if settings.soopy_commands() {
-        let names = soopy::help_section(settings.soopy_prefix());
-        text.push_str(&format!("**{FROM_SOOPY}**\n{names}"));
     }
     let text = format!("{}\n-# {NOT_AFFILIATED}", text.trim_end());
     Card::titled(HELP.title, &text, GREEN)

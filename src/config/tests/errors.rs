@@ -49,10 +49,6 @@ fn error_messages() {
             },
             "HYBRIDGE__METRICS__ENABLED is not valid UTF-8",
         ),
-        (
-            ConfigError::SamePrefixes,
-            "commands.prefix and soopy.prefix must not be the same while soopy.enabled is true",
-        ),
     ];
     for (error, expected) in cases {
         let error: Box<dyn std::error::Error + Send + Sync> = Box::new(error);
@@ -294,17 +290,6 @@ fn errors() {
             }],
         ),
         (
-            "the default Soopy prefix as the command prefix",
-            &[
-                TOKEN,
-                CHANNEL,
-                ("HYBRIDGE__SOOPY__ENABLED", "true"),
-                ("HYBRIDGE__COMMANDS__PREFIX", "-"),
-            ],
-            &[],
-            &[ConfigError::SamePrefixes],
-        ),
-        (
             "empty command prefix",
             &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "")],
             &[],
@@ -366,29 +351,7 @@ fn errors() {
     }
 }
 
-// Hybridge still starts, because an admin changes a stored prefix only on Discord.
-#[test]
-fn equal_prefixes_stop_the_start_only_when_variables_can_part_them() {
-    let on = ("HYBRIDGE__SOOPY__ENABLED", "true");
-    let prefix = ("HYBRIDGE__COMMANDS__PREFIX", "-");
-    let stored = |key: &str, text: &str| vec![(key.to_string(), text.to_string())];
-    let cases = [
-        (vec![TOKEN, on, prefix], vec![], false),
-        (vec![TOKEN, prefix], vec![], true),
-        (vec![TOKEN, on], stored("commands.prefix", "-"), true),
-        (vec![TOKEN, on, prefix], stored("soopy.prefix", "-"), true),
-    ];
-    for (env, stored, starts) in cases {
-        let vars = (env.iter()).map(|(name, value)| (OsString::from(name), OsString::from(value)));
-        let config = resolve(vars, &stored, |_| unreachable!());
-        assert_eq!(config.is_ok(), starts, "{env:?} {stored:?}");
-    }
-}
-
-const PREFIXES: [(Key, &str); 2] = [
-    (Key::Prefix, "HYBRIDGE__COMMANDS__PREFIX"),
-    (Key::SoopyPrefix, "HYBRIDGE__SOOPY__PREFIX"),
-];
+const PREFIXES: [(Key, &str); 1] = [(Key::Prefix, "HYBRIDGE__COMMANDS__PREFIX")];
 
 #[test]
 fn a_prefix_in_a_variable_is_one_of_the_signs() {
@@ -414,7 +377,7 @@ fn a_prefix_in_a_variable_is_one_of_the_signs() {
 
 #[test]
 fn a_stored_prefix_of_more_than_one_sign_gives_way_to_the_default() {
-    for ((key, _), default) in PREFIXES.into_iter().zip(["!", "-"]) {
+    for ((key, _), default) in PREFIXES.into_iter().zip(["!"]) {
         let stored = [(key.name().to_string(), "hb!".to_string())];
         let vars = [TOKEN].map(|(name, value)| (OsString::from(name), OsString::from(value)));
         let config = resolve(vars, &stored, |_| unreachable!()).unwrap();

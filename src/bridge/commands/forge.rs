@@ -6,12 +6,12 @@ use serde_json::Value;
 use super::forge_recipes::RECIPES;
 use super::profile_lookups::lookup;
 use super::skyblock::experience;
+use super::timed_list::{Entry, timed_list};
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::duration;
-use crate::bridge::bold::{bold, on_discord, without_bold};
+use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::cards::unix;
 use crate::bridge::fetches::Fetch;
-use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::skyblock_calendar::MayorVote;
 use crate::bridge::skyblock_election::Election;
@@ -189,20 +189,11 @@ fn forge_answer(
         State::Since(start) => (2, start),
     });
     let head = format!("{} ({name}) forge", bold(player));
-    let lines: Vec<String> = items.iter().map(|item| item.line(wall)).collect();
-    let line = |shown: usize| {
-        let mut line = format!("{head}, {}", lines[..shown].join(", "));
-        if shown < lines.len() {
-            line.push_str(&format!(", and {} more", lines.len() - shown));
-        }
-        line
-    };
-    let fitting = (1..=lines.len())
-        .rev()
-        .map(line)
-        .find(|line| GameLine::fits_twice(&without_bold(line), settings.filtered_words()))
-        .unwrap_or_else(|| line(1));
-    let posts: Vec<String> = items.iter().map(|item| item.post(wall)).collect();
-    let post = format!("{}\n{}", on_discord(&head), posts.join("\n"));
-    CommandAnswer::in_game(fitting).posted_as(post)
+    let entries: Vec<Entry> = (items.iter())
+        .map(|item| Entry {
+            line: item.line(wall),
+            post: item.post(wall),
+        })
+        .collect();
+    timed_list(&head, &entries, settings)
 }

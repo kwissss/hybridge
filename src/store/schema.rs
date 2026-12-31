@@ -248,11 +248,8 @@ pub(super) const MIGRATIONS: &[&str] = &["
         message INTEGER NOT NULL
     ) STRICT;
 ", "
-    CREATE TABLE chips (
-        uuid TEXT NOT NULL PRIMARY KEY,
-        balance INTEGER NOT NULL,
-        online_parts INTEGER NOT NULL,
-        last_daily INTEGER,
-        streak INTEGER NOT NULL
-    ) STRICT;
+    -- Without this, SQLite leaves the deleted rows readable in the file.
+    PRAGMA secure_delete = ON;
+    DELETE FROM settings WHERE key IN ('soopy.enabled', 'soopy.prefix');
+    CREATE TABLE IF NOT EXISTS file_rewrite_due (id INTEGER) STRICT;
 "];

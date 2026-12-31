@@ -1,28 +1,25 @@
 use std::collections::HashMap;
-use std::io::{Read as _, Write as _};
 use std::time::{Duration, Instant};
 
-use flate2::Compression;
-use flate2::read::ZlibDecoder;
-use flate2::write::ZlibEncoder;
 use serde_json::Value;
 
 use super::fetches::{Fetch, Fetched, unavailable};
-use super::guild_api::{PlayerGuild, guild_of, player_guild_of};
+use super::guild_api::{NamedGuild, PlayerGuild, guild_of, named_guild_of, player_guild_of};
 use super::guild_data::GuildRead;
 use super::hypixel_keys::KeyState;
+use super::kept_answers::KeptAnswers;
 use super::online_status::{LastLogout, Session};
-use super::player_api::{ActiveProfiles, Profiles, discord_name_of, museums_of, profiles_of};
+use super::player_api::{
+    Achievements, ActiveProfiles, Garden, Profiles, achievements_of, discord_name_of, garden_of,
+    museums_of, profiles_of,
+};
 use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
 
-// Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level
-// or another profile shows after this long.
-pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3 * 3600);
-
-// Of the compressed answers about players. The pod has 128 MiB in all, and one answer has 2 MB on
-// average and up to 5 before the compression. The profiles of one player, measured on 2026-12-29,
-// took 1.06 MB after it, so 15 of that size fit.
-const KEPT_BYTES: usize = 16 << 20;
+// Hypixel's API policy recommends to cache the data about a player for at least a few hours, and
+// data in general for a reasonable time that depends on its nature. The bridge never reads a player
+// on a schedule, so it keeps the data for an hour, and a new level or another profile still shows
+// soon.
+pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3600);
 
 // Hypixel's API policy asks for one read of the guild for each sync of the roles, and names no time.
 // Within an hour, all questions about the guild share one read, however often members ask, and a new
@@ -37,7 +34,7 @@ pub(super) const ONLY_MEMBERS: &str =
     "The bridge's Guild key reads only guild members. Ask an admin to set an API key too.";
 
 // What a feature asks the Hypixel API about a player.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) enum Question {
     // The player's SkyBlock profiles.
     Profile(PlayerUuid),
@@ -47,11 +44,17 @@ pub(super) enum Question {
     Guild(PlayerUuid),
     // The guild of any player. The answer changes nothing that the bridge knows of its own guild.
     GuildOf(PlayerUuid),
+    // Any guild, by the name that a member typed.
+    GuildByName(String),
     // Whether the player is online, and where.
     Session(PlayerUuid),
     LastLogout(PlayerUuid),
+    // What Hypixel counts for the player over all profiles.
+    Achievements(PlayerUuid),
     // What the player donated to the museum of the SkyBlock profile.
     Museum(PlayerUuid, ProfileId),
+    // The Garden of the SkyBlock profile, which a co-op shares.
+    Garden(PlayerUuid, ProfileId),
 }
 
 // What the API said about a player.
@@ -71,34 +74,45 @@ pub(super) enum Answer {
     Guild(Result<GuildRead, String>),
     // None when the player is in no guild.
     GuildOf(PlayerUuid, Result<Option<PlayerGuild>, String>),
+    // None when no guild has the name.
+    GuildByName(String, Result<Option<NamedGuild>, String>),
     Session(PlayerUuid, Result<Session, String>),
     LastLogout(PlayerUuid, Result<LastLogout, String>),
+    Achievements(PlayerUuid, Result<Read<Achievements>, String>),
     // None when the player hides the museum or never used it, which Hypixel does not tell apart.
     Museum(PlayerUuid, ProfileId, Result<Read<Option<Value>>, String>),
+    // None when the profile has no Garden.
+    Garden(PlayerUuid, ProfileId, Result<Read<Option<Garden>>, String>),
 }
 
 impl Question {
-    // Whose data the answer holds. None for the bridge's guild.
-    pub fn player(self) -> Option<PlayerUuid> {
-        match self {
-            Question::Guild(_) => None,
+    // Whose data the answer holds. None for a guild that the question names itself.
+    pub fn player(&self) -> Option<PlayerUuid> {
+        match *self {
+            Question::Guild(_) | Question::GuildByName(_) => None,
             Question::Profile(uuid)
             | Question::DiscordName(uuid)
             | Question::Session(uuid)
             | Question::LastLogout(uuid)
+            | Question::Achievements(uuid)
             | Question::GuildOf(uuid)
-            | Question::Museum(uuid, _) => Some(uuid),
+            | Question::Museum(uuid, _)
+            | Question::Garden(uuid, _) => Some(uuid),
         }
     }
 
-    fn fetch(self) -> Fetch {
-        match self {
+    fn fetch(&self) -> Fetch {
+        match *self {
             Question::Profile(uuid) => Fetch::Profiles(uuid),
-            Question::DiscordName(uuid) | Question::LastLogout(uuid) => Fetch::Player(uuid),
+            Question::DiscordName(uuid)
+            | Question::LastLogout(uuid)
+            | Question::Achievements(uuid) => Fetch::Player(uuid),
             Question::Guild(uuid) => Fetch::Guild(uuid),
             Question::GuildOf(uuid) => Fetch::GuildOf(uuid),
+            Question::GuildByName(ref name) => Fetch::GuildByName(name.clone()),
             Question::Session(uuid) => Fetch::OnlineStatus(uuid),
             Question::Museum(_, profile) => Fetch::Museum(profile),
+            Question::Garden(_, profile) => Fetch::Garden(profile),
         }
     }
 
@@ -108,9 +122,12 @@ impl Question {
             Question::DiscordName(uuid) => Answer::DiscordName(uuid, Err(text)),
             Question::Guild(_) => Answer::Guild(Err(text)),
             Question::GuildOf(uuid) => Answer::GuildOf(uuid, Err(text)),
+            Question::GuildByName(name) => Answer::GuildByName(name, Err(text)),
             Question::Session(uuid) => Answer::Session(uuid, Err(text)),
             Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
+            Question::Achievements(uuid) => Answer::Achievements(uuid, Err(text)),
             Question::Museum(uuid, profile) => Answer::Museum(uuid, profile, Err(text)),
+            Question::Garden(uuid, profile) => Answer::Garden(uuid, profile, Err(text)),
         }
     }
 
@@ -140,9 +157,16 @@ impl Question {
             Question::GuildOf(uuid) => {
                 Answer::GuildOf(uuid, player_guild_of(body, uuid).map_err(|()| text))
             }
+            Question::GuildByName(name) => {
+                Answer::GuildByName(name, named_guild_of(body).map_err(|()| text))
+            }
             Question::Session(uuid) => Answer::Session(uuid, Session::read(body).ok_or(text)),
             Question::LastLogout(uuid) => {
                 Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
+            }
+            Question::Achievements(uuid) => {
+                let found = achievements_of(body).map(|found| Read { found, at });
+                Answer::Achievements(uuid, found.map_err(|()| text))
             }
             Question::Museum(uuid, profile) => Answer::Museum(
                 uuid,
@@ -154,22 +178,31 @@ impl Question {
                     })
                     .ok_or(text),
             ),
+            Question::Garden(uuid, profile) => {
+                let found = garden_of(body).map(|found| Read { found, at });
+                Answer::Garden(uuid, profile, found.map_err(|()| text))
+            }
         }
     }
 
     // How long the cache keeps the body. None for one that cannot answer the question, so the next
     // lookup asks again.
-    fn counts_for(self, body: &str) -> Option<Duration> {
-        let (ttl, usable) = match self {
+    fn counts_for(&self, body: &str) -> Option<Duration> {
+        let (ttl, usable) = match *self {
             Question::Profile(uuid) => (
                 PLAYER_TTL,
                 !matches!(profiles_of(body, uuid), Profiles::NotAList),
             ),
             Question::DiscordName(_) => (PLAYER_TTL, discord_name_of(body).is_ok()),
+            Question::Achievements(_) => (PLAYER_TTL, achievements_of(body).is_ok()),
             Question::Museum(..) => (PLAYER_TTL, museums_of(body).is_some()),
+            Question::Garden(..) => (PLAYER_TTL, garden_of(body).is_ok()),
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
             // The command keeps its own answer for 15 minutes, and a failed one for 60 seconds.
-            Question::Session(_) | Question::LastLogout(_) | Question::GuildOf(_) => return None,
+            Question::Session(_)
+            | Question::LastLogout(_)
+            | Question::GuildOf(_)
+            | Question::GuildByName(_) => return None,
         };
         usable.then_some(ttl)
     }
@@ -199,50 +232,13 @@ impl KeyedFetch {
     }
 }
 
-// A feature's entries that wait for a Hypixel answer about a UUID.
-pub(super) struct Asking<T>(Vec<(PlayerUuid, T)>);
-
-impl<T> Default for Asking<T> {
-    fn default() -> Self {
-        Self(Vec::new())
-    }
-}
-
-impl<T> Asking<T> {
-    // Before ask_hypixel, which answers a cached question at once.
-    pub fn push(&mut self, uuid: PlayerUuid, entry: T) {
-        self.0.push((uuid, entry));
-    }
-
-    pub fn has(&self, uuid: PlayerUuid) -> bool {
-        self.0.iter().any(|(asked, _)| *asked == uuid)
-    }
-
-    pub fn collect(&mut self, uuid: PlayerUuid) -> Vec<T> {
-        self.0
-            .extract_if(.., |(asked, _)| *asked == uuid)
-            .map(|(_, entry)| entry)
-            .collect()
-    }
-
-    pub fn extract_if(&mut self, mut ends: impl FnMut(&T) -> bool) -> impl Iterator<Item = T> {
-        self.0
-            .extract_if(.., move |(_, entry)| ends(entry))
-            .map(|(_, entry)| entry)
-    }
-
-    pub fn entries(&mut self) -> impl Iterator<Item = &mut T> {
-        self.0.iter_mut().map(|(_, entry)| entry)
-    }
-}
-
 #[derive(Default)]
 pub struct Lookups {
     pub keys: ByKey<KeyState>,
     // The Guild key does not read the guild of the bridge account. Not a KeyState, because a good
     // answer about a player sets that to Working.
     pub guild_key_elsewhere: bool,
-    cache: HashMap<Fetch, Cached>,
+    cache: KeptAnswers,
     // The fetches that wait for their answer.
     waiting: HashMap<Fetch, OpenFetch>,
 }
@@ -252,13 +248,6 @@ struct OpenFetch {
     questions: Vec<Question>,
     // It stays through each try of the fetch.
     cause: Cause,
-}
-
-struct Cached {
-    at: Instant,
-    expires: Instant,
-    // Compressed.
-    body: Vec<u8>,
 }
 
 impl Lookups {
@@ -271,7 +260,7 @@ impl Lookups {
         cause: Cause,
         now: Instant,
     ) -> Vec<Outcome> {
-        if let Some(kept) = self.kept(question, now) {
+        if let Some(kept) = self.kept(&question, now) {
             return vec![kept];
         }
         self.request(question, key, cause, now)
@@ -291,21 +280,22 @@ impl Lookups {
         self.request(question, key, cause, now)
     }
 
-    fn kept(&self, question: Question, now: Instant) -> Option<Outcome> {
-        // The kept answer of a Discord name holds a logout too, which can be hours old.
+    pub fn kept(&self, question: &Question, now: Instant) -> Option<Outcome> {
+        // The kept answer of a Discord name holds a logout too, but the player can have logged out
+        // again since.
         if matches!(question, Question::LastLogout(_)) {
             return None;
         }
-        let cached = (self.cache.get(&question.fetch())).filter(|cached| now < cached.expires)?;
-        let answer = question.answer(&decompressed(&cached.body), cached.at);
+        let (body, at) = self.cache.get(&question.fetch(), now)?;
+        let answer = question.clone().answer(&body, at);
         Some(Outcome::Answer(Box::new(answer)))
     }
 
     // The kept answers that still count, and a failure with the text for the other questions.
     fn failed(&self, questions: &[Question], text: &str, now: Instant) -> Vec<Outcome> {
         (questions.iter())
-            .map(|&asked| {
-                let failed = || Outcome::Answer(Box::new(asked.failed(text.into())));
+            .map(|asked| {
+                let failed = || Outcome::Answer(Box::new(asked.clone().failed(text.into())));
                 self.kept(asked, now).unwrap_or_else(failed)
             })
             .collect()
@@ -376,7 +366,7 @@ impl Lookups {
             Err(_) => return self.failed(&questions, &not_available, now),
         };
         match response.status {
-            200 => {
+            _ if response.answers(&fetch) => {
                 *self.keys.of_mut(key) = KeyState::Working;
                 if self.guild_key_elsewhere
                     && key == HypixelKey::Guild
@@ -385,15 +375,15 @@ impl Lookups {
                 {
                     self.guild_key_elsewhere = false;
                 }
-                self.cache.retain(|_, cached| now < cached.expires);
+                self.cache.drop_expired(now);
                 // Two members of a co-op can ask for the same museum, which is kept once.
                 let ttl = (questions.iter()).find_map(|asked| asked.counts_for(&response.body));
                 if let Some(ttl) = ttl {
-                    self.keep(fetch, &response.body, now, ttl);
+                    self.cache.keep(fetch, &response.body, now, ttl);
                 }
                 (questions.into_iter())
                     .map(|asked| {
-                        let kept = (ttl.is_none()).then(|| self.kept(asked, now)).flatten();
+                        let kept = (ttl.is_none()).then(|| self.kept(&asked, now)).flatten();
                         let new = || Outcome::Answer(Box::new(asked.answer(&response.body, now)));
                         kept.unwrap_or_else(new)
                     })
@@ -433,58 +423,15 @@ impl Lookups {
         }
     }
 
-    pub fn is_asking(&self, question: Question) -> bool {
+    pub fn is_asking(&self, question: &Question) -> bool {
         (self.waiting.get(&question.fetch()))
-            .is_some_and(|waiting| waiting.questions.contains(&question))
+            .is_some_and(|waiting| waiting.questions.contains(question))
     }
 
     // The next question about the guild sends a request.
     pub fn forget_guild(&mut self) {
-        (self.cache).retain(|fetch, _| !matches!(fetch, Fetch::Guild(_)));
+        self.cache.forget_guild();
     }
-
-    // The oldest answers go first. A new one that is too large alone still counts for its time. The
-    // guild's answer stays, because it is what limits the reads of the guild.
-    fn make_room(&mut self, bytes: usize) {
-        let about_player = |(fetch, _): &(&Fetch, &Cached)| !matches!(fetch, Fetch::Guild(_));
-        let mut kept: usize = (self.cache.iter().filter(about_player))
-            .map(|(_, cached)| cached.body.len())
-            .sum();
-        while kept + bytes > KEPT_BYTES
-            && let Some(oldest) = (self.cache.iter().filter(about_player))
-                .min_by_key(|(_, cached)| cached.at)
-                .map(|(fetch, _)| fetch.clone())
-        {
-            let gone = self.cache.remove(&oldest);
-            kept -= gone.map_or(0, |cached| cached.body.len());
-        }
-    }
-
-    fn keep(&mut self, fetch: Fetch, body: &str, now: Instant, ttl: Duration) {
-        let cached = Cached {
-            at: now,
-            expires: now + ttl,
-            body: compressed(body),
-        };
-        self.make_room(cached.body.len());
-        self.cache.insert(fetch, cached);
-    }
-}
-
-// The core waits for this, so the speed counts more than the last few percent of the size.
-fn compressed(body: &str) -> Vec<u8> {
-    let mut zlib = ZlibEncoder::new(Vec::new(), Compression::fast());
-    zlib.write_all(body.as_bytes())
-        .expect("writing to a Vec does not fail");
-    zlib.finish().expect("writing to a Vec does not fail")
-}
-
-fn decompressed(body: &[u8]) -> String {
-    let mut text = String::new();
-    ZlibDecoder::new(body)
-        .read_to_string(&mut text)
-        .expect("the cache holds what compressed gave");
-    text
 }
 
 fn refusal_reason(body: &str) -> String {

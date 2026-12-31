@@ -33,7 +33,7 @@ fn a_late_rejection_drops_only_the_message_that_caused_it() {
             2000,
             vec![Action::RelayedToGame(Chat::Guild)],
         ),
-        (Event::Tick, 5000, vec![]),
+        (Event::Tick, 6000, vec![]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -53,10 +53,10 @@ fn a_line_without_an_answer_fails_after_the_wait() {
         (discord_with_id(1, "one"), 0, vec![gc("Alice: one")]),
         (discord_with_id(2, "two"), 10, vec![]),
         (Event::Tick, 1000, vec![]),
-        (Event::Tick, 2999, vec![]),
+        (Event::Tick, 3999, vec![]),
         (
             Event::Tick,
-            3000,
+            4000,
             vec![
                 rejected(one),
                 lost(one, LostReason::NoAnswer),
@@ -66,7 +66,7 @@ fn a_line_without_an_answer_fails_after_the_wait() {
         // An answer after the wait is the next line's.
         (
             echo("Alice: two"),
-            3100,
+            4100,
             vec![Action::RelayedToGame(Chat::Guild)],
         ),
     ];
@@ -79,7 +79,30 @@ fn a_line_without_an_answer_fails_after_the_wait() {
     }
 }
 
-// The kinds of the bridge's own chat lines that the log names, from a login to 9 seconds after it,
+#[test]
+fn a_line_that_the_game_shows_just_before_the_wait_ends_counts_as_relayed() {
+    let (mut core, now) = settled_core();
+    let at = |ms| now + Duration::from_millis(ms);
+    let steps = [
+        (discord_with_id(1, "one"), 0, vec![gc("Alice: one")]),
+        (Event::Tick, 3700, vec![]),
+        (
+            echo("Alice: one"),
+            3800,
+            vec![Action::RelayedToGame(Chat::Guild)],
+        ),
+        (Event::Tick, 9000, vec![]),
+    ];
+    for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(
+            without_saves(without_alerts(core.handle(event, at(ms)))),
+            expected,
+            "step {step}"
+        );
+    }
+}
+
+// The kinds of the bridge's own chat lines that the log names, from a login to 11 seconds after it,
 // where Hypixel answers a line with `answer` at once, or not at all.
 fn unanswered_kinds(asked: Event, answer: impl Fn(&str) -> Option<Event>) -> Vec<&'static str> {
     let mut core = core_from((settings(), knows_steve()));
@@ -87,7 +110,7 @@ fn unanswered_kinds(asked: Event, answer: impl Fn(&str) -> Option<Event>) -> Vec
     core.handle(account_login("TIDEWATERRRRRRRR"), start);
     let mut events = vec![Event::Connected(Side::Minecraft), asked];
     let mut kinds = Vec::new();
-    for ms in (0..=9000).step_by(100) {
+    for ms in (0..=11_000).step_by(100) {
         events.push(Event::Tick);
         while !events.is_empty() {
             for action in core.handle(events.remove(0), start + Duration::from_millis(ms)) {
@@ -122,7 +145,7 @@ fn an_unanswered_line_that_the_log_names_already_is_not_logged_as_the_bridges_ow
     bridge.fire(0, 7);
     let mut actions = bridge.handle(WAIT, Event::Tick);
     bridge.handle(WAIT + 10, discord("Alice", "one"));
-    for ms in [3000, 6000, 9000] {
+    for ms in [4000, 8000, 12_000] {
         actions.extend(bridge.handle(WAIT + ms, Event::Tick));
     }
     let reasons: Vec<_> = (actions.iter())

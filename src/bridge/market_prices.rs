@@ -5,18 +5,17 @@ use std::time::{Duration, Instant};
 use super::cached::{Cached, State};
 use super::commands::prices::price_answer;
 use super::fetches::unavailable;
+use super::item_list::ItemList;
 use super::item_names;
 use super::item_search::{Match, Words, best};
+use super::list_lookups::ListLookups;
 use super::{Action, Core, Fetch, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(60);
-pub(super) const NAMES_COUNT: Duration = Duration::from_secs(86_400);
 // Far above every price in the game, so that the sums of an answer cannot overflow.
 const HIGHEST_PRICE: f64 = 1e15;
 
 // The rows of the small tables that the API adapter makes from the big answers, as JSON arrays.
-// The ID and the name of an item.
-pub type NameRow = (String, String);
 // The ID of a product, what an instant buy costs, what an instant sale gives, and the trade.
 pub type BazaarRow = (String, Option<f64>, Option<f64>, u64);
 // The ID and the lowest BIN of an item.
@@ -80,12 +79,6 @@ impl Entry {
     }
 }
 
-// The names of Hypixel's list by ID, and each item of it in the order of the alphabet.
-struct Items {
-    names: HashMap<String, String>,
-    entries: Vec<Entry>,
-}
-
 // The ID and the price of each item in a price table.
 type Rows = Vec<(String, Price)>;
 
@@ -97,7 +90,6 @@ struct Question {
 
 #[derive(Default)]
 pub(super) struct MarketPrices {
-    items: Cached<Items>,
     bazaar: Cached<Rows>,
     auctions: Cached<Rows>,
     // The rows of both tables with their names. Of two that match a text equally well, the first
@@ -112,15 +104,15 @@ impl MarketPrices {
     // Err holds the tables that are still needed.
     fn find(
         &self,
+        items: &ListLookups<ItemList>,
         market: Market,
         item: &Words,
         auctions_on: bool,
         now: Instant,
     ) -> Result<Found, Vec<Fetch>> {
-        // The names change rarely, so the old ones still count while Hypixel gives no new ones.
-        let items = self.items.state(NAMES_COUNT, now);
+        let items_state = items.state(now);
         let own = self.state(market, now);
-        let missing: Vec<Fetch> = [(&items, Fetch::ItemNames), (&own, market.fetch())]
+        let missing: Vec<Fetch> = [(&items_state, Fetch::ItemNames), (&own, market.fetch())]
             .into_iter()
             .filter(|(state, _)| matches!(state, State::Missing))
             .map(|(_, fetch)| fetch)
@@ -131,12 +123,13 @@ impl MarketPrices {
         if matches!(own, State::Failed) {
             return Ok(Found::Unavailable(unavailable(&market.fetch())));
         }
-        let Some(items) = self.items.value() else {
+        // The names change rarely, so the old ones still count while Hypixel gives no new ones.
+        let Some(items) = items.value() else {
             return Ok(Found::Unavailable(unavailable(&Fetch::ItemNames)));
         };
         let in_items = |how| {
-            let words = items.entries.iter().map(|entry| &entry.words);
-            best(item, words, how).map(|at| items.entries[at].name.clone())
+            let words = items.items.iter().map(|item| &item.words);
+            best(item, words, how).map(|at| items.items[at].name.clone())
         };
         let in_own = |how| self.price(market, item, how);
         let price =
@@ -204,16 +197,16 @@ impl MarketPrices {
         best(item, words, how).map(|at| &entries[at])
     }
 
-    fn name_rows(&mut self) {
-        self.bazaar_entries = named(&self.bazaar, &self.items);
-        self.auction_entries = named(&self.auctions, &self.items);
+    fn name_rows(&mut self, items: Option<&ItemList>) {
+        let names = items.map(|items| &*items.names_by_id);
+        self.bazaar_entries = named(&self.bazaar, names);
+        self.auction_entries = named(&self.auctions, names);
         self.auction_entries
             .sort_by(|(entry, _), (other, _)| entry.name.cmp(&other.name));
     }
 }
 
-fn named(rows: &Cached<Rows>, items: &Cached<Items>) -> Vec<(Entry, Price)> {
-    let names = items.value().map(|items| &items.names);
+fn named(rows: &Cached<Rows>, names: Option<&HashMap<String, String>>) -> Vec<(Entry, Price)> {
     (rows.value().into_iter().flatten())
         .filter_map(|(id, price)| {
             let name = names.and_then(|names| names.get(id)).cloned();
@@ -223,24 +216,12 @@ fn named(rows: &Cached<Rows>, items: &Cached<Items>) -> Vec<(Entry, Price)> {
         .collect()
 }
 
-// Each table is None for a body that holds no row, which counts as a failed read.
-fn items(body: &str) -> Option<Items> {
-    let rows: Vec<NameRow> = serde_json::from_str(body).ok()?;
-    let names: HashMap<String, String> = (rows.into_iter())
-        .filter_map(|(id, name)| Some((id, item_names::clean(&name)?)))
-        .collect();
-    let mut sorted: Vec<&String> = names.values().collect();
-    sorted.sort();
-    sorted.dedup();
-    let entries: Vec<Entry> = sorted.into_iter().cloned().map(Entry::new).collect();
-    (!entries.is_empty()).then_some(Items { names, entries })
-}
-
 fn possible(price: &f64) -> bool {
     (0.0..=HIGHEST_PRICE).contains(price)
 }
 
-// The product with the most trade first.
+// Each table is None for a body that holds no row, which counts as a failed read. The product
+// with the most trade comes first.
 fn bazaar_rows(body: &str) -> Option<Rows> {
     let mut rows: Vec<BazaarRow> = serde_json::from_str(body).ok()?;
     rows.sort_by_key(|(.., trade)| Reverse(*trade));
@@ -289,7 +270,7 @@ impl Core {
             item,
         } = question;
         let auctions_on = self.settings.auction_prices();
-        match self.market_prices.find(market, &item, auctions_on, now) {
+        match (self.market_prices).find(&self.item_list, market, &item, auctions_on, now) {
             Ok(found) => {
                 let answer = price_answer(market, &found, &self.settings);
                 self.answer(requester, answer)
@@ -310,11 +291,6 @@ impl Core {
         }
     }
 
-    pub(super) fn item_names_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
-        self.market_prices.items.store(body.and_then(items), now);
-        self.prices_stored(now)
-    }
-
     pub(super) fn bazaar_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
         let rows = body.and_then(bazaar_rows);
         self.market_prices.bazaar.store(rows, now);
@@ -327,8 +303,8 @@ impl Core {
         self.prices_stored(now)
     }
 
-    fn prices_stored(&mut self, now: Instant) -> Vec<Action> {
-        self.market_prices.name_rows();
+    pub(super) fn prices_stored(&mut self, now: Instant) -> Vec<Action> {
+        self.market_prices.name_rows(self.item_list.value());
         let waiting = std::mem::take(&mut self.market_prices.waiting);
         (waiting.into_iter())
             .flat_map(|question| self.price_step(question, now))

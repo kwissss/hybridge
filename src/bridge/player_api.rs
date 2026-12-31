@@ -113,6 +113,27 @@ pub(super) fn discord_name_of(body: &str) -> Result<Option<String>, ()> {
     Ok(named.map(String::from))
 }
 
+// What Hypixel counts for a player over all their profiles.
+#[derive(Clone, Copy)]
+pub(super) struct Achievements {
+    pub commissions: u64,
+    pub divan_treasures: u64,
+}
+
+// Err for a body that is no player data. A player who did none of a kind has no count of it.
+pub(super) fn achievements_of(body: &str) -> Result<Achievements, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
+    let player = json.get("player").ok_or(())?;
+    if json["success"] != Value::Bool(true) {
+        return Err(());
+    }
+    let count = |key: &str| player["achievements"][key].as_u64().unwrap_or(0);
+    Ok(Achievements {
+        commissions: count("skyblock_hard_working_miner"),
+        divan_treasures: count("skyblock_divans_treasures"),
+    })
+}
+
 // The museum of each member of a profile, by the member's UUID.
 pub(super) fn museums_of(body: &str) -> Option<Map<String, Value>> {
     let mut json: Value = serde_json::from_str(body).ok()?;
@@ -123,6 +144,41 @@ pub(super) fn museums_of(body: &str) -> Option<Map<String, Value>> {
             Value::Object(museums) => Some(museums),
             _ => None,
         })
+}
+
+// The Garden of a profile, which its members share.
+pub(super) struct Garden {
+    pub experience: u64,
+    pub visitors: u64,
+    pub unique_visitors: u64,
+    // By the ID of the crop.
+    pub harvested: Value,
+    pub crop_upgrades: Value,
+}
+
+// The cause that Hypixel gives for a profile without a Garden.
+const NO_GARDEN: &str = "No result was found";
+
+// None for a profile without a Garden, or Err for a body that is no answer.
+pub(super) fn garden_of(body: &str) -> Result<Option<Garden>, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
+    if json["success"] == Value::Bool(false) && json["cause"] == NO_GARDEN {
+        return Ok(None);
+    }
+    let garden = &json["garden"];
+    if json["success"] != Value::Bool(true) || !garden.is_object() {
+        return Err(());
+    }
+    // A new Garden can come without a number.
+    let number = |value: &Value| value.as_f64().unwrap_or(0.0) as u64;
+    let visitors = &garden["commission_data"];
+    Ok(Some(Garden {
+        experience: number(&garden["garden_experience"]),
+        visitors: number(&visitors["total_completed"]),
+        unique_visitors: number(&visitors["unique_npcs_served"]),
+        harvested: garden["resources_collected"].clone(),
+        crop_upgrades: garden["crop_upgrade_levels"].clone(),
+    }))
 }
 
 pub(super) fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {

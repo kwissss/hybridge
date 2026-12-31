@@ -206,7 +206,7 @@ fn a_new_cost_table_after_the_end_gives_everyone_a_new_starting_value() {
     world.weigh(&[(ALEX, 101.0)]);
     world.shows.insert(BOB, Shows::Nothing);
     world.go_to(november(19, 0, 5));
-    world.costs = &super::coleweight_gains::OTHER_COSTS;
+    world.costs = &super::coleweight_costs::OTHER_COSTS;
     world.weigh(&[(ALEX, 700.0), (BOB, 800.0)]);
     world.forget();
     world.go_to(november(19, 0, 15));

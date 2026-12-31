@@ -8,8 +8,8 @@ use super::commands::invite::{INVITE_LASTS, offline_invite};
 use super::commands::set_rank::SETRANK;
 use super::directory::Player;
 use super::discord_text::OutsideText;
+use super::guild_commands::{EntryCommand, Outcome};
 use super::officer_actions::{Lookup, OfficerAction, Work};
-use super::runner::{EntryCommand, Outcome};
 use super::{Action, Core, Part, PlayerUuid, Rank};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,

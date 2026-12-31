@@ -10,8 +10,7 @@ pub(super) struct Belongs {
 
 impl Key {
     // Nickname exceptions, the minimum level, and the minimum coleweight place stay shown while their switch is off: nickname
-    // sync and auto-accept act as soon as they turn on, so admins set these first. The Soopy
-    // prefix does too, because the switch can't turn on while it is the command prefix.
+    // sync and auto-accept act as soon as they turn on, so admins set these first.
     pub(super) fn belongs(self) -> Option<Belongs> {
         let (switch, applies): (Key, fn(&Settings, Key) -> bool) = match self {
             Key::MinLevel | Key::MaxColeweightPlace => (Key::AutoAccept, |_, _| true),
@@ -20,8 +19,6 @@ impl Key {
             Key::ColeweightLeaderboards => (Key::Coleweight, |s, _| s.coleweight()),
             Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
             Key::DemoteLostPlace => (Key::AutoRanks, |s, _| s.auto_ranks()),
-            Key::SoopyPrefix => (Key::SoopyCommands, |_, _| true),
-            Key::ChipsPerHour | Key::DailyChips => (Key::Chips, |s, _| s.chips()),
             Key::CardHead
             | Key::PlayerPost
             | Key::ChatTime

@@ -86,6 +86,11 @@ impl Words {
             .map_or(words, |(_, name)| Self::of(name))
     }
 
+    // The first typed word starts the first word of the name.
+    pub fn leads(&self, name: &Words) -> bool {
+        matches!((self.0.first(), name.0.first()), (Some(word), Some(other)) if word.starts(other))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }

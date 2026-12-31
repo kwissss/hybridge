@@ -3,11 +3,15 @@ use super::accounts::{code_of, link_slash};
 use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
 use super::chips::{account, chips_core, on};
 use super::coleweight_top::guild_of_13_named;
+use super::commissions::did;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
 use super::fun::numbers;
+use super::garden::{garden, garden_of};
+use super::guild_by_name::named;
 use super::guild_of::guild;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
+use super::worst_name_profiles::{PROFILE_ID, asks, profiles};
 use super::worst_names::{Asked, Row, longest_competition, members_of, types};
 use super::*;
 
@@ -106,6 +110,12 @@ fn seen_before(player: &str) -> Asked {
     (core, later, vec![asks_for(player)])
 }
 
+fn commissions(player: &str) -> Asked {
+    let (core, now) = settled_core_with(known(player));
+    let answer = fetched(Fetch::Player(uuid_for(player)), &did(123_456_789));
+    (core, now, vec![types(player, "!commissions"), answer])
+}
+
 // The guild and the rank have a name of 32 characters.
 fn in_a_guild(player: &str) -> Asked {
     let (core, now) = settled_core_with(Kept {
@@ -118,6 +128,27 @@ fn in_a_guild(player: &str) -> Asked {
     let answer = fetched(Fetch::GuildOf(uuid), &guild(&wide, 125, &member));
     let asks = types("Steve", &format!("!guildof {player}"));
     (core, now, vec![asks, answer])
+}
+
+// The name and the tag of the guild have 32 characters, and the player is its Guild Master.
+fn a_named_guild(player: &str) -> Asked {
+    let (core, now) = settled_core_with(Kept {
+        player_names: directory_knows(&["Steve", player]),
+        ..Kept::default()
+    });
+    let wide = "W".repeat(32);
+    let body = named(&wide, &wide, 1_400_000_000_000, 125).to_string();
+    let body = body.replace(STEVE.as_str(), uuid_for(player).as_str());
+    let answer = fetched(Fetch::GuildByName(wide.clone()), &body);
+    let asks = types("Steve", &format!("!guild {wide}"));
+    (core, now, vec![asks, answer])
+}
+
+// The numbers are far above those of any player.
+fn a_garden(player: &str) -> Asked {
+    let body = garden(9_999_999_999, 123_456_789, 1_234_567);
+    let answers = vec![profiles(), fetched(garden_of(PROFILE_ID), &body)];
+    asks(player, "!garden", answers)
 }
 
 fn linked(player: &str) -> Asked {
@@ -327,6 +358,25 @@ pub(super) const ROWS: &[Row] = &[
         in_a_guild,
         &[
             "{player} is in WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW as WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW, 125 members, joined 3472d 5h ago",
+        ],
+    ),
+    (
+        "commissions",
+        commissions,
+        &["{player} has done 123,456,789 mining commissions."],
+    ),
+    (
+        "guild",
+        a_named_guild,
+        &[
+            "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW [WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW] has 125 members, led by {player}, created 9 years ago.",
+        ],
+    ),
+    (
+        "garden",
+        a_garden,
+        &[
+            "{player} (Pomegranate) Garden level 15 (1,000,008 with overflow), 123,456,789 visitors served, 1,234,567 unique visitors",
         ],
     ),
     ("boop", boop, &["Booped {player}."]),

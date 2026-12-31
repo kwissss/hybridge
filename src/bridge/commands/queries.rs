@@ -6,10 +6,10 @@ use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::directory::INVALID_NAME;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::guild_commands::NO_ANSWER;
 use crate::bridge::guild_data::guild_data_note;
 use crate::bridge::guild_reads::{Answer, GuildRead};
 use crate::bridge::in_game::GameLine;
-use crate::bridge::runner::NO_ANSWER;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub(super) const fn query(

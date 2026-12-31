@@ -109,10 +109,10 @@ fn a_kept_profile_stores_the_name_at_the_join_without_a_request() {
     world.joins("Steve");
     world.profile(STEVE, Some("steve"));
     world.leaves("Steve");
-    world.passes(HOUR);
+    world.passes(HOUR - 1);
     let joined = world.joins("Steve");
     assert_eq!(sent(&joined), []);
-    let name = [stored(STEVE, "steve", wall(2 + HOUR + 7 * DAY))];
+    let name = [stored(STEVE, "steve", wall(2 + HOUR - 1 + 7 * DAY))];
     assert_eq!(names_saved(&joined), Some(&name[..]));
 }
 
