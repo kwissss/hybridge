@@ -96,7 +96,7 @@ fn typed(command: &str) -> Event {
 // Alex meets the days of Elite, and has no link.
 #[test]
 fn nextrank_without_a_key_says_what_is_missing_and_promotes_nobody() {
-    let text = "Automatic ranks need a Hypixel key. Ask an admin to set one.";
+    let text = "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.";
     for command in ["!nextrank", "!nextrank Alex", "!nextrank Nobody"] {
         let (mut core, now, _) = logged_in(without_key(start(days())));
         let asked = core.handle(typed(command), now);

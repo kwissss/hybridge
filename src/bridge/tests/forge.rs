@@ -323,6 +323,8 @@ fn forge_asks_about_the_election_once_for_5_minutes_and_not_without_an_api_key()
     assert_eq!(reads(&refused), 0);
     assert_eq!(
         super::lookups::answers(&mut core, refused, now),
-        [gc("Lookups need a Hypixel key. Ask an admin to set one.")]
+        [gc(
+            "Lookups need a Hypixel key. The person who hosts the bridge can set one."
+        )]
     );
 }

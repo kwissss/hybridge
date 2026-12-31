@@ -119,7 +119,9 @@ fn log_in_answers_an_admin_with_the_link_and_code_only_they_see() {
             },
             response: Response::PrivateCard(answer(
                 "Microsoft login",
-                &format!("Open {LINK} and log in with the bridge account.\nCode: **ABCD1234**"),
+                &format!(
+                    "Open {LINK} in a private browser window, and log in with the bridge account, not your own.\nCode: **ABCD1234**"
+                ),
                 YELLOW,
             )),
         }]

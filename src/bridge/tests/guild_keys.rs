@@ -7,8 +7,7 @@ use super::*;
 
 pub(super) const APPLICATION: HypixelKey = HypixelKey::Application;
 pub(super) const GUILD: HypixelKey = HypixelKey::Guild;
-pub(super) const ONLY_MEMBERS: &str =
-    "The bridge's Guild key reads only guild members. Ask an admin to set an API key too.";
+pub(super) const ONLY_MEMBERS: &str = "The bridge's Guild key reads only guild members. The person who hosts the bridge can set an API key too.";
 
 pub(super) fn keys(application: bool, guild: bool) -> Settings {
     settings().with_lookups(application).with_guild_key(guild)

@@ -11,7 +11,7 @@ use super::request_causes::{lines, member};
 use super::*;
 use serde_json::{Value, json};
 
-const NO_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
+const NO_KEY: &str = "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
 const UNAVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 const UNKNOWN: &str = "No guild has that name.";
 // A settled core is 1,157 days after it.

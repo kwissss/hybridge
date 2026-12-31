@@ -120,7 +120,9 @@ impl Core {
                 let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());
                 if let Some(reply) = self.logout_reply.take() {
-                    let text = format!("Open {link} and log in with the bridge account.");
+                    let text = format!(
+                        "Open {link} in a private browser window, and log in with the bridge account, not your own."
+                    );
                     let card = Card::titled(commands::logout::LOGOUT.title, &text, YELLOW);
                     actions.extend(self.answer_officer(reply, card));
                 }

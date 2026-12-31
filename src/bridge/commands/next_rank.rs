@@ -31,7 +31,8 @@ pub const NEXT_RANK: Definition = Definition {
 };
 
 const OFF: &str = "Officers give the ranks in this guild.";
-const NO_KEY: &str = "Automatic ranks need a Hypixel key. Ask an admin to set one.";
+const NO_KEY: &str =
+    "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.";
 
 // A player without a SkyBlock profile has level 0.
 fn level_of(read: &PlayerRead<Option<ActiveProfiles>>) -> Option<u64> {

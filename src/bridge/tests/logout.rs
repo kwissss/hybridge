@@ -116,7 +116,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
             interaction: modal_interaction(),
             card: answer(
                 "Log out",
-                "Open https://www.microsoft.com/link?otc=ABCD1234 and log in with the bridge account.",
+                "Open https://www.microsoft.com/link?otc=ABCD1234 in a private browser window, and log in with the bridge account, not your own.",
                 YELLOW
             )
         })
@@ -136,8 +136,36 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     };
     assert_eq!(
         card_text(card),
-        "No bridge account is logged in. The login link is in the log channel."
+        "No bridge account is logged in. Press Log in on /config."
     );
+}
+
+#[test]
+fn the_logout_names_the_log_channel_only_while_the_link_goes_there() {
+    use super::feature_permissions::channels;
+    use super::moderation::{press, submit};
+    let here = "Logging out **Bridgy**. The login link follows here.";
+    let both = "Logging out **Bridgy**. The login link follows here and in the log channel.";
+    for (log_channel, can_post, expected) in [
+        (Some(LOG_CHANNEL), true, both),
+        (Some(LOG_CHANNEL), false, here),
+        (None, true, here),
+    ] {
+        let (mut core, now) = ready_core_with(settings().with_log_channel(log_channel));
+        core.handle(channels(&[(LOG_CHANNEL.get(), can_post)]), now);
+        core.handle(account_login("Bridgy"), now);
+        core.handle(admin_slash("logout", "t1"), now);
+        core.handle(press("confirm:600", "b1"), now);
+        let confirmed = core.handle(submit("Bridgy"), now);
+        let Action::Respond {
+            response: Response::UpdateCard(card),
+            ..
+        } = &confirmed[0]
+        else {
+            panic!("{confirmed:?}");
+        };
+        assert_eq!(card_text(card), expected);
+    }
 }
 
 #[test]
