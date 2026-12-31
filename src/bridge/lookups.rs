@@ -333,7 +333,6 @@ impl Lookups {
             .collect()
     }
 
-    // Hypixel did not answer the request for these questions.
     fn read_failed(&mut self, fetch: Fetch, questions: &[Question], now: Instant) -> Vec<Outcome> {
         let text = unavailable(&fetch);
         self.pause(fetch, questions, now);

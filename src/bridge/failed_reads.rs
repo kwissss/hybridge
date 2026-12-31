@@ -7,7 +7,6 @@ use super::fetches::Fetch;
 // the API does not block an answer for long.
 pub(super) const FAILURE_COUNTS: Duration = Duration::from_secs(60);
 
-// When each read of the Hypixel API last failed.
 #[derive(Default)]
 pub(super) struct FailedReads(HashMap<Fetch, Instant>);
 
