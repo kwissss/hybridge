@@ -284,3 +284,40 @@ pub(super) const FIRE_SALE_ROWS: &[Row] = &[(
         "Fire Sale, Enchanted Enchanted Enchanted Enchanted Enchanted Enchanted Supreme Dragon Blade 99,999 for 99,999 gems, ends in 99d 23h",
     ],
 )];
+
+#[test]
+fn an_answer_older_than_5_minutes_does_not_count_after_a_failed_read() {
+    let (mut core, start) = core_at(settings(), END - DAY);
+    core.handle(items(), start);
+    let at = |seconds| start + Duration::from_secs(seconds);
+    core.handle(prefix_from(1, "!firesale"), start);
+    let first = core.handle(sales_read(&[canine()]), start);
+    assert_eq!(
+        answers(&mut core, first, start),
+        [gc(
+            "Fire Sale, Tactical Canine Wolf Skin 2,500 for 950 gems, ends in 1d"
+        )]
+    );
+    let again = core.handle(prefix_from(2, "!firesale"), at(300));
+    assert_eq!(fetches(&again), [&Fetch::FireSales]);
+    let failed = core.handle(answered(Fetch::FireSales, 503, "<html>"), at(300));
+    assert_eq!(answers(&mut core, failed, at(300)), [gc(FAILED)]);
+    let paused = core.handle(prefix_from(3, "!firesale"), at(330));
+    assert_eq!(fetches(&paused), [] as [&Fetch; 0]);
+    assert_eq!(answers(&mut core, paused, at(330)), [gc(FAILED)]);
+}
+
+// The first answer after a day asks for the list again, and does not wait for it.
+#[test]
+fn the_names_of_an_old_list_of_items_still_show() {
+    let (mut core, start) = core_at(settings(), END - 2 * DAY);
+    core.handle(items(), start);
+    let later = start + Duration::from_secs(DAY);
+    core.handle(Event::Tick, later);
+    core.handle(prefix_from(1, "!firesale"), later);
+    let read = core.handle(sales_read(&[wolfhound(START, END)]), later);
+    assert_eq!(fetches(&read), [&Fetch::ItemNames]);
+    let sent = answers(&mut core, read, later);
+    let named = gc("Fire Sale, Wolfhound Tactical 7,500 for 1,800 gems, ends in 1d");
+    assert!(sent.contains(&named), "{sent:?}");
+}

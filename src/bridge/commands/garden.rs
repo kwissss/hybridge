@@ -34,7 +34,7 @@ pub const GARDEN: Definition = Definition {
 };
 
 pub(in crate::bridge) struct Crop {
-    id: &'static str,
+    pub(super) id: &'static str,
     name: &'static str,
     // The start of what a member types for it, without spaces.
     typed: &'static [&'static str],
@@ -44,7 +44,7 @@ const fn crop(id: &'static str, name: &'static str, typed: &'static [&'static st
     Crop { id, name, typed }
 }
 
-static CROPS: [Crop; 13] = [
+pub(super) static CROPS: [Crop; 13] = [
     crop("WHEAT", "Wheat", &["wheat"]),
     crop("CARROT_ITEM", "Carrot", &["carrot"]),
     crop("POTATO_ITEM", "Potato", &["potato"]),

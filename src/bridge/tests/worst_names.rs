@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use super::board_lines::longest_name;
 use super::fire_sale::FIRE_SALE_ROWS;
+use super::jacob::JACOB_ROWS;
 use super::museums::MUSEUM_ROWS;
 use super::profile_facts::FACT_ROWS;
 use super::profile_finds::FIND_ROWS;
@@ -91,6 +92,7 @@ fn rows() -> impl Iterator<Item = &'static Row> {
         .chain(FIND_ROWS)
         .chain(MUSEUM_ROWS)
         .chain(FIRE_SALE_ROWS)
+        .chain(JACOB_ROWS)
         .chain(ROWS)
 }
 
