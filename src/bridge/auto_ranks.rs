@@ -335,6 +335,13 @@ impl Core {
             self.auto_ranks.running = false;
             return actions;
         }
+        if self.guild_unconfirmed() {
+            // The run that is on goes on after the list of a login, or starts again later.
+            if self.guild_refusal().is_some() && std::mem::take(&mut self.auto_ranks.running) {
+                self.run_ranks_again();
+            }
+            return actions;
+        }
         let rules = self.auto_ranks.rules.clone();
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);

@@ -169,6 +169,10 @@ impl Core {
 
     fn post_due_ban_cards(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
+        // Until a list counts, the kept members do not show who is in the guild.
+        if self.guild_unconfirmed() || self.bridge_account.outside_guild() {
+            return actions;
+        }
         for uuid in std::mem::take(&mut self.ban_cards.due) {
             let Some(ban) = self.bans.left_to_officer(uuid) else {
                 continue;

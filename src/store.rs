@@ -28,6 +28,7 @@ mod guild_ranks;
 mod inactivity;
 mod join_dates;
 mod join_links;
+mod kept_guild;
 mod last_seen;
 mod left_server;
 mod limits;
@@ -132,6 +133,7 @@ impl Store {
             waiting_role_removals: self.waiting_role_removals()?,
             rank_rules: self.rank_rules()?,
             guild_ranks: self.guild_ranks()?,
+            kept_guild: self.kept_guild()?,
             last_rank_run: self.last_rank_run()?,
             rank_holds: self.rank_holds()?,
             ranks_adopted: self.ranks_adopted()?,
@@ -179,6 +181,7 @@ impl Store {
             Part::WaitingRoleRemovals(waiting) => self.save_waiting_role_removals(waiting),
             Part::RankRules(rules) => self.save_rank_rules(rules),
             Part::GuildRanks(named) => self.save_guild_ranks(named),
+            Part::KeptGuild(guild) => self.save_kept_guild(guild.as_ref()),
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
             Part::RankHolds(changes) => self.save_rank_holds(changes),
             Part::RanksAdopted(adopted) => self.save_ranks_adopted(*adopted),
@@ -298,6 +301,8 @@ mod failed_migration_tests;
 mod guild_rank_tests;
 #[cfg(test)]
 mod join_link_tests;
+#[cfg(test)]
+mod kept_guild_tests;
 #[cfg(test)]
 mod link_message_tests;
 #[cfg(test)]

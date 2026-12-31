@@ -12,7 +12,7 @@ fn week_core() -> (Core, Instant) {
     })
 }
 
-fn top(core: &mut Core, period: &str, token: &str, now: Instant) -> Vec<Action> {
+pub(super) fn top(core: &mut Core, period: &str, token: &str, now: Instant) -> Vec<Action> {
     let mut event = slash("top", 7, token);
     if let Event::SlashCommand(slash) = &mut event {
         slash.arguments = vec![period.into()];

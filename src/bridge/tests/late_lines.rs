@@ -74,39 +74,30 @@ fn a_long_queue_sends_the_lines_in_time_and_drops_the_rest() {
     }
 }
 
-// The online line after `g toggle` shows whether the account can speak, and no person waits for
-// it, so it goes however long it waited behind the messages.
+// The online line of a speak check shows whether the account can speak, and no person waits for it,
+// so it goes however long it waited behind the messages. Hypixel answers none of them, so each one
+// holds the next line for 4 seconds.
 #[test]
 fn the_online_line_goes_however_long_it_waited() {
     let (mut core, now) = settled_core();
-    let at = |ms| now + Duration::from_millis(ms);
-    let mut events: Vec<(u64, Event)> = (1..=20)
-        .map(|id| (0, discord_with_id(id, &format!("m{id}"))))
-        .collect();
-    events.extend((0..=30_000).step_by(100).map(|ms| (ms, Event::Tick)));
-    let mut refuse = true;
-    let mut sent = Vec::new();
-    while !events.is_empty() {
-        let (ms, event) = events.remove(0);
-        for action in core.handle(event, at(ms)) {
-            let Action::SendInGame(text) = action else {
-                continue;
-            };
-            if let Some(chat) = text.strip_prefix("gc ") {
-                let answer = if std::mem::take(&mut refuse) {
-                    line("You cannot send guild chat with your guild chat disabled!")
-                } else {
-                    echo(chat)
-                };
-                answer_later(&mut events, ms, answer);
-            }
-            sent.push(text);
-        }
+    let at = |secs| now + Duration::from_secs(secs);
+    core.handle(discord_with_id(1, "m1"), now);
+    core.handle(line("Your mute will expire in 6d 23h 59m"), now);
+    for id in 2..=5 {
+        core.handle(discord_with_id(id, &format!("m{id}")), at(299));
     }
+    // The speak check comes 300 seconds after the mute.
+    let sent: Vec<Action> = (300..=320)
+        .flat_map(|secs| sends(core.handle(Event::Tick, at(secs))))
+        .collect();
     assert_eq!(
-        sent[sent.len() - 2..],
-        ["g toggle", "gc Bridge is online."],
-        "{sent:?}"
+        sent,
+        [
+            gc("Alice: m3"),
+            gc("Alice: m4"),
+            gc("Alice: m5"),
+            online_line()
+        ]
     );
 }
 

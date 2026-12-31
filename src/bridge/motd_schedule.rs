@@ -212,7 +212,11 @@ impl Core {
             )
         };
         if let (None, Some(end)) = (&schedule.previous, ended) {
-            let why = if permitted {
+            let why = if self.guild_asked_about().is_some() {
+                "the bridge account was in another guild".into()
+            } else if self.guild_refusal().is_some() {
+                "Hybridge couldn't read which guild the bridge account was in".into()
+            } else if permitted {
                 "the bridge was offline the whole time".into()
             } else {
                 without()
@@ -223,6 +227,9 @@ impl Core {
                 unix(end)
             );
             return self.schedule_over(&text);
+        }
+        if self.guild_unconfirmed() {
+            return vec![];
         }
         let due = schedule.previous.is_none() && wall >= schedule.start;
         if due && !permitted && !self.motd.told_waiting {
