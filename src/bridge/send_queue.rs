@@ -225,7 +225,7 @@ impl SendQueue {
             return self.lose_line(line, LostReason::TooFast, error, now);
         }
         line.retried = true;
-        self.lines.push_front(line);
+        self.push_front(line);
         Vec::new()
     }
 

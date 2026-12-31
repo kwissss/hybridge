@@ -236,6 +236,7 @@ mod offer_endings;
 mod offers;
 mod offers_after_relink;
 mod officer_actions;
+mod officer_lines;
 mod officer_replies;
 mod offline_joins;
 mod old_answers;
