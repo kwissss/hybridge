@@ -210,8 +210,9 @@ pub enum Action {
         message: MessageRef,
         after: Duration,
     },
-    // Logged with the kind of the line, such as `gc`, and without its text. A chat line of the
-    // bridge itself, such as the online line, got no answer from Hypixel in time.
+    // Logged with the kind of the line, such as `gc`, and without its text. A line that belongs to
+    // no message, such as the online line or one whose message was deleted, got no answer from
+    // Hypixel in time.
     LineUnanswered {
         kind: &'static str,
     },

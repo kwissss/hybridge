@@ -86,6 +86,7 @@ mod connection;
 mod connection_alerts;
 mod daily_limits;
 mod daily_run_requests;
+mod deleted_lines;
 mod delivery;
 mod dice_board;
 mod dice_rolls;
