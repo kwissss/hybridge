@@ -319,7 +319,7 @@ impl Core {
     }
 
     fn run_blocks(&self, panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
-        let done = run.kicked + run.failed.len() + run.away.len();
+        let done = run.kicked + run.failed.len() + run.away.len() + run.unlisted.len();
         if let Some(current) = &run.current {
             let current = self.shown_name(current);
             let text = match run.stopped {
@@ -362,6 +362,12 @@ impl Core {
             text.push_str(&format!(
                 "\n-# Spared because of an inactivity notice: {}.",
                 names(&run.away)
+            ));
+        }
+        if !run.unlisted.is_empty() {
+            text.push_str(&format!(
+                "\n-# No longer on the list: {}.",
+                names(&run.unlisted)
             ));
         }
         vec![Block::Text(text)]

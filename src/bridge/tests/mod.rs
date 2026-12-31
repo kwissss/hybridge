@@ -278,6 +278,7 @@ mod purge_gaps;
 mod purge_kicks;
 mod purge_list;
 mod purge_notices;
+mod purge_rechecks;
 mod purge_spare;
 mod queries;
 mod queued_sends;
