@@ -201,6 +201,10 @@ _Avoid_: Save, island, player profile
 What the bridge keeps of Hypixel's answers about the players whom somebody looked up, in a file of its own beside the database.
 _Avoid_: History alone (the guild history of `/history`, or the changed settings), cache (the answers that still count for an hour)
 
+**Chips**:
+The play money of the bridge, which everyone who can use a bridge channel can get and bet for fun. It is worth nothing outside the bridge.
+_Avoid_: Coins (SkyBlock's own money), points, credits
+
 **Coleweight place**:
 A player's place on ninjune.dev's public leaderboard, not the guild's.
 _Avoid_: Global place, global rank, position

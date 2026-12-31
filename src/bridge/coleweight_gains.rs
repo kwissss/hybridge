@@ -6,6 +6,7 @@ use super::auto_ranks::DAY;
 use super::cards::unix;
 use super::coleweight::Coleweight;
 use super::member_list::Membership;
+use super::places::with_places;
 use super::{Action, Core, Part, PlayerUuid};
 
 // The store keeps the gains and the results of competitions for this long, so no competition takes
@@ -368,18 +369,12 @@ impl Core {
             .map(|(uuid, weight)| (weight, self.shown_name(&uuid).sort_key(), uuid))
             .collect();
         weights.sort_by(|(a, first, _), (b, second, _)| b.total_cmp(a).then(first.cmp(second)));
-        let mut board: Vec<Ranked> = Vec::new();
-        for (index, (weight, _, uuid)) in weights.into_iter().enumerate() {
-            let place = match board.last() {
-                Some(above) if above.weight == weight => above.place,
-                _ => index + 1,
-            };
-            board.push(Ranked {
+        with_places(weights, |(weight, ..)| *weight)
+            .map(|(place, (weight, _, uuid))| Ranked {
                 uuid,
                 weight,
                 place,
-            });
-        }
-        board
+            })
+            .collect()
     }
 }

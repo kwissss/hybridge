@@ -5,6 +5,7 @@ pub use super::accounts::Link;
 pub use super::anniversaries::JoinDate;
 pub use super::ban_cards::BanCard;
 pub use super::bans::Ban;
+pub use super::chips::ChipAccount;
 pub use super::coleweight_gains::{
     CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, HISTORY_KEPT, ProfileWeight,
 };
@@ -159,6 +160,8 @@ kept_state! {
     HeadArt head_art: Vec<HeadArt>,
     // A row for each player and each of the dice, so a save holds only the changed row.
     DiceStats dice_stats: Vec<DiceCount> => RowChanges<DiceCount>,
+    // The play money of each player who used it or was paid for time online.
+    Chips chips: Vec<ChipAccount> => RowChanges<ChipAccount>,
     // The last daily read of the coleweight leaderboards and what the reads measured, so a save
     // holds only one change.
     Coleweight coleweight: ColeweightHistory => ColeweightChange,

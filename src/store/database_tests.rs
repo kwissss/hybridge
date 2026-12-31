@@ -140,7 +140,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 24).unwrap();
+    connection.pragma_update(None, "user_version", 25).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
@@ -148,7 +148,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 24, but this Hybridge knows only up to 23, so \
+        "/config/hybridge.db has schema version 25, but this Hybridge knows only up to 24, so \
          start the newer Hybridge that wrote it"
     );
 }
@@ -292,6 +292,7 @@ fn a_failed_read_stops_the_start() {
         "mark_art",
         "head_art",
         "dice_stats",
+        "chips",
         "history",
     ];
     for table in tables {

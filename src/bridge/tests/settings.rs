@@ -88,6 +88,7 @@ fn each_page_shows_each_of_its_settings() {
                     .with_sync_nicknames(true)
                     .with_auto_ranks(true)
                     .with_coleweight(true)
+                    .with_chips(true)
                     .with_chat_look(look)
                     .with_player_post(post)
                     .with_sources(
@@ -126,6 +127,9 @@ fn each_page_shows_each_of_its_settings() {
         (Key::Networth, "commands"),
         (Key::Coleweight, "commands"),
         (Key::ColeweightLeaderboards, "commands"),
+        (Key::Chips, "chips"),
+        (Key::ChipsPerHour, "chips"),
+        (Key::DailyChips, "chips"),
         (Key::ChatLook, "chat_look"),
         (Key::CardHead, "chat_look"),
         (Key::PlayerPost, "chat_look"),
