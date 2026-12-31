@@ -478,6 +478,11 @@ fn author_and_reply_names_lose_the_emoji_that_the_game_does_not_show() {
     let cases = [
         ("only emoji", "🔥🔥", "alex_99"),
         ("emoji with spaces and separators", "[🔥] 👨‍👩‍👧 ✨", "alex_99"),
+        (
+            "joined emoji without a name of their own",
+            "🐱\u{200d}👤",
+            "alex_99",
+        ),
         ("emoji around a name", "🔥 Alex 🔥", "Alex"),
         ("an emoji inside a name", "Sir 🔥 Alex", "Sir Alex"),
         ("symbols that the game shows", "♥ Alex ⭐", "♥ Alex ⭐"),

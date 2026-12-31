@@ -12,7 +12,12 @@ pub(super) fn emoji_names(text: &str) -> String {
 pub(super) fn without_emoji(text: &str) -> String {
     let words = text.split(' ').filter_map(|word| {
         let kept = replace_emoji(word, |_| String::new());
-        (kept == word || !kept.is_empty()).then_some(kept)
+        if kept == word {
+            return Some(kept);
+        }
+        // The invisible joiner stays when the crate knows the emoji only one by one.
+        let kept = kept.trim_matches('\u{200d}');
+        (!kept.is_empty()).then(|| kept.to_string())
     });
     words.collect::<Vec<_>>().join(" ")
 }
