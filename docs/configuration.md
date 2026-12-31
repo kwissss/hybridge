@@ -98,7 +98,7 @@ The name goes sooner when the player gets a link or leaves the guild, when the a
 
 With `discord.link_channel`, Hybridge posts the link message in that channel. It has two buttons, and only the member who presses one sees the answer:
 
-- Link my account asks for the Minecraft name and links as [`/link <player>`](commands.md#commands) does. If the Hypixel profile can't link the member, the answer has a code for guild chat. Without a Hypixel key, the press gives a code at once.
+- Link my account asks for the Minecraft name and links as [`/link <player>`](commands.md#commands) does. If the Hypixel profile can't link the member, the answer has a code for guild chat, except for a player who is outside the guild and linked to another member. Without a Hypixel key, the press gives a code at once.
 - Check my rank does the same as [`nextrank`](commands.md#commands) for the member. The button is there only while automatic ranks can run.
 
 If you clear the setting or pick another channel, Hybridge closes the old message. If someone deletes the message, Hybridge posts it again.

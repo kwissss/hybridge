@@ -27,7 +27,7 @@ pub(super) struct ProfileLink {
 }
 
 // What the member gets when the profile cannot link them. A name without a player gives only the
-// reason in each case.
+// reason in each case, and for a player of another member, the player's place in the guild decides.
 pub(super) enum Fallback {
     Reason,
     ReasonAndCode,
