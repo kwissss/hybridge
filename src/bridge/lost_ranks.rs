@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::auto_ranks::{DAY, Promotion};
@@ -14,6 +13,18 @@ pub(super) enum PlaceCheck {
     Met,
     // With the place, or None while their SkyBlock API is hidden.
     Lost { needed: u32, place: Option<u32> },
+}
+
+// What a run does with a member by the place that their rank asks for.
+pub(super) enum RankOutcome {
+    Kept,
+    GraceStarts { needed: u32, place: Option<u32> },
+    GraceGoesOn { needed: u32 },
+    // The rank is lost by a place that the run did not read again yet.
+    ReadAgain,
+    // A rank below has no known place on the ladder, so the demotion could skip it.
+    Waits { needed: u32, unknown: Rank },
+    Demoted(PendingDemotion),
 }
 
 // Whether a member with this place, or with a hidden API, stops at the rank on the way down.
@@ -94,65 +105,87 @@ impl Core {
         self.end_graces(ended)
     }
 
-    fn loses_rank(&self, grace: &GracePeriod, needed: u32, at: SystemTime) -> bool {
-        at >= grace.until && needed >= grace.place && !self.rank_records.demoting(grace.uuid)
+    // The only place that decides a demotion. None when there is nothing to decide.
+    fn rank_outcome(
+        &self,
+        rules: &[RankRule],
+        uuid: PlayerUuid,
+        rank: &Rank,
+        at: SystemTime,
+        now: Instant,
+    ) -> Option<RankOutcome> {
+        let (needed, place) = match self.place_check(rules, uuid, now)? {
+            PlaceCheck::Met => return Some(RankOutcome::Kept),
+            PlaceCheck::Lost { needed, place } => (needed, place),
+        };
+        if !self.rank_records.gave(uuid, rank) {
+            return None;
+        }
+        // A grace period for a wider place does not count.
+        let grace = (self.rank_records.grace(uuid)).filter(|grace| needed >= grace.place);
+        let Some(grace) = grace else {
+            return Some(RankOutcome::GraceStarts { needed, place });
+        };
+        if at < grace.until || self.rank_records.demoting(uuid) {
+            return Some(RankOutcome::GraceGoesOn { needed });
+        }
+        if !self.auto_ranks.read_again.contains(&uuid) {
+            return Some(RankOutcome::ReadAgain);
+        }
+        if let Some(unknown) = self.unplaced_below(rules, place) {
+            return Some(RankOutcome::Waits { needed, unknown });
+        }
+        Some(RankOutcome::Demoted(PendingDemotion {
+            uuid,
+            from: rank.clone(),
+            to: self.rank_below(rules, rank, place)?,
+            needed,
+            place,
+        }))
     }
 
-    // The members whom the run would demote by a place that it did not read again yet.
-    pub(super) fn places_before_demotions(
+    // For the members whom nothing promotes, by name.
+    pub(super) fn rank_outcomes(
         &self,
         rules: &[RankRule],
         promotions: &[Promotion],
         at: SystemTime,
         now: Instant,
-    ) -> Vec<PlayerUuid> {
+    ) -> Vec<(PlayerUuid, Rank, RankOutcome)> {
         if !self.demotes_for_places() || !self.rank_records.adopted() {
             return vec![];
         }
-        (self.rank_records.graces().into_iter())
-            .filter(|grace| {
-                let uuid = grace.uuid;
-                !self.auto_ranks.read_again.contains(&uuid)
-                    && !promotions.iter().any(|promotion| promotion.uuid == uuid)
-                    && self.promotion_on_its_way(uuid).is_none()
-                    && matches!(self.place_check(rules, uuid, now),
-                        Some(PlaceCheck::Lost { needed, .. }) if self.loses_rank(grace, needed, at))
-            })
-            .map(|grace| grace.uuid)
-            .collect()
+        let mut outcomes: Vec<(PlayerUuid, Rank, RankOutcome)> =
+            (self.listed_members().into_iter())
+                .filter_map(|member| Some((member.uuid?, member.rank?)))
+                .filter(|&(uuid, _)| {
+                    !promotions.iter().any(|promotion| promotion.uuid == uuid)
+                        && self.promotion_on_its_way(uuid).is_none()
+                })
+                .filter_map(|(uuid, rank)| {
+                    let outcome = self.rank_outcome(rules, uuid, rank, at, now)?;
+                    Some((uuid, rank.clone(), outcome))
+                })
+                .collect();
+        outcomes.sort_by_key(|(uuid, ..)| self.shown_name(uuid).sort_key());
+        outcomes
     }
 
-    // What a run does with the places of the members whom nothing promotes, and the unknown rank that
-    // holds back a demotion.
-    pub(super) fn check_lost_places(
+    // Also gives the unknown rank that holds back a demotion.
+    pub(super) fn apply_rank_outcomes(
         &mut self,
-        rules: &[RankRule],
-        promoted: &HashSet<PlayerUuid>,
+        outcomes: Vec<(PlayerUuid, Rank, RankOutcome)>,
         at: SystemTime,
         now: Instant,
     ) -> (Vec<Action>, Option<Rank>) {
-        if !self.demotes_for_places() || !self.rank_records.adopted() {
-            return (vec![], None);
-        }
-        let mut members: Vec<(PlayerUuid, Rank)> = (self.listed_members().into_iter())
-            .filter_map(|member| Some((member.uuid?, member.rank?.clone())))
-            .filter(|(uuid, _)| {
-                !promoted.contains(uuid) && self.promotion_on_its_way(*uuid).is_none()
-            })
-            .collect();
-        members.sort_by_key(|&(uuid, _)| self.shown_name(&uuid).sort_key());
         let mut changes = RunChanges::default();
         let (mut warned, mut demotions) = (vec![], vec![]);
         let mut waits_for = None;
-        for (uuid, rank) in members {
-            let Some(check) = self.place_check(rules, uuid, now) else {
-                continue;
-            };
-            let own = self.rank_records.gave(uuid, &rank);
+        for (uuid, rank, outcome) in outcomes {
             let grace = self.rank_records.grace(uuid).cloned();
-            match (check, grace) {
-                (PlaceCheck::Met, grace) => {
-                    if !own {
+            let needed = match outcome {
+                RankOutcome::Kept => {
+                    if !self.rank_records.gave(uuid, &rank) {
                         changes.given.push(GivenRank { uuid, rank });
                     }
                     match grace {
@@ -171,33 +204,9 @@ impl Core {
                         }
                         _ => {}
                     }
+                    continue;
                 }
-                (PlaceCheck::Lost { .. }, _) if !own => {}
-                (PlaceCheck::Lost { needed, place }, Some(grace)) if needed >= grace.place => {
-                    let missed = GracePeriod {
-                        place: needed,
-                        met: None,
-                        ..grace.clone()
-                    };
-                    if self.loses_rank(&grace, needed, at) {
-                        if let Some(unknown) = self.unplaced_below(rules, place) {
-                            waits_for.get_or_insert(unknown);
-                        } else if let Some(to) = self.rank_below(rules, &rank, place) {
-                            demotions.push(PendingDemotion {
-                                uuid,
-                                from: rank,
-                                to,
-                                needed,
-                                place,
-                            });
-                        }
-                    }
-                    if missed != grace {
-                        changes.graces.push(missed);
-                    }
-                }
-                // Without a grace period, or with one for a wider place.
-                (PlaceCheck::Lost { needed, place }, _) => {
+                RankOutcome::GraceStarts { needed, place } => {
                     let grace = GracePeriod {
                         uuid,
                         rank,
@@ -207,7 +216,28 @@ impl Core {
                     };
                     warned.push((grace.clone(), place));
                     changes.graces.push(grace);
+                    continue;
                 }
+                RankOutcome::ReadAgain => continue,
+                RankOutcome::GraceGoesOn { needed } => needed,
+                RankOutcome::Waits { needed, unknown } => {
+                    waits_for.get_or_insert(unknown);
+                    needed
+                }
+                RankOutcome::Demoted(demotion) => {
+                    let needed = demotion.needed;
+                    demotions.push(demotion);
+                    needed
+                }
+            };
+            if let Some(grace) = grace
+                && (grace.place, grace.met) != (needed, None)
+            {
+                changes.graces.push(GracePeriod {
+                    place: needed,
+                    met: None,
+                    ..grace
+                });
             }
         }
         let mut actions = self.rank_records.run_changed(changes);

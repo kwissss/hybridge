@@ -7,8 +7,8 @@ use super::fun::steve_types;
 use super::guild_key_refusals::{INVALID, OUTSIDE, alerts, refused};
 use super::guild_keys::{ONLY_MEMBERS, keys, steve_in_the_guild};
 use super::lookup_fetches::{no_profiles, random_text};
-use super::lookups::{answers, prefix_from};
-use super::next_rank_promotions::{check, failed};
+use super::lookups::prefix_from;
+use super::next_rank_promotions::failed;
 use super::player_links::directory_knows;
 use super::rejected_keys::API_KEY_REFUSED;
 use super::*;
@@ -49,7 +49,7 @@ fn achievements(treasures: u64) -> String {
 }
 
 // The answer of Hypixel about PolarBlunk and Steve.
-fn good(fetch: &Fetch) -> Event {
+pub(super) fn good(fetch: &Fetch) -> Event {
     let body = match fetch {
         Fetch::Profiles(uuid) => json!({"success": true, "profiles": [{
             "profile_id": apple().to_string(),
@@ -73,7 +73,7 @@ fn good(fetch: &Fetch) -> Event {
 }
 
 // Only the read of the profiles works.
-fn only_profiles(fetch: &Fetch) -> Event {
+pub(super) fn only_profiles(fetch: &Fetch) -> Event {
     match fetch {
         Fetch::Profiles(_) => good(fetch),
         _ => failed(fetch),
@@ -96,7 +96,7 @@ pub(super) fn is_read(fetch: &Fetch) -> bool {
     )
 }
 
-struct Shown {
+pub(super) struct Shown {
     line: String,
     post: String,
     // Of what Hypixel says about a player.
@@ -104,15 +104,15 @@ struct Shown {
     alerts: usize,
 }
 
-struct World {
-    core: Core,
-    start: Instant,
+pub(super) struct World {
+    pub(super) core: Core,
+    pub(super) start: Instant,
     // Each question comes from another member, because each has a cooldown.
     asked: u64,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with(settings())
     }
 
@@ -176,7 +176,12 @@ impl World {
         }
     }
 
-    fn asks(&mut self, second: u64, command: &str, answer: &dyn Fn(&Fetch) -> Event) -> Shown {
+    pub(super) fn asks(
+        &mut self,
+        second: u64,
+        command: &str,
+        answer: &dyn Fn(&Fetch) -> Event,
+    ) -> Shown {
         self.asked += 1;
         self.run(second, prefix_from(self.asked, command), answer)
     }
@@ -385,6 +390,10 @@ fn an_answer_from_two_reads_shows_the_age_of_the_older_one() {
         Fetch::Profiles(_) => fetched(fetch.clone(), &no_profiles("")),
         _ => failed(fetch),
     };
+    let hidden_museum = |fetch: &Fetch| match fetch {
+        Fetch::Museum(_) => fetched(fetch.clone(), r#"{"success":true,"members":{}}"#),
+        _ => good(fetch),
+    };
     type Answers<'a> = &'a dyn Fn(&Fetch) -> Event;
     for (command, first, later, line) in [
         (
@@ -398,6 +407,12 @@ fn an_answer_from_two_reads_shows_the_age_of_the_older_one() {
             &good,
             &only_the_rest,
             "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden (5h old)",
+        ),
+        (
+            "!networth PolarBlunk",
+            &hidden_museum,
+            &only_profiles,
+            "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden, museum hidden (5h old)",
         ),
         (
             "!museum PolarBlunk",
@@ -456,66 +471,6 @@ fn an_answer_from_two_reads_shows_the_age_of_the_older_one() {
     world.asks(HOUR - 1, "!museum PolarBlunk", &good);
     let line = world.line(3 * HOUR, "!museum PolarBlunk", &failed);
     assert!(line.ends_with(" (3h old)"), "{line}");
-}
-
-// The calculation of PolarBlunk's networth ends 2 seconds after the question.
-fn networth(
-    world: &mut World,
-    second: u64,
-    reads: &dyn Fn(&Fetch) -> Event,
-    total: Result<f64, NetworthFailure>,
-) -> Vec<Action> {
-    let now = world.start + Duration::from_secs(second);
-    let answer = |fetch: &Fetch| {
-        if is_read(fetch) {
-            reads(fetch)
-        } else {
-            good(fetch)
-        }
-    };
-    let asks = prefix_from(99, "!networth PolarBlunk");
-    let mut actions = check(&mut world.core, asks, &answer, now);
-    let ended = now + Duration::from_secs(2);
-    let calculated = Event::NetworthCalculated {
-        player: POLARBLUNK,
-        profile: "Apple".into(),
-        total,
-    };
-    actions.extend(world.core.handle(calculated, ended));
-    answers(&mut world.core, actions, ended)
-}
-
-#[test]
-fn a_networth_that_ends_after_its_data_is_a_day_old_shows_23_hours() {
-    let mut world = World::new();
-    world.asks(0, "!networth PolarBlunk", &good);
-    let line = "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden (23h old)";
-    let shown = networth(&mut world, 24 * HOUR - 1, &failed, Ok(7_000_000.0));
-    assert!(shown.contains(&gc(line)), "{shown:?}");
-}
-
-#[test]
-fn a_networth_with_an_unreadable_item_is_as_old_as_the_data_that_can_hold_the_item() {
-    let hidden_museum = |fetch: &Fetch| match fetch {
-        Fetch::Museum(_) => fetched(fetch.clone(), r#"{"success":true,"members":{}}"#),
-        _ => good(fetch),
-    };
-    for (first, line) in [
-        (
-            &good as &dyn Fn(&Fetch) -> Event,
-            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known. (5h old)",
-        ),
-        (
-            &hidden_museum,
-            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.",
-        ),
-    ] {
-        let mut world = World::new();
-        world.asks(0, "!networth PolarBlunk", first);
-        let unreadable = Err(NetworthFailure::Undecodable);
-        let shown = networth(&mut world, 5 * HOUR, &only_profiles, unreadable);
-        assert!(shown.contains(&gc(line)), "{shown:?}");
-    }
 }
 
 #[test]

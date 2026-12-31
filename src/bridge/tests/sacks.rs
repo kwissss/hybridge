@@ -255,9 +255,8 @@ fn without_a_player_and_an_item_the_answer_says_what_to_name() {
                 let event = event(&format!("{prefix}{command}"));
                 let (actions, requests) = answered(&mut core, event, now, "", items);
                 assert_eq!(requests, []);
-                let hint = format!(
-                    "Name a player and an item, for example {prefix}sack PolarBlunk Mithril."
-                );
+                let hint =
+                    format!("Name a player and an item, for example {prefix}sack me Mithril.");
                 assert_eq!(answers(&mut core, actions, now), [gc(&hint)], "{command}");
             }
         }

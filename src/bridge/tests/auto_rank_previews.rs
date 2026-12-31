@@ -77,3 +77,31 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
     );
     assert_eq!(audits(&confirmed).len(), 1);
 }
+
+#[test]
+fn the_preview_leaves_out_an_old_name_and_waits_for_a_failed_lookup() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, Some(200), None),
+    ];
+    let left_out = "-# The run leaves out Dave, because no player has that name.";
+    let waits = "-# Still looking up 1 member, so they're not on the list yet.";
+    for (status, line, confirms) in [(404, left_out, true), (500, waits, false)] {
+        let (mut core, now, _) =
+            opened_with((settings(), members(rules.clone())), list_with_dave());
+        // Confirm records only a change.
+        let days = ["off", "100", "off"];
+        core.handle(panel_press("auto_ranks:conditions:Elite", &days, "b0"), now);
+        let answer = fetched_with_limit(Fetch::UuidOfName("dave".into()), status, "", None);
+        core.handle(answer, now);
+        let saved = core.handle(panel_press("auto_ranks:save", &[], "b1"), now);
+        let panel = panel_of(&saved);
+        let shown = text(panel);
+        let rows = "Alex · Member → Elite\nBob · Member → Elite\n";
+        assert!(shown.ends_with(&format!("{rows}{line}")), "{shown}");
+        let shows = (buttons(panel).iter()).any(|(label, _, _)| *label == "Confirm");
+        assert_eq!(shows, confirms);
+        let confirmed = core.handle(panel_press("auto_ranks:confirm", &[], "b2"), now);
+        assert_eq!(audits(&confirmed).len(), usize::from(confirms));
+    }
+}
