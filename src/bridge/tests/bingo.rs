@@ -169,13 +169,6 @@ fn one_point_from_one_event_and_a_player_who_never_played_have_words_of_their_ow
             "**Steve** has **1,234** Bingo points from 2 events.",
         ),
         (
-            "an entry without points",
-            200,
-            r#"{"success":true,"events":[{"key":1}]}"#.into(),
-            "Steve has 0 Bingo points from 1 event.",
-            "**Steve** has **0** Bingo points from 1 event.",
-        ),
-        (
             "never played",
             404,
             NEVER_PLAYED.into(),
@@ -270,6 +263,30 @@ fn a_failed_read_of_the_player_counts_for_a_minute() {
             UNAVAILABLE,
         ),
         ("no list of events", 200, r#"{"success":true}"#, UNAVAILABLE),
+        (
+            "an entry without points",
+            200,
+            r#"{"success":true,"events":[{"key":1,"completed_goals":[]}]}"#,
+            UNAVAILABLE,
+        ),
+        (
+            "points that are no number",
+            200,
+            r#"{"success":true,"events":[{"key":1,"points":"5","completed_goals":[]}]}"#,
+            UNAVAILABLE,
+        ),
+        (
+            "an entry without its event",
+            200,
+            r#"{"success":true,"events":[{"points":5,"completed_goals":[]}]}"#,
+            UNAVAILABLE,
+        ),
+        (
+            "an entry without goals",
+            200,
+            r#"{"success":true,"events":[{"key":1,"points":5}]}"#,
+            UNAVAILABLE,
+        ),
     ] {
         let mut world = World::new();
         for (second, requests) in [(0, &[STEVES][..]), (59, &[])] {
@@ -304,6 +321,10 @@ fn a_failed_read_of_the_event_counts_for_a_minute() {
         }
         let shown = world.asks(60, (player, &good));
         assert_eq!(shown, (WITH_GOALS.into(), vec![Fetch::BingoEvent]), "{bad}");
+        // The event of the last good read is too old by now.
+        let shown = world.asks(60 + HOUR, (player, &bad));
+        let requests = vec![STEVES, Fetch::BingoEvent];
+        assert_eq!(shown, (POINTS.into(), requests), "{bad} an hour later");
     }
 }
 

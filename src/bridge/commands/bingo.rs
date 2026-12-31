@@ -108,7 +108,6 @@ impl Core {
         actions
     }
 
-    // Answers, or asks for the event that the answer still needs.
     fn bingo_found(&mut self, found: Found, now: Instant) -> Vec<Action> {
         let event = &self.bingo_commands.event;
         let state = event.state(EVENT_COUNTS, now);
@@ -172,7 +171,7 @@ fn goals_text(entries: &[BingoEntry], event: &BingoEvent, wall: SystemTime) -> O
     if wall < event.start {
         return None;
     }
-    let entry = entries.iter().find(|entry| entry.event == Some(event.id));
+    let entry = entries.iter().find(|entry| entry.event == event.id);
     let goals = |done: usize| format!("{} of {} goals", bold(done), event.goals);
     if wall >= event.end {
         return entry.map(|entry| format!("{} in the last one", goals(entry.goals)));
