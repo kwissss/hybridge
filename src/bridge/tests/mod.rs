@@ -47,13 +47,16 @@ mod chat_only_commands;
 mod chat_uuids;
 mod coleweight;
 mod coleweight_costs;
+mod coleweight_ended_requests;
 mod coleweight_gains;
 mod coleweight_gaps;
 mod coleweight_joins;
+mod coleweight_next_rank_lines;
 mod coleweight_next_ranks;
 mod coleweight_previews;
 mod coleweight_ranks;
 mod coleweight_rounds;
+mod coleweight_run_throttles;
 mod coleweight_top;
 mod coleweight_waitlist;
 mod collection_requests;
@@ -89,6 +92,7 @@ mod discord_inputs;
 mod discord_servers;
 mod docs;
 mod dojo;
+mod dropped_join_roles;
 mod durations;
 mod eight_ball_answers;
 mod escaped_link_names;
@@ -158,6 +162,7 @@ mod join_request_stats;
 mod join_requests;
 mod join_roles;
 mod joining_page;
+mod kept_ban_cards;
 mod kept_guild_ranks;
 mod kept_out_after_unlink;
 mod kept_out_slash_commands;
@@ -228,6 +233,7 @@ mod name_pings;
 pub(crate) mod named_players;
 mod networth;
 mod networth_profiles;
+mod networth_reads;
 mod new_member_ranks;
 mod next_mayor;
 mod next_mayor_perks;
@@ -245,6 +251,7 @@ mod officer_actions;
 mod officer_replies;
 mod offline_joins;
 mod old_answers;
+mod old_answers_from_two_reads;
 mod old_answers_on_full_lines;
 mod old_answers_that_do_not_count;
 mod old_listed_names;
@@ -328,6 +335,7 @@ mod restarts;
 mod returning_players;
 mod role_answers;
 mod role_checks;
+mod role_member_lists;
 mod role_queue;
 mod role_refusals;
 mod role_sequences;
@@ -375,6 +383,7 @@ mod welcome;
 mod worst_name_profiles;
 mod worst_name_rows;
 mod worst_names;
+mod worst_profile;
 mod writes;
 
 use super::*;
@@ -391,8 +400,9 @@ use discord_inputs::{
     slash_with_roles, user,
 };
 use expected_cards::{
-    alert, audited, card_text, card_to, entry, entry_at, entry_refusals, facts_of, facts_section,
-    login_card, notice, notification, titled,
+    alert, answer, audited, card_text, card_to, chat_post, entry, entry_at, entry_refusals,
+    facts_of, facts_section, join_card, known, line_card_to, login_card, notice, notification,
+    reply, said_card, steve_joined, titled,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,
@@ -533,77 +543,8 @@ fn line(text: &str) -> Event {
 
 const GRAY: u32 = 0xAAAAAA;
 
-// A relayed line in the look of the tests' settings: the name without the rank or the head.
-fn said_card(name: &str, color: u32, lines: &[&str]) -> Card {
-    Card {
-        color: Some(color),
-        head: None,
-        waits: None,
-        sections: vec![
-            format!("**{}**", name.replace('_', "\\_")),
-            lines.join("\n"),
-        ],
-        buttons: Vec::new(),
-        footnote: None,
-        spaced: true,
-    }
-}
-
-fn line_card_to(channel: NonZeroU64, card: Card) -> Action {
-    Action::PostChat(ChatPost {
-        channel,
-        lines: RelayedLines::Card(card),
-        pings: Vec::new(),
-        relayed: Vec::new(),
-    })
-}
-
-// A post of chat lines from the game, which count for the metric of relayed messages.
-fn chat_post(channel: NonZeroU64, card: Card, chat: Chat, messages: u32) -> Action {
-    untagged_post(Post::Chat(ChatPost {
-        channel,
-        lines: RelayedLines::Card(card),
-        pings: Vec::new(),
-        relayed: vec![Relayed { chat, messages }],
-    }))
-}
-
 fn relay(core: &mut Core, event: Event) -> Vec<Action> {
     without_last_seen(core.handle(event, Instant::now()))
-}
-
-fn join_card(section: &str) -> Action {
-    Action::PostCard {
-        channel: GUILD_CHANNEL,
-        card: Card {
-            footnote: None,
-            spaced: false,
-            color: Some(GREEN),
-            head: None,
-            waits: None,
-            sections: vec![section.into()],
-            buttons: Vec::new(),
-        },
-    }
-}
-
-// A card whose player the player directory knows, so it shows the player's head large.
-fn known(mut action: Action, uuid: PlayerUuid) -> Action {
-    match &mut action {
-        Action::PostCard { card, .. }
-        | Action::Post {
-            post: Post::Card { card, .. },
-            ..
-        }
-        | Action::EditMessage { card, .. }
-        | Action::DirectMessage { card, .. }
-        | Action::Respond {
-            response: Response::UpdateCard(card) | Response::PrivateCard(card),
-            ..
-        } => card.head = Some(CardHead::Thumbnail(uuid)),
-        _ => panic!("{action:?} has no card"),
-    }
-    action
 }
 
 // Hypixel's answer to the read of the guild info after a login, in one packet.
@@ -615,27 +556,7 @@ fn guild_info_read() -> Action {
     Action::SendInGame("g info".into())
 }
 
-// The card for the line "[VIP] Steve joined the guild!".
-fn steve_joined() -> Action {
-    join_card("### 👋 [VIP] Steve joined the guild!")
-}
-
 const ONLINE_QUERY: &str = "g online";
-
-fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
-    Action::Respond {
-        interaction: interaction(token),
-        response: if ephemeral {
-            Response::PrivateCard(card)
-        } else {
-            Response::Card(card)
-        },
-    }
-}
-
-fn answer(title: &str, text: &str, color: u32) -> Card {
-    titled(title, text, color, &[])
-}
 
 fn gc(text: &str) -> Action {
     Action::SendInGame(format!("gc {text}"))
@@ -650,27 +571,6 @@ fn echo(text: &str) -> Event {
 fn limbo() -> Action {
     Action::SendInGame("limbo".into())
 }
-
-// Made with a Java port of UrlFormatter.kt from shrimple-guild/pridge at 480d447.
-const PRIDGE_VECTORS: [(&str, &str); 5] = [
-    ("https://example.com", "bõъфs#юÌãá5GćáU]Aяжzs&CJQ[+9vщἱ"),
-    (
-        "https://tenor.com/view/cat-dance-gif-12345",
-        "xцъMἶч2зchŸÎÙćqHêVCÍьÛyĉ#тòçй#Üòa#7tÕljbxÌ0ÕFTPёqэvyἶz9]",
-    ),
-    (
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        "QÙô1ÜâWÍñŒF?чiõLйÑÜéщἳk+qяôxAHquюèóp{XT]нèйùoфDYúмтÙÌõZ42",
-    ),
-    (
-        "https://cdn.discordapp.com/attachments/1555310394518540460/1444000000000000000/image.png?ex=692b1c3e&is=6929cabe&hm=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&",
-        "щ|8улœrëçяgÎыW+0fἶwцÍёeщqëh]ùыиюHnŒ|zoN-ÎἶйôòжaSюvL9{üãзἲйôÌἰ-ъXJĉнÏQ&ç]RrC25ù=ëзZyv{ÚdTкzäJvûGшõÜ-WLYἴOÌn[v7ÚDéÚK0éÏ=&ZÖ3ушÍдἷуÖ",
-    ),
-    (
-        "https://de.wikipedia.org/wiki/Größe",
-        "ÕyÚSNhJAiF1êe4+ûf025u2шÛZhŸἷòDἴ4ἰэ+ÑñqἵDŸ&ÑцLu1ĉ",
-    ),
-];
 
 fn rejected(id: NonZeroU64) -> Action {
     Action::AddReaction {

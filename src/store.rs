@@ -296,6 +296,8 @@ mod dice_stats_tests;
 #[cfg(test)]
 mod eight_ball_answer_tests;
 #[cfg(test)]
+mod failed_migration_tests;
+#[cfg(test)]
 mod guild_rank_tests;
 #[cfg(test)]
 mod join_link_tests;
