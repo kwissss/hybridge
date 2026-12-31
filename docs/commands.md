@@ -95,7 +95,9 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
 
-Hybridge keeps what Hypixel says about a player for an hour, so a new level or another selected profile can show late. `!seen`, `!guildof`, `!guild`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
+What an answer says about a player can be an hour old, so a new level or another selected profile can show late. `!seen`, `!guildof`, `!guild`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
+
+Hybridge also stores what it read about a player, for 7 days if the host sets no other time. [Player history](operations.md#player-history) says what is in it.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 
@@ -183,7 +185,7 @@ The game stops at level 15. Hybridge counts on, and each level above 15 costs 10
 
 ## Huntraps
 
-`!traps [player] [profile]` answers with the Huntraps that a player has out, the ready ones first: `Steve (Apple) 3 Huntraps out, Thyst ready, Thyst in 1h 20m, Silentdepth in 3h`. The line in the game holds as many as fit. A bridge channel shows all of them, with a live time for each one that is not ready. Hybridge keeps the data of a player for an hour, so a trap that was emptied or placed since then shows late.
+`!traps [player] [profile]` answers with the Huntraps that a player has out, the ready ones first: `Steve (Apple) 3 Huntraps out, Thyst ready, Thyst in 1h 20m, Silentdepth in 3h`. The line in the game holds as many as fit. A bridge channel shows all of them, with a live time for each one that is not ready. The data can be an hour old, so a trap that was emptied or placed since then shows late.
 
 ## Mining
 
@@ -195,7 +197,7 @@ The game stops at level 15. Hybridge counts on, and each level above 15 costs 10
 
 `!commissions` (or `!commission`, `!comms`, `!comm`) shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no mining commissions.
 
-In `!ores`, today starts at midnight UTC. The count of today is followed by its ores by type: Gemstone, Mithril, and Glacite. Hybridge keeps the data of a player for an hour, so shortly after midnight the count of today can be missing.
+In `!ores`, today starts at midnight UTC. The count of today is followed by its ores by type: Gemstone, Mithril, and Glacite. The data can be an hour old, so shortly after midnight the count of today can be missing.
 
 `!forge` starts with the items that are ready. When not all of them fit in the line of the game, it ends with how many are left, and a bridge channel shows them all. Quick Forge counts, and so does Molten Forge, the perk of Cole, for each item that started while the mayor or the minister had it.
 

@@ -181,6 +181,10 @@ _Avoid_: Grant, override, whitelist, permission alone (Discord and the guild hav
 One of a player's SkyBlock saves, unless the text says "Hypixel profile", which is the player's page on Hypixel with their Discord name. A member profile is one player's own part of a SkyBlock profile, so a co-op profile has several.
 _Avoid_: Save, island, player profile
 
+**Player history**:
+What the bridge keeps of Hypixel's answers about the players whom somebody looked up, in a file of its own beside the database. It has one record for each state of a player that a request found, with the first and the last time that Hypixel gave it, and the networths that the bridge calculated.
+_Avoid_: History alone (the guild history of `/history`, or the changed settings), cache (the answers that still count for an hour)
+
 **Coleweight place**:
 A player's place on ninjune.dev's public leaderboard, not the guild's.
 _Avoid_: Global place, global rank, position

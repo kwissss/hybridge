@@ -1,0 +1,115 @@
+use rusqlite::Connection;
+use tokio::sync::mpsc::error::TrySendError;
+
+use super::tests::{FOREVER, answer, at, commissions, file, open, rows, total, write};
+use super::*;
+use crate::bridge::tests::STEVE;
+use crate::bridge::{Event, Fetch, PlayerHistoryNews};
+use crate::store::tests::Folder;
+use crate::telemetry::{Traced, linked};
+
+const NOT_SET: Setting<HistoryKeep> = Setting {
+    value: HistoryKeep::Days(7),
+    source: Source::Default,
+};
+
+fn read(count: u64) -> Traced<PlayerHistoryEntry> {
+    Traced::current(commissions(STEVE, count, at(0)))
+}
+
+#[tokio::test]
+async fn a_file_that_cannot_be_used_turns_the_history_off_with_one_notice() {
+    type Case = (&'static str, fn(&Folder), &'static str);
+    let cases: [Case; 3] = [
+        (
+            "damaged",
+            |folder| std::fs::write(file(folder), "no database at all").unwrap(),
+            "player-history.db is damaged. SQLite says `file is not a database`. Move it away and \
+             restart, and Hybridge makes a new one",
+        ),
+        (
+            "newer",
+            |folder| {
+                drop(open(folder));
+                let connection = Connection::open(file(folder)).unwrap();
+                connection.execute_batch("PRAGMA user_version = 2").unwrap();
+            },
+            "player-history.db has schema version 2, but this Hybridge knows only up to 1, so \
+             start the newer Hybridge that wrote it",
+        ),
+        (
+            "not to open",
+            |folder| std::fs::create_dir(file(folder)).unwrap(),
+            "cannot open player-history.db. The system says `Is a directory (os error 21)`. Check \
+             the permissions of the file, then restart",
+        ),
+    ];
+    for (label, make, text) in cases {
+        let folder = Folder::new("history-worker-off");
+        make(&folder);
+        let (priority, mut events) = linked();
+        let (entries, worker) = spawn(file(&folder), NOT_SET, priority);
+        worker.await.unwrap();
+        let (event, _) = events.recv().await.unwrap();
+        let off = PlayerHistoryNews::Off(text.into());
+        assert_eq!(event, Event::PlayerHistory(off), "{label}");
+        // The core goes on, and each entry finds the queue closed.
+        assert!(matches!(
+            entries.try_send(read(1)),
+            Err(TrySendError::Closed(_))
+        ));
+        assert!(events.recv().await.is_none(), "{label}");
+    }
+}
+
+#[tokio::test]
+async fn the_core_learns_of_each_failed_write_and_of_the_first_that_works_again() {
+    let folder = Folder::new("history-worker-writes");
+    let (priority, mut events) = linked();
+    let (entries, worker) = spawn(file(&folder), FOREVER, priority);
+    // SQLite stores no NaN.
+    let refused = || Traced::current(PlayerHistoryEntry::Networth(total(f64::NAN, at(0))));
+    let without_data = r#"{"success":true,"player":null}"#;
+    let without_data = answer(Fetch::Player(STEVE), without_data, at(0));
+    entries.send(read(1)).await.unwrap();
+    entries.send(refused()).await.unwrap();
+    entries.send(refused()).await.unwrap();
+    // It is no write, so it does not say that the writes work again.
+    entries.send(Traced::current(without_data)).await.unwrap();
+    entries.send(refused()).await.unwrap();
+    entries.send(read(2)).await.unwrap();
+    entries.send(read(3)).await.unwrap();
+    // The worker writes what waits, and then ends.
+    drop(entries);
+    worker.await.unwrap();
+    let mut news = Vec::new();
+    while let Some((event, _)) = events.recv().await {
+        news.push(event);
+    }
+    let written = |result| Event::PlayerHistory(PlayerHistoryNews::Written(result));
+    let failed = || written(Err("NOT NULL constraint failed: networths.total".into()));
+    assert_eq!(news, [failed(), failed(), failed(), written(Ok(()))]);
+    assert_eq!(rows(&folder).len(), 3);
+}
+
+#[tokio::test]
+async fn a_long_history_without_the_variable_gives_one_notice_at_the_start() {
+    let folder = Folder::new("history-worker-long");
+    let mut history = open(&folder);
+    let last = 31 * 86_400;
+    write(&mut history, commissions(STEVE, 1, at(0)), at(0));
+    write(&mut history, commissions(STEVE, 2, at(last)), at(last));
+    drop(history);
+    let (priority, mut events) = linked();
+    let (entries, worker) = spawn(file(&folder), NOT_SET, priority);
+    entries.send(read(3)).await.unwrap();
+    drop(entries);
+    worker.await.unwrap();
+    let (event, _) = events.recv().await.unwrap();
+    assert_eq!(
+        event,
+        Event::PlayerHistory(PlayerHistoryNews::NothingDeleted)
+    );
+    assert!(events.recv().await.is_none());
+    assert_eq!(rows(&folder).len(), 3);
+}

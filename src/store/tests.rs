@@ -14,10 +14,10 @@ use crate::microsoft_login::blocking;
 use crate::telemetry::test_spans::{exporting, statuses};
 
 // Each test gets its own folder, so the tests can run at the same time.
-pub(super) struct Folder(pub(super) PathBuf);
+pub(crate) struct Folder(pub(crate) PathBuf);
 
 impl Folder {
-    pub(super) fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let path =
             std::env::temp_dir().join(format!("hybridge-store-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);

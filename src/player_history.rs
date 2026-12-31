@@ -1,0 +1,285 @@
+use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+use rusqlite::{Connection, ErrorCode, OptionalExtension, Transaction, params};
+use serde_json::Value;
+
+use crate::bridge::{NetworthTotal, PLAYER_TTL, PlayerHistoryEntry, PlayerRecord, player_records};
+use crate::config::{HistoryKeep, Setting, Source};
+use crate::sqlite::{self, unix};
+use crate::telemetry;
+
+mod schema;
+mod worker;
+
+use schema::MIGRATIONS;
+pub use worker::spawn;
+
+pub const FILE: &str = "/config/player-history.db";
+
+// "HYPH" in ASCII, which the first entry of the schema sets.
+const APPLICATION_ID: i64 = 0x4859_5048;
+
+const DAY: Duration = Duration::from_secs(86_400);
+// A file that covers more than this was kept with the variable set.
+const LONG: Duration = Duration::from_secs(30 * 86_400);
+const ZSTD_LEVEL: i32 = 3;
+
+// Reads as a sentence after "The player history is off until the next start:".
+#[derive(Debug)]
+pub enum OpenError {
+    Newer { found: usize, known: usize },
+    Foreign(i64),
+    Damaged(rusqlite::Error),
+    Sqlite(rusqlite::Error),
+    File(std::io::Error),
+}
+
+impl std::fmt::Display for OpenError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            OpenError::Newer { found, known } => write!(
+                f,
+                "player-history.db has schema version {found}, but this Hybridge knows only up to \
+                 {known}, so start the newer Hybridge that wrote it"
+            ),
+            OpenError::Foreign(found) => write!(
+                f,
+                "player-history.db belongs to another program, whose application ID is {found}. \
+                 Move it away and restart, and Hybridge makes a new one"
+            ),
+            OpenError::Damaged(err) => write!(
+                f,
+                "player-history.db is damaged. SQLite says `{err}`. Move it away and restart, and \
+                 Hybridge makes a new one"
+            ),
+            OpenError::Sqlite(err) => write!(
+                f,
+                "cannot open player-history.db. SQLite says `{err}`. Check the free disk space and \
+                 the permissions of the file, then restart"
+            ),
+            OpenError::File(err) => write!(
+                f,
+                "cannot open player-history.db. The system says `{err}`. Check the permissions of \
+                 the file, then restart"
+            ),
+        }
+    }
+}
+
+impl From<rusqlite::Error> for OpenError {
+    fn from(err: rusqlite::Error) -> Self {
+        match err.sqlite_error_code() {
+            Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase) => OpenError::Damaged(err),
+            _ => OpenError::Sqlite(err),
+        }
+    }
+}
+
+// The file with what Hypixel said about the players whom somebody looked up. See the glossary.
+#[derive(Debug)]
+pub struct PlayerHistory {
+    connection: Connection,
+    keep: HistoryKeep,
+    // The variable is not set, and the file covers so much time that it may have been lost. Nothing
+    // is deleted then.
+    pub variable_missing: bool,
+}
+
+impl PlayerHistory {
+    // No integrity_check, because the file can be large. An error leaves the data as it was.
+    pub fn open(
+        path: &Path,
+        keep: &Setting<HistoryKeep>,
+        now: SystemTime,
+    ) -> Result<Self, OpenError> {
+        sqlite::private_file(path).map_err(OpenError::File)?;
+        let mut connection = Connection::open(path)?;
+        let (id, found) = sqlite::application_and_version(&connection)?;
+        if id != 0 && id != APPLICATION_ID {
+            return Err(OpenError::Foreign(id));
+        }
+        if found > MIGRATIONS.len() {
+            return Err(OpenError::Newer {
+                found,
+                known: MIGRATIONS.len(),
+            });
+        }
+        if found == 0 {
+            // SQLite ignores it after the first write to the file.
+            connection.pragma_update(None, "auto_vacuum", "INCREMENTAL")?;
+        }
+        sqlite::run_pending(&mut connection, MIGRATIONS, found)?;
+
+        let variable_missing = keep.source == Source::Default && covers_long(&connection)?;
+        let keep = if variable_missing {
+            HistoryKeep::Forever
+        } else {
+            keep.value
+        };
+        let transaction = connection.transaction()?;
+        delete_old(&transaction, keep, now)?;
+        transaction.commit()?;
+        give_space_back(&connection)?;
+        Ok(Self {
+            connection,
+            keep,
+            variable_missing,
+        })
+    }
+
+    // None for an answer without data. A failed write keeps nothing of the entry.
+    pub fn write(
+        &mut self,
+        entry: &PlayerHistoryEntry,
+        now: SystemTime,
+    ) -> Option<rusqlite::Result<()>> {
+        Some(match entry {
+            PlayerHistoryEntry::Answer { fetch, body, at } => {
+                let records = player_records(fetch, body);
+                if records.is_empty() {
+                    return None;
+                }
+                let at = unix(*at);
+                self.change(now, |transaction| {
+                    (records.iter()).try_for_each(|record| write_record(transaction, record, at))
+                })
+            }
+            PlayerHistoryEntry::Networth(total) => {
+                self.change(now, |transaction| write_networth(transaction, total))
+            }
+        })
+    }
+
+    fn change(
+        &mut self,
+        now: SystemTime,
+        write: impl FnOnce(&Transaction<'_>) -> rusqlite::Result<()>,
+    ) -> rusqlite::Result<()> {
+        let transaction = self.connection.transaction();
+        transaction
+            .and_then(|transaction| {
+                write(&transaction)?;
+                delete_old(&transaction, self.keep, now)?;
+                transaction.commit()
+            })
+            .inspect_err(|err| {
+                telemetry::warn_failed!(err, "cannot write to the player history");
+                telemetry::failed_write("player history");
+            })
+    }
+}
+
+fn covers_long(connection: &Connection) -> rusqlite::Result<bool> {
+    let (oldest, newest): (Option<i64>, Option<i64>) = connection.query_row(
+        "SELECT min(oldest), max(newest) FROM (
+             SELECT min(last_at) AS oldest, max(last_at) AS newest FROM player_reads
+             UNION ALL SELECT min(at), max(at) FROM networths
+         )",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let covered = newest.zip(oldest).map(|(newest, oldest)| newest - oldest);
+    Ok(covered.is_some_and(|seconds| seconds > seconds_of(LONG)))
+}
+
+fn seconds_of(time: Duration) -> i64 {
+    i64::try_from(time.as_secs()).unwrap_or(i64::MAX)
+}
+
+// A row stays for as long as an answer from memory can still be compared with it.
+fn delete_old(
+    transaction: &Transaction<'_>,
+    keep: HistoryKeep,
+    now: SystemTime,
+) -> rusqlite::Result<()> {
+    let HistoryKeep::Days(days) = keep else {
+        return Ok(());
+    };
+    let oldest = unix(now) - seconds_of(DAY * days + PLAYER_TTL);
+    transaction.execute("DELETE FROM player_reads WHERE last_at < ?1", [oldest])?;
+    transaction.execute("DELETE FROM networths WHERE at < ?1", [oldest])?;
+    Ok(())
+}
+
+// SQLite frees one page for each row that it gives, so the query runs to its end.
+fn give_space_back(connection: &Connection) -> rusqlite::Result<()> {
+    let mut statement = connection.prepare("PRAGMA incremental_vacuum")?;
+    let mut pages = statement.query([])?;
+    while pages.next()?.is_some() {}
+    Ok(())
+}
+
+fn write_record(
+    transaction: &Transaction<'_>,
+    record: &PlayerRecord,
+    at: i64,
+) -> rusqlite::Result<()> {
+    let PlayerRecord {
+        kind,
+        player,
+        profile,
+        data,
+    } = record;
+    let profile = profile.map(|id| id.to_string());
+    let newest = transaction
+        .query_row(
+            "SELECT id, data FROM player_reads
+             WHERE kind = ?1 AND profile IS ?2 AND player IS ?3
+             ORDER BY last_at DESC, id DESC LIMIT 1",
+            params![kind, profile, player],
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?)),
+        )
+        .optional()?;
+    match newest {
+        Some((id, kept)) if same_json(&kept, data) => transaction.execute(
+            "UPDATE player_reads SET last_at = ?2 WHERE id = ?1",
+            [id, at],
+        )?,
+        _ => transaction.execute(
+            "INSERT INTO player_reads (kind, player, profile, first_at, last_at, data)
+             VALUES (?1, ?2, ?3, ?4, ?4, ?5)",
+            params![kind, player, profile, at, compressed(data)],
+        )?,
+    };
+    Ok(())
+}
+
+// Two texts of the same data can have their keys in another order. Both sides are texts, because a
+// float of a parsed answer can change in its last digit when it is written and read again.
+fn same_json(kept: &[u8], new: &str) -> bool {
+    let Ok(kept) = zstd::decode_all(kept) else {
+        return false;
+    };
+    kept == new.as_bytes()
+        || (serde_json::from_slice::<Value>(&kept).ok())
+            .zip(serde_json::from_str::<Value>(new).ok())
+            .is_some_and(|(kept, new)| kept == new)
+}
+
+fn compressed(data: &str) -> Vec<u8> {
+    zstd::encode_all(data.as_bytes(), ZSTD_LEVEL).expect("writing to a Vec does not fail")
+}
+
+fn write_networth(transaction: &Transaction<'_>, total: &NetworthTotal) -> rusqlite::Result<()> {
+    transaction.execute(
+        "INSERT OR REPLACE INTO networths (player, profile, at, total, bank, museum)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            total.player,
+            total.profile.to_string(),
+            unix(total.at),
+            total.total,
+            total.bank,
+            total.museum
+        ],
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod keep_tests;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod worker_tests;

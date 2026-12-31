@@ -22,7 +22,7 @@ pub(super) fn polarblunk_asks(start: impl Start, profiles: &str) -> Vec<Action> 
     let mojang = fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK);
     core.handle(mojang, now);
     let hypixel = fetched(Fetch::Profiles(POLARBLUNK), profiles);
-    untagged(core.handle(hypixel, now))
+    without_player_history(untagged(core.handle(hypixel, now)))
 }
 
 #[test]

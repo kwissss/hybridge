@@ -5,8 +5,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, Params, ToSql};
 
-use crate::bridge::{self, Kept, MessageRef, Part, PlayerUuid, RowChanges};
-use crate::{sqlite, telemetry};
+use crate::bridge::{Kept, MessageRef, Part, PlayerUuid, RowChanges};
+use crate::sqlite::{self, unix};
+use crate::telemetry;
 
 mod announced_version;
 mod approvals;
@@ -247,10 +248,6 @@ impl ToSql for PlayerUuid {
     }
 }
 
-fn unix(time: SystemTime) -> i64 {
-    i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
-}
-
 fn time(seconds: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
 }
@@ -286,4 +283,4 @@ mod player_tests;
 #[cfg(test)]
 mod schema_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

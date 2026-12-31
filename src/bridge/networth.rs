@@ -11,7 +11,10 @@ use super::fetches::unavailable;
 use super::lookup_answers::{asked_profile, failure, needed};
 use super::lookups::{Question, Read};
 use super::player_api::{ActiveProfiles, Profile};
-use super::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
+use super::{
+    Action, Cause, CommandAnswer, Core, Fetch, NetworthTotal, PlayerHistoryEntry, PlayerUuid,
+    ProfileId, Requester,
+};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);
 const ITEMS_COUNT: Duration = Duration::from_secs(86_400);
@@ -284,6 +287,7 @@ impl Core {
             .next();
         let Some(Pending {
             asked_by,
+            profile_id,
             coins,
             museum,
             read_at,
@@ -292,29 +296,42 @@ impl Core {
         else {
             return vec![];
         };
+        let mut actions = Vec::new();
+        if let (Ok(total), Some(profile)) = (total, profile_id) {
+            actions.push(Action::KeepPlayerHistory(PlayerHistoryEntry::Networth(
+                NetworthTotal {
+                    player,
+                    profile,
+                    at: self.wall_time(read_at),
+                    total,
+                    bank: coins.bank.is_some(),
+                    museum: matches!(museum, Some(Museum::Shown(_))),
+                },
+            )));
+        }
         let at = self.old_read(read_at, now);
-        (asked_by.into_iter())
-            .flat_map(|(requester, name)| {
-                let answer = match total {
-                    Ok(total) => {
-                        let line = networth_answer(&name, profile, &coins, museum.as_ref(), total);
-                        CommandAnswer::in_game(line).read_at(at)
-                    }
-                    Err(NetworthFailure::Undecodable) => {
-                        let text = format!(
-                            "{name} ({profile}) has an item that Hybridge can't read, so the \
+        let answers = (asked_by.into_iter()).flat_map(|(requester, name)| {
+            let answer = match total {
+                Ok(total) => {
+                    let line = networth_answer(&name, profile, &coins, museum.as_ref(), total);
+                    CommandAnswer::in_game(line).read_at(at)
+                }
+                Err(NetworthFailure::Undecodable) => {
+                    let text = format!(
+                        "{name} ({profile}) has an item that Hybridge can't read, so the \
                              networth is not known."
-                        );
-                        failure(&NETWORTH, text).read_at(at)
-                    }
-                    Err(NetworthFailure::Other) => failure(
-                        &NETWORTH,
-                        format!("The networth of {name} could not be calculated. Try again later."),
-                    ),
-                };
-                self.answer(requester, answer)
-            })
-            .collect()
+                    );
+                    failure(&NETWORTH, text).read_at(at)
+                }
+                Err(NetworthFailure::Other) => failure(
+                    &NETWORTH,
+                    format!("The networth of {name} could not be calculated. Try again later."),
+                ),
+            };
+            self.answer(requester, answer)
+        });
+        actions.extend(answers);
+        actions
     }
 
     // Without a time when the text says nothing about what Hypixel answered, or the data is fresh.

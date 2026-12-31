@@ -149,7 +149,9 @@ mod panel_view;
 mod permissions;
 mod permissions_page;
 mod player_api;
+mod player_history;
 mod player_log;
+mod player_records;
 mod player_uuid;
 mod posts;
 mod profile_id;
@@ -329,6 +331,7 @@ use list_lookups::ListLookups;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
+pub use lookups::PLAYER_TTL;
 pub use lost_messages::{LostMessage, LostReason};
 use market_prices::MarketPrices;
 pub use market_prices::{BazaarRow, LowestBinRow};
@@ -350,7 +353,9 @@ pub use panel_pages::config_areas;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;
 pub use permissions::RolePermissions;
+pub use player_history::{NetworthTotal, PlayerHistoryEntry, PlayerHistoryNews};
 pub use player_log::PlayerLog;
+pub use player_records::{PlayerRecord, player_records};
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
@@ -480,6 +485,8 @@ pub struct Core {
     // The last write to the database failed.
     writes_failing: bool,
     backups: Backups,
+    // The last write to the player history failed.
+    player_history_failing: bool,
     version_notice: VersionNotice,
     game_refusals: GameRefusals,
     // The trace facts of the event that the core handles.
@@ -635,6 +642,7 @@ impl Core {
             marks: Marks::new(mark_art),
             writes_failing: false,
             backups: Backups::default(),
+            player_history_failing: false,
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
         }

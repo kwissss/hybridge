@@ -163,7 +163,11 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
             "{label}"
         );
         let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
-        assert_eq!(untagged(core.handle(profiles, now)), expected, "{label}");
+        assert_eq!(
+            without_player_history(untagged(core.handle(profiles, now))),
+            expected,
+            "{label}"
+        );
     }
     let (mut core, now) = connected_core_with(auto_accept(500));
     core.handle(account_login("TIDEWATERRRRRRRR"), now);

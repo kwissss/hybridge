@@ -7,7 +7,7 @@ Whoever writes code reads `docs/standards/tests.md` and the file of the area. A 
 - When you review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, players, Discord text, commands, panel pages, names, comments, and file size.
 - When a change adds or changes an action, a request to Discord, Hypixel, or Mojang, or a queue, read `docs/standards/requests.md`.
 - When a change touches the role sync, the join roles, the nicknames, or what the bot may change (`BotReach`), read `docs/standards/role-sync.md`.
-- When a change touches `src/store.rs` or `src/store/`, read `docs/standards/database.md`.
+- When a change touches `src/store.rs`, `src/store/`, `src/player_history.rs`, or `src/player_history/`, read `docs/standards/database.md`.
 - When you write or review a test, read `docs/standards/tests.md`.
 - When you write or review an answer that goes into the game, read `docs/standards/answers.md`.
 - When you review any text that a player or an admin reads, also in the README and the pages of `docs/`, read `docs/standards/words.md`.
@@ -88,7 +88,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: judgment
 - The files of skyhelper-networth in `assets/` stay as npm publishes them, and `mise run networth:update` writes them
   - Check: `scripts/networth-library.py` in `mise run lint`, the `hk` pre-commit hook, CI
-- An entry of the schema list never changes. Each schema change is a new entry that brings an existing database forward, with a test that opens a database made by the earlier entries. See `docs/standards/database.md`
+- An entry of a schema list never changes. Each schema change is a new entry that brings an existing database forward, with a test that opens a database made by the earlier entries. See `docs/standards/database.md`
   - Check: `mise run schema-entries`, the `hk` pre-commit hook, CI: it fails when an entry of the latest release is changed, moved, or gone. The schema snapshot in `src/store/schema_tests.rs` fails on any change to a fresh database's schema. Judgment for the test
 - An in-game answer has no `: ` unless it takes the shape of a Pridge rule
   - Check: `game_answers_hold_no_colon_with_a_space`, `mise run test`

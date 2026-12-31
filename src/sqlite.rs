@@ -3,9 +3,12 @@ use std::fs::{OpenOptions, Permissions};
 use std::io;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
+use std::time::SystemTime;
 
 use rusqlite::Connection;
 use tracing::warn;
+
+use crate::bridge;
 
 // Makes the file when it is missing. Only the bridge user may read it, and SQLite gives its journal
 // the same mode. The mode applies only to a new file, so a file restored or copied in with a wider
@@ -56,4 +59,8 @@ pub fn run_pending(
         )?;
     }
     transaction.commit()
+}
+
+pub fn unix(time: SystemTime) -> i64 {
+    i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
 }

@@ -77,6 +77,7 @@ Where a row lists several values, the first one is the default.
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`, only with the variable                                                           |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`, only with the variable                                                           |
 | `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                               |
+| `player_history.keep`           | `HYBRIDGE__PLAYER_HISTORY__KEEP`           | `7d`, or a longer time such as `365d` or `forever`, only with the variable               |
 | `debug.raw_commands`            | `HYBRIDGE__DEBUG__RAW_COMMANDS`            | `false`, only with the variable                                                          |
 | `debug.test_webhook`            | `HYBRIDGE__DEBUG__TEST_WEBHOOK`            | none, only with the variable                                                             |
 

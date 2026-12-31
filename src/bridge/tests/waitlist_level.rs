@@ -90,7 +90,10 @@ fn a_leave_during_the_level_check_withdraws_the_sign_up() {
             replaced("b2", LEFT_FIRST, GREEN),
         ]
     );
-    assert_eq!(core.handle(steve_has(20_000), now), []);
+    assert_eq!(
+        without_player_history(core.handle(steve_has(20_000), now)),
+        []
+    );
     assert!(!steve_is_queued(&mut core, now));
 }
 
@@ -101,7 +104,7 @@ fn a_join_after_a_leave_during_the_level_check_counts() {
     core.handle(press("waitlist:leave", 8), now);
     assert_eq!(core.handle(pressed(8, "b2"), now), [deferred("b2")]);
     assert_eq!(
-        core.handle(steve_has(20_000), now),
+        without_player_history(core.handle(steve_has(20_000), now)),
         steve_joins("b2").as_slice()
     );
 }
@@ -130,7 +133,7 @@ fn a_leave_keeps_the_sign_up_of_another_member_who_waits_for_the_same_level() {
     core.handle(forcelink(3, &[ADMIN_ROLE], "9", "Steve"), now);
     assert_eq!(core.handle(pressed(9, "b2"), now), [deferred("b2")]);
     core.handle(press("waitlist:leave", 8), now);
-    let found = core.handle(steve_has(20_000), now);
+    let found = without_player_history(core.handle(steve_has(20_000), now));
     assert_eq!(found[0], replaced("b2", JOINED, GREEN));
     assert_eq!(found[1], saved(&[9], Some(sign_up_ref())));
 }
@@ -149,7 +152,10 @@ fn a_leave_from_the_queue_withdraws_a_sign_up_that_still_waits() {
     let left = core.handle(press("waitlist:leave", 8), now);
     assert_eq!(left[0], private("You left the waitlist."));
     assert_eq!(left[1], replaced("b1", LEFT_FIRST, GREEN));
-    assert_eq!(core.handle(steve_has(20_000), now), []);
+    assert_eq!(
+        without_player_history(core.handle(steve_has(20_000), now)),
+        []
+    );
     assert!(!steve_is_queued(&mut core, now));
 }
 
@@ -159,7 +165,7 @@ fn a_player_below_the_minimum_level_cannot_join_the_queue() {
     let (mut core, now) = connected_core_with(level_200());
     steve_waits(&mut core, now);
     assert_eq!(
-        core.handle(steve_has(18_099), now),
+        without_player_history(core.handle(steve_has(18_099), now)),
         [replaced(
             "b1",
             "You're level 180, and the guild asks for 200. Press Join again once you reach it. Hybridge can read your profile again <t:1700003602:R>.",
@@ -174,7 +180,7 @@ fn a_player_at_the_minimum_level_joins_the_queue() {
     let (mut core, now) = connected_core_with(level_200());
     steve_waits(&mut core, now);
     assert_eq!(
-        core.handle(steve_has(20_000), now),
+        without_player_history(core.handle(steve_has(20_000), now)),
         steve_joins("b1").as_slice()
     );
 }
@@ -185,7 +191,10 @@ fn the_best_profile_counts_for_the_minimum_level() {
     let (mut core, now) = connected_core_with(level_200());
     steve_waits(&mut core, now);
     let read = fetched(profiles(STEVE), &new_profile_selected(STEVE));
-    assert_eq!(core.handle(read, now), steve_joins("b1").as_slice());
+    assert_eq!(
+        without_player_history(core.handle(read, now)),
+        steve_joins("b1").as_slice()
+    );
 }
 
 #[test]
@@ -193,7 +202,7 @@ fn a_player_without_a_skyblock_profile_cannot_join_the_queue() {
     let (mut core, now) = connected_core_with(level_200());
     steve_waits(&mut core, now);
     assert_eq!(
-        core.handle(fetched(profiles(STEVE), HYPIXEL_NO_PROFILES), now),
+        without_player_history(core.handle(fetched(profiles(STEVE), HYPIXEL_NO_PROFILES), now)),
         [replaced(
             "b1",
             "You have no SkyBlock profile, and the guild asks for level 200. Press Join again once you reach it. Hybridge can read your profile again <t:1700003602:R>.",
@@ -216,7 +225,7 @@ fn a_refused_player_can_join_once_the_profile_is_read_again() {
     );
     steve_waits(&mut core, at(3600));
     assert_eq!(
-        core.handle(steve_has(20_000), at(3600)),
+        without_player_history(core.handle(steve_has(20_000), at(3600))),
         steve_joins("b1").as_slice()
     );
 }
@@ -242,7 +251,7 @@ fn a_failed_level_check_adds_nobody_and_pauses_the_checks_for_a_minute() {
     let after = now + Duration::from_secs(60);
     steve_waits(&mut core, after);
     assert_eq!(
-        core.handle(steve_has(20_000), after),
+        without_player_history(core.handle(steve_has(20_000), after)),
         steve_joins("b1").as_slice()
     );
 }
@@ -257,7 +266,10 @@ fn two_quick_presses_add_the_player_once() {
         3,
         replaced("b2", "You are number 1 on the waitlist.", GREEN),
     );
-    assert_eq!(core.handle(steve_has(20_000), now), expected);
+    assert_eq!(
+        without_player_history(core.handle(steve_has(20_000), now)),
+        expected
+    );
 }
 
 #[test]
@@ -313,7 +325,7 @@ fn the_waitlist_can_close_during_the_level_check() {
     );
     core.handle(panel_press("set:joining.waitlist_channel", &[], "b3"), now);
     assert_eq!(
-        core.handle(steve_has(20_000), now),
+        without_player_history(core.handle(steve_has(20_000), now)),
         [replaced("b1", "The waitlist is closed.", RED)]
     );
 }
@@ -325,7 +337,7 @@ fn a_link_that_moved_during_the_level_check_adds_nobody() {
     core.handle(pressed(9, "b1"), now);
     core.handle(forcelink(3, &[ADMIN_ROLE], "9", "Steve"), now);
     assert_eq!(
-        core.handle(fetched(profiles(ALEX), &profile(ALEX, 20_000)), now),
+        without_player_history(core.handle(fetched(profiles(ALEX), &profile(ALEX, 20_000)), now)),
         [replaced("b1", TRY_AGAIN, RED)]
     );
     assert_eq!(

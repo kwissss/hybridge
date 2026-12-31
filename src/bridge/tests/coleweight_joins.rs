@@ -146,7 +146,7 @@ fn the_card_goes_out_three_seconds_after_the_request_and_each_late_answer_edits_
     assert_eq!(posts(post), [card(&[LEVEL_WAITS, COLEWEIGHT_WAITS], "")]);
     let level = fetched(profiles(STEVE), &profile(STEVE, 20_000));
     assert_eq!(
-        core.handle(level, now + seconds(5)),
+        without_player_history(core.handle(level, now + seconds(5))),
         [edited(&[LEVEL, NO_STATS, READ_LATE, COLEWEIGHT_WAITS], "")]
     );
     assert_eq!(
@@ -348,7 +348,7 @@ fn a_slow_answer_leaves_the_request_to_the_officers_and_accepts_nobody_later() {
         let post = core.handle(Event::Tick, now + seconds(3));
         core.handle(posted(&post, Some(CARD)), now + seconds(3));
         assert_eq!(posts(post), [card(&waits, &not_taken(why))], "{label}");
-        let late = core.handle(answer, now + seconds(4));
+        let late = without_player_history(core.handle(answer, now + seconds(4)));
         assert_eq!(late, [edited(&now_there, &not_taken(why))], "{label}");
         let after = sends_over_time(&mut core, vec![], now + seconds(5));
         assert!(!accepts(&after), "{label}: {after:?}");

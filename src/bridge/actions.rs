@@ -3,8 +3,9 @@ use std::time::Duration;
 
 use super::{
     AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, Interaction, KeyRequest, Link,
-    LostMessage, Mark, MemberSync, MessageRef, NetworthQuestion, Panel, Part, PlayerLog,
-    PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome, SeenReaction, StopReason,
+    LostMessage, Mark, MemberSync, MessageRef, NetworthQuestion, Panel, Part, PlayerHistoryEntry,
+    PlayerLog, PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome, SeenReaction,
+    StopReason,
 };
 
 #[derive(Debug, PartialEq)]
@@ -247,6 +248,8 @@ pub enum Action {
         day: String,
         keep: u32,
     },
+    // For the file of the player history. Event::PlayerHistory answers when that fails.
+    KeepPlayerHistory(PlayerHistoryEntry),
     ReconnectMinecraft,
     // Start a session after a stop reason, when no session runs that could reconnect.
     StartMinecraft,

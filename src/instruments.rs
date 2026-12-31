@@ -192,6 +192,7 @@ pub enum Queue {
     ToMinecraft,
     RoleSync,
     Store,
+    PlayerHistory,
 }
 
 impl Queue {
@@ -204,6 +205,7 @@ impl Queue {
             Queue::ToMinecraft => "to_minecraft",
             Queue::RoleSync => "role_sync",
             Queue::Store => "store",
+            Queue::PlayerHistory => "player_history",
         }
     }
 }
@@ -269,6 +271,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::MessagesDeleted(_) => "messages_deleted",
         Event::Written(_) => "written",
         Event::BackedUp(_) => "backed_up",
+        Event::PlayerHistory(_) => "player_history",
         Event::HeadEmojis(_) => "head_emojis",
         Event::HeadEmojiUploaded { .. } => "head_emoji_uploaded",
         Event::NetworthCalculated { .. } => "networth_calculated",
@@ -323,6 +326,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ForgetSettings(_) => "forget_settings",
         Action::RecordChange(_) => "record_change",
         Action::BackUp { .. } => "back_up",
+        Action::KeepPlayerHistory(_) => "keep_player_history",
         Action::ReconnectMinecraft => "reconnect_minecraft",
         Action::StartMinecraft => "start_minecraft",
         Action::Stop(_) => "stop",

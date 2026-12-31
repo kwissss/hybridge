@@ -87,7 +87,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("unban", FOR_OFFICERS),
 ];
 
-fn rows() -> impl Iterator<Item = &'static Row> {
+pub(super) fn rows() -> impl Iterator<Item = &'static Row> {
     PROFILE_ROWS
         .iter()
         .chain(FACT_ROWS)

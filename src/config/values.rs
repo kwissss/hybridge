@@ -16,6 +16,13 @@ impl std::fmt::Debug for Secret {
     }
 }
 
+// How long the player history keeps what it holds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum HistoryKeep {
+    Days(u32),
+    Forever,
+}
+
 // A value as an admin writes it in the config, with secrets hidden.
 pub(super) trait Show {
     fn show(&self) -> String;
@@ -42,6 +49,15 @@ impl Show for u16 {
 impl Show for u32 {
     fn show(&self) -> String {
         self.to_string()
+    }
+}
+
+impl Show for HistoryKeep {
+    fn show(&self) -> String {
+        match self {
+            HistoryKeep::Days(days) => format!("{days}d"),
+            HistoryKeep::Forever => "forever".into(),
+        }
     }
 }
 
@@ -113,6 +129,22 @@ impl Value for u32 {
     const EXPECTED: &'static str = "a whole number, 0 or more";
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok()
+    }
+}
+
+impl Value for HistoryKeep {
+    const EXPECTED: &'static str = "a number of days, 7 or more, such as 30d, or forever";
+    fn parse(text: &str) -> Option<Self> {
+        if text == "forever" {
+            return Some(HistoryKeep::Forever);
+        }
+        let days = text.strip_suffix('d')?;
+        // The parse of a number also takes a plus sign.
+        (days.bytes().all(|digit| digit.is_ascii_digit()))
+            .then(|| days.parse().ok())
+            .flatten()
+            .filter(|&days| days >= 7)
+            .map(HistoryKeep::Days)
     }
 }
 
