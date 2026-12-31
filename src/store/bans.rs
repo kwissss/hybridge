@@ -1,10 +1,12 @@
 use rusqlite::params;
 
+use super::linked_accounts::{OF_BANS, save_linked_accounts};
 use super::{ReadError, Store, discord_id, player_uuid, sql_id, time, unix};
 use crate::bridge::Ban;
 
 impl Store {
     pub(super) fn bans(&self) -> Result<Vec<Ban>, ReadError> {
+        let mut accounts = self.linked_accounts(OF_BANS)?;
         self.rows(
             "bans",
             "SELECT uuid, reason, officer, at, until, left_to_officer FROM bans ORDER BY place",
@@ -22,6 +24,7 @@ impl Store {
                         at,
                         until,
                         left_to_officer,
+                        accounts: accounts.remove(&uuid).unwrap_or_default(),
                     }))
             },
         )
@@ -46,7 +49,8 @@ impl Store {
                     place
                 ])?;
             }
-            Ok(())
+            let accounts = bans.iter().map(|ban| (ban.uuid, &ban.accounts));
+            save_linked_accounts(transaction, OF_BANS, accounts)
         })
     }
 }
