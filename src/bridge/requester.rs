@@ -187,6 +187,14 @@ impl Requester {
         requester
     }
 
+    // The ID that the buttons of the answer's card name it by. None where the answer is a line.
+    pub(super) fn card(&self) -> Option<NonZeroU64> {
+        match &self.0 {
+            Origin::Slash { interaction, .. } => Some(interaction.id),
+            Origin::Game(_) | Origin::Unanswered | Origin::Prefix(..) => None,
+        }
+    }
+
     // The answer comes later, so a slash command gets a deferred response now, which the answer
     // then edits. Only the member sees a private one.
     pub(super) fn waits(self, private: bool) -> (Option<Action>, Requester) {
