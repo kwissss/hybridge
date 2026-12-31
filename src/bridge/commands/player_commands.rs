@@ -4,7 +4,7 @@ use super::{Definition, Invocation};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::lookup_answers::{AskedPlayer, Lookup, NO_API_KEY};
 use crate::bridge::requester::Caller;
-use crate::bridge::{Action, Cause, Core, Requester};
+use crate::bridge::{Action, Cause, Core, PlayerUuid, Requester};
 
 // What a command about a player does once the player is known.
 pub(in crate::bridge) enum PlayerCommand {
@@ -34,6 +34,15 @@ pub(in crate::bridge) struct PlayerCommands {
     // One list for all these commands, so those that wait for one name go on in the order of the
     // questions.
     pub(in crate::bridge) finding: Waiting<PendingCommand>,
+}
+
+impl PlayerCommands {
+    // Whether a payment of this player still waits for the name of the player who gets it.
+    pub(super) fn payment_waits(&self, payer: PlayerUuid) -> bool {
+        self.finding.any(|pending| {
+            matches!(&pending.command, PlayerCommand::Pay { from, .. } if from.uuid == payer)
+        })
+    }
 }
 
 impl Core {

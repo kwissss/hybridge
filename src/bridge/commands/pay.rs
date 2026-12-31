@@ -31,6 +31,13 @@ fn pay(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
             });
         }
     };
+    // The game shows nothing while a payment waits, so the payer can type it again and would pay
+    // twice.
+    if core.player_commands.payment_waits(from.uuid) {
+        return refused(core, invocation, |_| {
+            ", your last payment is still on its way. Try again in a minute.".into()
+        });
+    }
     // The amount comes after the name, so the name is there.
     let name = invocation.argument().unwrap_or_default();
     let cause = Cause::command(&PAY, &invocation.caller);
