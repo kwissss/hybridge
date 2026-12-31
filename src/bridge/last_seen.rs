@@ -82,9 +82,16 @@ impl LastSeen {
         self.rows.keys().copied()
     }
 
-    // The bridge may have missed their logout, which sees_online checks.
-    pub fn online_uuids(&self) -> impl Iterator<Item = PlayerUuid> {
-        self.online.keys().copied()
+    // Those whom a member list, a login, or a chat line showed online in this time before `wall`.
+    // The bridge may have missed the logout of the others.
+    pub fn shown_online(
+        &self,
+        within: Duration,
+        wall: SystemTime,
+    ) -> impl Iterator<Item = PlayerUuid> {
+        (self.online.iter())
+            .filter(move |(_, seen)| **seen + within >= wall)
+            .map(|(uuid, _)| *uuid)
     }
 
     pub fn has(&self, uuid: PlayerUuid) -> bool {

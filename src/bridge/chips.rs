@@ -13,6 +13,12 @@ const PAY_EVERY: Duration = Duration::from_secs(60);
 const LONGEST_PAID: Duration = Duration::from_secs(120);
 const HOUR_IN_MILLIS: u64 = 3_600_000;
 
+// The bridge can miss a logout, so while it pays it reads the member list this often, and pays
+// only members whom a list, a login, or a chat line showed online a short time ago. That is a few
+// minutes longer, so a member who writes nothing keeps the pay while a failed read goes again.
+const LIST_EVERY: Duration = Duration::from_secs(3_600);
+const ONLINE_FOR: Duration = Duration::from_secs(65 * 60);
+
 const DAY_IN_SECONDS: u64 = 86_400;
 // A daily grows by this much with each day in a row, up to the most.
 const STREAK_BONUS: u64 = 50;
@@ -177,7 +183,9 @@ impl Core {
             return vec![];
         }
         self.chips.paid_at = Some(now);
-        let mut members: Vec<PlayerUuid> = (self.last_seen.online_uuids())
+        self.keep_member_list_newer(LIST_EVERY, now);
+        let wall = self.wall_time(now);
+        let mut members: Vec<PlayerUuid> = (self.last_seen.shown_online(ONLINE_FOR, wall))
             .filter(|uuid| !self.bridge_account.is(*uuid) && self.sees_online(*uuid))
             .collect();
         if members.is_empty() {

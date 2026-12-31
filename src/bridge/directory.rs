@@ -110,6 +110,10 @@ impl<T> Waiting<T> {
         (self.0.iter()).any(|(asked, entry)| asked.eq_ignore_ascii_case(name) && matches(entry))
     }
 
+    pub fn any(&self, matches: impl Fn(&T) -> bool) -> bool {
+        self.0.iter().any(|(_, entry)| matches(entry))
+    }
+
     pub fn extract(&mut self, matches: impl Fn(&T) -> bool) -> Vec<T> {
         (self.0.extract_if(.., |(_, entry)| matches(entry)))
             .map(|(_, entry)| entry)
