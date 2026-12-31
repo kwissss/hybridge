@@ -103,6 +103,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::GuildChannel, "channels"),
         (Key::OfficerChannel, "channels"),
         (Key::LogChannel, "channels"),
+        (Key::AlertRole, "channels"),
         (Key::OfficerRoles, "access"),
         (Key::AdminRoles, "access"),
         (Key::KickLimit, "limits"),

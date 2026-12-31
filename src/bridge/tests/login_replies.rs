@@ -132,6 +132,7 @@ fn an_expired_code_tells_each_admin_to_press_log_in_again_without_a_problem_aler
     let notice = Action::Alert {
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::LoginExpired,
+        role: None,
         card: titled(
             "Microsoft login",
             "The login code expired. A new code comes next.",

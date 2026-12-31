@@ -5,6 +5,7 @@ mod account_standing;
 mod accounts;
 mod action_filters;
 mod admin_users;
+mod alert_role;
 mod anniversaries;
 mod answer_ages;
 mod answer_posts;

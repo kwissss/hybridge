@@ -124,6 +124,7 @@ fn a_log_channel_without_access_gets_nothing_and_gets_the_status_card_once_the_b
         [Action::Alert {
             channel: None,
             kind: AlertKind::Problem,
+            role: None,
             card
         }]
     );

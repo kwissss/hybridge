@@ -120,6 +120,20 @@ Usually only one node can mount the volume, so stop Hybridge first. In these ste
    kubectl scale deployment/<fullname> --replicas=1
    ```
 
+## Alerts
+
+Hybridge posts its alerts in the log channel. With an [alert role](configuration.md#settings), these alerts ping it, because somebody must act:
+
+- The bridge account needs a new Microsoft login. Only the first login link pings, until the account is logged in. A link that `/logout` asked for pings nobody.
+- Hybridge stopped [reconnecting](#lost-connections).
+- Hypixel refuses an API key.
+- Hybridge can't write to the database, or a backup failed.
+- The bridge account is muted, or it isn't in a guild.
+- A banned player is in the guild, and Hybridge can't kick them.
+- The bridge account became the Guild Master.
+
+If the alert role is deleted, the alerts still come, and `/config` asks for a new role.
+
 ## Lost connections
 
 After a lost connection, Hybridge reconnects by itself. It waits longer after each try, up to 5 minutes.

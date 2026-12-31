@@ -60,9 +60,10 @@ const fn same(one: &[u8], other: &[u8]) -> bool {
     }
 }
 
-// Discord pings nobody else, so "@everyone" from the game pings nobody.
-pub(super) fn allowed_mentions(pings: &[NonZeroU64]) -> AllowedMentions {
+// Discord pings nobody else, so "@everyone" from the game pings nobody. Only an alert has a role.
+pub(super) fn allowed_mentions(pings: &[NonZeroU64], role: Option<NonZeroU64>) -> AllowedMentions {
     AllowedMentions {
+        roles: role.into_iter().map(Id::from).collect(),
         users: pings.iter().copied().map(Id::from).collect(),
         ..AllowedMentions::default()
     }
@@ -97,9 +98,8 @@ pub async fn create_message(
     components: &[Component],
     attachments: &[Attachment],
     reply: Option<NonZeroU64>,
-    pings: &[NonZeroU64],
+    mentions: &AllowedMentions,
 ) -> PostOutcome {
-    let mentions = &allowed_mentions(pings);
     let posted = retried(|| async move {
         let mut request = client
             .create_message(Id::from(channel))
@@ -207,7 +207,8 @@ impl Poster {
     pub async fn post_lines(&self, post: &ChatPost, head: Head) -> Sent {
         let outcome = match &post.lines {
             RelayedLines::Card(card) => {
-                self.send_card(post.channel, card, head, None, &post.pings)
+                let mentions = allowed_mentions(&post.pings, None);
+                self.send_card(post.channel, card, head, None, &mentions)
                     .await
             }
             RelayedLines::PlayerCard { player, card } => {
@@ -245,12 +246,25 @@ impl Poster {
     }
 
     pub async fn post_card(&self, channel: NonZeroU64, card: &Card, head: Head) -> PostOutcome {
-        self.send_card(channel, card, head, None, &[]).await
+        let mentions = AllowedMentions::default();
+        self.send_card(channel, card, head, None, &mentions).await
+    }
+
+    pub async fn post_alert(
+        &self,
+        channel: NonZeroU64,
+        card: &Card,
+        head: Head,
+        role: Option<NonZeroU64>,
+    ) {
+        let mentions = allowed_mentions(&[], role);
+        self.send_card(channel, card, head, None, &mentions).await;
     }
 
     // A Discord reply to the message, which the bridge does not need to find again.
     pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, card: &Card, head: Head) {
-        self.send_card(channel, card, head, Some(message), &[])
+        let mentions = AllowedMentions::default();
+        self.send_card(channel, card, head, Some(message), &mentions)
             .await;
     }
 
@@ -260,7 +274,7 @@ impl Poster {
         card: &Card,
         head: Head,
         reply: Option<NonZeroU64>,
-        pings: &[NonZeroU64],
+        mentions: &AllowedMentions,
     ) -> PostOutcome {
         let components = card::components(card, &head, true);
         let attachments = card::attachments(head);
@@ -270,7 +284,7 @@ impl Poster {
             &components,
             &attachments,
             reply,
-            pings,
+            mentions,
         )
         .await
     }
@@ -298,7 +312,7 @@ impl Poster {
     ) -> bool {
         let components = card::components(card, &head, enabled);
         let attachments = card::attachments(head);
-        let mentions = allowed_mentions(pings);
+        let mentions = allowed_mentions(pings, None);
         // The new head replaces the old file, and without one the old file stays unseen.
         let mut request = self
             .client

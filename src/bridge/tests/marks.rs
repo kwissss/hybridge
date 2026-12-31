@@ -396,6 +396,7 @@ fn the_connection_cards_show_the_online_and_offline_marks() {
             Action::Alert {
                 channel: Some(LOG_CHANNEL),
                 kind: AlertKind::BackOnline,
+                role: None,
                 card: titled(
                     "Back online",
                     &format!("{ONLINE} Discord\n{ONLINE} Hypixel"),

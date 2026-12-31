@@ -328,6 +328,7 @@ fn question() -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::OtherGuild,
+        role: None,
         card: Card {
             buttons: vec![Button {
                 id: CONFIRM.into(),

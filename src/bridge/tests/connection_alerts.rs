@@ -4,6 +4,7 @@ fn back_online(text: &str) -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::BackOnline,
+        role: None,
         card: titled("Back online", text, GREEN, &[]),
     }
 }
@@ -130,6 +131,7 @@ fn the_login_prompt_goes_only_to_the_log_channel() {
         [Action::Alert {
             channel: Some(LOG_CHANNEL),
             kind: AlertKind::LoginPrompt,
+            role: None,
             card: titled(
                 "Microsoft login",
                 "Open https://www.microsoft.com/link?otc=ABCD1234 in a private browser window, and log in with the bridge account, not your own.",

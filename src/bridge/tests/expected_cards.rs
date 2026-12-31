@@ -13,6 +13,7 @@ pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
         kind,
+        role: None,
         card: Card {
             footnote: None,
             spaced: false,

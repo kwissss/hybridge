@@ -171,10 +171,11 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
 const SIGN_UP_CHANNEL: NonZeroU64 = NonZeroU64::new(46).unwrap();
 
 // The stored settings that hold a channel or a role, which belong to one server.
-const SERVER_SETTINGS: [&str; 12] = [
+const SERVER_SETTINGS: [&str; 13] = [
     "discord.guild_channel",
     "discord.officer_channel",
     "discord.log_channel",
+    "discord.alert_role",
     "discord.officer_roles",
     "discord.admin_roles",
     "discord.verified_role",

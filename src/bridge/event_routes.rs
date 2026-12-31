@@ -127,6 +127,8 @@ impl Core {
                 let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());
                 if let Some((_, reply)) = self.logout_reply.take() {
+                    // The admin who ran /logout gets the link in the reply.
+                    self.bridge_account.prompt_counted = true;
                     let text = format!(
                         "Open {link} in a private browser window, and log in with the bridge account, not your own."
                     );

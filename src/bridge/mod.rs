@@ -4,6 +4,7 @@ mod accounts;
 mod action_contents;
 mod actions;
 mod alert_kinds;
+mod alert_role;
 mod anniversaries;
 mod answer_pages;
 mod answer_style;

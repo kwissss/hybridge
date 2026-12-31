@@ -15,6 +15,7 @@ Where a row lists several values, the first one is the default.
 | `discord.guild_channel`         | `HYBRIDGE__DISCORD__GUILD_CHANNEL`         | none                                                                                     |
 | `discord.officer_channel`       | `HYBRIDGE__DISCORD__OFFICER_CHANNEL`       | none                                                                                     |
 | `discord.log_channel`           | `HYBRIDGE__DISCORD__LOG_CHANNEL`           | none                                                                                     |
+| `discord.alert_role`            | `HYBRIDGE__DISCORD__ALERT_ROLE`            | none                                                                                     |
 | `discord.officer_roles`         | `HYBRIDGE__DISCORD__OFFICER_ROLES`         | none                                                                                     |
 | `discord.admin_roles`           | `HYBRIDGE__DISCORD__ADMIN_ROLES`           | none                                                                                     |
 | `discord.admin_users`           | `HYBRIDGE__DISCORD__ADMIN_USERS`           | none, as `123,456` with Discord user IDs, only with the variable                         |
@@ -86,6 +87,8 @@ Where a row lists several values, the first one is the default.
 The setting `debug.raw_commands` is for test installs. While it is `true`, admins have [`/raw`](commands.md#raw-commands), which gives them full control of the bridge account.
 
 The setting `debug.test_webhook` is for test installs too. It takes the ID of one Discord webhook. Hybridge then treats the messages of that webhook in the bridge channels as those of a member without roles, so a script can test the chat and the commands with the prefix. While `debug.raw_commands` is `true` too, a message of the webhook that starts with `/raw ` goes into the game as `/raw` does, so anyone who has the webhook's URL has full control of the bridge account.
+
+With `discord.alert_role`, an alert in the log channel pings that role when somebody must act, for example when the bridge account needs a new login. [Alerts](operations.md#alerts) lists them all. In the role's settings on Discord, turn on "Allow anyone to @mention this role", or give the bot the Mention Everyone permission. Without one of them, Discord shows the mention and pings nobody.
 
 The setting `guild_notifications.logins` decides how Discord shows logins and logouts:
 

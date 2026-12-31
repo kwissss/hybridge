@@ -46,11 +46,12 @@ impl Effects {
             .await;
     }
 
-    // A card that also goes into the log, and only there without a channel.
+    // A card that also goes into the log, and only there without a channel. Discord pings the role.
     pub(super) async fn logged_card(
         &self,
         channel: Option<NonZeroU64>,
         card: Card,
+        role: Option<NonZeroU64>,
         log: impl FnOnce(&str),
     ) {
         let text = card.sections.join("\n");
@@ -59,7 +60,8 @@ impl Effects {
         };
         self.post(|poster| {
             log(&text);
-            self.card_job(poster, channel, card)
+            let head = self.head(Some(&card));
+            async move { poster.post_alert(channel, &card, head.await, role).await }
         })
         .await;
     }

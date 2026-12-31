@@ -119,6 +119,56 @@ impl AlertKind {
         }
     }
 
+    // Whether the alert pings the alert role, because somebody must act.
+    pub(super) fn pings_role(self) -> bool {
+        match self {
+            AlertKind::ApiKeyRefused
+            | AlertKind::BackupFailed
+            | AlertKind::BannedJoinNotKicked
+            | AlertKind::DatabaseFailing
+            | AlertKind::GuildMaster
+            | AlertKind::LoginPrompt
+            | AlertKind::Muted
+            | AlertKind::OutsideGuild
+            | AlertKind::ReconnectsStopped => true,
+            AlertKind::AccountJoined
+            | AlertKind::AutoRankUnknown
+            | AlertKind::AutoRanksLeftOut
+            | AlertKind::AutoRanksSkipped
+            | AlertKind::AutoRanksUnchecked
+            | AlertKind::BackOnline
+            | AlertKind::BackupWorks
+            | AlertKind::BanCheckFailed
+            | AlertKind::BannedJoinKicked
+            | AlertKind::BridgeStatus
+            | AlertKind::Connected
+            | AlertKind::ConnectionClosed
+            | AlertKind::DailyLimit
+            | AlertKind::DatabaseWorks
+            | AlertKind::Disconnected
+            | AlertKind::GuildChatTurnedOn
+            | AlertKind::Invitation
+            | AlertKind::InvitationAccepted
+            | AlertKind::LinkMessageNotPosted
+            | AlertKind::LinkMessageWithoutId
+            | AlertKind::LoggingOut
+            | AlertKind::LoginExpired
+            | AlertKind::MinecraftSilent
+            | AlertKind::OfferDmFailed
+            | AlertKind::OfferInviteFailed
+            | AlertKind::OtherGuild
+            | AlertKind::Problem
+            | AlertKind::Reconnecting
+            | AlertKind::RoleNotTaken
+            | AlertKind::SignUpNotPosted
+            | AlertKind::SignUpWithoutId
+            | AlertKind::Speaking
+            | AlertKind::Stopping
+            | AlertKind::UnexpectedStop
+            | AlertKind::WebhookRefused => false,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             AlertKind::AccountJoined => "account_joined",

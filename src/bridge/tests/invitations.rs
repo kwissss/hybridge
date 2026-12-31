@@ -48,6 +48,7 @@ fn invitation_alert() -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::Invitation,
+        role: None,
         card: Card {
             buttons: vec![Button {
                 id: "invitation-accept:Steve:Steve:MyGuild".into(),
@@ -352,6 +353,7 @@ fn other_invitation_alert() -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::Invitation,
+        role: None,
         card: Card {
             buttons: vec![Button {
                 id: "invitation-accept:Alex_2:Alex_2:Other Guild".into(),

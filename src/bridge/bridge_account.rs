@@ -50,6 +50,8 @@ pub(super) struct BridgeAccount {
     login_link: Option<String>,
     // The last login failed, and the next try uses the saved token again.
     saved_login_failed: bool,
+    // A login prompt pinged the alert role or came from /logout, and no account logged in since.
+    pub(super) prompt_counted: bool,
     pub(super) been_in_guild: bool,
     // The account's own join line came, and the member list has not shown it in the guild since.
     pub(super) joining: bool,
@@ -97,6 +99,7 @@ impl BridgeAccount {
         self.uuid = Some(uuid);
         self.login_link = None;
         self.saved_login_failed = false;
+        self.prompt_counted = false;
     }
 
     pub(super) fn connected(&mut self) {
