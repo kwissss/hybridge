@@ -203,6 +203,7 @@ mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
 mod staff_summary;
+mod standing_post;
 mod stops;
 mod suggestions;
 mod sync_outcomes;

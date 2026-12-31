@@ -126,14 +126,17 @@ impl Core {
         let Some(link) = self.links.of_discord(*member) else {
             return Err("You need a linked Minecraft account to sign up. Run /link first.".into());
         };
+        if action == SignUp::Leave {
+            return Ok(link.uuid);
+        }
         match self.membership(link.uuid) {
-            Membership::Outside if action == SignUp::Join => {
+            Membership::In => Ok(link.uuid),
+            Membership::Outside | Membership::MaybeRenamed => {
                 Err("Only guild members can sign up.".into())
             }
-            Membership::Unknown if action == SignUp::Join => {
+            Membership::Unknown => {
                 Err("Hybridge doesn't know yet who is in the guild. Try again in a minute.".into())
             }
-            _ => Ok(link.uuid),
         }
     }
 
@@ -333,7 +336,7 @@ impl Core {
 
     // The name of a competition, cut until the game shows the whole line with it. The rest of the
     // line says how to sign up, or until when.
-    fn name_that_fits(&self, name: &str, line: impl Fn(&str) -> String) -> String {
+    pub(super) fn name_that_fits(&self, name: &str, line: impl Fn(&str) -> String) -> String {
         let words = self.settings.filtered_words();
         let cuts =
             (name.char_indices().rev()).map(|(end, _)| format!("{}…", name[..end].trim_end()));

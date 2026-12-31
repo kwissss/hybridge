@@ -18,7 +18,7 @@ pub(super) fn membership(name: &ShownName, membership: Membership, rank: Option<
         (Membership::In, Some(rank)) => format!("{plain} is {} in the guild", rank.as_str()),
         (Membership::In, None) => format!("{plain} is in the guild"),
         (Membership::Outside, _) => format!("{plain} isn't in the guild"),
-        (Membership::Unknown, _) => linked(name),
+        (Membership::Unknown | Membership::MaybeRenamed, _) => linked(name),
     }
 }
 

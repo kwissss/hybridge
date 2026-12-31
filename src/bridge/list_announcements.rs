@@ -19,6 +19,7 @@ impl Core {
         match announcement {
             ListAnnouncement::Listed {
                 online,
+                others_stayed,
                 before_leave,
                 ..
             } => {
@@ -27,6 +28,7 @@ impl Core {
                 self.guild_data_listed();
                 if !before_leave {
                     self.join_links.list_came();
+                    actions.extend(self.guild_master_listed(others_stayed));
                 }
                 let mut players: Vec<(String, PlayerUuid)> = self
                     .listed_members()
