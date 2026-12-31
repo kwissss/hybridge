@@ -23,7 +23,6 @@ pub(super) fn link_message_button(id: &str) -> Option<&str> {
 }
 
 pub(super) struct LinkMessage {
-    // The post in the link channel where a member links their account.
     post: StandingPost,
     // Whether the post shows the rank button. The store does not tell it for its post, which gets
     // an edit after the start anyway.
@@ -154,7 +153,6 @@ impl Core {
         self.settings.auto_ranks() && self.can_run(Feature::AutoRanks)
     }
 
-    // The rank button comes and goes with automatic ranks.
     pub(super) fn link_message_tick(&mut self) -> Option<Action> {
         let changed = self.link_message.rank_button != self.shows_rank_button();
         self.edit_standing::<LinkMessage>(changed)

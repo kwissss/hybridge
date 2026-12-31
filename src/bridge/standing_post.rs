@@ -87,7 +87,6 @@ impl Core {
         }
     }
 
-    // The channel changed: the old message closes, and the new channel gets one.
     pub(super) fn move_standing<F: StandingFeature>(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = self.forget_standing::<F>(true, now);
         let known = self.access().known();
@@ -170,7 +169,6 @@ impl Core {
         vec![Action::alert(F::NOT_POSTED, alert(text, RED))]
     }
 
-    // Discord told what the bot may do.
     pub(super) fn standing_access<F: StandingFeature>(&mut self, now: Instant) -> Vec<Action> {
         if !F::standing(self).waits || !self.access().known() {
             return vec![];
