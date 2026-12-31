@@ -31,7 +31,7 @@ enum Length {
 // What a running grace period takes from the member.
 struct Loss {
     game: String,
-    // For a line of the game that is too long with the short conditions too. It has no room for the
+    // For a line of the game that does not fit twice with the long text. It has no room for the
     // condition, and a member who has the place back keeps the rank, so it says "may".
     short: String,
     discord: String,
