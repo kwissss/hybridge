@@ -52,6 +52,7 @@ alert_kinds! {
     PlayerHistoryFailing,
     PlayerHistoryGrows,
     PlayerHistoryOff,
+    PlayerHistoryShort,
     Problem,
     Reconnecting,
     ReconnectsStopped,
@@ -117,6 +118,7 @@ impl AlertKind {
             | AlertKind::PlayerHistoryFailing
             | AlertKind::PlayerHistoryGrows
             | AlertKind::PlayerHistoryOff
+            | AlertKind::PlayerHistoryShort
             | AlertKind::Problem
             | AlertKind::ReconnectsStopped
             | AlertKind::SignUpNotPosted
@@ -164,6 +166,7 @@ impl AlertKind {
             AlertKind::PlayerHistoryFailing => "player_history_failing",
             AlertKind::PlayerHistoryGrows => "player_history_grows",
             AlertKind::PlayerHistoryOff => "player_history_off",
+            AlertKind::PlayerHistoryShort => "player_history_short",
             AlertKind::Problem => "problem",
             AlertKind::Reconnecting => "reconnecting",
             AlertKind::ReconnectsStopped => "reconnects_stopped",

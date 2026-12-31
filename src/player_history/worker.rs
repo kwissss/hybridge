@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -61,6 +62,7 @@ impl Worker {
 pub fn spawn(
     path: PathBuf,
     keep: Setting<HistoryKeep>,
+    free_space: fn(&Path) -> io::Result<u64>,
     priority: Linked<Event>,
 ) -> (mpsc::Sender<Traced<PlayerHistoryEntry>>, Worker) {
     let (entries, mut queue) = mpsc::channel::<Traced<PlayerHistoryEntry>>(QUEUE);
@@ -73,13 +75,16 @@ pub fn spawn(
                 let _ = priority.send(Event::PlayerHistory(news));
             }
         };
-        let opening = stopped.clone();
+        let (opening, opened_path) = (stopped.clone(), path.clone());
         let open = move || {
             let connected = |handle| {
                 let _ = opening.connection.set(handle);
             };
-            PlayerHistory::open(&path, &keep, SystemTime::now(), connected)
-                .map_err(|err| err.to_string())
+            let history = PlayerHistory::open(&opened_path, &keep, SystemTime::now(), connected)
+                .map_err(|err| err.to_string())?;
+            // A stop interrupts one step, and the next one must not start.
+            history.give_space_back(|| !opening.out_of_time.load(Ordering::Relaxed));
+            Ok(history)
         };
         let opened = (spawn_blocking(open).await)
             .unwrap_or_else(|panicked| Err(format!("opening it failed with `{panicked}`")));
@@ -92,6 +97,7 @@ pub fn spawn(
         }
         let history = Arc::new(Mutex::new(history));
         let mut failing = false;
+        let mut told_of_room = false;
         let mut next = async || {
             tokio::select! {
                 biased;
@@ -101,18 +107,29 @@ pub fn spawn(
         };
         while let Some(queued) = next().await {
             let (entry, span) = queued.start(Queue::PlayerHistory);
-            let (history, job_span) = (history.clone(), span.clone());
-            let written = spawn_blocking(move || {
+            let (history, job_span, path) = (history.clone(), span.clone(), path.clone());
+            let (written, short) = spawn_blocking(move || {
                 job_span.in_scope(|| {
                     let mut history = history.lock().unwrap_or_else(PoisonError::into_inner);
-                    let written = history.write(&entry, SystemTime::now())?;
-                    Some(written.map_err(|err| err.to_string()))
+                    // Without the number, the history stores as on a volume with much space.
+                    let free = free_space(&path).unwrap_or(u64::MAX);
+                    let written = history.write(&entry, SystemTime::now(), free);
+                    let written = written.map(|written| written.map_err(|err| err.to_string()));
+                    (written, history.short_of_room.take())
                 })
             })
             .await
-            .unwrap_or_else(|panicked| Some(Err(panicked.to_string())));
+            .unwrap_or_else(|panicked| (Some(Err(panicked.to_string())), None));
+            let refused = short == Some(PlayerHistoryNews::NothingStored);
+            // A volume can stay nearly full for days, so one alert for each start is enough.
+            if let Some(news) = short
+                && !std::mem::replace(&mut told_of_room, true)
+            {
+                span.in_scope(|| tell(news));
+            }
+            // A record that was not stored does not say that the writes work again.
             if let Some(written) = written
-                && (written.is_err() || failing)
+                && (written.is_err() || failing && !refused)
             {
                 failing = written.is_err();
                 span.in_scope(|| tell(PlayerHistoryNews::Written(written)));

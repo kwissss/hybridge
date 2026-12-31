@@ -7,6 +7,7 @@ use super::tests::{FOREVER, answer, at, commissions, file, open, rows, total, wr
 use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{Event, Fetch, PlayerHistoryNews};
+use crate::sqlite::free_space;
 use crate::store::tests::Folder;
 use crate::telemetry::{Traced, linked};
 
@@ -52,7 +53,7 @@ async fn a_file_that_cannot_be_used_turns_the_history_off_with_one_notice() {
         let folder = Folder::new("history-worker-off");
         make(&folder);
         let (priority, mut events) = linked();
-        let (entries, worker) = spawn(file(&folder), NOT_SET, priority);
+        let (entries, worker) = spawn(file(&folder), NOT_SET, free_space, priority);
         assert!(worker.finish(ENOUGH).await);
         let (event, _) = events.recv().await.unwrap();
         let off = PlayerHistoryNews::Off(text.into());
@@ -70,7 +71,7 @@ async fn a_file_that_cannot_be_used_turns_the_history_off_with_one_notice() {
 async fn the_core_learns_of_each_failed_write_and_of_the_first_that_works_again() {
     let folder = Folder::new("history-worker-writes");
     let (priority, mut events) = linked();
-    let (entries, worker) = spawn(file(&folder), FOREVER, priority);
+    let (entries, worker) = spawn(file(&folder), FOREVER, free_space, priority);
     // SQLite stores no NaN.
     let refused = || Traced::current(PlayerHistoryEntry::Networth(total(f64::NAN, at(0))));
     let without_data = r#"{"success":true,"player":null}"#;
@@ -105,7 +106,7 @@ async fn a_long_history_without_the_variable_gives_one_notice_at_the_start() {
     write(&mut history, commissions(STEVE, 2, at(last)), at(last));
     drop(history);
     let (priority, mut events) = linked();
-    let (entries, worker) = spawn(file(&folder), NOT_SET, priority);
+    let (entries, worker) = spawn(file(&folder), NOT_SET, free_space, priority);
     entries.send(read(3)).await.unwrap();
     drop(entries);
     assert!(worker.finish(ENOUGH).await);
@@ -118,12 +119,39 @@ async fn a_long_history_without_the_variable_gives_one_notice_at_the_start() {
     assert_eq!(rows(&folder).len(), 3);
 }
 
+#[tokio::test]
+async fn a_nearly_full_volume_gives_one_notice_and_a_refused_record_is_no_write_that_works() {
+    let folder = Folder::new("history-worker-room");
+    let (priority, mut events) = linked();
+    let (entries, worker) = spawn(file(&folder), FOREVER, |_| Ok(0), priority);
+    // SQLite stores no NaN.
+    let failing = PlayerHistoryEntry::Networth(total(f64::NAN, at(0)));
+    entries.send(Traced::current(failing)).await.unwrap();
+    entries.send(read(1)).await.unwrap();
+    entries.send(read(2)).await.unwrap();
+    drop(entries);
+    assert!(worker.finish(ENOUGH).await);
+    let mut news = Vec::new();
+    while let Some((event, _)) = events.recv().await {
+        news.push(event);
+    }
+    let failed = Err("NOT NULL constraint failed: networths.total".into());
+    assert_eq!(
+        news,
+        [
+            Event::PlayerHistory(PlayerHistoryNews::Written(failed)),
+            Event::PlayerHistory(PlayerHistoryNews::NothingStored),
+        ]
+    );
+    assert!(rows(&folder).is_empty());
+}
+
 // A core that hangs keeps its end of the queue.
 #[tokio::test]
 async fn an_idle_worker_ends_after_the_time_of_the_stop_while_the_queue_is_open() {
     let folder = Folder::new("history-worker-idle");
     let (priority, _events) = linked();
-    let (entries, worker) = spawn(file(&folder), FOREVER, priority);
+    let (entries, worker) = spawn(file(&folder), FOREVER, free_space, priority);
     entries.send(read(1)).await.unwrap();
     let finished = worker.finish(Duration::from_millis(100));
     let finished = tokio::time::timeout(Duration::from_secs(2), finished).await;
@@ -158,7 +186,7 @@ async fn a_statement_that_still_runs_after_the_time_of_the_stop_ends_without_a_n
             _ => FOREVER,
         };
         let (priority, mut events) = linked();
-        let (entries, worker) = spawn(file(&folder), keep, priority);
+        let (entries, worker) = spawn(file(&folder), keep, free_space, priority);
         entries.send(read(3)).await.unwrap();
         entries.send(read(4)).await.unwrap();
         // SQLite makes the journal for the first change of a transaction.

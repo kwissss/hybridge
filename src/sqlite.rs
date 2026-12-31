@@ -61,6 +61,12 @@ pub fn run_pending(
     transaction.commit()
 }
 
+// The bytes that the volume of a file has left for the bridge.
+pub fn free_space(path: &Path) -> io::Result<u64> {
+    let volume = rustix::fs::statvfs(path)?;
+    Ok(volume.f_bavail.saturating_mul(volume.f_frsize))
+}
+
 pub fn unix(time: SystemTime) -> i64 {
     i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
 }

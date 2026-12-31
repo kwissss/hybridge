@@ -184,6 +184,7 @@ async fn main() -> ExitCode {
     let (player_history, history_worker) = player_history::spawn(
         PathBuf::from(player_history::FILE),
         config.player_history,
+        sqlite::free_space,
         priority.clone(),
     );
     let shutdown = events.clone();

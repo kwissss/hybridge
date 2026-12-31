@@ -1,14 +1,13 @@
 // How long the player history keeps its rows.
-use super::tests::{answer, at, commissions, file, networths, open, rows, total, write};
+use super::tests::{at, commissions, file, large, networths, open, rows, total, write};
 use super::*;
-use crate::bridge::Fetch;
 use crate::bridge::tests::{ALEX, STEVE};
 use crate::store::tests::Folder;
 
 const DAY: u64 = 86_400;
 const HOUR: u64 = 3_600;
 
-fn set(value: HistoryKeep) -> Setting<HistoryKeep> {
+pub(super) fn set(value: HistoryKeep) -> Setting<HistoryKeep> {
     let var = "HYBRIDGE__PLAYER_HISTORY__KEEP".into();
     Setting {
         value,
@@ -32,7 +31,7 @@ fn history_of(folder: &Folder, times: &[u64]) {
     }
 }
 
-fn restarts(folder: &Folder, keep: &Setting<HistoryKeep>, now: u64) -> PlayerHistory {
+pub(super) fn restarts(folder: &Folder, keep: &Setting<HistoryKeep>, now: u64) -> PlayerHistory {
     PlayerHistory::open(&file(folder), keep, at(now), drop).unwrap()
 }
 
@@ -83,29 +82,19 @@ fn a_write_deletes_the_old_rows_too() {
 fn a_start_gives_the_space_of_the_deleted_rows_back() {
     let folder = Folder::new("history-space");
     let mut history = open(&folder);
-    // Numbers that do not compress well, of 200 pages in all.
-    for read in 0..20_u64 {
-        let mut number = read + 1;
-        let numbers: Vec<u64> = std::iter::repeat_with(|| {
-            number = number
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1);
-            number
-        })
-        .take(4_000)
-        .collect();
-        let body = format!(r#"{{"success":true,"player":{{"numbers":{numbers:?}}}}}"#);
-        write(
-            &mut history,
-            answer(Fetch::Player(STEVE), &body, at(read)),
-            at(read),
-        );
+    // More than one step of the vacuum.
+    for read in 0..20 {
+        write(&mut history, large(STEVE, read, at(read)), at(read));
     }
     drop(history);
     let size = || std::fs::metadata(file(&folder)).unwrap().len();
     let before = size();
     assert!(before > 500_000, "{before}");
-    drop(restarts(&folder, &set(HistoryKeep::Days(7)), 30 * DAY));
+    let history = restarts(&folder, &set(HistoryKeep::Days(7)), 30 * DAY);
+    // A stop came.
+    history.give_space_back(|| false);
+    assert_eq!(size(), before);
+    history.give_space_back(|| true);
     let after = size();
     assert!(after < 50_000, "{after}");
 }
