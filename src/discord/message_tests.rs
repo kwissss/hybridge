@@ -312,3 +312,29 @@ fn an_audio_file_with_a_length_stays_an_attachment() {
         );
     }
 }
+
+#[test]
+fn a_message_holds_the_question_of_its_poll() {
+    let poll = |question: Value| {
+        json!({ "poll": {
+            "question": question,
+            "answers": [{ "answer_id": 1, "poll_media": { "text": "Monday" } }],
+            "expiry": "2026-12-22T00:00:00.000000+00:00",
+            "allow_multiselect": false,
+            "layout_type": 1,
+        } })
+    };
+    let cases = [
+        (
+            "a poll",
+            poll(json!({ "text": "Which day?" })),
+            Some("Which day?"),
+        ),
+        ("a poll without a question", poll(json!({})), Some("")),
+        ("no poll", json!({}), None),
+    ];
+    for (name, fields, question) in cases {
+        let received = discord_message(message_with(&fields), &empty_cache(), None, None);
+        assert_eq!(received.poll.as_deref(), question, "{name}");
+    }
+}
