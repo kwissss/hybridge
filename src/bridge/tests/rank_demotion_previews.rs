@@ -1,5 +1,5 @@
-use super::auto_rank_runs::{logged_in, on, read};
-use super::auto_ranks::rule;
+use super::auto_rank_runs::{logged_in, on, read, read_list};
+use super::auto_ranks::{list_with_dave, rule};
 use super::coleweight::asked;
 use super::coleweight_ranks::{answer_reads, member_elite_officer, with_coleweight};
 use super::joining_page::private_text;
@@ -188,5 +188,28 @@ fn the_switch_shows_only_while_automatic_ranks_are_on() {
             shows,
             "{shown}"
         );
+    }
+}
+
+#[test]
+fn the_preview_leaves_out_an_old_name_and_waits_for_a_failed_lookup() {
+    let left_out = "-# The run leaves out Dave, because no player has that name.";
+    let waits = "-# Still looking up 1 member, so they're not on the list yet.";
+    for (status, line, shows) in [(404, left_out, true), (500, waits, false)] {
+        let (mut core, now) = with_places();
+        // The page reads the list again a minute after the last one.
+        let again = now + Duration::from_secs(60);
+        let open = member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t2");
+        let opened = core.handle(open, again);
+        let (later, _) = read_list(&mut core, opened, again, list_with_dave());
+        let name = Fetch::UuidOfName("dave".into());
+        core.handle(fetched_with_limit(name, status, "", None), later);
+        let pressed = core.handle(panel_press(SWITCH, &[], "b1"), later);
+        let (at, _, _) = answer_reads(&mut core, pressed, later, |uuid| answer(uuid, &BOTH));
+        let page = core.handle(panel_press("auto_ranks:next", &[], "b2"), at);
+        let shown = text(panel_of(&page));
+        let steve = "Steve · Officer · SkyBlock API hidden, needs the top 100\n";
+        assert!(shown.ends_with(&format!("{steve}{line}")), "{shown}");
+        assert_eq!(confirms(&page), shows);
     }
 }

@@ -8,9 +8,11 @@ use super::commands::set_rank::SETRANK;
 use super::commands::{Definition, guild};
 use super::discord_access::{Access, ChannelPermission};
 use super::game_permissions::GamePermission;
+use super::link_message::LinkMessage;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key, Settings};
+use super::waitlist::Waitlist;
 use super::{Action, AlertKind, Core, Mark, RankRule};
 
 // A feature that the bridge runs only while it has what the feature needs.
@@ -403,11 +405,11 @@ impl Core {
                 vec![Action::alert(AlertKind::BridgeStatus, self.status_card())]
             }
             Start::SignUp if self.waitlist_sign_up() != self.settings.waitlist_channel() => {
-                let actions = self.waitlist_moved(now);
+                let actions = self.move_standing::<Waitlist>(now);
                 self.read_slots(now);
                 actions
             }
-            Start::LinkMessage => self.start_link_message(),
+            Start::LinkMessage => self.start_standing::<LinkMessage>(now),
             Start::ForgetWebhookRefusals => {
                 let bridge = [
                     self.settings.guild_channel(),

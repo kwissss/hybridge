@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::thousands;
+use super::auto_rank_old_names::left_out_line;
 use super::auto_rank_preview::{confirm_row, place_lines, unknown_line};
 use super::auto_ranks_page::{AutoRanksView, NOT_DONE};
 use super::coleweight::top;
@@ -92,6 +93,7 @@ impl Core {
         lines.extend(paging.line());
         lines.extend(judgement.waiting.map(|waiting| format!("-# {waiting}")));
         lines.extend(unknown_line(&judgement));
+        lines.extend(left_out_line(&judgement));
         lines.extend(place_lines(&judgement));
         if !self.settings.coleweight() {
             lines.push(

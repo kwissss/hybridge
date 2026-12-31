@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use super::ListAnnouncement;
+use super::{ListAnnouncement, MemberList};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_ranks::Rank;
 use crate::bridge::guild_reads::{Answer, GuildRead};
@@ -33,6 +33,26 @@ impl GuildRead for MemberListRead {
             Some(answer) => core.member_list_read(&answer, before_leave, now),
             None => core.member_list_failed(now),
         }
+    }
+}
+
+impl MemberList {
+    // Whether at least half of the members beside the bridge account are in the new list too. A
+    // member whom it shows by a name that the player directory does not know yet counts as gone.
+    // With no other member before, everybody stayed: the Guild Master can leave only after a
+    // transfer.
+    fn others_stayed(
+        &self,
+        account: Option<PlayerUuid>,
+        members: &HashMap<PlayerUuid, Option<Rank>>,
+        pending: &HashMap<String, (String, Option<Rank>)>,
+    ) -> bool {
+        let named = (self.members.keys())
+            .filter(|uuid| account != Some(**uuid))
+            .map(|uuid| members.contains_key(uuid));
+        let unnamed = self.pending.keys().map(|name| pending.contains_key(name));
+        let stayed: Vec<bool> = named.chain(unnamed).collect();
+        2 * stayed.iter().filter(|stayed| **stayed).count() >= stayed.len()
     }
 }
 
@@ -111,6 +131,7 @@ impl Core {
         };
         let account_rank_changed =
             self.member_list.known && rank_of(&self.member_list.members) != rank_of(&members);
+        let others_stayed = self.member_list.others_stayed(account, &members, &pending);
         let list = &mut self.member_list;
         // The bridge did not see these members join. After a start, every listed member.
         let unseen: Vec<PlayerUuid> = (members.keys())
@@ -147,6 +168,7 @@ impl Core {
         let listed = ListAnnouncement::Listed {
             online: answer.online().to_vec(),
             account_rank_changed,
+            others_stayed,
             before_leave,
         };
         actions.extend(self.list_announced(listed, now));

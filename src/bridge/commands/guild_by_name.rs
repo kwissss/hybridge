@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::failed_reads::FAILURE_COUNTS;
 use super::seen::counts;
 use super::{Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run};
 use crate::bridge::answer_style::{duration, noun, plural};
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::calendar::date;
+use crate::bridge::failed_reads::FAILURE_COUNTS;
 use crate::bridge::guild_api::NamedGuild;
 use crate::bridge::lookup_answers::NO_API_KEY;
 use crate::bridge::lookups::Question;

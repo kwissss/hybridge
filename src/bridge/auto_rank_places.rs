@@ -1,9 +1,10 @@
 use std::time::{Instant, SystemTime};
 
 use super::cards::{YELLOW, alert};
+use super::lost_ranks::RankOutcome;
 use super::shown_name::ShownName;
 use super::sync_runs::first_named;
-use super::{Action, AlertKind, Core, PlayerUuid};
+use super::{Action, AlertKind, Core, PlayerUuid, Rank};
 
 impl Core {
     // A round that is on goes on, and the run takes its places.
@@ -26,12 +27,20 @@ impl Core {
 
     // A kept place can be almost a day old, and the member can have turned the API on or climbed
     // since. So right before a demotion, the run forgets the place once and reads it like a missing
-    // one.
-    pub(super) fn forget_places_of_demotions(&mut self, uuids: &[PlayerUuid]) {
-        for uuid in uuids {
-            self.global_places.forget(*uuid);
-            self.auto_ranks.read_again.insert(*uuid);
+    // one. Gives whether it forgot any.
+    pub(super) fn forget_places_of_demotions(
+        &mut self,
+        outcomes: &[(PlayerUuid, Rank, RankOutcome)],
+    ) -> bool {
+        let mut forgot = false;
+        for (uuid, _, outcome) in outcomes {
+            if matches!(outcome, RankOutcome::ReadAgain) {
+                self.global_places.forget(*uuid);
+                self.auto_ranks.read_again.insert(*uuid);
+                forgot = true;
+            }
         }
+        forgot
     }
 
     // For automatic ranks, which wait for a round that is on, because it reads their members too.

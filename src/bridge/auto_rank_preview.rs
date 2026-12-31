@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::auto_rank_old_names::left_out_line;
 use super::auto_ranks::Judgement;
 use super::components::Paging;
 use super::guild_ranks::Rank;
@@ -49,6 +50,7 @@ pub(super) fn preview_blocks(
     lines.extend(asked_ranks);
     lines.extend(judgement.waiting.map(|waiting| format!("-# {waiting}")));
     lines.extend(unknown_line(judgement));
+    lines.extend(left_out_line(judgement));
     match judgement.no_join_date {
         0 => {}
         1 => lines.push(
