@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::bold_lines::last_post;
 use super::fun::steve_types;
 use super::lookups::prefix_from;
-use super::networth::profile_id;
+use super::networth::{only_total, profile_id};
 use super::next_rank_promotions::failed;
 use super::player_links::directory_knows;
 use super::repeat_endings::tries_of;
@@ -154,7 +154,7 @@ impl World {
                 } => Some(Event::NetworthCalculated {
                     player: *player,
                     profile: profile.clone(),
-                    total: Ok(self.networth),
+                    total: Ok(only_total(self.networth)),
                 }),
                 _ => None,
             };

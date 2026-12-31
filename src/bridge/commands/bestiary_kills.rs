@@ -42,6 +42,15 @@ fn sum(member: &Value, field: &str, family: &Family) -> Option<u64> {
     Some(family.mobs.iter().map(of_mob).sum())
 }
 
+// Each 10 tiers over all families are one. None for a profile without kills.
+pub fn milestone(member: &Value, families: &[Family]) -> Option<u64> {
+    let tiers = families.iter().map(|family| {
+        let kills = sum(member, "kills", family)?;
+        Some(level_of(kills, &family.tiers) as u64)
+    });
+    Some(tiers.sum::<Option<u64>>()? / 10)
+}
+
 fn scores<'a>(profile: &MemberProfile, families: &'a [Family]) -> Vec<Score<'a>> {
     let sum = |field, family| sum(&profile.member, field, family).unwrap_or(0);
     (families.iter())

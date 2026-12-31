@@ -8,7 +8,7 @@ use super::help_cards::card_for;
 use super::join_requests::{NOT_BANNED, NOT_LINKED, polarblunk_request, request_card};
 use super::live_answers::{from_both, told};
 use super::lookups::prefix_from;
-use super::networth::{NO_PRICES, World};
+use super::networth::{NO_PRICES, World, only_total};
 use super::next_ranks::{answer_card, asked, member_start, start, with_guild_data};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
 use super::*;
@@ -238,7 +238,7 @@ fn a_networth_counts_the_age_of_its_data_when_the_calculation_ends() {
                 _ => None,
             })
             .expect("a calculation");
-        let total = Ok(1.0);
+        let total = Ok(only_total(1.0));
         actions.extend((world.core).handle(
             Event::NetworthCalculated {
                 player,

@@ -73,6 +73,18 @@ fn level_with_overflow(experience: u64) -> usize {
     level_of(experience, &DUNGEON_XP) + above as usize
 }
 
+// With one decimal, which is cut and not rounded, so that a level shows only once the player has it.
+fn exact_level(experience: u64) -> String {
+    let level = level_with_overflow(experience);
+    let above = level.saturating_sub(DUNGEON_XP.len()) as u64;
+    let start = match level.min(DUNGEON_XP.len()).checked_sub(1) {
+        Some(last) => DUNGEON_XP[last] + above * XP_ABOVE,
+        None => 0,
+    };
+    let step = DUNGEON_XP.get(level).map_or(XP_ABOVE, |next| next - start);
+    format!("{level}.{}", (experience - start) * 10 / step)
+}
+
 // Hypixel's own total can be far below the sum of the floors.
 fn completed_runs(dungeons: &Value) -> u64 {
     (["catacombs", "master_catacombs"].iter())
@@ -109,7 +121,8 @@ fn catacombs_answer(profile: &MemberProfile, class: Option<&str>, total: Count) 
         }
         return level_answer(class, profile, xp, &DUNGEON_XP);
     }
-    let catacombs = level_with_overflow(catacombs_xp(&profile.member));
+    let catacombs_xp = catacombs_xp(&profile.member);
+    let catacombs = level_with_overflow(catacombs_xp);
     let levels: Levels = CLASSES
         .iter()
         .map(|class| {
@@ -140,7 +153,7 @@ fn catacombs_answer(profile: &MemberProfile, class: Option<&str>, total: Count) 
         "{} ({}) Catacombs {}, {found}class average {average:.1}, {}{overflow}",
         bold(&profile.player),
         profile.profile,
-        bold(catacombs),
+        bold(exact_level(catacombs_xp)),
         level_list(&levels),
     ))
 }

@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::answer_style::shortened;
 use super::asking::Asking;
 use super::cached::{Cached, State};
 use super::commands::networth::{NETWORTH, networth_answer};
@@ -35,6 +36,14 @@ pub struct NetworthQuestion {
     pub member: Value,
     pub museum: Option<Value>,
     pub bank: u64,
+}
+
+// In coins.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CalculatedNetworth {
+    pub total: f64,
+    // None when only this calculation failed.
+    pub without_cosmetics: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -289,7 +298,7 @@ impl Core {
         &mut self,
         player: PlayerUuid,
         profile: &str,
-        total: Result<f64, NetworthFailure>,
+        total: Result<CalculatedNetworth, NetworthFailure>,
         now: Instant,
     ) -> Vec<Action> {
         let calculated = (self.networths.pending)
@@ -313,8 +322,11 @@ impl Core {
         let museum_counts = total.is_ok() || matches!(museum, Some(Museum::Shown(_)));
         let time = (museum_at.filter(|_| museum_counts)).map_or(read_at, |at| read_at.older(at));
         let age = self.data_age(time, now);
-        let total = match total {
-            Ok(total) => total,
+        let CalculatedNetworth {
+            total,
+            without_cosmetics,
+        } = match total {
+            Ok(calculated) => calculated,
             Err(failed) => return self.networth_unknown(asked_by, profile, failed, age),
         };
         let bank = coins.bank.is_some();
@@ -354,11 +366,13 @@ impl Core {
             Some(Coins::of(&found.member, found.bank).numbers().into())
         };
         let profile = profile.to_string();
+        let detail = without_cosmetics
+            .map(|coins| format!("{} without cosmetics", shortened(coins.round() as u64)));
         actions.extend(
             self.with_earlier(shown, earlier, now, move |core, counts, _| {
                 (asked_by.into_iter())
                     .flat_map(|(requester, name)| {
-                        core.answer_line_with_gains(requester, &NETWORTH, age, counts, |counts| {
+                        let line = |counts| {
                             Ok(networth_answer(
                                 &name,
                                 &profile,
@@ -366,7 +380,9 @@ impl Core {
                                 museum.as_ref(),
                                 counts,
                             ))
-                        })
+                        };
+                        let detail = detail.as_deref();
+                        core.answer_line_with_gains(requester, &NETWORTH, age, counts, detail, line)
                     })
                     .collect()
             }),
