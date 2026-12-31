@@ -54,6 +54,7 @@ pub(super) mod garden;
 mod gifts;
 pub(super) mod guild;
 pub(super) mod guild_by_name;
+pub(super) mod guild_experience;
 mod guild_info;
 pub(super) mod guild_of;
 pub(super) mod help;
@@ -90,6 +91,7 @@ pub(super) mod nucleus;
 pub(super) mod online;
 mod ores;
 mod pay;
+mod personal_best;
 mod pet;
 pub(super) mod pet_levels;
 mod pick;
@@ -97,6 +99,7 @@ pub(super) mod player_commands;
 mod powder;
 pub(super) mod prices;
 mod profile_asks;
+mod profile_line;
 mod profile_lookups;
 mod profiles;
 pub(super) mod promote;
@@ -150,12 +153,14 @@ use definition::{
 // Every command but /raw, in the order in which help shows them.
 const COMMANDS: &[Definition] = &[
     level::LEVEL,
+    profile_line::PROFILE_LINE,
     profiles::PROFILES,
     skills::SKILLS,
     catacombs::CATACOMBS,
     slayer::SLAYER,
     bestiary::BESTIARY,
     floor::FLOOR,
+    personal_best::PERSONAL_BEST,
     kuudra::KUUDRA,
     last_run::LAST_RUN,
     trophy_fish::TROPHY_FISH,
@@ -204,6 +209,7 @@ const COMMANDS: &[Definition] = &[
     guild_of::GUILD_OF,
     guild_by_name::GUILD_BY_NAME,
     list::LIST,
+    guild_experience::GUILD_EXPERIENCE,
     next_rank::NEXT_RANK,
     mayor::MAYOR,
     next_mayor::NEXT_MAYOR,

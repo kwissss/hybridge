@@ -180,6 +180,9 @@ impl Core {
         if let Err(text) = self.may_run(definition) {
             return self.refuse_moderation(command, text);
         }
+        if guild.logs_out && self.bridge_account.may_remove_saved_login() {
+            return self.ask_to_remove_saved_login(command, now);
+        }
         let arguments = &command.arguments;
         let player = arguments.first().cloned().unwrap_or_default();
         // The word means the whole guild chat, also when a player has that name.

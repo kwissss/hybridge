@@ -1,9 +1,17 @@
+use std::time::Instant;
+
 use super::guild::{Guild, GuildInput, LineError, NameCheck, Reply, officer, plain};
+use super::moderation::PassedCommand;
 use super::{Definition, Level};
+use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::officer_actions::{OfficerAction, Work};
+use crate::bridge::officer_replies;
+use crate::bridge::{Action, Card, Core, Logout};
 
-// Like a moderation command, a logout asks for a typed name first and leaves an audit entry.
+// Like a moderation command, a logout asks for a typed name first and leaves an audit entry. After
+// a saved login failed, the name can be unknown, and then a button is enough.
 pub const LOGOUT: Definition = Definition {
     level: Level::Admin,
     ..officer(
@@ -47,4 +55,86 @@ fn logout_question(account: &str, _: &str) -> String {
         "Log out **{}**? Guild chat stops until someone logs in with the new link.",
         OutsideText::from(account)
     )
+}
+
+impl Core {
+    pub(super) fn ask_to_remove_saved_login(
+        &mut self,
+        command: PassedCommand,
+        now: Instant,
+    ) -> Vec<Action> {
+        let question = "The saved login doesn't work. Remove it and get a new login link?";
+        let action = OfficerAction {
+            question: Some(question.into()),
+            ..self.asked(
+                command.definition,
+                &command.arguments,
+                command.officer,
+                Work::RemoveSavedLogin,
+            )
+        };
+        self.pass_gates(action, command.reply, now)
+    }
+
+    // The question can be old, so the login may have changed since.
+    pub(in crate::bridge) fn remove_saved_login(
+        &mut self,
+        request: OfficerAction,
+        reply: officer_replies::Reply,
+    ) -> Vec<Action> {
+        let title = request.definition.title;
+        if !self.bridge_account.may_remove_saved_login() {
+            let why = self.saved_login_kept();
+            let (answer, _) = self.answer_in_place(reply, Card::titled(title, &why, RED));
+            return answer
+                .into_iter()
+                .chain([request.audit(&why, RED)])
+                .collect();
+        }
+        self.bridge_account.logged_out();
+        let text = format!("Removing the saved login. {}", self.link_follows());
+        let (answer, reply) = self.answer_in_place(reply, Card::titled(title, &text, YELLOW));
+        self.logout_reply = Some((Logout::SavedLogin, reply));
+        answer
+            .into_iter()
+            .chain([
+                request.audit("Removed the saved login. A new login starts.", GREEN),
+                Action::Logout(Logout::SavedLogin),
+            ])
+            .collect()
+    }
+
+    fn saved_login_kept(&self) -> String {
+        if let Some(name) = self.bridge_account.name() {
+            return login_stays_text(name);
+        }
+        if self.bridge_account.login_link().is_some() {
+            return "There is a new login link already. Press Log in on /config.".into();
+        }
+        let why = match self.logout_reply {
+            Some(_) => "The saved login is removed already.",
+            None => "The login changed in the meantime, so nothing was removed.",
+        };
+        format!("{why} Press Log in on /config once it shows.")
+    }
+
+    // The saved login worked just before the removal, so no link comes for its reply.
+    pub(in crate::bridge) fn saved_login_stays(&mut self) -> Option<Action> {
+        let (_, reply) = self
+            .logout_reply
+            .take_if(|(logout, _)| *logout == Logout::SavedLogin)?;
+        let text = login_stays_text(self.bridge_account.name()?);
+        self.answer_officer(reply, Card::titled(LOGOUT.title, &text, GREEN))
+    }
+
+    pub(super) fn link_follows(&self) -> &'static str {
+        match self.access().log_channel() {
+            Some(_) => "The login link follows here and in the log channel.",
+            None => "The login link follows here.",
+        }
+    }
+}
+
+fn login_stays_text(account: &OutsideText) -> String {
+    format!("The bridge logged in as **{account}**, so the saved login stays.")
 }

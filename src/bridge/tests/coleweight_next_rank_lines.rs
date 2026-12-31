@@ -81,7 +81,7 @@ fn game_line(name: &str, rank: &str, higher: Vec<RankRule>) -> String {
 fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
     assert_eq!(
         line_with_officer([500, 1_000, 250_000, 5]),
-        "Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 5). They get Officer now."
+        "Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days, 60,000 of 250,000 guild experience, and coleweight place 17,745 (needs the top 5). They get Officer now."
     );
 }
 

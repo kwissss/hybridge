@@ -66,6 +66,8 @@ impl Effects {
                     .send(Traced::current(StoreJob::BackUp { day, keep }))
                     .await;
             }
+            Action::KeepPlayerHistory(entry) => self.keep_player_history(entry),
+            Action::ReadPlayerHistory(question) => self.read_player_history(question),
             Action::PostChat(post) => {
                 let instruments = self.instruments.clone();
                 self.post(|poster| {
@@ -124,9 +126,9 @@ impl Effects {
                     owed.pay((!done).then_some(Event::CommandsFailed { server, shown }));
                 });
             }
-            // A full queue holds a /logout already, so a second adds nothing.
-            Action::Logout => {
-                let _ = start_action_span().in_scope(|| self.logout.try_send(()));
+            // A full queue holds a /logout of each kind already, so another adds nothing.
+            Action::Logout(logout) => {
+                let _ = start_action_span().in_scope(|| self.logout.try_send(logout));
             }
             // A full queue holds a start already.
             Action::StartMinecraft => {

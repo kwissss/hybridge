@@ -77,12 +77,14 @@ impl Action {
             | Action::ForgetSettings(_)
             | Action::RecordChange(_)
             | Action::BackUp { .. }
+            | Action::KeepPlayerHistory(_)
+            | Action::ReadPlayerHistory(_)
             | Action::ClickInGameMenu { .. }
             | Action::CloseGameMenu(_)
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)
-            | Action::Logout
+            | Action::Logout(_)
             | Action::Fetch(_)
             | Action::FetchWithGuildKey(_)
             | Action::CalculateNetworth { .. } => None,
@@ -143,12 +145,14 @@ impl Action {
             | Action::ForgetSettings(_)
             | Action::RecordChange(_)
             | Action::BackUp { .. }
+            | Action::KeepPlayerHistory(_)
+            | Action::ReadPlayerHistory(_)
             | Action::ClickInGameMenu { .. }
             | Action::CloseGameMenu(_)
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)
-            | Action::Logout
+            | Action::Logout(_)
             | Action::Fetch(_)
             | Action::FetchWithGuildKey(_)
             | Action::CalculateNetworth { .. } => false,

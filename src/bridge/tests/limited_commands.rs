@@ -21,7 +21,6 @@ use super::*;
 const PLAYER: Fetch = Fetch::Player(POLARBLUNK);
 const STATUS: Fetch = Fetch::OnlineStatus(POLARBLUNK);
 const GUILD: Fetch = Fetch::Guild(BRIDGE_ACCOUNT);
-const GUILD_MISSING: &str = "The Hypixel API didn't answer, so the guild data is missing.";
 
 fn knows_polarblunk() -> (Core, Instant) {
     settled_core_with(Kept {
@@ -100,11 +99,17 @@ fn a_limit_goes_before_an_answer_that_a_command_keeps_of_a_failed_read() {
 }
 
 #[test]
-fn top_week_shows_what_it_shows_after_a_failed_read_and_starts_no_pause() {
+fn top_week_names_the_wait_or_shows_old_data_and_starts_no_pause() {
     let old = "The guild earned 500 guild experience in 7 days.\n\
                1. Steve · 500\n\
                -# The Hypixel API didn't answer, so the guild data is from <t:1700000003:R>.";
-    for (read_before, text) in [(false, GUILD_MISSING), (true, old)] {
+    for (read_before, text) in [
+        (
+            false,
+            "Hypixel limits the bridge right now. Try again in 15s.",
+        ),
+        (true, old),
+    ] {
         let (mut core, mut now) = settled_core_with(Kept {
             player_names: directory_knows(&["Steve"]),
             ..Kept::default()
@@ -135,7 +140,10 @@ fn a_page_that_reads_the_guild_waits_for_the_answer_that_top_week_got() {
     officer_opens(&mut core, now);
     super::member_card::picks(&mut core, STEVE.as_str(), now);
     let paused = core.handle(throttled(GUILD, 240), now);
-    assert!(answered(&paused).ends_with(GUILD_MISSING), "{paused:?}");
+    assert!(
+        answered(&paused).ends_with("Hypixel limits the bridge right now. Try again in 4m."),
+        "{paused:?}"
+    );
     let reset = now + Duration::from_secs(240);
     assert_eq!(fetches(&core.handle(Event::Tick, reset)), [&GUILD]);
     let read = core.handle(fetched(GUILD, &guild_with(&[(STEVE, 500)])), reset);

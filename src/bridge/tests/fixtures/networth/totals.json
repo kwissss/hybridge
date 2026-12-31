@@ -1,7 +1,22 @@
 {
-  "profile": 18040956114.33548,
-  "profile without museum": 17924055834.534645,
-  "cake bag": 109091881,
-  "toolkit": 83383757.44329317,
-  "pet item": 1299997
+  "profile": {
+    "total": 18040956114.33548,
+    "withoutCosmetics": 16546577325.335478
+  },
+  "profile without museum": {
+    "total": 17924055834.534645,
+    "withoutCosmetics": 16429677045.534645
+  },
+  "cake bag": {
+    "total": 109091881,
+    "withoutCosmetics": 109091881
+  },
+  "toolkit": {
+    "total": 83383757.44329317,
+    "withoutCosmetics": 83383757.44329317
+  },
+  "pet item": {
+    "total": 1299997,
+    "withoutCosmetics": 1299997
+  }
 }

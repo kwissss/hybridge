@@ -6,7 +6,7 @@ use tokio::sync::mpsc::error::TrySendError;
 use tracing::Instrument;
 
 use crate::api::Api;
-use crate::bridge::{Event, Fetch, Fetched, HypixelKey, StopReason};
+use crate::bridge::{Event, Fetch, Fetched, HypixelKey, Logout, StopReason};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
@@ -14,6 +14,7 @@ use crate::discord::role_sync::QueuedJob;
 use crate::instruments::{Instruments, Queue};
 use crate::minecraft::ToMinecraft;
 use crate::networth::Networth;
+use crate::player_history::Job;
 use crate::store::StoreJob;
 use crate::telemetry::{self, Linked, Traced, start_action_span};
 
@@ -24,6 +25,7 @@ mod full_sync_tests;
 mod game_lines;
 mod key_requests;
 mod networth;
+mod player_history;
 mod player_log;
 mod posts;
 mod queue;
@@ -50,7 +52,9 @@ pub struct Effects {
     pub member_finder: Arc<MemberFinder>,
     pub role_jobs: mpsc::Sender<Traced<QueuedJob>>,
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
-    pub logout: mpsc::Sender<()>,
+    // Closed when the file of the history cannot be used.
+    pub player_history: mpsc::Sender<Traced<Job>>,
+    pub logout: mpsc::Sender<Logout>,
     pub start_minecraft: mpsc::Sender<()>,
     pub stop: mpsc::Sender<StopReason>,
     pub instruments: Instruments,

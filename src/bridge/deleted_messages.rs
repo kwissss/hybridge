@@ -12,6 +12,7 @@ impl Core {
         messages: &[NonZeroU64],
         now: Instant,
     ) -> Vec<Action> {
+        self.send_queue.drop_deleted(messages);
         self.join_cards_deleted(messages);
         self.grouped_notices_deleted(messages);
         self.notice_replies_deleted(messages);

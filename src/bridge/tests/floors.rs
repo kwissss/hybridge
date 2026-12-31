@@ -7,7 +7,7 @@ use super::skyblock_lookups::{
 use super::*;
 
 // The pattern from formats_default.json of shrimple-guild/pridge at commit 480d447.
-const PRIDGE_FLOOR: &str = r"^(.+) data for (.+) \((.+)\): Completions: (.+) \| Fastest time: (.+) \| Fastest time \(S\): (.+) \| Fastest time \(S\+\): (.+)$";
+pub(super) const PRIDGE_FLOOR: &str = r"^(.+) data for (.+) \((.+)\): Completions: (.+) \| Fastest time: (.+) \| Fastest time \(S\): (.+) \| Fastest time \(S\+\): (.+)$";
 
 // The completions, the fastest time, and the fastest times with an S and an S+ of each floor in
 // the recorded Apple profile.

@@ -4,6 +4,7 @@ use super::slayer::slayer_levels;
 use super::{Argument, Invocation, Kind};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::MemberProfile;
 
 pub(super) const fn choice(
@@ -58,15 +59,15 @@ pub(super) fn level_list(levels: &[(&str, usize)]) -> String {
 pub(super) fn level_answer(
     name: &str,
     profile: &MemberProfile,
-    experience: u64,
+    xp: Count,
     totals: &[u64],
 ) -> Answer {
-    let level = level_of(experience, totals);
+    let level = level_of(xp.number, totals);
     let (label, rest) = match totals.get(level) {
-        Some(next) => (format!("XP for level {}", level + 1), next - experience),
-        None => ("Overflow XP".into(), experience - totals[totals.len() - 1]),
+        Some(next) => (format!("XP for level {}", level + 1), next - xp.number),
+        None => ("Overflow XP".into(), xp.number - totals[totals.len() - 1]),
     };
-    pridge_level(name, profile, level.to_string(), experience, label, rest)
+    pridge_level(name, profile, level.to_string(), xp, label, rest)
 }
 
 // Pridge redraws a line in the exact shape of one of its two level rules as a block.
@@ -74,16 +75,15 @@ pub(super) fn pridge_level(
     name: &str,
     profile: &MemberProfile,
     level: String,
-    experience: u64,
+    xp: Count,
     label: String,
     rest: u64,
 ) -> Answer {
     Ok(format!(
-        "{name} level for {} ({}): {} | Total XP: {} | {label}: {}",
+        "{name} level for {} ({}): {} | Total XP: {xp} | {label}: {}",
         bold(&profile.player),
         profile.profile,
         bold(level),
-        thousands(experience),
         thousands(rest)
     ))
 }
@@ -93,6 +93,24 @@ pub type Answer = Result<String, String>;
 
 pub(super) fn experience(value: &serde_json::Value) -> u64 {
     value.as_f64().unwrap_or(0.0) as u64
+}
+
+// The same, or None for a missing field.
+pub(super) fn amount(value: &serde_json::Value) -> Option<u64> {
+    value.as_f64().map(|amount| amount as u64)
+}
+
+// Hypixel gives such an object no key for a kind that the player has none of. So a missing kind is
+// 0 when the object is there.
+pub(super) fn kinds<const N: usize>(
+    object: &serde_json::Value,
+    kinds: [impl AsRef<str>; N],
+) -> [Option<u64>; N] {
+    kinds.map(|kind| {
+        object
+            .as_object()
+            .map(|_| experience(&object[kind.as_ref()]))
+    })
 }
 
 pub(super) type Levels = Vec<(&'static str, usize)>;

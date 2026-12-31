@@ -2,10 +2,20 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, Interaction, KeyRequest, Link,
-    LostMessage, Mark, MemberSync, MessageRef, NetworthQuestion, Panel, Part, PlayerLog,
-    PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome, SeenReaction, StopReason,
+    AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, GainQuestion, Interaction, KeyRequest,
+    Link, LostMessage, Mark, MemberSync, MessageRef, NetworthQuestion, Panel, Part,
+    PlayerHistoryEntry, PlayerLog, PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome,
+    SeenReaction, StopReason,
 };
+
+// What a /logout is for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Logout {
+    // The account that the bridge knows by name.
+    Account,
+    // A saved login that failed. It must not end a login that worked in the meantime.
+    SavedLogin,
+}
 
 #[derive(Debug, PartialEq)]
 pub enum Response {
@@ -200,8 +210,9 @@ pub enum Action {
         message: MessageRef,
         after: Duration,
     },
-    // Logged with the kind of the line, such as `gc`, and without its text. A chat line of the
-    // bridge itself, such as the online line, got no answer from Hypixel in time.
+    // Logged with the kind of the line, such as `gc`, and without its text. A line that belongs to
+    // no message, such as the online line or one whose message was deleted, got no answer from
+    // Hypixel in time.
     LineUnanswered {
         kind: &'static str,
     },
@@ -254,6 +265,10 @@ pub enum Action {
         day: String,
         keep: u32,
     },
+    // For the file of the player history. Event::PlayerHistory answers when that fails.
+    KeepPlayerHistory(PlayerHistoryEntry),
+    // Event::PlayerHistoryRead answers.
+    ReadPlayerHistory(GainQuestion),
     // One left click. Event::GameMenuNotOpen answers when that menu is not open, or its item is
     // another one than in Event::GameMenuOpened.
     ClickInGameMenu {
@@ -267,8 +282,8 @@ pub enum Action {
     StartMinecraft,
     // The process exits, so the container runtime starts it again.
     Stop(StopReason),
-    // Log the bridge account out and start a new Microsoft login.
-    Logout,
+    // Remove the saved login and start a new Microsoft login.
+    Logout(Logout),
     // Without a key, or with the application key where Hypixel asks for one.
     Fetch(Fetch),
     FetchWithGuildKey(Fetch),

@@ -1,3 +1,4 @@
+use super::bestiary::families;
 use super::live_answers::told;
 use super::*;
 
@@ -16,11 +17,11 @@ pub(super) const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_em
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
 
 // The patterns from formats_default.json of shrimple-guild/pridge at commit 480d447.
-const PRIDGE_LEVEL: &str =
+pub(super) const PRIDGE_LEVEL: &str =
     r"^(.+) level for (.+) \((.+)\): (.+) \| Total XP: (.+) \| XP for level (.+): (.+)$";
-const PRIDGE_MAX_LEVEL: &str =
+pub(super) const PRIDGE_MAX_LEVEL: &str =
     r"^(.+) level for (.+) \((.+)\): (.+) \| Total XP: (.+) \| Overflow XP: (.+)$";
-const PRIDGE_SLAYER: &str = r"^(.+) slayer data for (.+) \((.+)\): Total XP: (.+) \| Tier kills: \((.+) \| (.+) \| (.+) \| (.+) \| (.+)\)$";
+pub(super) const PRIDGE_SLAYER: &str = r"^(.+) slayer data for (.+) \((.+)\): Total XP: (.+) \| Tier kills: \((.+) \| (.+) \| (.+) \| (.+) \| (.+)\)$";
 
 pub(super) fn matches(pattern: &str, answer: &str) -> bool {
     regex::Regex::new(pattern).unwrap().is_match(answer)
@@ -39,6 +40,9 @@ pub(super) fn game_answer_about(name: &str, mojang: &str, command: &str, profile
         line(&format!("Guild > [VIP] Steve [Member]: {command}")),
         now,
     );
+    if actions.contains(&Action::Fetch(Fetch::BestiaryFamilies)) {
+        actions.extend(core.handle(families(), now));
+    }
     let fetch = Fetch::UuidOfName(name.into());
     if actions.contains(&Action::Fetch(fetch.clone())) {
         actions.extend(core.handle(fetched(fetch, mojang), now));
@@ -96,7 +100,7 @@ fn catacombs_show_the_secrets_the_class_average_and_each_class_level() {
     let answer = game_answer("!catacombs PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "PolarBlunk (Apple) Catacombs 40, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, \
+        "PolarBlunk (Apple) Catacombs 40.3, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, \
          Berserk 35, Archer 34, Tank 37"
     );
     assert!(!answer.contains(": "), "{answer}");
@@ -264,7 +268,7 @@ fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
         ),
         (
             "!catacombs PolarBlunk wizard",
-            "PolarBlunk (Apple) Catacombs 40, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage \
+            "PolarBlunk (Apple) Catacombs 40.3, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage \
              33, Berserk 35, Archer 34, Tank 37",
         ),
         (
@@ -291,8 +295,8 @@ fn short_names_run_their_lookups_in_the_game() {
         ("!lvl PolarBlunk", "SkyBlock level for PolarBlunk (Apple)"),
         ("!skill PolarBlunk", "PolarBlunk (Apple) skill average 55.7"),
         ("!SA PolarBlunk", "PolarBlunk (Apple) skill average 55.7"),
-        ("!cata PolarBlunk", "PolarBlunk (Apple) Catacombs 40"),
-        ("!dungeons PolarBlunk", "PolarBlunk (Apple) Catacombs 40"),
+        ("!cata PolarBlunk", "PolarBlunk (Apple) Catacombs 40.3"),
+        ("!dungeons PolarBlunk", "PolarBlunk (Apple) Catacombs 40.3"),
         ("!slayers PolarBlunk", "PolarBlunk (Apple) slayers,"),
     ];
     for (command, start) in cases {

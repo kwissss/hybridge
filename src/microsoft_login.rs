@@ -35,7 +35,13 @@ pub(crate) enum LoginError {
     // Nobody logged in with the login code before it expired.
     Expired,
     // The step names the failure on the trace.
-    Failed { step: &'static str, problem: String },
+    Failed {
+        step: &'static str,
+        problem: String,
+        // The next try uses the saved token again. A look at the database cannot tell, because a
+        // refused token stays there until a new login works.
+        saved_login: bool,
+    },
     Stopped,
 }
 
@@ -109,10 +115,12 @@ async fn log_in(
     .map_err(|_| LoginError::Failed {
         step: "timeout",
         problem: "The Minecraft login timed out".into(),
+        saved_login: true,
     })?
     .map_err(|err| LoginError::Failed {
         step,
         problem: format!("The Minecraft login failed: {}", login_problem(err)),
+        saved_login: true,
     })?;
     *refresh = false;
     Ok(account)
@@ -188,7 +196,7 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
                     telemetry::log_error!(warn, err, "cannot refresh the cached Microsoft token");
                     ended(Ended::Failed(step));
                     let problem = if refresh_refused(&err) {
-                        "Microsoft no longer accepts the stored login, so the bridge asks for a new one when it next needs it. To log in now, use the login link in the log channel, or /logout if there is none.".into()
+                        "Microsoft no longer accepts the saved login, so the bridge asks for a new one when it next needs it. To log in now, use the login link in the log channel, or /logout if there is none.".into()
                     } else {
                         format!(
                             "Cannot refresh the cached Microsoft token. The bridge tries again in an hour: {}",
@@ -230,7 +238,7 @@ async fn microsoft_token(
                     "Microsoft refused to refresh the token, starting a new login"
                 )
             }
-            // The stored login can still be good, so nobody has to log in again.
+            // The saved login can still be good, so nobody has to log in again.
             Err(err) => {
                 return Err(LoginError::Failed {
                     step,
@@ -238,6 +246,7 @@ async fn microsoft_token(
                         "Cannot refresh the Microsoft token. The bridge tries again soon: {}",
                         login_problem(err)
                     ),
+                    saved_login: true,
                 });
             }
         }
@@ -302,6 +311,7 @@ fn microsoft_failed(step: &'static str, err: GetMicrosoftAuthTokenError) -> Logi
     LoginError::Failed {
         step,
         problem: format!("The Microsoft login failed: {}", login_problem(err)),
+        saved_login: false,
     }
 }
 
@@ -323,6 +333,7 @@ pub(crate) fn token_read_failed(err: &rusqlite::Error) -> LoginError {
             "Hybridge can't read the Microsoft token from {DATABASE}: {err}. It tries again soon, \
              and if this keeps happening, restore the file from a backup."
         ),
+        saved_login: false,
     }
 }
 
@@ -378,12 +389,16 @@ mod tests {
     #[test]
     fn another_error_of_the_wait_fails_at_its_step() {
         let unreadable = serde_json::from_str::<u8>("").unwrap_err();
-        let LoginError::Failed { step, problem } =
-            auth_token_failed(GetMicrosoftAuthTokenError::Json(unreadable))
+        let LoginError::Failed {
+            step,
+            problem,
+            saved_login,
+        } = auth_token_failed(GetMicrosoftAuthTokenError::Json(unreadable))
         else {
             panic!("an unreadable answer is no expired code");
         };
         assert_eq!(step, "get_ms_auth_token");
+        assert!(!saved_login);
         assert_eq!(
             problem,
             "The Microsoft login failed: the answer is not the expected JSON"
@@ -441,10 +456,16 @@ mod tests {
             rusqlite::ffi::Error::new(1),
             Some("no such table: microsoft_token".into()),
         );
-        let LoginError::Failed { step, problem } = token_read_failed(&err) else {
+        let LoginError::Failed {
+            step,
+            problem,
+            saved_login,
+        } = token_read_failed(&err)
+        else {
             panic!("a failed read is no expired code");
         };
         assert_eq!(step, "read_microsoft_token");
+        assert!(!saved_login);
         assert_eq!(
             problem,
             "Hybridge can't read the Microsoft token from /config/hybridge.db: no such table: \

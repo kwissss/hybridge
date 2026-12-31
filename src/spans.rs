@@ -308,6 +308,9 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
         Action::CalculateNetworth { player, .. } => {
             fields.push(("hybridge.player.uuid", player.to_string()));
         }
+        Action::ReadPlayerHistory(question) => {
+            fields.push(("hybridge.player.uuid", question.player.to_string()));
+        }
         Action::Alert { kind, .. } => {
             fields.push(("hybridge.alert", kind.name().into()));
         }

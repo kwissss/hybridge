@@ -8,6 +8,7 @@ use super::guild_key_refusals::{INVALID, OUTSIDE, alerts, refused};
 use super::guild_keys::{ONLY_MEMBERS, keys, steve_in_the_guild};
 use super::lookup_fetches::{no_profiles, random_text};
 use super::lookups::prefix_from;
+use super::networth::only_total;
 use super::next_rank_promotions::failed;
 use super::player_links::directory_knows;
 use super::rejected_keys::API_KEY_REFUSED;
@@ -147,7 +148,7 @@ impl World {
                 } => Some(Event::NetworthCalculated {
                     player: *player,
                     profile: profile.clone(),
-                    total: Ok(7_000_000.0),
+                    total: Ok(only_total(7_000_000.0)),
                 }),
                 _ => None,
             };
