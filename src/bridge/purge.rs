@@ -45,7 +45,7 @@ pub(super) enum NoData {
     NotSeen,
     // A pending name, which has no UUID yet.
     NoPlayer,
-    // The bridge saw the member, but only guild experience judges now.
+    // Only guild experience judges now.
     NoExperience,
 }
 
@@ -169,9 +169,9 @@ impl Core {
             // The first listed time counts only once it puts the member on the list.
             let by_last_seen = limit.is_some() && (!never_seen || (gone && !new));
             if !by_last_seen && experience.is_none() {
-                let why = match never_seen {
-                    true => NoData::NotSeen,
-                    false => NoData::NoExperience,
+                let why = match limit {
+                    Some(_) => NoData::NotSeen,
+                    None => NoData::NoExperience,
                 };
                 no_data.push((why, member.name));
                 continue;

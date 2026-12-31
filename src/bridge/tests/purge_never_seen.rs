@@ -165,7 +165,7 @@ fn the_new_member_condition_keeps_a_member_who_was_never_seen_off_the_list() {
     }
 }
 
-// Alex is 40 days on the list at the start, and the bridge was off for 20 of them. Everybody with
+// Alex was first listed 40 days before the start, and the bridge was off for 20 of them. Everybody with
 // a last seen time was seen after that.
 fn first_listed_before_a_downtime() -> (Settings, Kept) {
     let start = 1_700_000_000;
@@ -215,7 +215,7 @@ fn names(core: &mut Core, now: Instant) -> String {
     private_text(&core.handle(panel_press("purge:no_data", &[], "b2"), now))
 }
 
-// Notch has no answer from Mojang, and the guild has no player named Jeb.
+// Notch has no answer from Mojang, and no player is named Jeb.
 #[test]
 fn a_button_names_the_members_without_data() {
     let list = |online| {
@@ -243,7 +243,7 @@ fn a_button_names_the_members_without_data() {
             ),
             "{shown}"
         );
-        let expected = "**Not seen online yet**\n\
+        let expected = "**Not seen yet**\n\
             \\_Foo\\_, Alex\n\
             **No player found with this name**\n\
             Jeb, Notch";
@@ -259,7 +259,7 @@ fn a_button_names_the_members_without_data() {
 fn a_group_without_names_and_a_review_without_a_count_show_nothing() {
     let (mut core, now) = listed_without_key(starts(stay(Some(30), None)), four_members());
     reviewed(&mut core, now);
-    assert_eq!(names(&mut core, now), "**Not seen online yet**\nAlex, Bob");
+    assert_eq!(names(&mut core, now), "**Not seen yet**\nAlex, Bob");
     let (settings, _) = starts(stay(Some(30), None));
     let recent = 1_699_990_000;
     let kept = seen_members(&[
@@ -278,7 +278,7 @@ fn a_group_without_names_and_a_review_without_a_count_show_nothing() {
 
 // Guild data from before the join of a member lacks them.
 #[test]
-fn a_seen_member_whom_only_guild_experience_could_judge_has_a_group_of_their_own() {
+fn members_whom_only_guild_experience_could_judge_have_a_group_of_their_own() {
     let settings = stay(None, Some(20_000));
     let (mut core, now) = ready_core_with(starts(settings));
     let opened = admin_opens(&mut core, now);
@@ -291,10 +291,8 @@ fn a_seen_member_whom_only_guild_experience_could_judge_has_a_group_of_their_own
     review(&mut core, later);
     assert_eq!(
         names(&mut core, later),
-        "**Not seen online yet**\n\
-         Alex\n\
-         **No guild experience read yet**\n\
-         Steve"
+        "**No guild experience read yet**\n\
+         Alex, Steve"
     );
 }
 

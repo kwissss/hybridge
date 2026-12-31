@@ -86,7 +86,7 @@ The last time that a guild member was in the game, as the bridge itself saw it.
 _Avoid_: Last online, last active, activity
 
 **First listed**:
-When a member list first had a member of whom the bridge has no last seen time. The purge judges the days since then as it judges a last seen time. It goes away when the bridge sees the member in the game, and when the member leaves.
+When a member list first had a member of whom the bridge has no last seen time.
 _Avoid_: Join date (that is when the player joined the guild)
 
 **Gap**:

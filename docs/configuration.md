@@ -116,7 +116,7 @@ With `chips.enabled`, everyone who can use a bridge channel can get and bet [chi
 
 With `purge.last_seen_days`, the purge also lists members whom Hybridge has never seen in the game. For them, the days count from the first member list that has them. The review shows them as "not seen since" that day, also when they have enough guild experience. The days in which Hybridge couldn't see the guild don't count for anyone.
 
-Until those days are over, or while Hybridge can't find the player of a listed name, the review only counts such a member. Its Show names button tells you who they are.
+Until those days are over, the review only counts such a member, unless guild experience judges them. It also only counts a listed name whose player Hybridge can't find. The Show names button tells you who the counted members are.
 
 With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. Automatic ranks need a [Hypixel key](setup.md#hypixel-keys). How a member gets a rank depends on its conditions:
 

@@ -275,7 +275,7 @@ fn no_data_section(panel: NonZeroU64, review: &Review) -> Option<Block> {
 
 fn no_data_card(review: &Review) -> Card {
     let groups: Vec<(String, Vec<String>)> = [
-        (NoData::NotSeen, "**Not seen online yet**"),
+        (NoData::NotSeen, "**Not seen yet**"),
         (NoData::NoPlayer, "**No player found with this name**"),
         (NoData::NoExperience, "**No guild experience read yet**"),
     ]
