@@ -179,6 +179,7 @@ fn configured() -> (Settings, Kept) {
                 at: wall(0),
                 until: None,
                 left_to_officer: false,
+                accounts: [].into(),
             })
             .collect(),
         player_names: directory_knows(&names),
