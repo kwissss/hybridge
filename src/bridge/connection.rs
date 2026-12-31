@@ -80,7 +80,6 @@ impl Connections {
         self.stopped
     }
 
-    // Why there is no connection to Hypixel, for the panel and the status card.
     pub(super) fn disconnected(&self) -> &'static str {
         self.stopped.unwrap_or("Not connected to Hypixel")
     }

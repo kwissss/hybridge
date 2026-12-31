@@ -108,6 +108,10 @@ impl BridgeAccount {
         self.name = None;
         self.uuid = None;
         self.login_link = None;
+        // The next account can be another one. The gauges get its state once Hypixel shows it.
+        self.in_guild = None;
+        self.mute = None;
+        self.next_speak_check = None;
     }
 
     pub(super) fn prompted(&mut self, link: String) {
@@ -176,19 +180,13 @@ impl BridgeAccount {
     }
 
     // A mute shows before the member list does.
-    fn state(&self) -> Option<AccountState> {
+    pub(super) fn state(&self) -> Option<AccountState> {
         match (self.in_guild, &self.mute) {
             (Some(false), _) => Some(AccountState::OutsideGuild),
             (_, Some(_)) => Some(AccountState::Muted),
             (Some(true), None) => Some(AccountState::Speaking),
             (None, None) => None,
         }
-    }
-
-    // None after a logout, because what Hypixel showed about the old account says nothing about
-    // the next one.
-    pub(super) fn standing(&self) -> Option<AccountState> {
-        self.name.as_ref().and_then(|_| self.state())
     }
 
     // Due every interval while the account is muted or outside a guild, whatever the checks

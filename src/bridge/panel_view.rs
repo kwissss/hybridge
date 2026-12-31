@@ -287,13 +287,9 @@ impl Core {
                 Some("Guild chat is off: not connected to Hypixel")
             }
             Some(_) if self.bridge_channel(Chat::Guild).is_none() => Some("Guild chat is off"),
-            Some(_) => match self.bridge_account.standing() {
-                Some(AccountState::OutsideGuild) => {
-                    Some("Guild chat is off: the bridge account isn't in a guild")
-                }
-                Some(AccountState::Muted) => {
-                    Some("Guild chat is one-way: the bridge account is muted")
-                }
+            Some(_) => match self.bridge_account.state() {
+                Some(AccountState::OutsideGuild) => Some("Guild chat is off: not in a guild"),
+                Some(AccountState::Muted) => Some("Guild chat is one-way: the account is muted"),
                 Some(AccountState::Speaking) | None => None,
             },
         }
@@ -303,7 +299,7 @@ impl Core {
     // ladder ranks out of the rank reach, the roles above the bot's, and the deleted roles.
     pub(super) fn problems(&self) -> Vec<String> {
         let mut lines = Vec::new();
-        if self.bridge_account.standing() == Some(AccountState::Muted) {
+        if self.bridge_account.state() == Some(AccountState::Muted) {
             lines.push(notice(
                 &self.mark(Mark::Warning),
                 "The bridge account is muted,",

@@ -42,7 +42,7 @@ fn hypixel_state(core: &Core) -> &'static str {
             None => DISCONNECTED,
         };
     }
-    match core.bridge_account.standing() {
+    match core.bridge_account.state() {
         Some(AccountState::Muted) => "connected (muted)",
         Some(AccountState::OutsideGuild) => "connected (not in a guild)",
         Some(AccountState::Speaking) | None => CONNECTED,

@@ -44,7 +44,7 @@ fn an_open_overview_shows_a_mute_of_the_bridge_account_until_it_can_speak_again(
         -# Hybridge settings · Level 0 · 2/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
-        🔴 Guild chat is one-way: the bridge account is muted\n\
+        🔴 Guild chat is one-way: the account is muted\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
         ↳ ⚠️ **The bridge account is muted,** so Discord messages don't reach the game.\n\
@@ -275,7 +275,7 @@ fn the_status_card_says_that_the_bridge_account_is_in_no_guild() {
     });
     let shown = "**Bridge status**\n\
         -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
-        🔴 Guild chat is off: the bridge account isn't in a guild";
+        🔴 Guild chat is off: not in a guild";
     assert_eq!(card, Some((shown.into(), Some(YELLOW))));
 }
 
@@ -294,5 +294,12 @@ fn a_logout_takes_the_mute_off_the_overview() {
     assert!(
         logged_out.contains("Log in with the bridge account") && !logged_out.contains(attention),
         "{logged_out}"
+    );
+    core.handle(account_login("Bridgy"), now);
+    core.handle(Event::Connected(Side::Minecraft), now);
+    let next = top(&open(&mut core, now));
+    assert!(
+        next.contains("Connected to Hypixel as Bridgy") && !next.contains("muted"),
+        "{next}"
     );
 }
