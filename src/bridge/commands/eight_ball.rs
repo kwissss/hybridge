@@ -6,20 +6,23 @@ use crate::bridge::cards::GREEN;
 use crate::bridge::eight_ball_answers::said;
 use crate::bridge::{Action, Core};
 
-pub const EIGHT_BALL: Definition = fun(
-    "8ball",
-    &["8b"],
-    "8ball",
-    "Ask the magic 8ball a question",
-    &[Argument {
-        name: "question",
-        description: "A yes or no question",
-        max_length: MAX_TEXT,
-        required: true,
-        kind: Kind::Rest,
-    }],
-    eight_ball,
-);
+pub const EIGHT_BALL: Definition = Definition {
+    other_names: &["eightball"],
+    ..fun(
+        "8ball",
+        &["8b"],
+        "8ball",
+        "Ask the magic 8ball a question",
+        &[Argument {
+            name: "question",
+            description: "A yes or no question",
+            max_length: MAX_TEXT,
+            required: true,
+            kind: Kind::Rest,
+        }],
+        eight_ball,
+    )
+};
 
 const ANSWERS: [&str; 12] = [
     "RNGesus says yes",

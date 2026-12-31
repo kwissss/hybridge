@@ -16,6 +16,7 @@ use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester, unix};
 
 pub const GUILD_OF: Definition = Definition {
+    other_names: &["gof"],
     category: Some(Category::Guild),
     arguments: &[PLAYER],
     ..Definition::new(

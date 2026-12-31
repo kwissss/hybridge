@@ -13,18 +13,21 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::skyblock_election::without_colors;
 use crate::bridge::{CommandAnswer, PlayerUuid, Settings};
 
-pub const LAST_RUN: Definition = lookup(
-    "lastrun",
-    &["lr", "currdungeon", "dungeonteam", "dungeonsteam"],
-    "Last Run",
-    "Show a player's last dungeon or Kuudra run",
-    |core, invocation, now| {
-        let lookup = Lookup::new(&LAST_RUN, |profile, settings, wall| {
-            Ok(last_run_answer(profile, settings, wall))
-        });
-        core.start_lookup(lookup, invocation, now)
-    },
-);
+pub const LAST_RUN: Definition = Definition {
+    other_names: &["currentdungeon", "currentkuudra"],
+    ..lookup(
+        "lastrun",
+        &["lr", "currdungeon", "dungeonteam", "dungeonsteam"],
+        "Last Run",
+        "Show a player's last dungeon or Kuudra run",
+        |core, invocation, now| {
+            let lookup = Lookup::new(&LAST_RUN, |profile, settings, wall| {
+                Ok(last_run_answer(profile, settings, wall))
+            });
+            core.start_lookup(lookup, invocation, now)
+        },
+    )
+};
 
 // What the player ran, or None for a kind of run or a Kuudra tier that the bridge does not know.
 fn place(run: &Value) -> Option<String> {

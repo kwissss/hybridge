@@ -7,15 +7,18 @@ use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const FACTION: Definition = lookup(
-    "faction",
-    &["rep"],
-    "Faction",
-    "Show a player's faction on the Crimson Isle",
-    |core, invocation, now| {
-        core.start_lookup(Lookup::line(&FACTION, faction_answer), invocation, now)
-    },
-);
+pub const FACTION: Definition = Definition {
+    other_names: &["factions", "reputation"],
+    ..lookup(
+        "faction",
+        &["rep"],
+        "Faction",
+        "Show a player's faction on the Crimson Isle",
+        |core, invocation, now| {
+            core.start_lookup(Lookup::line(&FACTION, faction_answer), invocation, now)
+        },
+    )
+};
 
 fn faction_answer(profile: &MemberProfile) -> Answer {
     let (player, name) = (&profile.player, &profile.profile);
