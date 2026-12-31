@@ -3,8 +3,7 @@ use super::accounts::{code_of, link_slash};
 use super::auto_ranks::rule;
 use super::bingo::{bingo, event};
 use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
-use super::chips::{account, chips_core, on};
-use super::coleweight_next_ranks::{climbing, level_and_place_read};
+use super::coleweight_next_rank_lines::{climbing, level_and_place_read};
 use super::coleweight_top::guild_of_13_named;
 use super::commissions::did;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
@@ -15,8 +14,9 @@ use super::guild_of::guild;
 use super::next_rank_old_names::list_shows_old_steve;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
-use super::worst_name_profiles::{PROFILE_ID, asks, profiles};
+use super::worst_name_profiles::asks;
 use super::worst_names::{Asked, Row, longest_competition, members_of, types};
+use super::worst_profile::{PROFILE_ID, profiles};
 use super::*;
 
 fn known(player: &str) -> Kept {
