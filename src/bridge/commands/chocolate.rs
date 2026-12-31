@@ -7,7 +7,7 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const CHOCOLATE: Definition = lookup(
     "chocolate",
-    &["choc"],
+    &["choc", "cf"],
     "Chocolate Factory",
     "Show a player's Chocolate Factory and rabbits",
     |core, invocation, now| {

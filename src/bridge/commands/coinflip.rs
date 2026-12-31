@@ -7,7 +7,7 @@ use crate::bridge::{Action, Core};
 
 pub const COINFLIP: Definition = fun(
     "coinflip",
-    &["cf", "coin"],
+    &["coin"],
     "Coinflip",
     "Flip a coin",
     &[],
