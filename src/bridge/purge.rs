@@ -74,6 +74,9 @@ fn days(count: u32) -> Duration {
 impl Core {
     // The members who fail a stay condition, or why the purge cannot judge them now.
     pub(super) fn purge_list(&self, now: Instant) -> Result<Review, String> {
+        if let Some(text) = self.members_refusal() {
+            return Err(text.into());
+        }
         let stay = &self.settings;
         // Without a key, only the last seen condition applies.
         let (min_experience, new_member_days) = match self.settings.lookups() {
@@ -224,13 +227,23 @@ impl Core {
     }
 
     fn purge_next(&mut self, now: Instant) -> Vec<Action> {
-        let connected = self.connections.minecraft();
+        let stopped = if !self.connections.minecraft() {
+            Some("Stopped, because the bridge disconnected from Hypixel.")
+        } else if self.guild_asked_about().is_some() {
+            Some("Stopped, because the bridge account is in another guild.")
+        } else if self.guild_list_cut() {
+            Some("Stopped, because Hybridge can't read the whole member list of the guild.")
+        } else {
+            self.guild_unconfirmed().then_some(
+                "Stopped, because Hybridge doesn't know which guild the bridge account is in.",
+            )
+        };
         let Some(run) = self.purge.run.as_mut().filter(|run| run.current.is_none()) else {
             return vec![];
         };
-        if !connected && !run.left.is_empty() {
+        if stopped.is_some() && !run.left.is_empty() {
             run.left.clear();
-            run.stopped = Some("Stopped, because the bridge disconnected from Hypixel.");
+            run.stopped = stopped;
         }
         let Some(uuid) = run.left.pop_front() else {
             return vec![];

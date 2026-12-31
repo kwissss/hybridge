@@ -62,7 +62,7 @@ impl Core {
 
     fn top_week_card(&self, state: GuildDataState) -> Card {
         if let Some(why) = state.waiting() {
-            return failure_card(TOP.title, why);
+            return failure_card(TOP.title, self.members_refusal().unwrap_or(why));
         }
         let read = self.guild_data.last();
         let mut members: Vec<_> = (read.iter())

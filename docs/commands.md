@@ -10,7 +10,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 `me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank` and `dice stats`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `/link`, and the commands of officers and admins don't take it.
 
-On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
+On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/inactivity`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
 
 Officers and admins can also type a player's UUID in place of the name, with or without dashes. It works in `invite`, `/accept`, `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/promote`, `/demote`, and `/setrank`, and in the form of the Bans page. The answers and the audit entries show the player's name.
 
@@ -92,7 +92,7 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `/guildinfo`, `/quest`, `/top [period]`, `/member <player>`                                                          | shows guild information                                                                                                                 |
 | `/history`, `/log`, `/slow`                                                                                          | shows the guild history or the audit log, or turns slow chat on or off, for officers                                                    |
 | `/link [player]`, `/unlink`                                                                                          | links or unlinks your Minecraft account; an admin can unlink another player                                                             |
-| `inactivity <duration> [reason]`, `back [player]`                                                                    | starts or ends an inactivity notice                                                                                                     |
+| `inactivity <duration> [reason]`, `back [player]`                                                                    | starts or ends an [inactivity notice](#inactivity-notices); an officer can also do this for another player                              |
 | `!bz <item>`, `!ah <item>`                                                                                           | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                                                       | links a member without proof, for admins                                                                                                |
 
@@ -131,6 +131,8 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 ## Inactivity notices
 
 `inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
+
+An officer can set a notice for another player, by name or by tag, with the `player` of `/inactivity`. The player needs a linked account, and the longest time counts here too. The officer channel shows who set the notice, and the member can end it with `back`.
 
 ## Profiles
 

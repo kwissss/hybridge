@@ -54,6 +54,14 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 
 Start with only Officer Chat. When the relay works, add the permissions for the features that you want. Until then, `/config` shows those features as disabled and names the missing permission.
 
+### Another guild
+
+If the bridge account is in another guild than before, the members of the old guild keep their roles and records until an admin confirms the new one. Until then, chat works, and Hybridge kicks, invites, and promotes nobody.
+
+- If the new guild is the right one, press Confirm guild in the log channel or on the first page of `/config`. Everyone who isn't in it then loses their guild roles and records.
+- If the account is in the wrong guild, run `/leave`, and invite the account to your guild again.
+- If Hybridge can't read which guild the account is in, but you know that it is still in yours, press Confirm guild on the first page of `/config`.
+
 ## The bot stays offline
 
 When Discord refuses the bot, Hybridge keeps running, so `docker compose ps` shows no problem. The log names the cause. Show it with one of these commands, where `<fullname>` is the name of the Deployment, such as `hybridge`. With `controller.type: statefulset`, use `statefulset/<fullname>`:

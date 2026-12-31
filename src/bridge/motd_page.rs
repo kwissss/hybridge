@@ -111,6 +111,11 @@ impl Core {
         now: Instant,
     ) -> Answer {
         let refuse = |text: &str| Answer::Refusal(text.into());
+        if let Some(text) = self.guild_refusal()
+            && !["discard", "cancel"].contains(&action)
+        {
+            return refuse(text);
+        }
         match action {
             "edit" => {
                 let Some(Ok(lines)) = &self.motd.lines else {
