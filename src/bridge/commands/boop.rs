@@ -5,7 +5,7 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::directory::{INVALID_NAME, Player};
 use crate::bridge::guild_commands::{GuildCommand, Outcome, ReplyLine};
 use crate::bridge::in_game::GameLine;
-use crate::bridge::mentions::{NamedCommand, UNKNOWN_NAME};
+use crate::bridge::mentions::NamedCommand;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub const BOOP: Definition = Definition {
@@ -143,11 +143,10 @@ impl Core {
     pub(in crate::bridge) fn boop_mentioned(
         &mut self,
         requester: Requester,
-        player: Option<Player>,
+        player: Result<Player, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let player = (player.ok_or_else(|| UNKNOWN_NAME.to_string()))
-            .and_then(|player| self.can_boop(now).map(|()| player));
+        let player = player.and_then(|player| self.can_boop(now).map(|()| player));
         match player {
             Ok(player) => self.send_boop(requester, player.name.plain().into()),
             Err(text) => self.boop_answered(requester, Outcome::Failed(text)),

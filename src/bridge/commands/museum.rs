@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::player_commands::PlayerCommand;
 use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, api_off, experience};
+use super::skyblock::{Answer, experience};
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::{noun, shortened, thousands};
 use crate::bridge::asking::Asking;
@@ -37,7 +37,9 @@ fn museum(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 }
 
 fn museum_answer(player: &str, profile: &str, museum: Option<&Value>) -> Answer {
-    let museum = museum.ok_or_else(|| api_off("Museum", player, profile))?;
+    let museum = museum.ok_or_else(|| {
+        format!("No museum found for {player} ({profile}). They never used it, or its API is off.")
+    })?;
     let items = museum["items"].as_object().map_or(0, |items| items.len()) as u64;
     if items == 0 {
         return Ok(format!(

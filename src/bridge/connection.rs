@@ -267,6 +267,7 @@ impl Core {
             actions.extend(self.prepare_webhooks());
         }
         if side == Side::Minecraft && !up {
+            self.start_gap(now);
             self.limbo.disconnected();
             actions.extend(self.message_privacy_disconnected(now));
             let error = self.mark_reaction(Mark::Error);
