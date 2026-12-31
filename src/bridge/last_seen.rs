@@ -16,13 +16,17 @@ pub struct Seen {
 // A crash or a kill gives the bridge no stop, so it can lose at most this much of a downtime.
 const ALIVE: Duration = Duration::from_secs(5 * 60);
 
-// A time when the bridge was not running, so it saw nobody. The open one began with a stop, or
-// when the bridge was last alive before a crash, and ends at the next start.
+// A shorter gap changes no member's days away, and each reconnect makes one.
+const SHORTEST_GAP: Duration = Duration::from_secs(5 * 60);
+
+// A time when the bridge saw nobody, because it was not running or could not see the guild. The
+// open one began with a stop, or when the bridge was last alive before a crash, and ends at the
+// next start. No two of them overlap, because `away_since` subtracts each one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Downtime {
     pub since: SystemTime,
     pub until: Option<SystemTime>,
-    // It began with a stop that the bridge saw, not with a crash or a kill.
+    // False only when it began with a crash or a kill.
     pub clean_stop: bool,
 }
 
@@ -52,6 +56,9 @@ pub(super) struct LastSeen {
     finding: Waiting<SystemTime>,
     // The closed ones. The open one is only in the store.
     downtimes: Vec<Downtime>,
+    // Since when the bridge can't see the guild, because it is not connected to Hypixel or its
+    // account is outside the guild. Only a full member list shows that it can again.
+    gap: Option<SystemTime>,
     // When the store last got the time that the bridge was alive.
     alive_saved: Option<Instant>,
 }
@@ -65,10 +72,30 @@ impl LastSeen {
         }
     }
 
-    // The closed downtimes, and an open one since the time that the bridge was alive.
+    // The gap that is open, if it ended at this time.
+    fn gap_until(&self, until: SystemTime) -> Option<Downtime> {
+        let since = self.gap?;
+        let length = until.duration_since(since).ok()?;
+        (length >= SHORTEST_GAP).then_some(Downtime {
+            since,
+            until: Some(until),
+            clean_stop: true,
+        })
+    }
+
+    // A downtime that ended before every last seen time can change no member's time away.
+    fn forget_old_downtimes(&mut self) {
+        let oldest = self.rows.values().map(|row| row.at).min();
+        self.downtimes
+            .retain(|downtime| oldest.is_some_and(|oldest| downtime.until >= Some(oldest)));
+    }
+
+    // The closed downtimes, the gap until the time that the bridge was alive, and an open downtime
+    // since then.
     fn alive(&mut self, since: SystemTime, clean_stop: bool, now: Instant) -> Action {
         self.alive_saved = Some(now);
         let mut downtimes = self.downtimes.clone();
+        downtimes.extend(self.gap_until(since));
         downtimes.push(Downtime {
             since,
             until: None,
@@ -221,9 +248,9 @@ impl Core {
         actions
     }
 
-    // The open downtime ends at the start, and the first alive_tick saves the change. A
-    // downtime that ended before every last seen time can change no member's time away. An open
-    // downtime without a clean stop began when the last run was last alive.
+    // The open downtime ends at the start, where a gap follows it until the first member list. The
+    // first alive_tick saves the change. An open downtime without a clean stop began when the last
+    // run was last alive.
     pub(super) fn start_downtime(&mut self, now: Instant) -> Option<Action> {
         let wall = self.wall_time(now);
         let seen = &mut self.last_seen;
@@ -236,10 +263,24 @@ impl Core {
             open.until = Some(wall);
             crashed = (!open.clean_stop).then_some(open.since);
         }
-        let oldest = seen.rows.values().map(|row| row.at).min();
-        (seen.downtimes)
-            .retain(|downtime| oldest.is_some_and(|oldest| downtime.until >= Some(oldest)));
+        seen.gap = Some(wall);
+        seen.forget_old_downtimes();
         crashed.map(stops::unexpected_stop)
+    }
+
+    // A gap that is open already goes on, whatever began it.
+    pub(super) fn start_gap(&mut self, now: Instant) {
+        let wall = self.wall_time(now);
+        self.last_seen.gap.get_or_insert(wall);
+    }
+
+    pub(super) fn end_gap(&mut self, now: Instant) {
+        let wall = self.wall_time(now);
+        let seen = &mut self.last_seen;
+        let gap = seen.gap_until(wall);
+        seen.gap = None;
+        seen.downtimes.extend(gap);
+        seen.forget_old_downtimes();
     }
 
     pub(super) fn alive_tick(&mut self, now: Instant) -> Vec<Action> {
@@ -255,15 +296,17 @@ impl Core {
         self.last_seen.alive(since, true, now)
     }
 
-    // The time since `at` while the bridge ran, which is how long the bridge knows a member was
-    // away.
+    // The time since `at` while the bridge could see the guild, which is how long the bridge knows
+    // a member was away.
     pub(super) fn away_since(&self, at: SystemTime, now: Instant) -> Duration {
         let wall = self.wall_time(now);
         let mut away = wall.duration_since(at).unwrap_or_default();
-        for downtime in &self.last_seen.downtimes {
-            let until = downtime.until.unwrap_or(wall).min(wall);
-            let offline = until.duration_since(downtime.since.max(at));
-            away = away.saturating_sub(offline.unwrap_or_default());
+        let gap = self.last_seen.gap.map(|since| (since, wall));
+        let downtimes = (self.last_seen.downtimes.iter())
+            .map(|downtime| (downtime.since, downtime.until.unwrap_or(wall).min(wall)));
+        for (since, until) in downtimes.chain(gap) {
+            let unseen = until.duration_since(since.max(at));
+            away = away.saturating_sub(unseen.unwrap_or_default());
         }
         away
     }

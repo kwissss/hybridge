@@ -27,6 +27,7 @@ impl Core {
                 actions.extend(self.seen_in_list(online, now));
                 self.guild_data_listed();
                 if !before_leave {
+                    self.end_gap(now);
                     self.join_links.list_came();
                     actions.extend(self.guild_master_listed(others_stayed));
                 }

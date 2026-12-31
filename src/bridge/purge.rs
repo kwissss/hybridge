@@ -30,7 +30,8 @@ pub(super) struct Review {
     pub(super) spared: HashSet<PlayerUuid>,
     // Members whom no condition can judge, such as without a last seen time or guild data.
     pub(super) unseen: usize,
-    // Members whom the last seen condition would judge gone, but not without the downtimes.
+    // Members whom the last seen condition would judge gone, but not without the times
+    // in which the bridge couldn't see the guild.
     pub(super) offline: usize,
     pub(super) page: usize,
 }

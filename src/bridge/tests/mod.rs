@@ -274,6 +274,7 @@ mod profile_lookups;
 mod profile_names;
 mod profiles;
 mod purge;
+mod purge_gaps;
 mod purge_kicks;
 mod purge_list;
 mod purge_notices;
