@@ -229,6 +229,24 @@ fn three_answers_show_their_gain_only_in_a_bridge_channel() {
     }
 }
 
+// Two families are named Enderman, and the answer shows the one with more kills. A day ago, that was
+// the other one.
+#[test]
+fn a_family_whose_name_two_have_counts_from_its_own_earlier_kills() {
+    let endermen = |island: u64, end: u64, end_deaths: u64| {
+        json!({"bestiary": {
+            "kills": {"enderman_1": island, "enderman_45": end},
+            "deaths": {"enderman_45": end_deaths},
+        }})
+    };
+    let (before, now) = (endermen(5, 3, 1), endermen(5, 20, 3));
+    let shown = shown("!be PolarBlunk enderman", Some(&before), &now);
+    assert_eq!(
+        shown.line,
+        "Enderman (The End) data for PolarBlunk (Apple) k/d (kdr): 20 (+17)/3 (+2) (6.67)"
+    );
+}
+
 #[test]
 fn a_collection_at_its_last_tier_shows_its_gain_in_the_game_too() {
     let (before, now) = (

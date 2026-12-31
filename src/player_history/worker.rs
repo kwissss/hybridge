@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use rusqlite::InterruptHandle;
 use tokio::sync::{Notify, mpsc};
@@ -115,8 +115,10 @@ pub fn spawn(
                 Job::Keep(entry) => entry,
                 Job::Read(question) => {
                     let id = question.id;
-                    let read =
-                        move || job_span.in_scope(|| locked(&history).earlier(&question).ok());
+                    let read = move || {
+                        let waits = || Instant::now() < question.until;
+                        job_span.in_scope(|| locked(&history).earlier(&question, waits).ok())
+                    };
                     let earlier = spawn_blocking(read).await.unwrap_or_default();
                     if !out_of_time() {
                         span.in_scope(|| {

@@ -179,6 +179,14 @@ fn other_data_than_a_profile_counts_only_from_a_record_of_the_same_with_the_numb
         (
             "commissions",
             PLAYER,
+            did(1),
+            PLAYER,
+            did(5),
+            "PolarBlunk has done 5 (+4) mining commissions.",
+        ),
+        (
+            "commissions",
+            PLAYER,
             NO_FIELDS.into(),
             PLAYER,
             did(5),

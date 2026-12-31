@@ -53,7 +53,6 @@ fn floor(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Actio
     core.start_lookup(lookup, invocation, now)
 }
 
-// The runs of the floor's kind, and the number of the floor.
 fn floor_runs<'a, 'b>(member: &'a Value, floor: &'b str) -> (&'a Value, &'b str) {
     let (kind, number) = match floor.strip_prefix('M') {
         Some(number) => ("master_catacombs", number),

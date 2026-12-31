@@ -101,7 +101,7 @@ What an answer says about a player can be an hour old, so a new level or another
 
 Hybridge also stores what it read about a player, for 7 days if the host sets no other time. [Player history](operations.md#player-history) says what is in it.
 
-A `(+N)` after a number says how much it went up in the last 7 days: `PolarBlunk (Apple) killed 380 (+1) Stoneworms`. It counts from the oldest answer of those days that Hybridge stored about the same profile, or about the player for `!commissions`. So for a player whom nobody looked up in that time, no number shows a gain, and after one lookup 2 days ago the gain covers 2 days.
+A `(+N)` after a number says how much it went up in the last 7 days: `PolarBlunk (Apple) killed 412 (+1) Stoneworms`. It counts from the oldest answer of those days that Hybridge stored about the same profile, or about the player for `!commissions`. So for a player whom nobody looked up in that time, no number shows a gain, and after one lookup 2 days ago the gain covers 2 days.
 
 These commands show such gains:
 
@@ -113,7 +113,7 @@ These commands show such gains:
 - Other places: `!garden`, `!rift`, and `!chocolate`
 - Coins, which can also go down, such as `(-120M)`: `!purse` and [`!networth`](#networth)
 
-A shortened number has a shortened gain: `1.2M (+350)`. In `!kills` and `!deaths`, only the total has a gain, and in `!museum` only the number of items. When the line gets too long for the game, only a bridge channel shows the gains. The same is true for `!trophyfish`, for `!be` with a family without deaths, and for `!collection` before the last tier.
+A shortened number has a shortened gain: `1.2M (+350)`. In `!kills` and `!deaths`, only the total has a gain, and in `!museum` only the number of items. When the line gets too long for the game, only a bridge channel shows the gains. For `!trophyfish`, `!be` with a family without deaths, and `!collection` before the last tier, the game never shows the gain.
 
 While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. For this, Hybridge uses only the last few players that somebody looked up since it started, and not the player history.
 

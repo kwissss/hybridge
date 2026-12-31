@@ -26,7 +26,7 @@ const TREE_NAMES: [&str; 3] = ["Fig", "Mangrove", "Helix"];
 fn trees_numbers(member: &Value) -> [Option<u64>; 3] {
     kinds(
         &member["foraging"]["tree_gifts"],
-        ["FIG", "MANGROVE", "HELIX"],
+        TREE_NAMES.map(str::to_uppercase),
     )
 }
 

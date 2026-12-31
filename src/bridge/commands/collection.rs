@@ -57,7 +57,6 @@ fn unlocked_tier(unlocked: &Value, item: &str) -> Option<usize> {
         .max()
 }
 
-// What the player collected of it.
 pub fn own_amount(member: &Value, collection: &Collection) -> Option<u64> {
     amount(&member["collection"][&collection.item])
 }

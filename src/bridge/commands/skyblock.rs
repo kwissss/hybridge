@@ -104,9 +104,13 @@ pub(super) fn amount(value: &serde_json::Value) -> Option<u64> {
 // 0 when the object is there.
 pub(super) fn kinds<const N: usize>(
     object: &serde_json::Value,
-    kinds: [&str; N],
+    kinds: [impl AsRef<str>; N],
 ) -> [Option<u64>; N] {
-    kinds.map(|kind| object.as_object().map(|_| experience(&object[kind])))
+    kinds.map(|kind| {
+        object
+            .as_object()
+            .map(|_| experience(&object[kind.as_ref()]))
+    })
 }
 
 pub(super) type Levels = Vec<(&'static str, usize)>;

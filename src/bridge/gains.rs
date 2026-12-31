@@ -42,8 +42,8 @@ impl PartialEq for RecordReader {
 pub enum Records {
     Profile(PlayerUuid, ProfileId),
     Player(PlayerUuid),
-    // Those of the profile. The history keeps the totals beside them, and an earlier one counts only
-    // when it has or lacks the bank and the museum too.
+    // Those of the profile. The player history keeps the totals beside them, and an earlier one
+    // counts only when it has or lacks the bank and the museum too.
     Networth {
         player: PlayerUuid,
         profile: ProfileId,
@@ -164,6 +164,8 @@ pub struct GainQuestion {
     pub records: Records,
     // A record counts when Hypixel still gave it then or later.
     pub since: SystemTime,
+    // The answer goes out then without gains.
+    pub until: Instant,
     reader: RecordReader,
     // Those of the answer. None for one that cannot show a gain. The total of a networth is the
     // last.
@@ -275,6 +277,7 @@ impl Core {
             player,
             records,
             since: self.wall_time(read_at) - WEEK,
+            until: now + WAIT,
             reader: RecordReader(Arc::new(read)),
             numbers,
         })]

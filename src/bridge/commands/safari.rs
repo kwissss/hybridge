@@ -29,7 +29,7 @@ const BIOMES: [&str; 4] = ["Cavern", "Forest", "Icy", "Haunted"];
 // The sparkling critters come last.
 fn safari_numbers(member: &Value) -> [Option<u64>; 5] {
     let safari = &member["safari"];
-    let biomes = ["cavern", "forest", "icy", "haunted"];
+    let biomes = BIOMES.map(str::to_lowercase);
     let [cavern, forest, icy, haunted] = kinds(&safari["biome_captures"], biomes);
     let sparkling = amount(&safari["total_captured_sparkling_critters"]);
     [cavern, forest, icy, haunted, sparkling]

@@ -61,7 +61,6 @@ fn nothing(profile: &MemberProfile, name: &str) -> CommandAnswer {
     ))
 }
 
-// The kills and the deaths of each family.
 pub fn family_numbers(member: &Value, families: &[Family]) -> Numbers {
     (families.iter())
         .flat_map(|family| ["kills", "deaths"].map(|counts| sum(member, counts, family)))

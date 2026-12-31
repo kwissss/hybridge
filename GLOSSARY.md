@@ -185,6 +185,10 @@ _Avoid_: Save, island, player profile
 What the bridge keeps of Hypixel's answers about the players whom somebody looked up, in a file of its own beside the database.
 _Avoid_: History alone (the guild history of `/history`, or the changed settings), cache (the answers that still count for an hour)
 
+**Gain**:
+How much a number of a stat command went up in the last 7 days, or since the oldest record of these days in the player history. The coins of `!purse` and `!networth` can also go down. A coleweight gain has a name of its own, because it counts from the daily rounds.
+_Avoid_: Progress, change (of a setting)
+
 **Coleweight place**:
 A player's place on ninjune.dev's public leaderboard, not the guild's.
 _Avoid_: Global place, global rank, position
