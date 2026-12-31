@@ -1,13 +1,14 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::cards::{GREEN, RED, YELLOW, alert};
+use super::cards::{GREEN, RED, YELLOW};
 use super::disabled::Feature;
-use super::editable_post::EditablePost;
 use super::member_list::Membership;
 use super::posts::Owner;
+use super::setting::Settings;
+use super::standing_post::{StandingFeature, StandingPost};
 use super::{
-    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, PostOutcome, Press,
+    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, PostOutcome, Press,
     Response,
 };
 use offers::{End, Held};
@@ -60,7 +61,7 @@ enum Change {
 #[derive(Default)]
 pub struct Waitlist {
     queue: Vec<NonZeroU64>,
-    sign_up: Option<EditablePost>,
+    sign_up: StandingPost,
     offers: Vec<Held>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<Offer>,
@@ -69,8 +70,6 @@ pub struct Waitlist {
     last_check: Option<Instant>,
     // The free slots wait for a member list that shows who is outside the guild.
     waits_for_list: bool,
-    // The sign-up message waits for Discord to tell whether the bot can post in its channel.
-    sign_up_waits: bool,
     pub(super) level_checks: LevelChecks,
 }
 
@@ -78,14 +77,10 @@ impl Waitlist {
     pub fn new(state: WaitlistState) -> Self {
         Self {
             queue: state.queue,
-            sign_up: state.sign_up.map(EditablePost::from_store),
+            sign_up: StandingPost::new(state.sign_up),
             pending: state.offers,
             ..Self::default()
         }
-    }
-
-    fn sign_up_message(&self) -> Option<MessageRef> {
-        self.sign_up.as_ref()?.message()
     }
 
     fn queue_index(&self, member: NonZeroU64) -> Option<usize> {
@@ -135,9 +130,35 @@ fn sign_up_buttons() -> Vec<Button> {
     ]
 }
 
-fn closed_card() -> Card {
-    let text = "## ⏳ Waitlist\nThe waitlist is closed.".to_string();
-    Card::new(RED, None, vec![text], sign_up_buttons())
+impl StandingFeature for Waitlist {
+    const NAME: &'static str = "waitlist sign-up message";
+    const NOT_POSTED: AlertKind = AlertKind::SignUpNotPosted;
+    const WITHOUT_ID: AlertKind = AlertKind::SignUpWithoutId;
+
+    fn standing(core: &mut Core) -> &mut StandingPost {
+        &mut core.waitlist.sign_up
+    }
+
+    fn channel(settings: &Settings) -> Option<NonZeroU64> {
+        settings.waitlist_channel()
+    }
+
+    fn owner(core: &Core, channel: NonZeroU64) -> Owner {
+        Owner::SignUp(channel, core.waitlist.queue.len())
+    }
+
+    fn card(core: &mut Core) -> Card {
+        sign_up_card(core.waitlist.queue.len())
+    }
+
+    fn closed_card() -> Card {
+        let text = "## ⏳ Waitlist\nThe waitlist is closed.".to_string();
+        Card::new(RED, None, vec![text], sign_up_buttons())
+    }
+
+    fn save(core: &mut Core, now: Instant) -> Vec<Action> {
+        core.follow_up(vec![Change::Message], now)
+    }
 }
 
 impl Core {
@@ -146,9 +167,7 @@ impl Core {
     }
 
     pub(super) fn waitlist_sign_up(&self) -> Option<NonZeroU64> {
-        self.waitlist
-            .sign_up_message()
-            .map(|message| message.channel)
+        self.waitlist.sign_up.channel()
     }
 
     // The Discord members in the queue, first in line first.
@@ -162,61 +181,9 @@ impl Core {
         Some(self.waitlist.queue_index(member)? + 1)
     }
 
-    // A sign-up message that went missing, such as after a failed post, comes back at start.
     pub(super) fn start_waitlist(&mut self, now: Instant) -> Vec<Action> {
         self.start_offers(now);
-        match (self.settings.waitlist_channel(), self.waitlist_sign_up()) {
-            (Some(channel), Some(posted)) if posted == channel => vec![],
-            _ => self.waitlist_moved(now),
-        }
-    }
-
-    // The sign-up channel changed: the old message closes, and the new channel gets one.
-    pub(super) fn waitlist_moved(&mut self, now: Instant) -> Vec<Action> {
-        let mut actions: Vec<Action> = self.close_sign_up().into_iter().collect();
-        if !actions.is_empty() {
-            actions.extend(self.follow_up(vec![Change::Message], now));
-        }
-        self.waitlist.sign_up_waits = !self.access().known();
-        if self.waitlist.sign_up_waits {
-            return actions;
-        }
-        if let Some(channel) = self.access().waitlist_channel() {
-            let count = self.waitlist.queue.len();
-            let card = sign_up_card(count);
-            let post = Post::Card { channel, card };
-            let (tag, post) = self.posts.post(Owner::SignUp(channel, count), post);
-            self.waitlist.sign_up = Some(EditablePost::new(tag));
-            actions.push(post);
-        }
-        actions
-    }
-
-    // Gives nothing for a message that is still on its way, which closes once Discord names it.
-    fn close_sign_up(&mut self) -> Option<Action> {
-        let sign_up = self.waitlist.sign_up.take()?;
-        sign_up.end(closed_card(), &mut self.posts)
-    }
-
-    // The sign-up message leaves with the bridge's server. Only a bot that is still on that
-    // server can close it.
-    pub(super) fn forget_sign_up(&mut self, close: bool, now: Instant) -> Vec<Action> {
-        let Some(closed) = self.close_sign_up() else {
-            return vec![];
-        };
-        let mut actions: Vec<Action> = close.then_some(closed).into_iter().collect();
-        actions.extend(self.follow_up(vec![Change::Message], now));
-        actions
-    }
-
-    pub(super) fn sign_up_deleted(&mut self, messages: &[NonZeroU64], now: Instant) -> Vec<Action> {
-        let sign_up = &mut self.waitlist.sign_up;
-        if sign_up.take_if(|post| post.is_one_of(messages)).is_none() {
-            return vec![];
-        }
-        let mut actions = self.follow_up(vec![Change::Message], now);
-        actions.extend(self.waitlist_moved(now));
-        actions
+        self.start_standing::<Waitlist>(now)
     }
 
     pub(super) fn sign_up_posted(
@@ -226,35 +193,10 @@ impl Core {
         outcome: PostOutcome,
         now: Instant,
     ) -> Vec<Action> {
-        let current = self.settings.waitlist_channel() == Some(channel);
-        let Some(message) = outcome.message() else {
-            self.waitlist.sign_up = None;
-            if !current {
-                return vec![];
-            }
-            if outcome == PostOutcome::WithoutId {
-                let text = format!(
-                    "The waitlist sign-up message in <#{channel}> is up, but Hybridge can't update it. You can delete it, because a new one comes at the next restart."
-                );
-                let card = alert(text, YELLOW);
-                return vec![Action::alert(AlertKind::SignUpWithoutId, card)];
-            }
-            let text = format!(
-                "Hybridge could not post the waitlist sign-up message in <#{channel}>. Check that the bot can view and post in that channel."
-            );
-            return vec![Action::alert(AlertKind::SignUpNotPosted, alert(text, RED))];
-        };
-        let sign_up = self.waitlist.sign_up.as_mut();
-        let edit = sign_up.and_then(|post| post.named(message));
-        // The channel changed while Discord posted it.
-        if !current {
-            return self.close_sign_up().into_iter().collect();
-        }
-        let mut actions = self.follow_up(vec![Change::Message], now);
+        let mut actions = self.standing_posted::<Waitlist>(channel, outcome, now);
         // After a join and a leave, the posted card still shows the right number.
-        if shown != self.waitlist.queue.len() {
-            actions.extend(edit);
-        }
+        let changed = shown != self.waitlist.queue.len();
+        actions.extend(self.edit_standing::<Waitlist>(changed));
         actions
     }
 
@@ -330,9 +272,13 @@ impl Core {
         };
         match self.membership(uuid) {
             Membership::In => Eligibility::InGuild,
-            _ if self.bans.of(uuid).is_some() => Eligibility::Banned,
+            Membership::Outside | Membership::Unknown | Membership::MaybeRenamed
+                if self.bans.of(uuid).is_some() =>
+            {
+                Eligibility::Banned
+            }
             Membership::Unknown => Eligibility::NotKnownYet(uuid),
-            Membership::Outside => Eligibility::Eligible(uuid),
+            Membership::Outside | Membership::MaybeRenamed => Eligibility::Eligible(uuid),
         }
     }
 
@@ -372,35 +318,21 @@ impl Core {
         actions
     }
 
-    // Discord told what the bot may do. `reached` says whether the bot could post in the
-    // channel of the sign-up message before.
-    pub(super) fn waitlist_access(&mut self, reached: bool, now: Instant) -> Vec<Action> {
-        let mut actions = Vec::new();
-        if self.waitlist.sign_up_waits && self.access().known() {
-            actions.extend(self.waitlist_moved(now));
-        }
-        // The edits of the sign-up card were left out while the bot had no access to it, which can
-        // also be before the last start.
-        if !reached && self.sign_up_reached() {
-            actions.extend(self.sign_up_edit());
-        }
+    pub(super) fn waitlist_access(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = self.standing_access::<Waitlist>(now);
+        actions.extend(self.edit_standing::<Waitlist>(false));
         actions
     }
 
     fn sign_up_edit(&mut self) -> Option<Action> {
         let card = sign_up_card(self.waitlist.queue.len());
-        self.waitlist.sign_up.as_mut()?.edit(card)
-    }
-
-    pub(super) fn sign_up_reached(&self) -> bool {
-        self.waitlist_sign_up()
-            .is_none_or(|channel| self.access().can_post_known(channel))
+        self.waitlist.sign_up.edit(card)
     }
 
     fn save_waitlist(&self, now: Instant) -> Action {
         Action::Save(Part::Waitlist(WaitlistState {
             queue: self.waitlist.queue.clone(),
-            sign_up: self.waitlist.sign_up_message(),
+            sign_up: self.waitlist.sign_up.message(),
             offers: self
                 .waitlist
                 .offers

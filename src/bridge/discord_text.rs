@@ -36,8 +36,8 @@ impl From<String> for OutsideText {
 // starts a line, also after spaces, as a nested list does, and only when a space follows its
 // marker. So at the start of the text and after each newline, the first character of such a marker
 // is escaped, or the dot after a number, and a version such as 0.28.0.12 or a word such as -test
-// stays as it is. Only a `[` whose bracket closes right before a `(` can open a masked link, so a
-// rank in brackets, as Hypixel writes "[VIP] Steve", stays as it is.
+// stays as it is. Only a `[` with a `](` anywhere after it can open a masked link, whose text can
+// hold more brackets. So a rank in brackets, as Hypixel writes "[VIP] Steve", stays as it is.
 impl fmt::Display for OutsideText {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut shown = String::with_capacity(self.0.len());
@@ -47,9 +47,7 @@ impl fmt::Display for OutsideText {
             if line_start && !character.is_whitespace() {
                 marker_at = line_marker(&self.0[at..]).map(|offset| at + offset);
             }
-            let link = character == '['
-                && (self.0[at..].find(']'))
-                    .is_some_and(|close| self.0[at + close..].starts_with("]("));
+            let link = character == '[' && self.0[at..].contains("](");
             if link
                 || marker_at == Some(at)
                 || matches!(character, '\\' | '*' | '_' | '~' | '`' | '|' | '<' | '@')
@@ -157,6 +155,25 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_masked_link_shows_as_typed_and_a_rank_stays_as_it_is() {
+        let rows = [
+            ("[a](https://example.com)", "\\[a](https://example.com)"),
+            (
+                "[[a]](https://example.com)",
+                "\\[\\[a]](https://example.com)",
+            ),
+            (
+                "[a [b] c](https://example.com)",
+                "\\[a \\[b] c](https://example.com)",
+            ),
+            ("[VIP] Steve (away)", "[VIP] Steve (away)"),
+        ];
+        for (text, escaped) in rows {
+            assert_eq!(OutsideText::from(text).to_string(), escaped, "{text:?}");
+        }
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig {
             cases: 256,
@@ -181,10 +198,8 @@ mod tests {
                 }
                 prop_assert!(!MARKUP.contains(character), "{character} in {text:?}");
                 if character == '[' {
-                    let close = shown[at..].iter().position(|&(shown, _)| shown == ']');
-                    let link = close.is_some_and(|close| {
-                        shown.get(at + close + 1).is_some_and(|&(next, _)| next == '(')
-                    });
+                    let link = (shown[at..].windows(2))
+                        .any(|pair| matches!(pair, [(']', _), ('(', _)]));
                     prop_assert!(!link, "a masked link in {text:?}");
                 }
             }

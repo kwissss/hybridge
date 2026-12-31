@@ -159,3 +159,22 @@ fn between_two_competitions_without_a_pause_the_commands_act_on_the_one_of_today
         assert_eq!(line, "Carl signed up for Spring Dig. It ends in 1d 23h.");
     }
 }
+
+// Steve, who is member 8, signed up in the game before the member list showed him by an old name.
+#[test]
+fn a_member_behind_an_old_name_can_sign_off_on_discord_and_not_sign_up() {
+    let mut world = two_planned("sign-up-old-name");
+    world.in_game("Steve", "!comp join");
+    world.shows_steve_by_an_old_name();
+    let title = |text: &str| format!("**Competition**\n{text}");
+    let (join, leave) = (
+        button(&world, WINTER, "join"),
+        button(&world, WINTER, "leave"),
+    );
+    assert_eq!(
+        world.presses(&leave, 8),
+        title("Steve is no longer signed up for Winter Rush.")
+    );
+    let outside = title("Only guild members can sign up.");
+    assert_eq!(world.presses(&join, 8), outside);
+}

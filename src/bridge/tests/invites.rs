@@ -4,6 +4,7 @@ use super::members_page::BRIDGE_ACCOUNT;
 use super::moderation::{
     OFFICER, audit, deferred_privately, officer_slash, refused, result, slash_interaction,
 };
+use super::old_name_bridge::{Bridge, NEW_NAME, guild_of, kept};
 use super::*;
 
 // From research of Hypixel's replies to /g invite, not captured, because the test guild has no
@@ -439,4 +440,18 @@ fn a_join_after_an_invite_with_the_prefix_names_the_officer() {
         panic!("one join card, got {card:?}")
     };
     assert_eq!(card.sections[1], "Invited by <@7>");
+}
+
+// The member list shows Steve by an old name, so an invite is not refused for a last seen time.
+#[test]
+fn an_invite_goes_out_for_a_member_behind_an_old_name() {
+    let mut bridge = Bridge::new((settings(), kept(&[NEW_NAME], &[STEVE])));
+    bridge
+        .list_with_old_names(&["OldSteve"])
+        .handle(guild_of(&[BRIDGE_ACCOUNT, STEVE]))
+        .wait(Duration::from_secs(90))
+        .forget()
+        .handle(officer_slash("invite", &["Steve"], "t1"));
+    let invite = Action::SendInGame("g invite Steve".into());
+    assert!(bridge.actions.contains(&invite), "{:?}", bridge.actions);
 }

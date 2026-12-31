@@ -9,7 +9,6 @@ use crate::bridge::coleweight_gains::Ranked;
 use crate::bridge::coleweight_rounds::TRY_AGAIN;
 use crate::bridge::full_standings::{Board, full_button};
 use crate::bridge::in_game::GameLine;
-use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Card, Core, PlayerUuid};
 
 use super::cards::{OVER, closed, heading};
@@ -56,8 +55,7 @@ impl Core {
 
     // The members who signed up and are in the guild, as far as the bridge knows.
     fn competitors(&self, competition: &Competition) -> impl Iterator<Item = PlayerUuid> {
-        (competition.players().copied())
-            .filter(|uuid| self.sure_membership(*uuid) != Membership::Outside)
+        (competition.players().copied()).filter(|uuid| !self.membership(*uuid).may_take_away())
     }
 
     pub(super) fn standings(&self, competition: &Competition) -> Vec<Ranked> {
