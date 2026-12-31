@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use super::places::with_places;
 use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 // One roll can be a large profit or a loss, so a place on the board needs more of them.
@@ -242,18 +243,12 @@ impl Core {
         profits.sort_by_cached_key(|(profit, uuid)| {
             (std::cmp::Reverse(*profit), self.shown_name(uuid).sort_key())
         });
-        let mut board: Vec<Placed> = Vec::new();
-        for (index, (profit, uuid)) in profits.into_iter().enumerate() {
-            let place = match board.last() {
-                Some(above) if above.profit == profit => above.place,
-                _ => index + 1,
-            };
-            board.push(Placed {
+        with_places(profits, |(profit, _)| *profit)
+            .map(|(place, (profit, uuid))| Placed {
                 uuid,
                 profit,
                 place,
-            });
-        }
-        board
+            })
+            .collect()
     }
 }

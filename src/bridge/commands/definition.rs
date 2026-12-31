@@ -207,6 +207,7 @@ pub enum Category {
     SkyBlock,
     Guild,
     Fun,
+    Chips,
 }
 
 impl Category {
@@ -216,6 +217,7 @@ impl Category {
             Category::SkyBlock => "SkyBlock",
             Category::Guild => "Guild",
             Category::Fun => "Fun",
+            Category::Chips => "Chips",
         }
     }
 

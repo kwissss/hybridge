@@ -2,7 +2,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use super::{ListAnnouncement, MemberList};
+use super::{ListAnnouncement, ListWanted, MemberList};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_ranks::Rank;
 use crate::bridge::guild_reads::{Answer, GuildRead};
@@ -58,6 +58,15 @@ impl MemberList {
 }
 
 impl Core {
+    // For a feature that needs the online dots more often than the refresh reads them.
+    pub(in crate::bridge) fn keep_member_list_newer(&mut self, than: Duration, now: Instant) {
+        let old = (self.member_list.read_at).is_none_or(|at| now - at >= than);
+        let can_read = self.connections.minecraft() && self.bridge_account.may_read_member_list();
+        if old && can_read {
+            self.want_member_list(ListWanted::Fresh, now);
+        }
+    }
+
     pub(super) fn read_member_list(&mut self) {
         self.member_list.read_sent();
         let leaves = self.bridge_account.leaves();

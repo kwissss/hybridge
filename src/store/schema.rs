@@ -267,4 +267,12 @@ pub(super) const MIGRATIONS: &[&str] = &["
         confirmed INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE kept_guild_members (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT) STRICT;
+", "
+    CREATE TABLE chips (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        balance INTEGER NOT NULL,
+        online_parts INTEGER NOT NULL,
+        last_daily INTEGER,
+        streak INTEGER NOT NULL
+    ) STRICT;
 "];

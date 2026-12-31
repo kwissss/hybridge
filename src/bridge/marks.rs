@@ -74,6 +74,7 @@ marks! {
     PageChannels: "page_channels", "💬";
     PageMessages: "page_messages", "📨";
     PageCommands: "page_commands", "⌨️";
+    PageChips: "page_chips", "🪙";
     PageChatLook: "page_chat_look", "🎨";
     PageNotifications: "page_notifications", "📣";
     PageMotd: "page_motd", "📝";

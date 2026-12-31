@@ -6,10 +6,13 @@ use super::player_links::press;
 use super::repeat_endings::tries_of;
 use super::*;
 
+const CATEGORIES: [&str; 4] = ["skyblock", "guild", "fun", "chips"];
+
 fn all_on() -> Settings {
     settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true)
+        .with_chips(true)
 }
 
 // With these filtered words, the list of the SkyBlock commands is too long for one line, and still
@@ -77,13 +80,14 @@ pub(super) fn listed(settings: &Settings, prefix: &str, category: &str) -> Strin
 #[test]
 fn the_pages_of_help_name_each_command_once_and_fit_in_the_game() {
     for settings in [all_on(), long_lists()] {
-        let lists = ["skyblock", "guild", "fun"].map(|category| listed(&settings, "!", category));
+        let lists = CATEGORIES.map(|category| listed(&settings, "!", category));
         let lists = lists.join(" ");
         let mut named: Vec<&str> = (lists.split([' ', ',', '.']))
             .filter_map(|word| word.strip_prefix('!'))
             .collect();
         named.sort_unstable();
         let mut expected: Vec<&str> = IN_THE_GAME.split_whitespace().collect();
+        expected.extend(["balance", "daily", "baltop", "pay", "bet", "slots"]);
         expected.sort_unstable();
         assert_eq!(named, expected);
     }
@@ -156,7 +160,7 @@ fn rows_on_discord(category: &str) -> Vec<String> {
 
 #[test]
 fn the_cards_of_help_show_each_command_once_and_fit_on_discord() {
-    let rows = ["skyblock", "guild", "fun"].map(rows_on_discord).concat();
+    let rows = CATEGORIES.map(rows_on_discord).concat();
     let mut expected = 0;
     for definition in all_commands().filter(|definition| definition.category.is_some()) {
         let name = match definition.name {
