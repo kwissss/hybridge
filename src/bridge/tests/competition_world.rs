@@ -325,6 +325,16 @@ impl World {
         refusal(&actions)
     }
 
+    // A list with a name that no player has at Mojang, in place of Steve's.
+    pub fn shows_steve_by_an_old_name(&mut self) {
+        self.members = vec!["Alex", "Bob", "Carl", "Oldsteve"];
+        self.mojang_works = false;
+        self.start_again();
+        self.wait(5);
+        self.handle(no_player("oldsteve"));
+        self.wait(5);
+    }
+
     // What the database holds.
     pub fn stored(&self) -> Vec<Competition> {
         self.store.kept(self.now).unwrap().competitions

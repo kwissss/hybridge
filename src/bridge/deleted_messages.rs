@@ -1,6 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::link_message::LinkMessage;
+use super::waitlist::Waitlist;
 use super::{Action, Core, MessageRef};
 
 impl Core {
@@ -16,8 +18,8 @@ impl Core {
         let mut actions = self.approval_posts_deleted(messages);
         actions.extend(self.ban_cards_deleted(messages));
         actions.extend(self.offer_dms_deleted(messages, now));
-        actions.extend(self.sign_up_deleted(messages, now));
-        actions.extend(self.link_message_deleted(messages));
+        actions.extend(self.standing_deleted::<Waitlist>(messages, now));
+        actions.extend(self.standing_deleted::<LinkMessage>(messages, now));
         actions.extend(self.competition_cards_deleted(messages));
         actions
     }

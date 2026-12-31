@@ -59,9 +59,13 @@ pub fn ordinal(number: u64) -> String {
 
 // "1,726.85" with at most two decimals, and no zero at the end.
 pub fn decimals(number: f64) -> String {
-    let hundredths = (number * 100.0).round() as u64;
-    let whole = thousands(hundredths / 100);
-    match hundredths % 100 {
+    hundredths((number * 100.0).round() as u64)
+}
+
+// The same for a number that counts hundredths.
+pub fn hundredths(number: u64) -> String {
+    let whole = thousands(number / 100);
+    match number % 100 {
         0 => whole,
         rest if rest % 10 == 0 => format!("{whole}.{}", rest / 10),
         rest => format!("{whole}.{rest:02}"),

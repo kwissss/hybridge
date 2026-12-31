@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 665ccb3130d1ea5bd7bbb95d5ca42a5de77a80c7ee97cdce1ead384d17341d62 # shrinks to text = ">"
+cc 41f4b1b78c6e97af0c7693f1912ca12fc6d2dcffbc59c11afa7b2d6093070527 # shrinks to text = "[VIP] ]("

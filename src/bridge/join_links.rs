@@ -214,7 +214,7 @@ impl Core {
     }
 
     fn can_link_member(&self, uuid: PlayerUuid) -> bool {
-        self.sure_membership(uuid) == Membership::In && self.can_auto_link(uuid)
+        self.membership(uuid) == Membership::In && self.can_auto_link(uuid)
     }
 
     // Link members searches too, and nobody here waits for its answers.
@@ -243,7 +243,7 @@ impl Core {
             .filter(|name| named(name))
             .map(|name| name.uuid)
             .collect();
-        let unsure = |uuid: &PlayerUuid| self.sure_membership(*uuid) == Membership::Unknown;
+        let unsure = |uuid: &PlayerUuid| self.membership(*uuid).leave_as_is();
         match players[..] {
             [] => vec![],
             _ if self.links.of_discord(member).is_some() => {
