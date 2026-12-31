@@ -114,7 +114,7 @@ impl Words {
     }
 
     // Each word starts a word of the name, in the same order.
-    fn start(&self, name: &Words) -> bool {
+    pub fn start(&self, name: &Words) -> bool {
         let mut rest = name.0.iter();
         self.0
             .iter()

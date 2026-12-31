@@ -14,7 +14,7 @@ use crate::api::price_tables;
 const LEADERBOARD: &str = include_str!("fixtures/coleweight_leaderboard.json");
 
 // The table that the adapter makes from the recorded rows.
-fn leaderboard() -> Event {
+pub(super) fn leaderboard() -> Event {
     let table = price_tables::table(&Fetch::ColeweightLeaderboard, LEADERBOARD);
     fetched(
         Fetch::ColeweightLeaderboard,
@@ -22,16 +22,16 @@ fn leaderboard() -> Event {
     )
 }
 
-fn alex(body: &str) -> Event {
+pub(super) fn alex(body: &str) -> Event {
     fetched(coleweight(ALEX), body)
 }
 
 // Alex's answer with the only profile that they have. The recorded one has two.
-fn one_profile() -> String {
+pub(super) fn one_profile() -> String {
     changed(|body| body["profiles"] = serde_json::json!(["Banana"]))
 }
 
-fn elite_at(place: u32) -> (Settings, Kept) {
+pub(super) fn elite_at(place: u32) -> (Settings, Kept) {
     with_coleweight(start(vec![member_start(), placed("Elite", place)]))
 }
 

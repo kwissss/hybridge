@@ -12,7 +12,6 @@ use super::commands::{self, Level, failure_card};
 use super::directory::{INVALID_NAME, Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
-use super::member_list::Membership;
 use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
@@ -197,7 +196,7 @@ impl Core {
         let at = self.wall_time(now);
         let player = action.player;
         // A player whom the member list does not show outside the guild may still be in it.
-        let in_guild = self.membership(uuid) != Membership::Outside;
+        let in_guild = !self.membership(uuid).treat_as_outsider();
         let ban = Ban {
             uuid,
             reason: action.reason,
@@ -283,9 +282,7 @@ impl Core {
     // A player whom the bridge sees outside the guild gets a kick when a list shows them again.
     pub(super) fn bans_outside(&mut self) -> Vec<Action> {
         let outside: Vec<PlayerUuid> = (self.bans.list.iter())
-            .filter(|ban| {
-                ban.left_to_officer && self.sure_membership(ban.uuid) == Membership::Outside
-            })
+            .filter(|ban| ban.left_to_officer && self.membership(ban.uuid).may_take_away())
             .map(|ban| ban.uuid)
             .collect();
         if outside.is_empty() {

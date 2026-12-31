@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::link_message::LinkMessage;
 use super::{Action, Core, Event, TraceNote, routes};
 
 impl Core {
@@ -40,7 +41,7 @@ impl Core {
         actions.extend(self.place_commands());
         if first {
             actions.extend(self.start_waitlist(now));
-            actions.extend(self.start_link_message());
+            actions.extend(self.start_standing::<LinkMessage>(now));
             actions.extend(self.end_kept_approvals());
         }
         actions.extend(self.connection_tick(now));
@@ -68,6 +69,7 @@ impl Core {
         actions.extend(self.unhandled.due(now));
 
         actions.extend(self.waitlist_tick(now));
+        self.note_lost_access();
         if !stopping {
             actions.extend(self.link_message_tick());
             actions.extend(self.join_links_tick(now));

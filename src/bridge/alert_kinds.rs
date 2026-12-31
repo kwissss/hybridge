@@ -35,6 +35,7 @@ alert_kinds! {
     DatabaseWorks,
     Disconnected,
     GuildChatTurnedOn,
+    GuildMaster,
     Invitation,
     InvitationAccepted,
     LinkMessageNotPosted,
@@ -105,6 +106,7 @@ impl AlertKind {
             | AlertKind::BackupFailed
             | AlertKind::BannedJoinNotKicked
             | AlertKind::DatabaseFailing
+            | AlertKind::GuildMaster
             | AlertKind::LinkMessageNotPosted
             | AlertKind::OutsideGuild
             | AlertKind::Problem
@@ -137,6 +139,7 @@ impl AlertKind {
             AlertKind::DatabaseWorks => "database_works",
             AlertKind::Disconnected => "disconnected",
             AlertKind::GuildChatTurnedOn => "guild_chat_turned_on",
+            AlertKind::GuildMaster => "guild_master",
             AlertKind::Invitation => "invitation",
             AlertKind::InvitationAccepted => "invitation_accepted",
             AlertKind::LinkMessageNotPosted => "link_message_not_posted",

@@ -48,7 +48,7 @@ fn a_long_list_of_help_goes_on_at_the_next_page() {
 #[test]
 fn a_list_of_help_that_fits_has_one_page() {
     let first = answer_in_game(settings(), "!help fun");
-    assert!(first.ends_with(", and !dicetop."), "{first}");
+    assert!(first.ends_with(", and !calc."), "{first}");
     for page in ["1", "2", "9"] {
         let line = answer_in_game(settings(), &format!("!help fun {page}"));
         assert_eq!(line, first, "{page}");

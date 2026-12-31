@@ -231,6 +231,7 @@ fn each_alert_kind_logs_at_its_level() {
         (AlertKind::DatabaseWorks, AlertLevel::Info),
         (AlertKind::Disconnected, AlertLevel::Warn),
         (AlertKind::GuildChatTurnedOn, AlertLevel::Info),
+        (AlertKind::GuildMaster, AlertLevel::Error),
         (AlertKind::Invitation, AlertLevel::Info),
         (AlertKind::InvitationAccepted, AlertLevel::Info),
         (AlertKind::LinkMessageNotPosted, AlertLevel::Error),
