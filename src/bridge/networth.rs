@@ -76,13 +76,24 @@ struct Pending {
     calculating: bool,
 }
 
-#[derive(Default)]
 pub(super) struct Networths {
     // The engine holds the tables, and here is only how old they are.
     prices: Cached<()>,
     items: Cached<()>,
     asking: Asking<ProfileAsk>,
     pending: Vec<Pending>,
+}
+
+impl Default for Networths {
+    fn default() -> Self {
+        Self {
+            prices: Cached::fresh_only(PRICES_COUNT),
+            // The items change rarely.
+            items: Cached::old_after_failure(ITEMS_COUNT),
+            asking: Asking::default(),
+            pending: Vec::new(),
+        }
+    }
 }
 
 impl Networths {
@@ -224,17 +235,14 @@ impl Core {
         if networths.pending.iter().all(|one| one.calculating) {
             return vec![];
         }
-        let prices = networths.prices.state(PRICES_COUNT, now);
-        // The items change rarely, so the old ones still count while Hypixel gives no new ones.
-        let items = match networths.items.state(ITEMS_COUNT, now) {
-            State::Failed if networths.items.value().is_some() => State::Ready,
-            state => state,
-        };
         let tables = [
-            (Fetch::NetworthPrices, prices),
-            (Fetch::NetworthItems, items),
+            (Fetch::NetworthPrices, networths.prices.state(now)),
+            (Fetch::NetworthItems, networths.items.state(now)),
         ];
-        if let Some((fetch, _)) = tables.iter().find(|(_, state)| *state == State::Failed) {
+        if let Some((fetch, _)) = tables
+            .iter()
+            .find(|(_, state)| matches!(state, State::Failed))
+        {
             let text = unavailable(fetch);
             let waiting: Vec<Pending> = (networths.pending)
                 .extract_if(.., |one| !one.calculating)
@@ -244,7 +252,7 @@ impl Core {
                 .collect();
         }
         let missing: Vec<Fetch> = (tables.into_iter())
-            .filter(|(_, state)| *state == State::Missing)
+            .filter(|(_, state)| state.is_missing())
             .map(|(fetch, _)| fetch)
             .collect();
         if !missing.is_empty() {

@@ -8,7 +8,7 @@ use super::profile_lookups::lookup;
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
-use crate::bridge::cached::{Cached, State};
+use crate::bridge::cached::Cached;
 use crate::bridge::data_ages::{DataTime, or_old};
 use crate::bridge::directory::Player;
 use crate::bridge::player_api::BingoEntry;
@@ -33,12 +33,21 @@ pub const BINGO: Definition = Definition {
 // A read of the event counts for this long.
 const EVENT_COUNTS: Duration = Duration::from_secs(3600);
 
-#[derive(Default)]
 pub(in crate::bridge) struct BingoCommands {
     asking: Asking<(Requester, ShownName)>,
     // The answers that wait for the read of the event in flight.
     waiting: Vec<Found>,
     event: Cached<BingoEvent>,
+}
+
+impl Default for BingoCommands {
+    fn default() -> Self {
+        Self {
+            asking: Asking::default(),
+            waiting: Vec::new(),
+            event: Cached::fresh_only(EVENT_COUNTS),
+        }
+    }
 }
 
 struct Found {
@@ -109,17 +118,15 @@ impl Core {
     }
 
     fn bingo_found(&mut self, found: Found, now: Instant) -> Vec<Action> {
-        let event = &self.bingo_commands.event;
-        let state = event.state(EVENT_COUNTS, now);
-        if state == State::Missing && !found.entries.is_empty() {
+        let event = self.bingo_commands.event.state(now);
+        if event.is_missing() && !found.entries.is_empty() {
             self.bingo_commands.waiting.push(found);
             return self.fetch(Fetch::BingoEvent, now);
         }
-        let event = event.value().filter(|_| state == State::Ready);
         let line = bingo_line(
             found.name.plain(),
             &found.entries,
-            event,
+            event.ready(),
             self.wall_time(now),
         );
         let age = self.data_age(found.time, now);
