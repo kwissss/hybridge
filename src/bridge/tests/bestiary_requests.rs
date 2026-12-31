@@ -89,11 +89,12 @@ fn members_who_ask_before_the_table_comes_share_one_read() {
     actions.extend(core.handle(fetched(uuid("polarblunk"), MOJANG_POLARBLUNK), now));
     let body = killed_tikis();
     actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), &body), now));
+    // An answer without a number that can have a gain does not wait for the player history.
     assert_eq!(
         answers(&mut core, actions, now),
         [
-            gc(TIKI),
             gc("PolarBlunk (Apple) has no Lotus Atoll kills or deaths."),
+            gc(TIKI),
         ]
     );
 }

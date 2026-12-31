@@ -12,9 +12,9 @@ use crate::api::price_tables;
 const BESTIARY: &str = include_str!("fixtures/bestiary.json");
 
 // The patterns from formats_default.json of shrimple-guild/pridge at commit 480d447.
-const PRIDGE_NO_DEATHS: &str = r"^(.+) data for (.+) \((.+)\) k\/d \(kdr\): (.+)\/0$";
-const PRIDGE_NO_KILLS: &str = r"^(.+) data for (.+) \((.+)\) k\/d \(kdr\): 0\/(.+)$";
-const PRIDGE_BOTH: &str = r"^(.+) data for (.+) \((.+)\): (.+)\/(.+) \((.+)\)$";
+pub(super) const PRIDGE_NO_DEATHS: &str = r"^(.+) data for (.+) \((.+)\) k\/d \(kdr\): (.+)\/0$";
+pub(super) const PRIDGE_NO_KILLS: &str = r"^(.+) data for (.+) \((.+)\) k\/d \(kdr\): 0\/(.+)$";
+pub(super) const PRIDGE_BOTH: &str = r"^(.+) data for (.+) \((.+)\): (.+)\/(.+) \((.+)\)$";
 
 pub(super) const UNKNOWN: &str = "No family or area has that name. Check the spelling.";
 const MILESTONE: &str = "PolarBlunk (Apple) bestiary milestone 371, counting claimed rewards";

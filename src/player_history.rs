@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::bridge::{
     GainQuestion, NetworthTotal, Numbers, PLAYER_TTL, PlayerHistoryEntry, PlayerHistoryNews,
-    PlayerRecord, PlayerUuid, player_records,
+    PlayerRecord, PlayerUuid, Records, player_records,
 };
 use crate::config::{PlayerHistoryKeep, Setting, Source};
 use crate::sqlite::{self, NotOurs, unix};
@@ -183,15 +183,31 @@ impl PlayerHistory {
         let read = || {
             let mut statement = self.connection.prepare(
                 "SELECT data FROM player_reads
-                 WHERE kind = 'profile' AND profile = ?1 AND player = ?2 AND last_at >= ?3
+                 WHERE kind = ?1 AND player IS ?2 AND profile IS ?3 AND last_at >= ?4
                  ORDER BY last_at, id",
             )?;
-            let profile = question.profile.to_string();
+            let (kind, player, profile) = question.records.key();
+            let profile = profile.map(|id| id.to_string());
             let mut records = statement.query_map(
-                params![profile, question.player, unix(question.since)],
+                params![kind.as_str(), player, profile, unix(question.since)],
                 |row| Ok(decompressed(&row.get::<_, Vec<u8>>(0)?)),
             )?;
-            question.earlier(from_fn(|| waits().then(|| records.next()).flatten()))
+            let mut numbers =
+                question.earlier(from_fn(|| waits().then(|| records.next()).flatten()))?;
+            if let Records::Networth { bank, museum, .. } = question.records {
+                let total: Option<f64> = (self.connection)
+                    .query_row(
+                        "SELECT total FROM networths
+                         WHERE player = ?1 AND profile = ?2 AND at >= ?3
+                           AND bank = ?4 AND museum = ?5
+                         ORDER BY at LIMIT 1",
+                        params![player, profile, unix(question.since), bank, museum],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                numbers.push(total.map(|total| total.round() as u64));
+            }
+            Ok(numbers)
         };
         read().inspect_err(|err| {
             if !interrupted(err) {
@@ -360,11 +376,17 @@ fn decompressed(data: &[u8]) -> String {
         .unwrap_or_default()
 }
 
+// The first total of the same data stays, so a gain also counts what the item prices moved since. A
+// later one takes its place only when it counts a part that the first one lacks.
+//
 // It takes about 200 bytes, so it needs no room of its own on a nearly full volume.
 fn write_networth(transaction: &Transaction<'_>, total: &NetworthTotal) -> rusqlite::Result<()> {
     transaction.execute(
-        "INSERT OR REPLACE INTO networths (player, profile, at, total, bank, museum)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO networths (player, profile, at, total, bank, museum)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT DO UPDATE
+         SET total = excluded.total, bank = excluded.bank, museum = excluded.museum
+         WHERE excluded.bank > bank OR excluded.museum > museum",
         params![
             total.player,
             total.profile.to_string(),

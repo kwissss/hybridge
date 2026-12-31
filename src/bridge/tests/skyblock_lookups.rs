@@ -16,11 +16,11 @@ pub(super) const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_em
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
 
 // The patterns from formats_default.json of shrimple-guild/pridge at commit 480d447.
-const PRIDGE_LEVEL: &str =
+pub(super) const PRIDGE_LEVEL: &str =
     r"^(.+) level for (.+) \((.+)\): (.+) \| Total XP: (.+) \| XP for level (.+): (.+)$";
-const PRIDGE_MAX_LEVEL: &str =
+pub(super) const PRIDGE_MAX_LEVEL: &str =
     r"^(.+) level for (.+) \((.+)\): (.+) \| Total XP: (.+) \| Overflow XP: (.+)$";
-const PRIDGE_SLAYER: &str = r"^(.+) slayer data for (.+) \((.+)\): Total XP: (.+) \| Tier kills: \((.+) \| (.+) \| (.+) \| (.+) \| (.+)\)$";
+pub(super) const PRIDGE_SLAYER: &str = r"^(.+) slayer data for (.+) \((.+)\): Total XP: (.+) \| Tier kills: \((.+) \| (.+) \| (.+) \| (.+) \| (.+)\)$";
 
 pub(super) fn matches(pattern: &str, answer: &str) -> bool {
     regex::Regex::new(pattern).unwrap().is_match(answer)

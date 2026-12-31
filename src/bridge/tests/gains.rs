@@ -48,6 +48,8 @@ pub(super) struct World {
     history_answers: bool,
     // Each question comes from another member, because each has a cooldown.
     asked: u64,
+    // What the engine calculates.
+    pub(super) networth: f64,
 }
 
 impl World {
@@ -82,20 +84,44 @@ impl World {
             _folder: folder,
             history_answers: true,
             asked: 0,
+            networth: 0.0,
         }
     }
 
     // Somebody asked about the player so many seconds before the start.
     pub(super) fn read_before(&mut self, seconds: u64, profiles: &[Value]) {
+        self.answered_before(seconds, PROFILES, answer_with(profiles));
+    }
+
+    pub(super) fn answered_before(&mut self, seconds: u64, fetch: Fetch, body: String) {
         let at = wall(3) - Duration::from_secs(seconds);
-        let entry = PlayerHistoryEntry::Answer {
-            fetch: PROFILES,
-            body: answer_with(profiles),
-            at,
-        };
+        let entry = PlayerHistoryEntry::Answer { fetch, body, at };
         self.history
             .write(&entry, at, u64::MAX)
             .expect("a record")
+            .unwrap();
+    }
+
+    // The bridge calculated the networth of the profile of `profile` so many seconds before the
+    // start.
+    pub(super) fn calculated_before(
+        &mut self,
+        seconds: u64,
+        total: f64,
+        [bank, museum]: [bool; 2],
+    ) {
+        let at = wall(3) - Duration::from_secs(seconds);
+        let entry = PlayerHistoryEntry::Networth(NetworthTotal {
+            player: POLARBLUNK,
+            profile: profile_id(),
+            at,
+            total,
+            bank,
+            museum,
+        });
+        self.history
+            .write(&entry, at, u64::MAX)
+            .expect("a total")
             .unwrap();
     }
 
@@ -116,13 +142,20 @@ impl World {
                 Action::KeepPlayerHistory(entry) => {
                     self.history
                         .write(entry, wall(3), u64::MAX)
-                        .expect("data")
+                        .transpose()
                         .unwrap();
                     None
                 }
                 Action::ReadPlayerHistory(question) if self.history_answers => {
                     Some(self.read(question))
                 }
+                Action::CalculateNetworth {
+                    player, profile, ..
+                } => Some(Event::NetworthCalculated {
+                    player: *player,
+                    profile: profile.clone(),
+                    total: Ok(self.networth),
+                }),
                 _ => None,
             };
             actions.extend(
@@ -148,6 +181,13 @@ impl World {
         let actions = self.run(steve_types(command), answer, self.start);
         let result = self.read(questions(&actions)[0]);
         tries_of(&mut self.core, result, self.start)
+    }
+
+    // Whether the answer waits for the player history.
+    pub(super) fn reads_history(&mut self, command: &str, answer: &dyn Fn(Fetch) -> Event) -> bool {
+        self.asked += 1;
+        let actions = self.run(prefix_from(self.asked, command), answer, self.start);
+        !questions(&actions).is_empty()
     }
 
     pub(super) fn asks(
@@ -206,7 +246,7 @@ fn kills(kills: &Value) -> Value {
 }
 
 // The line after these reads before the question, each so many seconds earlier.
-fn line_after(before: &[(u64, Value)], command: &str, now: &Value) -> String {
+pub(super) fn line_after(before: &[(u64, Value)], command: &str, now: &Value) -> String {
     let mut world = World::new();
     for (seconds, profile) in before {
         world.read_before(*seconds, std::slice::from_ref(profile));

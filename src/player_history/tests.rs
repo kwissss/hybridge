@@ -314,21 +314,27 @@ fn a_read_is_compared_with_the_same_kind_player_and_profile_only() {
 }
 
 #[test]
-fn a_second_total_of_the_same_data_replaces_the_first() {
+fn the_first_total_of_the_same_data_stays_until_one_counts_more() {
     let folder = Folder::new("history-networths");
     let mut history = open(&folder);
     let mut save = |total| save(&mut history, PlayerHistoryEntry::Networth(total));
+    // The item prices moved in between.
     save(total(5.5, at(1)));
-    save(NetworthTotal {
-        bank: false,
+    save(total(6.5, at(1)));
+    assert_eq!(networths(&folder), [(1, 5.5, true, false)]);
+    // The museum could not be read for the first one, and later not again.
+    let museum = |coins| NetworthTotal {
         museum: true,
-        ..total(7.5, at(1))
-    });
-    assert_eq!(networths(&folder), [(1, 7.5, false, true)]);
+        ..total(coins, at(1))
+    };
+    save(museum(7.5));
+    save(total(8.5, at(1)));
+    save(museum(9.5));
+    assert_eq!(networths(&folder), [(1, 7.5, true, true)]);
     save(total(8.5, at(2)));
     assert_eq!(
         networths(&folder),
-        [(1, 7.5, false, true), (2, 8.5, true, false)]
+        [(1, 7.5, true, true), (2, 8.5, true, false)]
     );
 }
 
