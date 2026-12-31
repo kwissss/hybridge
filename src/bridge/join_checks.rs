@@ -58,8 +58,8 @@ impl<T> Wanted<T> {
         asks
     }
 
-    // None while an answer is missing that a minimum still needs, and no text when nothing was
-    // looked up.
+    // None while an answer is missing that a minimum still needs, and no text when no minimum
+    // needs one or nothing was looked up.
     fn outcome(&self, needed: bool, judge: impl FnOnce(&T) -> Outcome) -> Option<Outcome> {
         match self {
             Wanted::Found(found) => Some(judge(found)),
