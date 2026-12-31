@@ -12,9 +12,9 @@ use crate::api::price_tables;
 const BESTIARY: &str = include_str!("fixtures/bestiary.json");
 
 // The patterns from formats_default.json of shrimple-guild/pridge at commit 480d447.
-const PRIDGE_NO_DEATHS: &str = r"^(.+) data for (.+) \((.+)\) k\/d \(kdr\): (.+)\/0$";
-const PRIDGE_NO_KILLS: &str = r"^(.+) data for (.+) \((.+)\) k\/d \(kdr\): 0\/(.+)$";
-const PRIDGE_BOTH: &str = r"^(.+) data for (.+) \((.+)\): (.+)\/(.+) \((.+)\)$";
+pub(super) const PRIDGE_NO_DEATHS: &str = r"^(.+) data for (.+) \((.+)\) k\/d \(kdr\): (.+)\/0$";
+pub(super) const PRIDGE_NO_KILLS: &str = r"^(.+) data for (.+) \((.+)\) k\/d \(kdr\): 0\/(.+)$";
+pub(super) const PRIDGE_BOTH: &str = r"^(.+) data for (.+) \((.+)\): (.+)\/(.+) \((.+)\)$";
 
 pub(super) const UNKNOWN: &str = "No family or area has that name. Check the spelling.";
 const MILESTONE: &str = "PolarBlunk (Apple) bestiary milestone 371, counting claimed rewards";
@@ -167,7 +167,8 @@ fn without_a_family_the_answer_is_the_milestone() {
     let (mut core, now) = settled_core_with(knows_steve());
     let command = steve_types("!be PolarBlunk");
     let (actions, requests) = answered(&mut core, command, now, HYPIXEL_MEMBER_PROFILES, families);
-    assert_eq!(requests, [uuid("polarblunk"), Fetch::Profiles(POLARBLUNK)]);
+    let [table, name] = [Fetch::BestiaryFamilies, uuid("polarblunk")];
+    assert_eq!(requests, [table, name, Fetch::Profiles(POLARBLUNK)]);
     let (line, _) = told(shown_over_time(&mut core, actions, now));
     assert_eq!(line, format!("gc {MILESTONE}"));
 
@@ -175,7 +176,7 @@ fn without_a_family_the_answer_is_the_milestone() {
     let (mut core, now) = settled_core_with(knows_steve());
     let own = HYPIXEL_EMPTY_PROFILE.replace(POLARBLUNK.as_str(), STEVE.as_str());
     let (actions, requests) = answered(&mut core, steve_types("!be"), now, &own, families);
-    assert_eq!(requests, [Fetch::Profiles(STEVE)]);
+    assert_eq!(requests, [Fetch::BestiaryFamilies, Fetch::Profiles(STEVE)]);
     let (line, _) = told(shown_over_time(&mut core, actions, now));
     assert_eq!(
         line,

@@ -4,7 +4,7 @@ use super::cards::{RED, alert};
 use super::fetches::Fetch;
 use super::lookups::{OUTSIDE_GUILD, Outcome};
 use super::questions::{Answer, Question};
-use super::{Action, AlertKind, Cause, Core};
+use super::{Action, AlertKind, Cause, Core, PlayerHistoryEntry};
 
 // Nobody waits for an answer asked in the background, so its fetch goes again after a short
 // failure.
@@ -92,6 +92,13 @@ impl Core {
                 Outcome::Fetch(fetch) => {
                     actions.extend(self.fetch_hypixel(fetch, now));
                 }
+                Outcome::PlayerRead(fetch, body) => {
+                    actions.push(Action::KeepPlayerHistory(PlayerHistoryEntry::Answer {
+                        fetch,
+                        body,
+                        at: self.wall_time(now),
+                    }));
+                }
                 Outcome::Alert(text) => {
                     actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));
                 }
@@ -175,8 +182,11 @@ impl Core {
                 actions
             }
             Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, &read, now),
-            Answer::Guild(_) if !everybody => {
-                let mut actions = self.answer_top_week(self.guild_data.state_without_read());
+            Answer::Guild(limited) if !everybody => {
+                let state = self.guild_data.state_without_read();
+                let limit = limited.err();
+                let mut actions = self.answer_top_week(state, limit.as_deref());
+                actions.extend(self.answer_guild_experience(state, limit.as_deref(), now));
                 actions.extend(self.next_rank_guild(false, now));
                 actions
             }
@@ -184,7 +194,8 @@ impl Core {
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);
-                actions.extend(self.answer_top_week(self.guild_data.state()));
+                actions.extend(self.answer_top_week(self.guild_data.state(), None));
+                actions.extend(self.answer_guild_experience(self.guild_data.state(), None, now));
                 actions.extend(self.next_rank_guild(good, now));
                 actions
             }

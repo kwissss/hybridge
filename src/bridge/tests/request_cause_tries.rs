@@ -127,7 +127,7 @@ fn a_person_who_asks_for_a_request_in_the_background_is_on_its_next_line() {
 // A long limit answers the person, so only the role sync still needs the request.
 #[test]
 fn a_request_in_the_background_goes_on_after_a_limit_that_answered_a_person() {
-    let missing = "The Hypixel API didn't answer, so the guild data is missing.";
+    let limited = "Hypixel limits the bridge right now. Try again in ";
     let mut asked_before = syncing();
     asked_before.handle(top_week());
     asked_before.handle(guild_answers(429, None));
@@ -137,7 +137,7 @@ fn a_request_in_the_background_goes_on_after_a_limit_that_answered_a_person() {
         .handle(top_week());
     for mut bridge in [asked_before, asked_during] {
         let shown = format!("{:?}", bridge.actions);
-        assert!(shown.contains(missing), "{shown}");
+        assert!(shown.contains(limited), "{shown}");
         bridge.forget().wait(Duration::from_secs(60));
         assert_eq!(lines(&bridge.actions), role_sync());
         // It is in the background again, so it goes again after a short failure too.

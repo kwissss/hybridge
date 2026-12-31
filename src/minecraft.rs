@@ -18,7 +18,7 @@ use tokio::sync::mpsc;
 use tracing::{Span, debug, error, info, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use crate::bridge::{Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
+use crate::bridge::{Event, Logout, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
 use crate::instruments::Queue;
 use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_client};
 use crate::store::Store;
@@ -89,7 +89,7 @@ fn backoff(failures: u32) -> Duration {
 pub async fn run(
     events: mpsc::Sender<Event>,
     to_minecraft: mpsc::Receiver<ToMinecraft>,
-    mut logout: mpsc::Receiver<()>,
+    mut logout: mpsc::Receiver<Logout>,
     mut start: mpsc::Receiver<()>,
     store: Store,
     stop: LoginStop,
@@ -108,7 +108,7 @@ pub async fn run(
                 }
                 account(&http, &events, &store, &stop, &mut refresh).await
             } => account,
-            Some(()) = logout.recv() => {
+            Some(_) = logout.recv() => {
                 info!("logging out of Minecraft for /logout before the new login");
                 blocking(&store, Store::clear_microsoft_token).await;
                 carried_failures = None;
@@ -162,7 +162,7 @@ pub async fn run(
                 info!("starting a new Minecraft session after a stop reason");
                 false
             }
-            Some(()) = logout.recv() => {
+            Some(()) = account_logout(&mut logout) => {
                 info!("logging out of Minecraft for /logout");
                 true
             }
@@ -195,6 +195,15 @@ pub async fn run(
     }
 }
 
+// The next /logout that ends the running client. One for a failed saved login came too late, because
+// the saved login worked after all.
+async fn account_logout(logout: &mut mpsc::Receiver<Logout>) -> Option<()> {
+    while logout.recv().await? == Logout::SavedLogin {
+        info!("ignoring a /logout for a failed login, because the account logged in");
+    }
+    Some(())
+}
+
 // The next account that logs in, or None once the bridge stops.
 async fn account(
     http: &reqwest::Client,
@@ -212,11 +221,19 @@ async fn account(
                 info!("the Microsoft login code expired, asking for a new one");
                 let _ = events.send(Event::LoginExpired).await;
             }
-            Err(LoginError::Failed { step, problem }) => {
+            Err(LoginError::Failed {
+                step,
+                problem,
+                saved_login,
+            }) => {
                 // The problem can hold the text of an error of reqwest.
                 error!(error = step, "the login failed");
                 error!(target: FULL_ERROR, error = problem, "the login failed");
-                let _ = events.send(Event::LoginFailed(problem)).await;
+                let failed = Event::LoginFailed {
+                    problem,
+                    saved_login,
+                };
+                let _ = events.send(failed).await;
                 tokio::time::sleep(backoff(failures)).await;
                 failures += 1;
             }

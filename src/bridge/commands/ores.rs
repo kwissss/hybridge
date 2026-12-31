@@ -1,13 +1,15 @@
 use std::cmp::Reverse;
 use std::time::SystemTime;
 
+use serde_json::Value;
+
 use super::Definition;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, experience};
-use crate::bridge::CommandAnswer;
+use super::skyblock::{Answer, amount, experience};
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::cards::unix;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const ORES: Definition = lookup(
@@ -16,9 +18,7 @@ pub const ORES: Definition = lookup(
     "Ores",
     "Show how many ores a player mined",
     |core, invocation, now| {
-        let lookup = Lookup::new(&ORES, |profile, _, wall| {
-            ores_answer(profile, wall).map(CommandAnswer::in_game)
-        });
+        let lookup = Lookup::with_gains_and_time(&ORES, ores_numbers, ores_answer);
         core.start_lookup(lookup, invocation, now)
     },
 );
@@ -55,18 +55,19 @@ fn kinds_of_today(profile: &MemberProfile, wall: SystemTime) -> String {
     format!(" ({})", shown.join(", "))
 }
 
-fn ores_answer(profile: &MemberProfile, wall: SystemTime) -> Answer {
+fn ores_numbers(member: &Value) -> [Option<u64>; 1] {
+    [amount(
+        &member["player_stats"]["pets"]["milestone"]["ores_mined"],
+    )]
+}
+
+fn ores_answer(profile: &MemberProfile, [total]: [Count; 1], wall: SystemTime) -> Answer {
     let (player, name) = (&profile.player, &profile.profile);
-    let total = experience(&profile.member["player_stats"]["pets"]["milestone"]["ores_mined"]);
-    if total == 0 {
+    if total.number == 0 {
         return Ok(format!("No ores found for {player} ({name})."));
     }
-    let ores = noun(total, "ore", "ores");
-    let mut line = format!(
-        "{} ({name}) {} {ores} mined",
-        bold(player),
-        bold(thousands(total))
-    );
+    let ores = noun(total.number, "ore", "ores");
+    let mut line = format!("{} ({name}) {} {ores} mined", bold(player), total.bold());
     let today = today(profile, "", wall);
     if today > 0 {
         let kinds = kinds_of_today(profile, wall);

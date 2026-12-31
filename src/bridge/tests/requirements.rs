@@ -143,7 +143,7 @@ fn a_minimum_that_is_not_set_gets_no_line_and_no_request() {
     );
     let expected = card(GREEN, &["Steve meets the minimums.", LEVEL_MET]);
     assert_eq!(
-        core.handle(level_of(212), now),
+        without_player_history(core.handle(level_of(212), now)),
         [edited("t1", expected.clone())]
     );
 

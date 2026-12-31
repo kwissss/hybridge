@@ -8,11 +8,20 @@ pub(super) fn without_last_seen(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
-// The kept state changes with most events, and a test of what members see does not look at it.
+// The kept state and the player history change with most events, and a test of what members see does
+// not look at them.
 pub(super) fn without_saves(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
-        .filter(|action| !matches!(action, Action::Save(_)))
+        .filter(|action| !matches!(action, Action::Save(_) | Action::KeepPlayerHistory(_)))
+        .collect()
+}
+
+// For a test that looks at the saves too.
+pub(super) fn without_player_history(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| !matches!(action, Action::KeepPlayerHistory(_)))
         .collect()
 }
 

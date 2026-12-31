@@ -6,9 +6,9 @@ use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
-use crate::bridge::officer_actions::OfficerAction;
+use crate::bridge::officer_actions::{OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
-use crate::bridge::{Action, Button, Card, Core, Press, Response};
+use crate::bridge::{Action, Button, Card, Core, Logout, Press, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
@@ -110,6 +110,10 @@ impl Core {
             actions.push(request.audit(CANCELLED, YELLOW));
             return actions;
         }
+        // The name of the account is not known, so nobody can type it.
+        if matches!(request.work, Work::RemoveSavedLogin) {
+            return self.pass_gates(request, Reply::NameCheck(interaction), now);
+        }
         // A kick, a leave, or a logout cannot be undone from Discord, so the member types the name.
         let response = check_modal(format!("{CHECK}{id}"), &request);
         self.moderation
@@ -206,22 +210,19 @@ impl Core {
         self.connections.plan_reconnect();
         self.connections.end_stop();
         self.bridge_account.logged_out();
-        let also = match self.access().log_channel() {
-            Some(_) => " and in the log channel",
-            None => "",
-        };
         let text = format!(
-            "Logging out **{}**. The login link follows here{also}.",
-            OutsideText::from(&request.player)
+            "Logging out **{}**. {}",
+            OutsideText::from(&request.player),
+            self.link_follows()
         );
         let card = Card::titled(request.definition.title, &text, YELLOW);
         let (answer, reply) = self.answer_in_place(reply, card);
-        self.logout_reply = Some(reply);
+        self.logout_reply = Some((Logout::Account, reply));
         answer
             .into_iter()
             .chain([
                 request.audit("Logged out. A new login starts.", GREEN),
-                Action::Logout,
+                Action::Logout(Logout::Account),
             ])
             .collect()
     }

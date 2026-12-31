@@ -68,6 +68,7 @@ mod fetch_answers;
 mod fetch_queue;
 mod fetches;
 mod full_standings;
+mod gains;
 mod game_answers;
 mod game_permissions;
 mod game_text;
@@ -145,6 +146,7 @@ mod mute_sync;
 mod name_changes;
 mod name_pings;
 mod named_players;
+mod names_in_game;
 mod networth;
 mod new_members;
 mod nicknames_page;
@@ -162,7 +164,9 @@ mod permissions;
 mod permissions_page;
 mod places;
 mod player_api;
+mod player_history;
 mod player_log;
+mod player_records;
 mod player_uuid;
 mod posts;
 mod private_pages;
@@ -233,7 +237,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use accounts::Links;
-pub use actions::{AccountState, Action, FormField, PanelResponse, Relayed, Response};
+pub use actions::{AccountState, Action, FormField, Logout, PanelResponse, Relayed, Response};
 pub use alert_kinds::{AlertKind, AlertLevel};
 use anniversaries::JoinDates;
 pub use art::Art;
@@ -295,6 +299,7 @@ use fetch_queue::FetchQueue;
 #[cfg(test)]
 pub use fetches::Source;
 pub use fetches::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use gains::{GainQuestion, Numbers, Records};
 use game_permissions::GameRefusals;
 use global_places::GlobalPlaces;
 use grouped_notices::GroupedNotices;
@@ -325,6 +330,7 @@ use list_lookups::ListLookups;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
+pub use lookups::PLAYER_TTL;
 pub use lost_messages::{LostMessage, LostReason};
 use market_prices::MarketPrices;
 pub use market_prices::{BazaarRow, LowestBinRow};
@@ -340,14 +346,16 @@ use motd::Motd;
 use mute_sync::Mutes;
 pub use named_players::NamedPlayer;
 use networth::Networths;
-pub use networth::{NetworthFailure, NetworthQuestion, NetworthTable};
+pub use networth::{CalculatedNetworth, NetworthFailure, NetworthQuestion, NetworthTable};
 use open_panels::Panels;
 pub use panel::{CONFIG, Change};
 pub use panel_pages::config_areas;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
 use permissions::Permissions;
 pub use permissions::RolePermissions;
+pub use player_history::{NetworthTotal, PlayerHistoryEntry, PlayerHistoryNews};
 pub use player_log::PlayerLog;
+pub use player_records::{PlayerRecord, player_records};
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
@@ -396,8 +404,8 @@ pub struct Core {
     // The members whose /top week waits for the guild data.
     top_week_asked: Vec<Requester>,
     started: Option<Instant>,
-    // The reply to a confirmed /logout, which gets the login link too.
-    logout_reply: Option<officer_replies::Reply>,
+    // What the last confirmed /logout is for, and its reply, which gets the login link too.
+    logout_reply: Option<(Logout, officer_replies::Reply)>,
     // The private replies to the presses of Log in, with the time of each press.
     login_replies: Vec<(Requester, Instant)>,
     recommended_pressed: Vec<Recommended>,
@@ -472,6 +480,8 @@ pub struct Core {
     // The last write to the database failed.
     writes_failing: bool,
     backups: Backups,
+    // The last write to the player history failed.
+    player_history_failing: bool,
     version_notice: VersionNotice,
     game_refusals: GameRefusals,
     // The trace facts of the event that the core handles.
@@ -627,6 +637,7 @@ impl Core {
             marks: Marks::new(mark_art),
             writes_failing: false,
             backups: Backups::default(),
+            player_history_failing: false,
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
         }

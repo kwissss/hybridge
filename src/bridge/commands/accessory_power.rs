@@ -46,11 +46,15 @@ const TUNED_STATS: [(&str, &str, u64); 8] = [
     ("intelligence", "Intelligence", 20),
 ];
 
+// Hypixel gives the highest one that the player ever had, and not the current one.
+pub(super) fn accessory_power(member: &Value) -> u64 {
+    experience(&member["accessory_bag_storage"]["highest_magical_power"])
+}
+
 fn accessory_power_line(profile: &MemberProfile, settings: &Settings) -> String {
     let (player, name) = (&profile.player, &profile.profile);
     let storage = &profile.member["accessory_bag_storage"];
-    // Hypixel gives the highest one that the player ever had, and not the current one.
-    let accessory_power = experience(&storage["highest_magical_power"]);
+    let accessory_power = accessory_power(&profile.member);
     if accessory_power == 0 {
         return format!("{player} ({name}) has no Accessory Power.");
     }

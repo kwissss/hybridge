@@ -8,6 +8,7 @@ use super::skyblock::{
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::decimals;
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
@@ -101,7 +102,14 @@ const SKILL_XP: [u64; 60] = [
 
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let skill = pick(&invocation, &SKILL_LIST, |s| s.name);
-    let lookup = Lookup::line(&SKILLS, move |profile| skills_answer(profile, skill));
+    let lookup = Lookup::with_gains(
+        &SKILLS,
+        move |member| {
+            let all = skill_experience(member);
+            [all.zip(skill).map(|(all, skill)| skill_xp(all, skill))]
+        },
+        move |profile, [xp]| skills_answer(profile, skill, xp),
+    );
     core.start_lookup(lookup, invocation, now)
 }
 
@@ -153,22 +161,21 @@ fn level_with_overflow(experience: u64) -> String {
     decimals(level as f64 + (rest / (step / 10)) as f64 / 10.0)
 }
 
-fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
+fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>, xp: Count) -> Answer {
     let member = &profile.member;
     let Some(all) = skill_experience(member) else {
         return Err(api_off("Skills", &profile.player, &profile.profile));
     };
     if let Some(skill) = skill {
         let totals = skill_totals(member, skill);
-        let experience = skill_xp(all, skill);
         // With levels left to unlock, the game shows the cap and not a level with overflow.
-        if level_of(experience, totals) < skill.highest {
-            return level_answer(skill.name, profile, experience, totals);
+        if level_of(xp.number, totals) < skill.highest {
+            return level_answer(skill.name, profile, xp, totals);
         }
-        let level = level_with_overflow(experience);
-        let overflow = experience - totals[totals.len() - 1];
+        let level = level_with_overflow(xp.number);
+        let overflow = xp.number - totals[totals.len() - 1];
         let label = "Overflow XP".into();
-        return pridge_level(skill.name, profile, level, experience, label, overflow);
+        return pridge_level(skill.name, profile, level, xp, label, overflow);
     }
     let levels = skill_levels(member, all);
     let average = average_level(&levels);

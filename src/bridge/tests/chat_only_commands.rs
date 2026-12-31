@@ -1,6 +1,7 @@
 // The lookups of public data work with the prefix only, so the players in the game and the
 // members on Discord both see each answer.
 use super::account_leaves::KICKED;
+use super::bestiary::families;
 use super::fun::steve_types;
 use super::game_lines::ACCOUNT_JOINED;
 use super::lookups::{answered, answers, prefix_from};
@@ -10,13 +11,15 @@ use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK};
 use super::*;
 use crate::bridge::slash_commands;
 
-const CHAT_ONLY: [&str; 59] = [
+const CHAT_ONLY: [&str; 62] = [
     "level",
+    "sb",
     "profiles",
     "skills",
     "catacombs",
     "slayer",
     "floor",
+    "pb",
     "bestiary",
     "kuudra",
     "lastrun",
@@ -64,6 +67,7 @@ const CHAT_ONLY: [&str; 59] = [
     "seen",
     "guildof",
     "guild",
+    "gexp",
     "nextmayor",
     "events",
     "bingo",
@@ -146,7 +150,7 @@ const ANSWERS: [(&str, &str); 13] = [
     ),
     (
         "!catacombs PolarBlunk",
-        "PolarBlunk (Apple) Catacombs 40, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
+        "PolarBlunk (Apple) Catacombs 40.3, 8,322 secrets (1.3 per run), class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
     ),
     (
         "!slayer PolarBlunk",
@@ -190,6 +194,9 @@ const ANSWERS: [(&str, &str); 13] = [
 // The actions after a command, with an answer to each request that it needs.
 fn run(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
     let (mut actions, _) = answered_by(core, event, now, recorded);
+    if actions.contains(&Action::Fetch(Fetch::BestiaryFamilies)) {
+        actions.extend(core.handle(families(), now));
+    }
     let name = Fetch::UuidOfName("polarblunk".into());
     for (fetch, body) in [
         (name, MOJANG_POLARBLUNK),

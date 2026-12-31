@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 
 use serde_json::Value;
@@ -6,14 +7,20 @@ use super::answer_style::and_list;
 use super::asking::Asking;
 use super::bold::without_bold;
 use super::commands::player_commands::PlayerCommand;
+use super::commands::skyblock::Answer;
 use super::commands::{self, Definition, Invocation};
 use super::data_ages::{DataAge, DataTime, or_old};
 use super::directory::Player;
 use super::discord_text::OutsideText;
+use super::gains::{Count, GainWaits, Numbers, NumbersNow, Records, line_and_text};
 use super::in_game::GameLine;
-use super::player_api::{ActiveProfiles, ListedProfile, OtherMember, Profile};
+use super::player_api::{
+    ActiveProfiles, ListedProfile, OtherMember, Profile, Profiles, profiles_of,
+};
 use super::questions::{PlayerRead, Question};
-use super::{Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, Requester, Settings};
+use super::{
+    Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester, Settings,
+};
 
 pub(super) const NO_API_KEY: &str =
     "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
@@ -24,6 +31,8 @@ pub struct MemberProfile {
     // As Mojang writes the name.
     pub player: String,
     pub profile: String,
+    // None for an answer without a valid one.
+    pub id: Option<ProfileId>,
     // The member's object in Hypixel's profile, which each lookup reads its fields from.
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
@@ -32,16 +41,15 @@ pub struct MemberProfile {
     pub others: Vec<OtherMember>,
     // All the player's profiles, in the order in which a list shows them.
     pub listed: Vec<ListedProfile>,
+    // When Hypixel gave the profile. Other data of the answer can be older.
+    pub read_at: Instant,
     // None while the data is fresh.
     pub age: Option<DataAge>,
 }
 
 impl MemberProfile {
-    // Whether guild chat shows the whole line of an answer on both tries, with what it ends with
-    // when the data is old.
     pub(super) fn line_fits(&self, line: &str, settings: &Settings) -> bool {
-        let ending = self.age.map_or_else(String::new, |age| age.ending());
-        GameLine::fits_twice(&(without_bold(line) + &ending), settings.filtered_words())
+        line_fits(line, self.age, settings)
     }
 
     // Whether the data stands in for a failed read.
@@ -49,6 +57,47 @@ impl MemberProfile {
         self.age.is_some_and(|age| age.stands_in())
     }
 }
+
+// Whether guild chat shows the whole line of an answer on both tries, with what it ends with when
+// the data is old.
+pub(super) fn line_fits(line: &str, age: Option<DataAge>, settings: &Settings) -> bool {
+    let ending = age.map_or_else(String::new, |age| age.ending());
+    GameLine::fits_twice(&(without_bold(line) + &ending), settings.filtered_words())
+}
+
+// An answer that is only a line with these counts.
+fn line_with_gains<const N: usize>(
+    counts: &[Count],
+    age: Option<DataAge>,
+    settings: &Settings,
+    line: impl Fn([Count; N]) -> Answer,
+) -> Result<CommandAnswer, String> {
+    let fits = |line: &str| line_fits(line, age, settings);
+    let line = |counts: &[Count]| line(counts.try_into().expect("a count for each number"));
+    let (line, text) = line_and_text(counts, fits, line)?;
+    Ok(CommandAnswer::in_game(line).posted_as(text))
+}
+
+// What the numbers of an answer come from.
+#[derive(Clone, Copy)]
+pub(super) struct ProfileData<'a> {
+    pub member: &'a Value,
+    pub bank: Option<u64>,
+    pub others: &'a [OtherMember],
+}
+
+// The one number with a gain of an answer about other data than the profile.
+pub(super) struct OtherCount {
+    pub player: PlayerUuid,
+    pub number: Option<u64>,
+    pub records: Records,
+    // When Hypixel gave the number. Other data of the answer can be older.
+    pub read_at: Instant,
+    // Of the whole answer.
+    pub age: Option<DataAge>,
+}
+
+type NumbersOf = dyn Fn(ProfileData) -> Numbers + Send + Sync;
 
 #[derive(Default)]
 pub(super) struct LookupCommands {
@@ -61,6 +110,7 @@ pub(super) struct LookupCommands {
     pub(super) bingo: commands::bingo::BingoCommands,
     // With the name as Mojang writes it.
     asking: Asking<(Requester, Lookup, String)>,
+    pub(super) gain_waits: GainWaits,
 }
 
 // The player of a lookup: the caller, or a name that goes through the player directory.
@@ -98,12 +148,17 @@ pub(super) fn asked_profile<'a>(
 }
 
 type AnswerOf =
-    dyn Fn(&MemberProfile, &Settings, SystemTime) -> Result<CommandAnswer, String> + Send;
+    dyn Fn(&MemberProfile, &[Count], &Settings, SystemTime) -> Result<CommandAnswer, String> + Send;
 
 // A command's question about a player's profile. The command's module gives the answer.
 pub struct Lookup {
     definition: &'static Definition,
     answer: Box<AnswerOf>,
+    // Reads the numbers that show a gain. One reader takes them from the answer and from the
+    // records, so both count alike. None for a command without a gain.
+    numbers: Option<Arc<NumbersOf>>,
+    // Whether the numbers can fall, as coins do.
+    falls: bool,
     // The name of the profile, or None for the selected one.
     profile: Option<&'static str>,
     // When Hypixel gave other data that the answer shows too.
@@ -120,7 +175,9 @@ impl Lookup {
     ) -> Self {
         Self {
             definition,
-            answer: Box::new(answer),
+            answer: Box::new(move |profile, _, settings, wall| answer(profile, settings, wall)),
+            numbers: None,
+            falls: false,
             profile: None,
             other_data_at: None,
         }
@@ -128,6 +185,11 @@ impl Lookup {
 
     pub(super) fn with_profile(mut self, name: Option<&'static str>) -> Self {
         self.profile = name;
+        self
+    }
+
+    pub(super) fn with_falling_numbers(mut self) -> Self {
+        self.falls = true;
         self
     }
 
@@ -144,6 +206,80 @@ impl Lookup {
         Self::new(definition, move |profile, _, _| {
             line(profile).map(CommandAnswer::in_game)
         })
+    }
+
+    // The same for a line that shows these numbers of the profile with their gains.
+    pub(super) fn with_gains<const N: usize>(
+        definition: &'static Definition,
+        numbers: impl Fn(&Value) -> [Option<u64>; N] + Send + Sync + 'static,
+        line: impl Fn(&MemberProfile, [Count; N]) -> Result<String, String> + Send + 'static,
+    ) -> Self {
+        Self::with_gains_and_time(definition, numbers, move |profile, counts, _| {
+            line(profile, counts)
+        })
+    }
+
+    pub(super) fn with_gains_and_time<const N: usize>(
+        definition: &'static Definition,
+        numbers: impl Fn(&Value) -> [Option<u64>; N] + Send + Sync + 'static,
+        line: impl Fn(&MemberProfile, [Count; N], SystemTime) -> Result<String, String> + Send + 'static,
+    ) -> Self {
+        let numbers = move |data: ProfileData| numbers(data.member);
+        Self::with_profile_gains(definition, numbers, move |profile, counts, _, wall| {
+            line(profile, counts, wall)
+        })
+    }
+
+    // The same for numbers that are not only in the member's object.
+    pub(super) fn with_profile_gains<const N: usize>(
+        definition: &'static Definition,
+        numbers: impl Fn(ProfileData) -> [Option<u64>; N] + Send + Sync + 'static,
+        line: impl Fn(&MemberProfile, [Count; N], &Settings, SystemTime) -> Answer + Send + 'static,
+    ) -> Self {
+        Self::with_counts(
+            definition,
+            move |data| numbers(data).into(),
+            move |profile, counts, settings, wall| {
+                line_with_gains(counts, profile.age, settings, |counts| {
+                    line(profile, counts, settings, wall)
+                })
+            },
+        )
+    }
+
+    // The same for an answer that is more than such a line, with a count for each number.
+    pub(super) fn with_counts(
+        definition: &'static Definition,
+        numbers: impl Fn(ProfileData) -> Numbers + Send + Sync + 'static,
+        answer: impl Fn(
+            &MemberProfile,
+            &[Count],
+            &Settings,
+            SystemTime,
+        ) -> Result<CommandAnswer, String>
+        + Send
+        + 'static,
+    ) -> Self {
+        Self {
+            definition,
+            answer: Box::new(answer),
+            numbers: Some(Arc::new(numbers)),
+            falls: false,
+            profile: None,
+            other_data_at: None,
+        }
+    }
+
+    fn answer(
+        &self,
+        profile: &MemberProfile,
+        counts: &[Count],
+        settings: &Settings,
+        wall: SystemTime,
+    ) -> CommandAnswer {
+        (self.answer)(profile, counts, settings, wall)
+            .unwrap_or_else(|text| failure(self.definition, text))
+            .read_at(profile.age)
     }
 }
 
@@ -223,6 +359,103 @@ impl Core {
         self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
 
+    // An answer with data of this age that is only a line with these counts.
+    pub(super) fn answer_line_with_gains<const N: usize>(
+        &mut self,
+        requester: Requester,
+        definition: &Definition,
+        age: Option<DataAge>,
+        counts: &[Count],
+        // What only a bridge channel shows, below the line.
+        detail: Option<&str>,
+        line: impl Fn([Count; N]) -> Answer,
+    ) -> Vec<Action> {
+        let answer = line_with_gains(counts, age, &self.settings, line)
+            .unwrap_or_else(|text| failure(definition, text));
+        let answer = match detail {
+            Some(detail) => answer.with_detail(detail),
+            None => answer,
+        };
+        self.answer(requester, answer.read_at(age))
+    }
+
+    // An answer that is only a line with one count, which `earlier` reads out of a record.
+    pub(super) fn answer_other_count(
+        &mut self,
+        requester: Requester,
+        definition: &'static Definition,
+        data: OtherCount,
+        earlier: impl Fn(&str) -> Option<u64> + Send + Sync + 'static,
+        now: Instant,
+        line: impl Fn(Count) -> Answer + Send + 'static,
+    ) -> Vec<Action> {
+        let OtherCount {
+            player,
+            number,
+            records,
+            read_at,
+            age,
+        } = data;
+        let shown = NumbersNow {
+            player,
+            numbers: vec![number],
+            falls: false,
+            records: Some(records),
+            read_at,
+        };
+        let earlier = move |record: &str| Some(vec![earlier(record)]);
+        self.with_earlier(shown, earlier, now, move |core, counts, _| {
+            core.answer_line_with_gains(requester, definition, age, counts, None, |[count]| {
+                line(count)
+            })
+        })
+    }
+
+    fn answer_lookup(
+        &mut self,
+        requester: Requester,
+        lookup: Lookup,
+        profile: MemberProfile,
+        now: Instant,
+    ) -> Vec<Action> {
+        let numbers = lookup.numbers.clone();
+        let data = ProfileData {
+            member: &profile.member,
+            bank: profile.bank,
+            others: &profile.others,
+        };
+        let player = profile.uuid;
+        let shown = NumbersNow {
+            player,
+            numbers: (numbers.as_ref()).map_or_else(Vec::new, |numbers| numbers(data)),
+            falls: lookup.falls,
+            records: profile.id.map(|id| Records::Profile(player, id)),
+            read_at: profile.read_at,
+        };
+        let earlier = move |record: &str| {
+            let Profiles::Found(found) = profiles_of(record, player) else {
+                return None;
+            };
+            let Profile {
+                member,
+                bank,
+                others,
+                ..
+            } = found.selected_or_first();
+            let data = ProfileData {
+                member,
+                bank: *bank,
+                others,
+            };
+            Some(numbers.as_ref()?(data))
+        };
+        self.with_earlier(shown, earlier, now, move |core, counts, now| {
+            let wall = core.wall_time(now);
+            let answer = lookup.answer(&profile, counts, &core.settings, wall);
+            core.answer(requester, answer)
+        })
+    }
+
     pub(super) fn lookup_failure(
         &mut self,
         definition: &Definition,
@@ -239,7 +472,6 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let data = or_old(read);
-        let wall = self.wall_time(now);
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
             let found = needed(data.map(|(found, _)| found), &player).and_then(|active| {
@@ -254,17 +486,22 @@ impl Core {
                 uuid,
                 player,
                 profile: found.name.clone(),
+                id: found.id,
                 member: found.member.clone(),
                 bank: found.bank,
                 bought_minion_slots: found.bought_minion_slots,
                 others: found.others.clone(),
                 listed: active.listed(),
+                read_at: data.map_or(now, |(_, time)| time.at),
                 age,
             });
-            let answer = (profile
-                .and_then(|profile| (lookup.answer)(&profile, &self.settings, wall)))
-            .unwrap_or_else(|text| failure(lookup.definition, text));
-            actions.extend(self.answer(requester, answer.read_at(age)));
+            actions.extend(match profile {
+                Ok(profile) => self.answer_lookup(requester, lookup, profile, now),
+                Err(text) => {
+                    let answer = failure(lookup.definition, text).read_at(age);
+                    self.answer(requester, answer)
+                }
+            });
         }
         actions
     }

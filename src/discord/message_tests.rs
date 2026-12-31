@@ -225,6 +225,18 @@ fn only_the_test_webhook_writes_as_a_member() {
     assert!(!from_webhook(None, Some(70)), "a member");
 }
 
+#[test]
+fn a_reply_names_the_member_who_wrote_its_target() {
+    let mut target = serde_json::to_value(message("")).expect("a message as JSON");
+    target["author"]["id"] = json!("8");
+    let mut value = serde_json::to_value(message("hi")).expect("a message as JSON");
+    value["referenced_message"] = target;
+    let reply = serde_json::from_value(value).expect("a gateway message");
+    let received = discord_message(reply, &empty_cache(), None, None);
+    let reply_to = received.reply_to.expect("a reply");
+    assert_eq!(reply_to.user.get(), 8);
+}
+
 // The channel can still hold relayed lines that name the player in an embed.
 #[test]
 fn a_reply_to_a_post_of_the_bridge_that_is_no_card_holds_no_text_of_it() {

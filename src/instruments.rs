@@ -192,6 +192,7 @@ pub enum Queue {
     ToMinecraft,
     RoleSync,
     Store,
+    PlayerHistory,
 }
 
 impl Queue {
@@ -204,6 +205,7 @@ impl Queue {
             Queue::ToMinecraft => "to_minecraft",
             Queue::RoleSync => "role_sync",
             Queue::Store => "store",
+            Queue::PlayerHistory => "player_history",
         }
     }
 }
@@ -243,7 +245,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::ShuttingDown(_) => "shutting_down",
         Event::Problem(_) => "problem",
         Event::LoginPrompt(_) => "login_prompt",
-        Event::LoginFailed(_) => "login_failed",
+        Event::LoginFailed { .. } => "login_failed",
         Event::LoginExpired => "login_expired",
         Event::DiscordMessage(_) => "discord_message",
         Event::OtherMessage(_) => "other_message",
@@ -273,6 +275,8 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::MessagesDeleted(_) => "messages_deleted",
         Event::Written(_) => "written",
         Event::BackedUp(_) => "backed_up",
+        Event::PlayerHistory(_) => "player_history",
+        Event::PlayerHistoryRead { .. } => "player_history_read",
         Event::HeadEmojis(_) => "head_emojis",
         Event::HeadEmojiUploaded { .. } => "head_emoji_uploaded",
         Event::NetworthCalculated { .. } => "networth_calculated",
@@ -328,12 +332,14 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ForgetSettings(_) => "forget_settings",
         Action::RecordChange(_) => "record_change",
         Action::BackUp { .. } => "back_up",
+        Action::KeepPlayerHistory(_) => "keep_player_history",
+        Action::ReadPlayerHistory(_) => "read_player_history",
         Action::ClickInGameMenu { .. } => "click_in_game_menu",
         Action::CloseGameMenu(_) => "close_game_menu",
         Action::ReconnectMinecraft => "reconnect_minecraft",
         Action::StartMinecraft => "start_minecraft",
         Action::Stop(_) => "stop",
-        Action::Logout => "logout",
+        Action::Logout(_) => "logout",
         Action::Fetch(_) | Action::FetchWithGuildKey(_) => "fetch",
         Action::CalculateNetworth { .. } => "calculate_networth",
     }
