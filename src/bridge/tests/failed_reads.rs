@@ -146,7 +146,7 @@ fn a_join_request_asks_within_the_minute_after_a_failed_read() {
     assert_eq!(sent(&outside), [(profiles(STEVE), APPLICATION)]);
     level.extend(core.handle(fetched(profiles(STEVE), &profile(STEVE, 20_000)), later));
     let shown = "SkyBlock level for Steve (Apple): 200 | Total XP: 20,000 | XP for level 201: 100";
-    let accept = Action::SendInGame("g accept Steve".into());
+    let accept = Action::SendInGame(format!("g accept {STEVE}"));
     assert_eq!(answers(&mut core, level, later), [gc(shown), accept]);
     // The good answer ends the minute.
     let end = now + Duration::from_secs(20);

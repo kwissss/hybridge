@@ -452,6 +452,6 @@ fn an_invite_goes_out_for_a_member_behind_an_old_name() {
         .wait(Duration::from_secs(90))
         .forget()
         .handle(officer_slash("invite", &["Steve"], "t1"));
-    let invite = Action::SendInGame("g invite Steve".into());
+    let invite = Action::SendInGame(format!("g invite {STEVE}"));
     assert!(bridge.actions.contains(&invite), "{:?}", bridge.actions);
 }
