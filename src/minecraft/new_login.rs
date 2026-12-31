@@ -5,9 +5,7 @@ use crate::bridge::stop_reason;
 // same, and a new login from the stored token does no harm then.
 const TRIES: u32 = 3;
 
-// Takes the disconnects in a row that came before the game let the account in, whether this try
-// got in, and the reason of its disconnect. Returns the new count, and whether the bridge logs in
-// again.
+// `tries` counts the disconnects in a row that came before the game let the account in.
 pub(crate) fn after_disconnect(tries: u32, reached_game: bool, reason: &str) -> (u32, bool) {
     let tries = if reached_game { 0 } else { tries + 1 };
     let log_in = stop_reason(reason).is_none()

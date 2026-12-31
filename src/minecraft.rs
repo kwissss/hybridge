@@ -91,7 +91,7 @@ pub async fn run(
 ) {
     let http = login_client();
     let to_minecraft = Arc::new(Mutex::new(to_minecraft));
-    // The failures in a row before a new login that the held one made necessary, so the wait grows.
+    // The failures in a row before a login that follows a stopped client, so the wait grows.
     let mut carried_failures = None;
     let mut refresh = false;
     loop {
@@ -121,13 +121,14 @@ pub async fn run(
                     .expect("a simple UUID is 32 lowercase hex digits"),
             })
             .await;
+        let failures = carried_failures.take().unwrap_or(0);
         let session = Arc::new(Mutex::new(Session {
-            failures: carried_failures.take().unwrap_or(0),
+            failures,
             ..Session::default()
         }));
         let client = client_builder()
             .set_handler(handle)
-            .reconnect_after(FIRST_DELAY)
+            .reconnect_after(backoff(failures))
             .set_state(State {
                 events: Some(events.clone()),
                 to_minecraft: Some(to_minecraft.clone()),
@@ -138,19 +139,17 @@ pub async fn run(
         tokio::pin!(client);
         let log_out = tokio::select! {
             _ = &mut client => {
-                let relogin = {
-                    let session = session
-                        .lock()
-                        .expect("no handler panics while it holds the lock");
-                    session.relogin.then_some(session.failures)
-                };
-                match relogin {
-                    Some(failures) => {
-                        info!("the held login does not get into the game, logging in again");
-                        carried_failures = Some(failures);
-                    }
-                    None => error!("the Minecraft client stopped, logging in again"),
-                }
+                let session = session
+                    .lock()
+                    .expect("no handler panics while it holds the lock");
+                carried_failures = Some(if session.relogin {
+                    info!("the held login does not get into the game, logging in again");
+                    session.failures
+                } else {
+                    // azalea looks up the address only here, and it stops at once when that fails.
+                    error!("the Minecraft client stopped, logging in again");
+                    session.failures + 1
+                });
                 continue;
             }
             Some(()) = start.recv() => {
