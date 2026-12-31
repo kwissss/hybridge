@@ -257,7 +257,7 @@ fn a_lobby_that_no_location_event_shows_stops_the_run_after_10_seconds() {
     run.press(CONFIRM);
     assert_eq!(run.wait(9900), NOTHING);
     let [reply, audit] = done(&format!(
-        "The bridge account didn't reach a lobby in 10 seconds. {GOES_BACK}"
+        "The bridge account didn't reach a lobby in 10 seconds. {GOES_BACK} If it happens again, use /privacy in the game on that account."
     ));
     assert_eq!(run.wait(100), [reply, audit, "limbo".into()]);
 }

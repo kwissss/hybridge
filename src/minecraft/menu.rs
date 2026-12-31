@@ -33,7 +33,7 @@ struct OpenMenu {
     state_id: u32,
     // Empty until Hypixel sends them, right after it opens the menu.
     items: Vec<ItemStack>,
-    // What the core knows of the menu.
+    // None until the core got the menu.
     reported: Option<GameMenu>,
 }
 

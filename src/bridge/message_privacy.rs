@@ -23,6 +23,8 @@ const CLOSED: &str = "The menu closed or changed before the click.";
 const BUSY: &str = "The bridge is already on it. Try again in a minute.";
 // The next steps of a stop. They also say where the account is, unless the reason does.
 const RETRY: &str = "The bridge account goes back to Limbo, so try again in a minute.";
+// Without location events, each run ends like this.
+const RETRY_NO_LOBBY: &str = "The bridge account goes back to Limbo, so try again in a minute. If it happens again, use /privacy in the game on that account.";
 const RETRY_NOW: &str = "Try again.";
 const RETRY_CONNECTED: &str = "Try again once the bridge is connected.";
 // Another run would find the same menu.
@@ -278,7 +280,9 @@ impl Core {
                 return vec![];
             }
             Stage::Leaving(line) if line.unanswered(LOBBY_WAIT, now) => {
-                "The bridge account didn't reach a lobby in 10 seconds."
+                let saw = "The bridge account didn't reach a lobby in 10 seconds.";
+                let place = Place::OnItsWayBack;
+                return self.stop_message_privacy_at(saw, RETRY_NO_LOBBY, place, now);
             }
             Stage::Opening(line) if line.unanswered(MENU_WAIT, now) => {
                 "Hypixel didn't open the menu in 5 seconds."
