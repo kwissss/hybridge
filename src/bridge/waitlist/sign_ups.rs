@@ -5,10 +5,11 @@ use super::{Change, Eligibility};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::asking::Asking;
 use crate::bridge::cards::{GREEN, RED, unix};
-use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
+use crate::bridge::coleweight::{Reading, top};
+use crate::bridge::guild_minimums::{Check, LevelAnswer, PlaceAnswer};
 use crate::bridge::lookups::PLAYER_TTL;
 use crate::bridge::player_api::ActiveProfiles;
-use crate::bridge::questions::{PlayerRead, Question, Read};
+use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Cause, Core, PlayerUuid, Press};
 
@@ -52,7 +53,7 @@ impl Core {
             Ok(uuid) => uuid,
             Err((text, color)) => return self.sign_up_answer(sign_up.requester, &text, color),
         };
-        if self.settings.min_level() == 0 || !self.settings.reads_outside_guild() {
+        if self.settings.level_check() != Check::Runs {
             return self.check_place(sign_up, uuid, now);
         }
         let checks = &mut self.waitlist.level_checks;
@@ -98,41 +99,33 @@ impl Core {
         let Some(sign_up) = sign_up else {
             return vec![];
         };
-        let min = self.settings.min_level();
         // Until then, a press on Join gets the kept answer.
-        let next_read = |at: Instant| {
+        let next_read = read.as_ref().map_or(String::new(), |read| {
             format!(
                 "Hybridge can read your profile again <t:{}:R>.",
-                unix(self.wall_time(at + PLAYER_TTL))
+                unix(self.wall_time(read.at + PLAYER_TTL))
             )
-        };
-        let refused = match (self.may_sign_up(sign_up.member), read) {
+        });
+        let level = (read.as_ref()).map(|read| read.found.as_ref().map(|found| found.best().level));
+        let answer = self.settings.judge_level(level);
+        let refused = match (self.may_sign_up(sign_up.member), answer) {
             (Err(refused), _) => Some(refused),
-            (Ok(_), _) if min == 0 => None,
+            (Ok(_), LevelAnswer::NoMinimum) => None,
             (Ok(uuid), _) if uuid != asked => Some((NOT_CHECKED.into(), RED)),
-            (Ok(_), Err(_)) => Some((NOT_CHECKED.into(), RED)),
-            (Ok(_), Ok(Read { found: None, at })) => Some((
+            (Ok(_), LevelAnswer::Failed) => Some((NOT_CHECKED.into(), RED)),
+            (Ok(_), LevelAnswer::NoProfile { min }) => Some((
                 format!(
-                    "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED} {}",
-                    next_read(*at)
+                    "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED} {next_read}"
                 ),
                 RED,
             )),
-            (
-                Ok(_),
-                Ok(Read {
-                    found: Some(found),
-                    at,
-                }),
-            ) if found.best().level < u64::from(min) => Some((
+            (Ok(_), LevelAnswer::Below { level, min }) => Some((
                 format!(
-                    "You're level {}, and the guild asks for {min}. {ONCE_REACHED} {}",
-                    found.best().level,
-                    next_read(*at)
+                    "You're level {level}, and the guild asks for {min}. {ONCE_REACHED} {next_read}"
                 ),
                 RED,
             )),
-            (Ok(_), Ok(_)) => None,
+            (Ok(_), LevelAnswer::Met { .. }) => None,
         };
         match refused {
             Some((text, color)) => self.sign_up_answer(sign_up.requester, &text, color),
@@ -142,7 +135,7 @@ impl Core {
 
     // After the level, so that the service lists nobody who is refused anyway.
     fn check_place(&mut self, sign_up: SignUp, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        if self.settings.max_coleweight_place().is_none() || !self.settings.coleweight() {
+        if self.settings.place_check() != Check::Runs {
             return self.join_queue(sign_up, now);
         }
         let (wait, requester) = sign_up.requester.waits(true);
@@ -181,19 +174,15 @@ impl Core {
     }
 
     fn place_refusal(&self, reading: &Reading) -> Option<String> {
-        let max = self.settings.max_coleweight_place()?;
-        match reading {
-            Reading::Failed => Some(PLACE_NOT_CHECKED.into()),
-            Reading::Hidden => Some(HIDDEN_API.into()),
-            Reading::Good(Coleweight { place, .. }) => {
-                (!meets_place(Some(*place), max)).then(|| {
-                    format!(
-                        "You're at coleweight place {}, and the guild asks for {}. {ONCE_REACHED}",
-                        thousands(u64::from(*place)),
-                        top(max)
-                    )
-                })
-            }
+        match self.settings.judge_place(&reading.found()) {
+            PlaceAnswer::NoMinimum | PlaceAnswer::Met { .. } => None,
+            PlaceAnswer::NotMet { place, lowest } => Some(format!(
+                "You're at coleweight place {}, and the guild asks for {}. {ONCE_REACHED}",
+                thousands(u64::from(place)),
+                top(lowest)
+            )),
+            PlaceAnswer::HiddenApi => Some(HIDDEN_API.into()),
+            PlaceAnswer::Failed => Some(PLACE_NOT_CHECKED.into()),
         }
     }
 

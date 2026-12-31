@@ -77,6 +77,7 @@ mod guild_api;
 mod guild_commands;
 mod guild_data;
 mod guild_info;
+mod guild_minimums;
 mod guild_notifications;
 mod guild_question;
 mod guild_ranks;
