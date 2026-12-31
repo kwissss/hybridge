@@ -16,6 +16,7 @@ use super::rank_reach::RANK_UNKNOWN;
 use super::{Action, Core, PlayerUuid};
 
 const REASON: &str = "Did not meet the stay conditions";
+const UNCHECKED: &str = "Stopped, because the stay conditions can't be checked now.";
 
 #[derive(Default)]
 pub(super) struct Purge {
@@ -30,7 +31,8 @@ pub(super) struct Review {
     pub(super) spared: HashSet<PlayerUuid>,
     // Members whom no condition can judge, such as without a last seen time or guild data.
     pub(super) unseen: usize,
-    // Members whom the last seen condition would judge gone, but not without the downtimes.
+    // Members whom the last seen condition would judge gone, but not without the times
+    // in which the bridge couldn't see the guild.
     pub(super) offline: usize,
     pub(super) page: usize,
 }
@@ -54,6 +56,8 @@ pub(super) struct PurgeRun {
     pub(super) failed: Vec<PlayerUuid>,
     // The members who got an inactivity notice or its grace after the review.
     pub(super) away: Vec<PlayerUuid>,
+    // The members whom a new list would not hold when their kick was next.
+    pub(super) unlisted: Vec<PlayerUuid>,
     pub(super) stopped: Option<&'static str>,
 }
 
@@ -213,6 +217,7 @@ impl Core {
             kicked: 0,
             failed: Vec::new(),
             away: Vec::new(),
+            unlisted: Vec::new(),
             stopped: None,
         });
         self.purge_next(now)
@@ -232,12 +237,27 @@ impl Core {
         };
         // The review can be minutes old, and a kick can't be undone.
         let away = self.has_notice_or_grace(uuid);
+        let in_gap = self.last_seen.in_gap();
+        let listed = (self.purge_list(now))
+            .map(|review| review.members.iter().any(|(member, _)| *member == uuid));
         let Some(run) = self.purge.run.as_mut() else {
             return vec![];
         };
         if away {
             run.away.push(uuid);
             return self.purge_next(now);
+        }
+        match listed {
+            Ok(true) if !in_gap => {}
+            Ok(false) => {
+                run.unlisted.push(uuid);
+                return self.purge_next(now);
+            }
+            Ok(true) | Err(_) => {
+                run.left.clear();
+                run.stopped = Some(UNCHECKED);
+                return vec![];
+            }
         }
         run.current = Some(uuid);
         let admin = run.admin.clone();

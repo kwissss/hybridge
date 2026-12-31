@@ -249,7 +249,8 @@ fn a_kick_names_a_member_who_renamed_after_the_review_by_the_new_name() {
         four_members(),
     );
     core.handle(panel_press("purge:review", &[], "b1"), later);
-    core.handle(line("Guild > [MVP+] Alexander [Member]: hi"), later);
+    let demoted = "[MVP+] Alexander was demoted from Officer to Member";
+    core.handle(line(demoted), later);
     let body = format!(r#"{{"id":"{alex}","name":"Alexander"}}"#);
     core.handle(fetched(Fetch::UuidOfName("alexander".into()), &body), later);
     let actions = core.handle(panel_press("purge:kick_count", &["1"], "b2"), later);
