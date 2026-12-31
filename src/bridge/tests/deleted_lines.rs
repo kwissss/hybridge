@@ -31,6 +31,8 @@ fn a_deleted_message_that_waits_never_goes_out() {
             bridge_post: None,
             message: id(2),
         }),
+        author: user("Bob"),
+        user: id(8),
         ..message("three")
     }));
     run(vec![
@@ -40,8 +42,8 @@ fn a_deleted_message_that_waits_never_goes_out() {
         (20, reply, vec![]),
         (30, deleted(&[2]), vec![]),
         (100, echo("Alice: one"), relayed()),
-        (500, Event::Tick, vec![gc("Alice [to] Alice: three")]),
-        (600, echo("Alice [to] Alice: three"), relayed()),
+        (500, Event::Tick, vec![gc("Bob [to] Alice: three")]),
+        (600, echo("Bob [to] Alice: three"), relayed()),
         (1000, Event::Tick, vec![]),
         (20_000, Event::Tick, vec![]),
     ]);
