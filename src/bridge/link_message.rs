@@ -116,7 +116,12 @@ impl Core {
                         .into(),
                 },
             }],
-            "link" => self.start_link(press.user, Requester::press(press.interaction), now),
+            "link" => self.start_link(
+                press.user,
+                &press.username,
+                Requester::press(press.interaction),
+                now,
+            ),
             "name" => {
                 let requester = Requester::press(press.interaction);
                 let name = press.values.concat().trim().to_string();

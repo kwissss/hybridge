@@ -35,7 +35,12 @@ impl Core {
             return refusal;
         }
         if id == LINK_CODE_BUTTON {
-            return self.start_link(press.user, Requester::press(press.interaction), now);
+            return self.start_link(
+                press.user,
+                &press.username,
+                Requester::press(press.interaction),
+                now,
+            );
         }
         if id == UNLINK_BUTTON {
             let requester = Requester::press(press.interaction);

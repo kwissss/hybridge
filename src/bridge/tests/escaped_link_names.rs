@@ -55,7 +55,9 @@ fn a_code_link_escapes_the_name_on_discord_only() {
     );
     assert_eq!(
         sends_over_time(&mut core, actions, later),
-        [gc("_Steve_K_ is now linked to Discord.")]
+        [gc(
+            "_Steve_K_ is now linked to alice on Discord. Not yours? Use !unlink."
+        )]
     );
 }
 
