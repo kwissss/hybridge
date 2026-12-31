@@ -70,7 +70,7 @@ fn days(count: u32) -> Duration {
 impl Core {
     // The members who fail a stay condition, or why the purge cannot judge them now.
     pub(super) fn purge_list(&self, now: Instant) -> Result<Review, String> {
-        if let Some(text) = self.guild_refusal() {
+        if let Some(text) = self.members_refusal() {
             return Err(text.into());
         }
         let stay = &self.settings;
@@ -226,6 +226,8 @@ impl Core {
             Some("Stopped, because the bridge disconnected from Hypixel.")
         } else if self.guild_asked_about().is_some() {
             Some("Stopped, because the bridge account is in another guild.")
+        } else if self.guild_list_cut() {
+            Some("Stopped, because Hybridge can't read the whole member list of the guild.")
         } else {
             self.guild_unconfirmed().then_some(
                 "Stopped, because Hybridge doesn't know which guild the bridge account is in.",

@@ -245,9 +245,8 @@ impl Core {
         seen: BannedSeen,
         now: Instant,
     ) -> Vec<Action> {
-        // The first list that counts shows a new player again, and one whom an officer banned
-        // since gets a card.
         if self.guild_refusal().is_some() {
+            self.bans.kick_missed = true;
             return vec![];
         }
         let seen = match seen {
@@ -410,6 +409,7 @@ impl EntryCommand for BannedKick {
         if let Some(uuid) = self.0.uuid {
             core.bans.kicking.remove(&uuid);
         }
+        core.bans.kick_missed |= core.guild_refusal().is_some();
         Box::new(self.0).answered(core, outcome, now)
     }
 }

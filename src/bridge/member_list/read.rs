@@ -211,7 +211,11 @@ impl Core {
             actions.extend(self.account_listed(true, &OutsideText::default(), now));
         }
         // After the reads that the account's standing sends, which a kick would delay.
-        actions.extend(self.banned_listed(&unseen, now));
+        let checked = match std::mem::take(&mut self.bans.kick_missed) {
+            true => self.member_list.members.keys().copied().collect(),
+            false => unseen,
+        };
+        actions.extend(self.banned_listed(&checked, now));
         actions
     }
 }

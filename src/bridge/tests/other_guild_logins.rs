@@ -1,15 +1,15 @@
 // Between a login and the next whole member list, the bridge account can be in another guild.
 use super::accounts::unlink_slash;
 use super::auto_ranks::rule;
+use super::join_dates::mojang_finds;
 use super::members_page::four_members;
 use super::motd_schedule::{END, officer_posts, schedule};
 use super::old_name_roles::NOTHING;
 use super::other_guild::{
-    CONFIRM, World, all_records, asked_about, cut, moved, no_records, other_guild, press,
-    role_syncs, sent,
+    CONFIRM, World, all_records, asked_about, cut, list_of_guild, moved, no_records, other_guild,
+    press, role_syncs, sent,
 };
 use super::other_guild_commands::{MUST_CONFIRM, answers, by_admin, opens, overview, runs};
-use super::other_guild_lists::mojang_answer;
 use super::panel::{panel_of, panel_press, text};
 use super::player_links::id;
 use super::roles::synced_settings;
@@ -31,6 +31,11 @@ fn sends_mute(actions: &[Action]) -> bool {
     sent(actions).iter().any(|line| line.starts_with("g mute "))
 }
 
+fn has_button(panel: &Panel, id: &str) -> bool {
+    (panel.blocks.iter())
+        .any(|block| matches!(block, Block::Section { button, .. } if button.id == id))
+}
+
 // The same account was moved to another guild while the bridge was away.
 fn logins(name: &str) -> [(&'static str, World); 2] {
     let restarted = World::new(&format!("{name}-restart")).restart();
@@ -44,7 +49,7 @@ fn a_cut_list_of_another_guild_after_a_login_takes_nothing() {
     for (case, mut world) in logins("other-guild-cut") {
         let mut actions = world.list(cut(other_guild()));
         let muted = runs(&mut world, "mute", &["Carl", "1h"]);
-        assert_eq!(answers(&muted), [NOT_READ], "{case}");
+        assert_eq!(answers(&muted), [MUST_CONFIRM], "{case}");
         assert!(!sends_mute(&muted), "{case}");
         actions.extend(world.line(STEVE_KICKED));
         actions.extend(world.wait(3));
@@ -75,6 +80,36 @@ fn automatic_ranks_wait_for_a_whole_list_after_a_login() {
     let mut actions = world.list(four_members());
     actions.extend(world.list(four_members()));
     assert!(promotes(&actions), "{actions:?}");
+}
+
+// Hypixel shows only cut lists of the guild, so nothing can tell a move from a new name.
+#[test]
+fn the_overview_asks_about_the_guild_that_a_cut_list_names() {
+    let problem = "**The bridge account is in another guild:** MyGuild. An admin must confirm that it replaces Quiet Harbor Lanterns.";
+    let renamed = || list_of_guild("MyGuild", &["Steve", "Alex", "Bob"]);
+    for (case, list, records) in [
+        ("a move", other_guild as fn() -> Vec<Event>, no_records()),
+        ("a new name", renamed, all_records()),
+    ] {
+        let mut world = World::new("other-guild-cut-question");
+        world.reconnect();
+        let listed = world.list(cut(list()));
+        assert_eq!(asked_about(&listed), NOTHING, "{case}");
+        let shown = overview(&mut world, ADMIN_ROLE);
+        assert!(text(&shown).contains(problem), "{case}: {}", text(&shown));
+        assert!(has_button(&shown, CONFIRM), "{case}");
+        assert!(!has_button(&shown, CONFIRM_KEPT), "{case}");
+        let old = world.handle(press(CONFIRM_KEPT, ADMIN_ROLE));
+        assert_eq!(answers(&old), ["This question is out of date."], "{case}");
+        world.handle(press(CONFIRM, ADMIN_ROLE));
+        world.list(cut(list()));
+        let muted = runs(&mut world, "mute", &["Carl", "1h"]);
+        assert!(sends_mute(&muted), "{case}: {muted:?}");
+        assert!(!text(&overview(&mut world, ADMIN_ROLE)).contains(problem));
+        assert_eq!(world.records(), all_records(), "{case}");
+        assert_eq!(asked_about(&world.next_list(list())), NOTHING, "{case}");
+        assert_eq!(world.records(), records, "{case}");
+    }
 }
 
 // An officer who types a command right after a login only sees that it takes a moment longer.
@@ -139,13 +174,9 @@ fn an_admin_can_confirm_the_kept_guild_while_hypixel_shows_no_list() {
     assert!(!sends_mute(&actions));
     let shown = overview(&mut world, ADMIN_ROLE);
     assert!(text(&shown).contains(problem), "{}", text(&shown));
-    let has_button = |panel: &Panel| {
-        (panel.blocks.iter()).any(
-            |block| matches!(block, Block::Section { button, .. } if button.id == CONFIRM_KEPT),
-        )
-    };
-    assert!(has_button(&shown));
-    assert!(!has_button(&overview(&mut world, OFFICER_ROLE)));
+    assert!(has_button(&shown, CONFIRM_KEPT));
+    let shown = overview(&mut world, OFFICER_ROLE);
+    assert!(!has_button(&shown, CONFIRM_KEPT));
     world.handle(press(CONFIRM_KEPT, OFFICER_ROLE));
     assert_eq!(
         answers(&runs(&mut world, "mute", &["Bob", "1h"])),
@@ -251,7 +282,7 @@ fn a_kick_from_a_guild_that_no_list_showed_takes_nothing() {
     world.reconnect();
     world.line("[VIP] Stevie was kicked from the guild by [VIP] Dave!");
     world.line(super::account_leaves::KICKED);
-    world.handle(mojang_answer(STEVE, "Stevie"));
+    world.handle(mojang_finds("Stevie", STEVE));
     assert_eq!(world.records(), all_records());
 }
 

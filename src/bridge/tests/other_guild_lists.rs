@@ -1,5 +1,6 @@
 // Which member lists are of another guild, and when the question about it ends.
 use super::account_leaves::{KICKED, LEFT};
+use super::join_dates::mojang_finds;
 use super::next_rank_promotions::failed;
 use super::old_name_roles::NOTHING;
 use super::other_guild::{
@@ -78,10 +79,7 @@ fn a_renamed_guild_asks_nothing_and_loses_nothing() {
 fn a_renamed_guild_whose_names_have_no_uuid_yet_waits_for_the_lookups() {
     let names = ["Steven", "Alexa", "Bobby"];
     let players = [STEVE, ALEX, BOB];
-    let mojang = |index: usize| {
-        let body = format!(r#"{{"id":"{}","name":"{}"}}"#, players[index], names[index]);
-        fetched(Fetch::UuidOfName(names[index].to_ascii_lowercase()), &body)
-    };
+    let mojang = |index: usize| mojang_finds(names[index], players[index]);
     let mut world = World::new("other-guild-rename-lookups");
     let mut actions = world.next_list(list_of_guild("MyGuild", &names));
     actions.extend(world.handle(mojang(0)));
@@ -183,11 +181,6 @@ fn a_list_without_the_name_of_its_guild_takes_nothing_and_goes_again() {
     took_nothing(&world, &actions, "the guild of the bridge");
 }
 
-pub(super) fn mojang_answer(uuid: PlayerUuid, name: &str) -> Event {
-    let body = format!(r#"{{"id":"{uuid}","name":"{name}"}}"#);
-    fetched(Fetch::UuidOfName(name.to_ascii_lowercase()), &body)
-}
-
 // The held list is from before the lines that come during its lookups.
 #[test]
 fn a_leave_and_a_join_during_the_lookups_of_a_renamed_guild_count() {
@@ -196,8 +189,8 @@ fn a_leave_and_a_join_during_the_lookups_of_a_renamed_guild_count() {
     world.line("[VIP] Steve left the guild!");
     world.line("[VIP] Carl joined the guild!");
     assert_eq!(world.records(), all_records());
-    world.handle(mojang_answer(ALEX, "Alexa"));
-    let actions = world.handle(mojang_answer(BOB, "Bobby"));
+    world.handle(mojang_finds("Alexa", ALEX));
+    let actions = world.handle(mojang_finds("Bobby", BOB));
     assert_eq!(asked_about(&actions), NOTHING);
     let steve = (role_syncs(&actions).into_iter())
         .rfind(|sync| sync.member.get() == 7)

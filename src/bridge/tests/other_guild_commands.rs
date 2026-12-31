@@ -3,13 +3,18 @@ use super::moderation::{self, officer_slash, submit};
 use super::motd::motd_list;
 use super::motd_schedule::{END, START, officer_posts, schedule};
 use super::old_name_roles::NOTHING;
-use super::other_guild::{CONFIRM, World, changes, confirmed, moved, other_guild, sent};
+use super::other_guild::{
+    CONFIRM, World, changes, confirmed, cut, moved, other_guild, press, sent,
+};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::purge::LONG_AGO;
 use super::roles::synced_settings;
 use super::*;
 
 pub(super) const MUST_CONFIRM: &str = "The bridge account is in another guild now. An admin must confirm it on the first page of /config.";
+
+pub(super) const NOT_WHOLE: &str =
+    "Hybridge couldn't read the whole member list of the guild yet. Try again in a minute.";
 
 // The event of an officer, from an admin who is no member of a guild.
 pub(super) fn by_admin(event: Event) -> Event {
@@ -223,6 +228,25 @@ fn a_purge_stops_when_the_account_moves_to_another_guild() {
     // The kick that was on its way ended before the list of the other guild came.
     let why = "Stopped, because Hybridge doesn't know which guild the bridge account is in.";
     assert!(page.contains(why), "{page}");
+}
+
+// The purge would go by the members of the old guild.
+#[test]
+fn a_purge_waits_for_a_whole_list_of_the_confirmed_guild() {
+    let mut world = purge_world("other-guild-cut-purge");
+    opens(&mut world, "purge", super::members_page::four_members());
+    world.handle(panel_press("purge:review", &[], "b1"));
+    moved(&mut world);
+    world.handle(press(CONFIRM, ADMIN_ROLE));
+    world.list(cut(other_guild()));
+    let actions = world.handle(panel_press("purge:kick_count", &["2"], "b2"));
+    assert_eq!(sent(&actions), NOTHING);
+    let page = text(panel_of(&actions));
+    let why = "Stopped, because Hybridge can't read the whole member list of the guild.";
+    assert!(page.contains(why), "{page}");
+    world.handle(panel_press("purge:done", &[], "b3"));
+    let actions = world.handle(panel_press("purge:review", &[], "b4"));
+    assert_eq!(answers(&actions), [NOT_WHOLE]);
 }
 
 fn officer_ranks() -> Part {

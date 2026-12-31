@@ -62,6 +62,8 @@ impl Core {
             }
             ListAnnouncement::Failed => {
                 self.guild_data_listed();
+                // A cut list can show that the guild is the kept one.
+                self.slots_after_list(now);
                 self.ranks_not_listed()
             }
             // /link can have read the new member's profile before.

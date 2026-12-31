@@ -1,5 +1,6 @@
 // The stored names after a lost connection. The member list from before a lost Minecraft connection
 // can still show a player who left the guild while the bridge was away.
+use super::guild_keys::{APPLICATION, sent};
 use super::join_link_endings::nobody_waits;
 use super::join_links::{joined_server, links_saved, names_saved, searches, steve_waits};
 use super::join_reads::{HOUR, World, auto_link, known};
@@ -91,8 +92,11 @@ fn a_join_between_the_login_and_the_list_waits_for_the_list() {
     let mut world = World::new((auto_link(), known()));
     world.handle(DISCONNECT);
     reconnects(&mut world);
-    world.joins("Alex");
-    world.lists(&["Quill", "Alex"]);
+    let joined = world.joins("Alex");
+    assert_eq!(sent(&joined), []);
+    assert_eq!(searches(&joined), Vec::<&str>::new());
+    let listed = world.lists(&["Quill", "Alex"]);
+    assert_eq!(sent(&listed), [(Fetch::Player(ALEX), APPLICATION)]);
     assert_eq!(searches(&world.profile(ALEX, Some("alex"))), ["alex"]);
 }
 
