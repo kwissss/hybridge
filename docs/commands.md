@@ -250,9 +250,13 @@ The fun commands are on until an admin turns them off with the setting `commands
 
 Chips are play money for everyone who can use a bridge channel, also players outside the guild. Nobody can buy them, sell them, or trade them for coins, items, or real money. They are off until an admin turns them on with the setting `chips.enabled`, on the Chips page of `/config`.
 
-Everyone starts with 500 chips. A guild member gets 100 more for each hour in the game, which Hybridge counts from the logins and logouts that it sees, so time while it is not connected pays nothing. While it pays, it also reads the member list once an hour, so a member whose logout it missed gets chips for about an hour at most. `daily` gives 250 chips once a day, and 50 more for each day in a row, up to 500. A new day starts at midnight UTC.
+Everyone starts with 500 chips. A guild member gets 100 more for each hour in the game, which Hybridge counts from the logins and logouts that it sees, so time while it is not connected pays nothing. While it pays, it also reads the member list once an hour, so a member whose logout it missed gets chips for about an hour at most.
 
-An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Discord needs a linked Minecraft account. `pay` works for every player except yourself and the bridge account. Nobody can pay while that account is logged out. A player whose last payment still waits for Mojang to find the name can't make another one until it is done.
+`daily` gives 250 chips once a day, and 50 more for each day in a row, up to 500. A new day starts at midnight UTC.
+
+An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Discord needs a linked Minecraft account.
+
+`pay` works for every player except yourself and the bridge account. Nobody can pay while that account is logged out. A player whose last payment still waits for Mojang to find the name can't make another one until it is done.
 
 `baltop` shows the players with the most chips, also those outside the guild. It holds only players who have earned or used chips, so a player who still has the 500 from the start may not be on it. A player who leaves the guild keeps their chips and their place.
 
