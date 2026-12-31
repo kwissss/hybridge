@@ -69,6 +69,7 @@ impl Core {
         }
         if let Some((at, found)) = self.guild_of_commands.answers.get(&uuid)
             && counts(*at, found, now)
+            && (found.is_ok() || !self.is_limited(&Question::GuildOf(uuid), now))
         {
             let kept = (*at, found.clone());
             return self.show_guild_of(requester, &name, &kept, now);
@@ -105,9 +106,18 @@ impl Core {
         answers.retain(|_, (at, found)| counts(*at, found, now));
         let kept = (now, found);
         answers.insert(uuid, kept.clone());
+        self.guild_of_answered(uuid, &kept, now)
+    }
+
+    pub(in crate::bridge) fn guild_of_answered(
+        &mut self,
+        uuid: PlayerUuid,
+        kept: &(Instant, Found),
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
         for (requester, name) in self.guild_of_commands.asking.collect(uuid) {
-            actions.extend(self.show_guild_of(requester, &name, &kept, now));
+            actions.extend(self.show_guild_of(requester, &name, kept, now));
         }
         actions
     }

@@ -88,7 +88,9 @@ impl Core {
             Err(unknown) => {
                 let text = unknown.text().to_string();
                 match unknown.missing {
-                    Missing::Unavailable => self.profile_link_unread(link, &text, now),
+                    Missing::Unavailable | Missing::Limited(_) => {
+                        self.profile_link_unread(link, &text, now)
+                    }
                     // Another try with the right name can still link.
                     Missing::Invalid | Missing::NoPlayer => {
                         self.profile_link_failed(link.requester, &text)
@@ -164,6 +166,17 @@ impl Core {
             });
         }
         actions
+    }
+
+    // A limit holds the read back, so the time of the last read stays when the next one may go out.
+    pub(super) fn profile_link_limited(
+        &mut self,
+        uuid: PlayerUuid,
+        read: &Result<Read<Option<String>>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        self.links.asked_again.remove(&uuid);
+        self.profile_link_answered(uuid, read, now)
     }
 
     // When a failed /link may ask Hypixel again, also after a request that failed.

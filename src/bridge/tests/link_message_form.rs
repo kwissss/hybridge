@@ -203,6 +203,35 @@ fn a_lookup_that_hypixel_or_mojang_does_not_answer_gives_the_failure_and_a_code(
 }
 
 #[test]
+fn a_limit_of_hypixel_or_mojang_gives_its_text_and_a_code_at_once() {
+    let uuid = Fetch::UuidOfName("polarblunk".into());
+    for (kept, fetch, limited, source) in [
+        (
+            knows_polarblunk(),
+            PLAYER,
+            request_limits::throttled(PLAYER, 240),
+            "Hypixel",
+        ),
+        (
+            Kept::default(),
+            uuid.clone(),
+            mojang_limits::limit(uuid, 240),
+            "Mojang",
+        ),
+    ] {
+        let (mut core, now) = ready_core_with(kept);
+        let at = |seconds| now + Duration::from_secs(seconds);
+        core.handle(form("PolarBlunk"), now);
+        let actions = core.handle(limited, now);
+        let text = format!("{source} limits the bridge right now. Try again in 4m.\n{TYPE_IT}");
+        assert_code(&actions, &text);
+        assert_eq!(core.handle(Event::Tick, at(240)), [], "{source}");
+        let again = core.handle(form("PolarBlunk"), at(240));
+        assert_eq!(fetches(&again), [&fetch], "{source}");
+    }
+}
+
+#[test]
 fn a_player_whom_the_guild_key_does_not_read_gets_a_code_that_works_only_for_members() {
     let text = format!("{ONLY_MEMBERS}\n{TYPE_IT} The code works only for guild members.");
     // The member list shows that PolarBlunk is outside the guild.

@@ -15,9 +15,7 @@ use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::GuildInfoRead;
 use crate::bridge::in_game::GameLine;
-use crate::bridge::mentions::{
-    NamedCommand, UNKNOWN_NAME, mention, mentioned_in, unlinked, unlinked_by_name,
-};
+use crate::bridge::mentions::{NamedCommand, mention, mentioned_in, unlinked, unlinked_by_name};
 use crate::bridge::officer_actions::{Asker, Lookup, Officer, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
@@ -116,17 +114,17 @@ impl Core {
         self.refuse_moderation(command, &text)
     }
 
-    // The player whom the command mentions, by the name that they have now, or None when nobody
-    // knows it.
+    // The player whom the command mentions, by the name that they have now, or Err with the text when
+    // nobody knows it.
     pub(in crate::bridge) fn mentioned_named(
         &mut self,
         command: PassedCommand,
-        player: Option<Player>,
+        player: Result<Player, String>,
         now: Instant,
     ) -> Vec<Action> {
         match player {
-            Some(player) => self.run_with_name(command, player, now),
-            None => self.refuse_moderation(command, UNKNOWN_NAME),
+            Ok(player) => self.run_with_name(command, player, now),
+            Err(text) => self.refuse_moderation(command, &text),
         }
     }
 

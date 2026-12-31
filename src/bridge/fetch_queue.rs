@@ -22,6 +22,8 @@ const BULK_NAMES: usize = 10;
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 // A Mojang throttle without Retry-After pauses Mojang fetches for this long.
 const MOJANG_PAUSE: Duration = Duration::from_secs(60);
+// A person who waits hears of a longer pause at once.
+const SHORT_PAUSE: Duration = Duration::from_secs(10);
 // A throttle of ninjune.dev without Retry-After stops the requests to it for this long.
 const COLEWEIGHT_PAUSE: Duration = Duration::from_secs(60);
 // A Hypixel fetch that nobody waits for goes again after a 5xx, a timeout, or a connection
@@ -37,6 +39,9 @@ const RETRY_DELAYS: [Duration; 3] = [
 pub(super) struct FetchQueue {
     // From the ask until the answer counts, so a second ask for the same fetch adds nothing.
     asked: HashSet<Fetch>,
+    // The asked fetches that something in the background needs too, also after a person asked for
+    // the same one.
+    asked_in_background: HashSet<Fetch>,
     mojang: Mojang,
     // Hypixel limits each key on its own.
     hypixel: ByKey<Hypixel>,
@@ -120,6 +125,11 @@ impl Hypixel {
     }
 }
 
+fn long_rest(paused_until: Option<Instant>, now: Instant) -> Option<Duration> {
+    let rest = paused_until?.saturating_duration_since(now);
+    (rest > SHORT_PAUSE).then_some(rest)
+}
+
 impl FetchQueue {
     // For a fetch that carries no key.
     pub fn ask(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
@@ -165,6 +175,7 @@ impl FetchQueue {
 
     // Only for a Mojang lookup. It goes out at the next tick, with the names asked before it.
     pub fn ask_in_background(&mut self, fetch: Fetch) {
+        self.asked_in_background.insert(fetch.clone());
         if self.asked.insert(fetch.clone()) {
             self.mojang.background.push_back(fetch);
         }
@@ -173,6 +184,7 @@ impl FetchQueue {
     // Only for a Hypixel fetch that nobody waits for. It goes again after a short failure.
     pub fn ask_hypixel_in_background(&mut self, fetch: KeyedFetch, now: Instant) -> Vec<Action> {
         let (fetch, key) = fetch.into_parts();
+        self.asked_in_background.insert(fetch.clone());
         if !self.asked.insert(fetch.clone()) {
             return vec![];
         }
@@ -202,7 +214,9 @@ impl FetchQueue {
             if let Ok(response) = &fetched.result
                 && response.status == 429
             {
-                let until = now + response.retry_after.unwrap_or(MOJANG_PAUSE);
+                let until = (response.retry_after)
+                    .and_then(|wait| now.checked_add(wait))
+                    .unwrap_or(now + MOJANG_PAUSE);
                 mojang.paused_until = mojang.paused_until.max(Some(until));
                 if in_background {
                     mojang.background.push_front(fetched.fetch);
@@ -234,7 +248,8 @@ impl FetchQueue {
             {
                 hypixel.remaining = Some(limit.remaining);
                 if limit.remaining == 0 {
-                    hypixel.paused_until = Some(now + limit.reset);
+                    let reset = now.checked_add(limit.reset);
+                    hypixel.paused_until = reset.or(Some(now + THROTTLE_PAUSE));
                 }
             }
             if matches!(&fetched.result, Ok(response) if response.status == 429) {
@@ -261,14 +276,77 @@ impl FetchQueue {
         match &fetched.fetch {
             Fetch::UuidsOfNames(names) => {
                 for name in names {
-                    self.asked.remove(&Fetch::UuidOfName(name.clone()));
+                    self.forget(&Fetch::UuidOfName(name.clone()));
                 }
             }
-            fetch => {
-                self.asked.remove(fetch);
-            }
+            fetch => self.forget(fetch),
         }
         Some(fetched)
+    }
+
+    fn forget(&mut self, fetch: &Fetch) {
+        self.asked.remove(fetch);
+        self.asked_in_background.remove(fetch);
+    }
+
+    // The fetches that a long pause holds back, each with the rest of the pause. A batch gives each
+    // of its names.
+    pub fn held_back(&self, now: Instant) -> Vec<(Fetch, Duration)> {
+        let mojang = &self.mojang;
+        let mut held = Vec::new();
+        if let Some(rest) = long_rest(mojang.paused_until, now) {
+            for fetch in mojang.held.iter().chain(&mojang.background) {
+                match fetch {
+                    Fetch::UuidsOfNames(names) => held
+                        .extend((names.iter()).map(|name| (Fetch::UuidOfName(name.clone()), rest))),
+                    fetch => held.push((fetch.clone(), rest)),
+                }
+            }
+        }
+        for key in HypixelKey::ALL {
+            if let Some(rest) = self.long_pause(key, now) {
+                let fetches = &self.hypixel.of(key).held;
+                held.extend(fetches.iter().map(|fetch| (fetch.clone(), rest)));
+            }
+        }
+        held
+    }
+
+    // The rest of the pause of the key while it is long.
+    pub fn long_pause(&self, key: HypixelKey, now: Instant) -> Option<Duration> {
+        long_rest(self.hypixel.of(key).paused_until, now)
+    }
+
+    // The people behind a fetch that is held back got their answer. Unless somebody else waits for
+    // it, the fetch goes back among the ones in the background, or away when nothing there needs it.
+    pub fn people_left(&mut self, fetch: &Fetch, somebody_waits: bool) {
+        if somebody_waits {
+            return;
+        }
+        let in_background = self.asked_in_background.contains(fetch);
+        let mojang = &mut self.mojang;
+        if let Some(at) = mojang.held.iter().position(|held| held == fetch) {
+            mojang.held.remove(at);
+            if in_background {
+                mojang.background.push_back(fetch.clone());
+            } else {
+                self.forget(fetch);
+            }
+            return;
+        }
+        for key in HypixelKey::ALL {
+            let hypixel = self.hypixel.of_mut(key);
+            let Some(at) = hypixel.held.iter().position(|held| held == fetch) else {
+                continue;
+            };
+            if in_background {
+                hypixel.background.insert(fetch.clone(), 0);
+            } else {
+                hypixel.held.remove(at);
+                self.forget(fetch);
+            }
+            return;
+        }
     }
 
     pub fn already_asked(&self, fetch: &Fetch) -> bool {

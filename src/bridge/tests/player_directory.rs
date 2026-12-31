@@ -229,9 +229,13 @@ fn chat_from(player: &str) -> Event {
 
 // A member list of 125 names that the directory does not know, Member000 to Member124.
 fn unknown_members_listed() -> (Core, Instant, Vec<Fetch>) {
+    unknown_members_listed_with(settings().with_lookups(false))
+}
+
+pub(super) fn unknown_members_listed_with(settings: Settings) -> (Core, Instant, Vec<Fetch>) {
     use super::member_list::full_guild;
     let (_, list) = full_guild(|index| format!("Member{index:03}"));
-    let (mut core, now) = ready_core_with(settings().with_lookups(false));
+    let (mut core, now) = ready_core_with(settings);
     core.handle(super::discord_inputs::slash("list", 9, "t0"), now);
     sends_over_time(&mut core, Vec::new(), now);
     let listed = now + Duration::from_secs(6);

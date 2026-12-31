@@ -40,6 +40,55 @@ impl Core {
         for (line, found) in self.chat_authors.finding.collect(announcement) {
             actions.extend(self.author_found(line, found, now));
         }
+        actions.extend(self.announce_to_officers(announcement, now));
+        for (finding, found) in self.joining.finding.collect(announcement) {
+            actions.extend(match finding {
+                JoinFinding::Request(at) => self.join_request_checked(found, at, now),
+                JoinFinding::Card(tag, requested) => self.join_card_found(tag, requested, found),
+            });
+        }
+        actions.extend(self.announce_to_members(announcement, now));
+        actions
+    }
+
+    // Whether a person waits for the UUID of the name.
+    pub(super) fn a_person_waits_for(&self, name: &str) -> bool {
+        self.bans.finding.has(name, |_| true)
+            || self.moderation.finding.has(name, |_| true)
+            || self.links.finding.has(name, |_| true)
+            || self.player_commands.finding.has(name, |_| true)
+            || (self.chat_authors.finding).has(name, |line| line.command.is_some())
+            || self.checks_name(name)
+    }
+
+    // Whether a chat line, a notification, or a join waits for the UUID of the name.
+    pub(super) fn a_line_waits_for(&self, name: &str) -> bool {
+        self.chat_authors.finding.has(name, |_| true)
+            || self.notifications.finding.has(name, |_| true)
+            || self.joining.finding.has(name, |_| true)
+    }
+
+    // Only the people who wait hear of the answer. The line of a command stays for its author.
+    pub(super) fn announce_to_people(
+        &mut self,
+        announcement: &Announcement,
+        now: Instant,
+    ) -> Vec<Action> {
+        let commands: Vec<_> = (self.chat_authors.finding.named(&announcement.name))
+            .filter_map(|line| Some((line.chat, line.command.take()?)))
+            .collect();
+        let mut actions = Vec::new();
+        for (chat, command) in commands {
+            let found = announcement.answer_for(announcement.name.clone());
+            actions.extend(self.author_command_found(chat, command, found, now));
+        }
+        actions.extend(self.announce_to_officers(announcement, now));
+        actions.extend(self.announce_to_members(announcement, now));
+        actions
+    }
+
+    fn announce_to_officers(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
         for ((officer, requester), found) in self.bans.finding.collect(announcement) {
             let found = found.map_err(|unknown| unknown.text().to_string());
             actions.extend(self.unban_found(officer, requester, found));
@@ -47,12 +96,11 @@ impl Core {
         for ((action, reply), found) in self.moderation.finding.collect(announcement) {
             actions.extend(self.officer_player_found(*action, reply, found, now));
         }
-        for (finding, found) in self.joining.finding.collect(announcement) {
-            actions.extend(match finding {
-                JoinFinding::Request(at) => self.join_request_checked(found, at, now),
-                JoinFinding::Card(tag, requested) => self.join_card_found(tag, requested, found),
-            });
-        }
+        actions
+    }
+
+    fn announce_to_members(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
         for (finding, found) in self.links.finding.collect(announcement) {
             actions.extend(match finding {
                 LinkFinding::Force {

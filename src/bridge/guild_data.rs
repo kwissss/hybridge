@@ -91,6 +91,20 @@ impl GuildData {
         }
     }
 
+    // The state after a failed read, for people who do not wait for a read that a limit holds back.
+    pub(super) fn state_without_read(&self) -> GuildDataState {
+        match &self.last {
+            Some(GuildRead { guild: Some(_), at }) => GuildDataState::Old(*at),
+            Some(GuildRead { guild: None, .. }) => GuildDataState::NoGuild,
+            None => GuildDataState::Failed,
+        }
+    }
+
+    // Nobody waits for the read any more, so it never went out.
+    pub(super) fn read_dropped(&mut self) {
+        self.asking = false;
+    }
+
     // False while a new read is on its way, because its answer needs no other request.
     pub(super) fn failed_lately(&self, now: Instant) -> bool {
         !self.asking && self.failed_within(FAILED_PAUSE, now)
