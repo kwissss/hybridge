@@ -6,14 +6,14 @@ use rusqlite::Transaction;
 
 use super::{delete_old, free_pages};
 use crate::bridge::PlayerHistoryNews;
-use crate::config::HistoryKeep;
+use crate::config::PlayerHistoryKeep;
 
 // A quarter of the volume that the chart asks for. A delete needs free space for its journal, so the
 // history must act long before the volume is full.
 const LEFT_FREE: u64 = 64 << 20;
 
 pub struct Room {
-    keep: HistoryKeep,
+    keep: PlayerHistoryKeep,
     now: SystemTime,
     nearly_full: bool,
     // What the core hears about it.
@@ -21,7 +21,7 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn new(keep: HistoryKeep, now: SystemTime, free: u64) -> Self {
+    pub fn new(keep: PlayerHistoryKeep, now: SystemTime, free: u64) -> Self {
         Self {
             keep,
             now,
@@ -50,7 +50,7 @@ impl Room {
         if missing <= 0 {
             return Ok(true);
         }
-        if self.keep == HistoryKeep::Forever {
+        if self.keep == PlayerHistoryKeep::Forever {
             self.short = Some(PlayerHistoryNews::NothingStored);
             return Ok(false);
         }

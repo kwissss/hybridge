@@ -19,10 +19,29 @@ const PERSONAL: [&str; 7] = [
     "lastLogout",
 ];
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RecordKind {
+    Profile,
+    Player,
+    Museum,
+    Garden,
+}
+
+impl RecordKind {
+    // The word that the file stores.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Profile => "profile",
+            Self::Player => "player",
+            Self::Museum => "museum",
+            Self::Garden => "garden",
+        }
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub struct PlayerRecord {
-    // The word that the file stores.
-    pub kind: &'static str,
+    pub kind: RecordKind,
     // None for what the members of a profile share.
     pub player: Option<PlayerUuid>,
     // None for what counts over all profiles.
@@ -35,19 +54,21 @@ pub struct PlayerRecord {
 pub fn player_records(fetch: &Fetch, body: &str) -> Vec<PlayerRecord> {
     let (kind, player, profile) = match *fetch {
         Fetch::Profiles(player) => return profile_records(body, player),
-        Fetch::Player(player) if achievements_of(body).is_ok() => ("player", Some(player), None),
+        Fetch::Player(player) if achievements_of(body).is_ok() => {
+            (RecordKind::Player, Some(player), None)
+        }
         Fetch::Museum(profile) if museums_of(body).is_some_and(|shown| !shown.is_empty()) => {
-            ("museum", None, Some(profile))
+            (RecordKind::Museum, None, Some(profile))
         }
         Fetch::Garden(profile) if matches!(garden_of(body), Ok(Some(_))) => {
-            ("garden", None, Some(profile))
+            (RecordKind::Garden, None, Some(profile))
         }
         _ => return vec![],
     };
     let Ok(mut json) = serde_json::from_str::<Value>(body) else {
         return vec![];
     };
-    if kind == "player" {
+    if kind == RecordKind::Player {
         let Some(player) = object(&mut json, "/player") else {
             return vec![];
         };
@@ -80,7 +101,7 @@ fn profile_records(body: &str, player: PlayerUuid) -> Vec<PlayerRecord> {
                 return None;
             };
             Some(PlayerRecord {
-                kind: "profile",
+                kind: RecordKind::Profile,
                 player: Some(player),
                 profile: Some(read.selected_or_first().id?),
                 data,
