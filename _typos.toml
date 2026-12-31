@@ -1,3 +1,7 @@
+[default]
+# The linked commit hashes in CHANGELOG.md, whose letters can look like a word.
+extend-ignore-re = ['\[[0-9a-f]{7}\]\(']
+
 # Bad values that the config tests pass on purpose.
 [default.extend-words]
 tru = "tru"

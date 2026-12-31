@@ -51,7 +51,7 @@ pub(super) mod guild;
 pub(super) mod guild_by_name;
 mod guild_info;
 pub(super) mod guild_of;
-mod help;
+pub(super) mod help;
 mod history;
 mod hotf;
 mod hotm;
