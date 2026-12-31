@@ -1,19 +1,23 @@
 use std::time::Duration;
 
 use super::replies::mentions_player;
+use super::run::without_signs;
 use super::{Argument, Definition, Level, Run, valid_player_name};
-use crate::bridge::Core;
 use crate::bridge::chat_line::ChatLine;
 use crate::bridge::directory::{INVALID_NAME, Player};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::{GameLine, TooLong};
+use crate::bridge::line_parser::Subject;
 use crate::bridge::member_list::Membership;
+use crate::bridge::{Core, PlayerUuid};
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
     // The first argument. A command that names something else puts that here, such as the
     // guild's name for /leave, so the reply and the audit entry show it.
     pub(in crate::bridge) player: String,
+    // The player's UUID, which the line then has instead of the name.
+    pub(in crate::bridge) uuid: Option<PlayerUuid>,
     pub(in crate::bridge) second: String,
     pub(in crate::bridge) filtered_words: &'a [String],
     pub(in crate::bridge) account: Option<&'a str>,
@@ -56,6 +60,10 @@ impl From<&'static str> for LineError {
 pub struct Reply<'a> {
     pub(in crate::bridge) line: &'a str,
     pub(in crate::bridge) player: &'a str,
+    // The player's UUID, if the game line had it instead of the name.
+    pub(in crate::bridge) uuid: Option<PlayerUuid>,
+    // Whether a name belongs to another player than the one with the UUID.
+    pub(in crate::bridge) somebody_elses: &'a dyn Fn(&str, PlayerUuid) -> bool,
     // A mute, unmute, or kick names who did it, so one by an officer in the game does not count.
     pub(in crate::bridge) by_bridge: bool,
     // The whole chat line as the bridge classified it, which can hold more than the part.
@@ -237,13 +245,16 @@ pub(super) fn in_guild(core: &Core, player: &Player) -> Result<(), String> {
     }
 }
 
-// The player goes into a guild command, so a space would add arguments.
+// Hypixel takes a UUID in place of the name, and learns a new name only at the player's next login.
+// A space in a name would add arguments.
 pub(super) fn player(input: &GuildInput) -> Result<String, &'static str> {
-    if valid_player_name(&input.player) {
-        Ok(input.player.clone())
-    } else {
-        Err(INVALID_NAME)
+    if !valid_player_name(&input.player) {
+        return Err(INVALID_NAME);
     }
+    Ok(match input.uuid {
+        Some(uuid) => uuid.to_string(),
+        None => input.player.clone(),
+    })
 }
 
 // A rank or guild name goes last in the guild command, so a space in it adds no argument.
@@ -254,11 +265,19 @@ pub(super) fn valid_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b' ' || byte == b'_')
 }
 
-pub(super) fn names_player(reply: &Reply, markers: &[&str]) -> bool {
-    markers.iter().any(|marker| reply.line.contains(marker))
-        && mentions_player(reply.line, reply.player)
+// Hypixel can answer a line with a UUID with an older name of the player.
+pub(super) fn names_player(reply: &Reply, subject: &Subject, markers: &[&str]) -> bool {
+    let Some(marker) = markers.iter().find(|marker| reply.line.contains(**marker)) else {
+        return false;
+    };
+    let older_name = |uuid| {
+        (subject.name(reply.line, marker))
+            .map(without_signs)
+            .is_some_and(|name| valid_player_name(name) && !(reply.somebody_elses)(name, uuid))
+    };
+    mentions_player(reply.line, reply.player) || reply.uuid.is_some_and(older_name)
 }
 
 pub(super) fn everyone(reply: &Reply) -> bool {
-    reply.player.eq_ignore_ascii_case("everyone")
+    reply.uuid.is_none() && reply.player.eq_ignore_ascii_case("everyone")
 }

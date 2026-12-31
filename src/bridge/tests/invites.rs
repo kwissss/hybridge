@@ -151,23 +151,23 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
         // Hypixel never answered the member list of the login, so the bridge knows no members.
         let now = now + Duration::from_secs(10);
         core.handle(Event::Tick, now);
+        let uuid = match player {
+            "Steve" => STEVE,
+            _ => members_page::BRIDGE_ACCOUNT,
+        };
         assert_eq!(
             invite(&mut core, player, now),
             [
                 deferred_privately("t1"),
-                Action::SendInGame(format!("g invite {player}")),
+                Action::SendInGame(format!("g invite {uuid}")),
             ],
             "{label}"
         );
-        let uuid = match player {
-            "Steve" => Some(STEVE),
-            _ => Some(members_page::BRIDGE_ACCOUNT),
-        };
         assert_eq!(
             core.handle(line(answer), now)[..2],
             [
                 result(slash_interaction("t1"), "Invite", reply, color),
-                invite_entry_at(player, uuid, reply, color, 12),
+                invite_entry_at(player, Some(uuid), reply, color, 12),
             ],
             "{label}"
         );
@@ -223,7 +223,7 @@ fn an_invite_waits_for_the_uuid_and_an_unknown_name_sends_nothing() {
     );
     assert_eq!(
         sends(core.handle(steve(), now)),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     let (mut core, now) = ready_core();
     invite(&mut core, "NoSuchPlayer123", now);
@@ -363,7 +363,7 @@ fn an_officer_invites_with_the_prefix_and_hears_the_outcome_in_the_channel() {
     let actions = core.handle(prefix_invite("Steve", &[OFFICER_ROLE]), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     let reply = "Invited Steve, who has 5m to accept.";
     assert_eq!(

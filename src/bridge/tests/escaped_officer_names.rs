@@ -329,7 +329,7 @@ fn the_audit_entry_of_an_invites_rank_escapes_the_name() {
     let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), joined);
     assert_eq!(
         sends_over_time(&mut core, actions, joined),
-        [Action::SendInGame("g setrank _Steve_K_ Veteran".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Veteran"))]
     );
     let later = joined + Duration::from_secs(1);
     let refused = "Your guild rank does not have permission to use this!";

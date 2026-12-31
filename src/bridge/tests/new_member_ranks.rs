@@ -107,7 +107,7 @@ fn an_officer_can_kick_a_new_member_after_the_read_without_role_sync() {
     feed(&mut core, guild_with_steve(), later);
     let passed = kick(&mut core, later);
     assert!(
-        passed.contains(&Action::SendInGame("g kick Steve spam".into())),
+        passed.contains(&Action::SendInGame(format!("g kick {STEVE} spam"))),
         "{passed:?}"
     );
 }
@@ -137,7 +137,7 @@ fn the_rank_of_an_invite_within_the_wait_saves_the_read() {
     let actions = core.handle(line(JOINED), joined);
     assert_eq!(
         sends_over_time(&mut core, actions, joined),
-        [Action::SendInGame("g setrank Steve Veteran".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Veteran"))]
     );
     core.handle(
         line("[VIP] Steve was promoted from Member to Veteran"),

@@ -209,6 +209,10 @@ impl EntryCommand for OfficerAction {
         &self.player
     }
 
+    fn uuid(&self) -> Option<PlayerUuid> {
+        self.player_uuid()
+    }
+
     fn credit(&self, outcome: &Outcome) -> Option<Credit> {
         let guild = guild::of(self.definition);
         let credited = guild.credit != guild::Credited::Nobody;

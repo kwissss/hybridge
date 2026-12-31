@@ -47,15 +47,21 @@ fn steves_name(status: u16, body: &str) -> Event {
 }
 
 // What each command sends to Hypixel.
-fn commands() -> [(Event, &'static str); 4] {
+fn commands() -> [(Event, String); 4] {
     [
         (
             prefix("!invite <@9>", &[], &[OFFICER_ROLE]),
-            "g invite Steve",
+            format!("g invite {STEVE}"),
         ),
-        (officer_slash("invite", &["<@9>"], "t1"), "g invite Steve"),
-        (officer_slash("accept", &["<@!9>"], "t1"), "g accept Steve"),
-        (prefix("!boop <@9>", &[], &[]), "boop Steve"),
+        (
+            officer_slash("invite", &["<@9>"], "t1"),
+            format!("g invite {STEVE}"),
+        ),
+        (
+            officer_slash("accept", &["<@!9>"], "t1"),
+            format!("g accept {STEVE}"),
+        ),
+        (prefix("!boop <@9>", &[], &[]), "boop Steve".into()),
     ]
 }
 
@@ -156,7 +162,7 @@ fn an_older_name_that_mojang_does_not_confirm_sends_nothing() {
                 } else {
                     settled_core_with(linked(15 * DAY))
                 };
-                assert_refused(refusal(core, event, Some(answer())), line, label);
+                assert_refused(refusal(core, event, Some(answer())), &line, label);
             }
         }
     }
@@ -170,7 +176,7 @@ fn a_link_without_a_kept_name_sends_nothing() {
             ..linked(DAY)
         };
         let core = settled_core_with(kept);
-        assert_refused(refusal(core, event, None), line, "no kept name");
+        assert_refused(refusal(core, event, None), &line, "no kept name");
     }
 }
 
@@ -225,7 +231,7 @@ fn an_invite_by_mention_gives_the_rank_and_answers_with_the_name() {
     let (mut core, now) = listed_core(kept);
     let event = prefix("!invite <@9>! senior member", &[], &[OFFICER_ROLE]);
     let actions = core.handle(event, now);
-    assert_eq!(sent(&mut core, actions, now), ["g invite Steve"]);
+    assert_eq!(sent(&mut core, actions, now), [format!("g invite {STEVE}")]);
     let actions = core.handle(line(INVITED), now + Duration::from_secs(6));
     let text = "Invited Steve, who has 5m to accept.";
     assert!(
@@ -236,7 +242,7 @@ fn an_invite_by_mention_gives_the_rank_and_answers_with_the_name() {
     let actions = core.handle(line(JOINED), joined);
     assert_eq!(
         sent(&mut core, actions, joined),
-        ["g setrank Steve Senior Member"]
+        [format!("g setrank {STEVE} Senior Member")]
     );
 }
 

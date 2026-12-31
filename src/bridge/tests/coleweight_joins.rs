@@ -269,7 +269,7 @@ fn auto_accept_takes_a_player_at_the_minimum_place() {
     let answer = fetched(coleweight(STEVE), &at_place(5_000));
     assert_eq!(
         core.handle(answer, now),
-        [Action::SendInGame("g accept Steve".into())]
+        [Action::SendInGame(format!("g accept {STEVE}"))]
     );
     let reason = "Linked to <@8>, not banned, and coleweight place 5,000 in the top 5,000.";
     assert_eq!(

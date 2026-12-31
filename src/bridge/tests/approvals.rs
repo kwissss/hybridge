@@ -127,7 +127,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
                     YELLOW
                 ))
             ),
-            Action::SendInGame("g demote Steve".into()),
+            Action::SendInGame(format!("g demote {STEVE}")),
         ]
     );
     assert_eq!(
@@ -179,7 +179,7 @@ fn the_officer_who_asked_cannot_answer_their_own_request() {
             press_by("approve:600", SECOND_OFFICER, ADMIN_ROLE, "b3"),
             later
         )),
-        [Action::SendInGame("g demote Steve".into())]
+        [Action::SendInGame(format!("g demote {STEVE}"))]
     );
 }
 
@@ -241,7 +241,7 @@ fn an_officer_whose_roles_cannot_use_the_command_cannot_answer_its_request() {
             press_by("approve:600", SECOND_OFFICER, ADMIN_ROLE, "b2"),
             later
         )),
-        [Action::SendInGame("g demote Steve".into())]
+        [Action::SendInGame(format!("g demote {STEVE}"))]
     );
 }
 
@@ -340,7 +340,7 @@ fn admins_skip_the_approval() {
     let later = guild_info_sent(&mut core, now);
     assert_eq!(
         sends(core.handle(command, later)),
-        [Action::SendInGame("g demote Steve".into())]
+        [Action::SendInGame(format!("g demote {STEVE}"))]
     );
 }
 
@@ -448,7 +448,7 @@ fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
             press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
             later
         )),
-        [Action::SendInGame("g setrank Steve Member".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Member"))]
     );
 
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
@@ -456,6 +456,6 @@ fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
     let later = guild_info_sent(&mut core, now);
     assert_eq!(
         sends(core.handle(officer_slash("setrank", &["Steve", "Officer"], "t1"), later)),
-        [Action::SendInGame("g setrank Steve Officer".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Officer"))]
     );
 }

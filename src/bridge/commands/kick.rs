@@ -8,6 +8,10 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::limits::DailyLimit;
+use crate::bridge::line_parser::Subject;
+
+// The characters of a UUID without dashes.
+const UUID_LENGTH: usize = 32;
 
 pub const KICK: Definition = Definition {
     limit: Some(DailyLimit::Kick),
@@ -48,16 +52,19 @@ pub const KICK: Definition = Definition {
 
 fn kick_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     let player = player(input)?;
+    // A kick after a ban can have the UUID where this line has the name, so a reason fits both.
+    let spare = UUID_LENGTH - player.len();
     GameLine::free_text(
         &format!("g kick {player}"),
         &input.second,
+        spare,
         input.filtered_words,
     )
     .map_err(LineError::Reason)
 }
 
 fn kicked(reply: &Reply) -> bool {
-    reply.by_bridge && names_player(reply, &[" was kicked from the guild by "])
+    reply.by_bridge && names_player(reply, &Subject::First, &[" was kicked from the guild by "])
 }
 
 fn kick_question(player: &str, reason: &str) -> String {

@@ -23,6 +23,14 @@ impl PlayerUuid {
     pub fn as_str(&self) -> &str {
         str::from_utf8(&self.0).expect("hex digits are ASCII")
     }
+
+    // In the groups of 8, 4, 4, 4, and 12 digits.
+    pub fn with_dashes(&self) -> String {
+        let digits = self.as_str();
+        [0..8, 8..12, 12..16, 16..20, 20..32]
+            .map(|group| &digits[group])
+            .join("-")
+    }
 }
 
 impl fmt::Display for PlayerUuid {

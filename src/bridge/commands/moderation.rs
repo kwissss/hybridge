@@ -140,11 +140,11 @@ impl Core {
         Ok(())
     }
 
-    // With the UUID of a player whom the command mentioned.
+    // With the UUID of the player, if the command came with more than the name.
     fn run_moderation(
         &mut self,
         command: PassedCommand,
-        mentioned: Option<PlayerUuid>,
+        known: Option<PlayerUuid>,
         now: Instant,
     ) -> Vec<Action> {
         let definition = command.definition;
@@ -153,8 +153,16 @@ impl Core {
             return self.refuse_moderation(command, text);
         }
         let arguments = &command.arguments;
+        let player = arguments.first().cloned().unwrap_or_default();
+        // The word means the whole guild chat, also when a player has that name.
+        let everyone = guild.everyone && known.is_none() && player.eq_ignore_ascii_case("everyone");
+        let uuid = match everyone {
+            true => None,
+            false => known.or_else(|| self.uuid_of(&player)),
+        };
         let mut input = GuildInput {
-            player: arguments.first().cloned().unwrap_or_default(),
+            player,
+            uuid,
             second: arguments.get(1).cloned().unwrap_or_default(),
             filtered_words: self.settings.filtered_words(),
             account: self.bridge_account.name().map(OutsideText::plain),
@@ -181,12 +189,11 @@ impl Core {
         };
         // Hypixel holds an admin to the bridge account's rank, and a mute of everyone acts on
         // guild chat, not on a member.
-        let everyone = guild.everyone && player.eq_ignore_ascii_case("everyone");
         let unchecked =
             guild.rank == Some(RankChange::Kept) && (officer.level >= Level::Admin || everyone);
         let lookup = match guild.player_check {
-            Some(_) if !unchecked => mentioned.map_or(Lookup::NotLookedUp, Lookup::Found),
-            _ => Lookup::NotNeeded(mentioned.or_else(|| self.uuid_of(&player))),
+            Some(_) if !unchecked => known.map_or(Lookup::NotLookedUp, Lookup::Found),
+            _ => Lookup::NotNeeded(uuid),
         };
         let rank = guild
             .rank
@@ -301,7 +308,12 @@ impl Core {
             Ok((officer, _)) => officer,
             Err(refused) => return refused,
         };
-        let Ok(line) = self.guild_line(definition, &player, "") else {
+        // An invitation keeps the name that Hypixel wrote.
+        let uuid = match &invitation {
+            Some(_) => None,
+            None => self.uuid_of(&player),
+        };
+        let Ok(line) = self.guild_line(definition, &player, uuid, "") else {
             return vec![];
         };
         if !self.connections.minecraft() {
@@ -313,6 +325,7 @@ impl Core {
         let work = Work::InGame(Ok(line));
         let action = OfficerAction {
             invitation,
+            lookup: Lookup::NotNeeded(uuid),
             ..self.asked(definition, &arguments, officer, work)
         };
         // The card is in Discord's layout components, so the officer
@@ -326,10 +339,12 @@ impl Core {
         &self,
         definition: &Definition,
         player: &str,
+        uuid: Option<PlayerUuid>,
         second: &str,
     ) -> Result<GameLine, LineError> {
         let mut input = GuildInput {
             player: player.into(),
+            uuid,
             second: second.into(),
             filtered_words: self.settings.filtered_words(),
             account: None,

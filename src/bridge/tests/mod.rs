@@ -338,6 +338,7 @@ mod traps;
 mod unhandled_lines;
 mod unlinks;
 mod unnamed_request_cards;
+mod uuid_lines;
 mod version_notice;
 mod waitlist;
 mod waitlist_guild_info;

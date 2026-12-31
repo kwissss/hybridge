@@ -114,21 +114,21 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
     let rows = [
         (
             "promote",
-            "g promote Steve",
+            format!("g promote {STEVE}"),
             "Promote",
             "Member promoted",
             "[VIP] Steve was promoted from Member to Officer",
         ),
         (
             "demote",
-            "g demote Steve",
+            format!("g demote {STEVE}"),
             "Demote",
             "Member demoted",
             "[VIP] Steve was demoted from Officer to Member",
         ),
         (
             "unmute",
-            "g unmute Steve",
+            format!("g unmute {STEVE}"),
             "Unmute",
             "Member unmuted",
             "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve",
@@ -140,7 +140,7 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
         let pressed = officer_presses(&mut core, button, later);
         assert_eq!(
             after_panel(&pressed),
-            [Action::SendInGame(game_line.into())],
+            [Action::SendInGame(game_line)],
             "{button}"
         );
         let answered = core.handle(line(reply), later + Duration::from_secs(2));
@@ -239,7 +239,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
     let later = steve_picked(&mut core, now);
     assert_eq!(
         after_panel(&officer_submits(&mut core, "setrank", &["Officer"], later)),
-        [Action::SendInGame("g setrank Steve Officer".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Officer"))]
     );
     let (mut core, now) = ranked_core_with(ranked_kept());
     let later = steve_picked(&mut core, now);
@@ -247,7 +247,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
         after_panel(&officer_submits(&mut core, "mute", &["1h"], later)),
         [
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 10)])),
-            Action::SendInGame("g mute Steve 1h".into())
+            Action::SendInGame(format!("g mute {STEVE} 1h"))
         ]
     );
 }
@@ -301,7 +301,7 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
         after_panel(&kicked),
         [
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 10)])),
-            Action::SendInGame("g kick Steve spam".into())
+            Action::SendInGame(format!("g kick {STEVE} spam"))
         ]
     );
     let answered = core.handle(line(KICKED), later + Duration::from_secs(2));
@@ -482,7 +482,7 @@ fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
     let pressed = officer_presses(&mut core, "promote", again);
     assert!(
         sends_over_time(&mut core, pressed, again)
-            .contains(&Action::SendInGame("g promote Steve".into()))
+            .contains(&Action::SendInGame(format!("g promote {STEVE}")))
     );
 }
 

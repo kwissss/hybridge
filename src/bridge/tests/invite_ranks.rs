@@ -66,13 +66,13 @@ fn the_rank_of_an_invite_is_given_once_when_the_player_joins() {
     let actions = core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     core.handle(line(INVITED), now + Duration::from_secs(6));
     let joined = now + Duration::from_secs(60);
     assert_eq!(
         steve_joins(&mut core, joined),
-        [Action::SendInGame("g setrank Steve Veteran".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Veteran"))]
     );
     let later = joined + Duration::from_secs(60);
     core.handle(line("[VIP] Steve left the guild!"), later);
@@ -234,12 +234,14 @@ fn a_rank_with_the_prefix_takes_the_rest_of_the_message() {
     let actions = core.handle(event, now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     core.handle(line(INVITED), now + Duration::from_secs(6));
     assert_eq!(
         steve_joins(&mut core, now + Duration::from_secs(60)),
-        [Action::SendInGame("g setrank Steve Senior Member".into())]
+        [Action::SendInGame(format!(
+            "g setrank {STEVE} Senior Member"
+        ))]
     );
 }
 
@@ -291,7 +293,7 @@ fn an_invite_from_before_a_restart_gives_its_rank_and_names_the_officer() {
     assert_eq!(sections[0][1], "Invited by <@7> as Veteran");
     assert_eq!(
         sends_over_time(&mut core, actions, now + Duration::from_secs(1)),
-        [Action::SendInGame("g setrank Steve Veteran".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Veteran"))]
     );
 }
 
@@ -361,7 +363,7 @@ fn renamed_player_joins(emojis: Option<Event>) {
     assert_eq!(
         sends_over_time(&mut core, actions, joined + Duration::from_secs(5)),
         [
-            Action::SendInGame("g setrank Stevie Veteran".into()),
+            Action::SendInGame(format!("g setrank {STEVE} Veteran")),
             Action::SendInGame("g members".into()),
         ]
     );

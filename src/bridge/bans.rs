@@ -115,7 +115,7 @@ impl Core {
             text => Some(durations::parse(text).ok_or(durations::UNREADABLE)?),
         };
         // A banned member gets kicked with the reason, so it must fit into the kick.
-        if let Err(error) = self.guild_line(&KICK, player, reason) {
+        if let Err(error) = self.guild_line(&KICK, player, None, reason) {
             return Err(error.text().into());
         }
         let action = OfficerAction {
@@ -216,7 +216,7 @@ impl Core {
         if !in_guild {
             actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
         } else {
-            let line = self.cut_kick_line(&player, &ban.reason);
+            let line = self.cut_kick_line(&player, ban.uuid, &ban.reason);
             let level = action.officer.level;
             let officer = action.officer;
             let mut kick = OfficerAction::kick(&player, ban.uuid, &ban.reason, line, officer);
@@ -322,8 +322,13 @@ impl Core {
 
     // The kick of a player whose ban stands, or of the purge, which must go out. The filtered
     // words and the player's name can change after the reason was checked, so it is cut to fit.
-    pub(super) fn cut_kick_line(&self, player: &str, reason: &str) -> Result<GameLine, LineError> {
-        self.guild_line(&KICK, player, reason)
+    pub(super) fn cut_kick_line(
+        &self,
+        player: &str,
+        uuid: PlayerUuid,
+        reason: &str,
+    ) -> Result<GameLine, LineError> {
+        self.guild_line(&KICK, player, Some(uuid), reason)
             .or_else(LineError::cut)
     }
 }

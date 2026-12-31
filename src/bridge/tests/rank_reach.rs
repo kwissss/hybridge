@@ -131,13 +131,16 @@ fn every_reader_keeps_to_the_bridge_accounts_reach_and_reaches_nobody_while_its_
         (
             "officer action",
             officer_action,
-            &["g promote Alex"],
+            &["g promote a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0"],
             &[UNKNOWN],
         ),
         (
             "run",
             run,
-            &["g setrank Alex Elite", "g setrank Bob Elite"],
+            &[
+                "g setrank a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0 Elite",
+                "g setrank b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0 Elite",
+            ],
             &[],
         ),
         (
@@ -179,7 +182,10 @@ fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_prob
     let (later, listed) = read_list(&mut core, started, now, guild_list(true));
     assert_eq!(
         in_game(sends_over_time(&mut core, listed, later)),
-        ["g setrank Alex Elite", "g setrank Bob Elite"]
+        [
+            format!("g setrank {ALEX} Elite"),
+            format!("g setrank {BOB} Elite")
+        ]
     );
     let overview = text(&open(&mut core, later));
     assert!(overview.contains(&format!("↳ {problem}")), "{overview}");

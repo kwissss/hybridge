@@ -4,6 +4,7 @@ use super::guild::{
 use super::{Definition, GUILD_MEMBER};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::line_parser::Subject;
 
 pub const PROMOTE: Definition = officer(
     "promote",
@@ -24,5 +25,5 @@ fn promote_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
 }
 
 fn promoted(reply: &Reply) -> bool {
-    names_player(reply, &[" was promoted from "])
+    names_player(reply, &Subject::First, &[" was promoted from "])
 }

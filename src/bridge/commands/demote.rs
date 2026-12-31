@@ -5,6 +5,7 @@ use super::{Definition, GUILD_MEMBER};
 use crate::bridge::Settings;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::line_parser::Subject;
 
 pub const DEMOTE: Definition = Definition {
     approval: Some(Settings::demote_approval),
@@ -28,5 +29,5 @@ fn demote_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
 }
 
 fn demoted(reply: &Reply) -> bool {
-    names_player(reply, &[" was demoted from "])
+    names_player(reply, &Subject::First, &[" was demoted from "])
 }

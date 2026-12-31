@@ -48,7 +48,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                 ))
             ),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 4)])),
-            Action::SendInGame("g kick Steve spam".into()),
+            Action::SendInGame(format!("g kick {STEVE} spam")),
         ]
     );
     assert_eq!(
@@ -226,7 +226,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
     let submitted = core.handle(name_check(700, 900, "m9", "Steve"), now);
     assert_eq!(
         sends(submitted),
-        [Action::SendInGame("g kick Steve griefing".into())]
+        [Action::SendInGame(format!("g kick {STEVE} griefing"))]
     );
     assert_eq!(
         core.handle(line(KICKED), now)[1],

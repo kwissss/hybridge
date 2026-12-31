@@ -5,6 +5,7 @@ use super::guild::{
 use super::{Argument, Definition, GUILD_MEMBER, Kind};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::line_parser::Subject;
 
 pub const SETRANK: Definition = officer(
     "setrank",
@@ -43,5 +44,9 @@ fn setrank_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
 
 // Hypixel shows a new rank as a promotion or a demotion.
 fn rank_set(reply: &Reply) -> bool {
-    names_player(reply, &[" was promoted from ", " was demoted from "])
+    names_player(
+        reply,
+        &Subject::First,
+        &[" was promoted from ", " was demoted from "],
+    )
 }

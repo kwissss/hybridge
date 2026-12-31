@@ -1,6 +1,6 @@
 use super::guild::Reply;
 use crate::bridge::guild_commands::ReplyLine;
-use crate::bridge::rejections;
+use crate::bridge::{PlayerUuid, rejections};
 
 const NO_SUCH_RANK: &str = "I couldn't find a rank by the name of";
 
@@ -73,13 +73,23 @@ pub(in crate::bridge) fn rejects(line: &str) -> bool {
 pub(in crate::bridge) fn answer(
     succeeded: impl Fn(&Reply) -> bool,
     player: &str,
+    uuid: Option<PlayerUuid>,
     line: &ReplyLine,
 ) -> Option<(String, bool)> {
     for part in line.line.parts().filter(|part| !part.contains(':')) {
+        // Hypixel repeats the player of a refused line as the line wrote them.
+        let part = &match uuid {
+            Some(uuid) => {
+                (part.replace(uuid.as_str(), player)).replace(&uuid.with_dashes(), player)
+            }
+            None => part.to_string(),
+        };
         let by_bridge = (line.account).is_some_and(|account| mentions_player(part, account));
         let reply = Reply {
             line: part,
             player,
+            uuid,
+            somebody_elses: line.somebody_elses,
             by_bridge,
             chat: line.line.chat.as_ref(),
             own_join: line.own_join,
