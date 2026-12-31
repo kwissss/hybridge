@@ -2,9 +2,11 @@ mod answer_body;
 mod api;
 mod bridge;
 mod config;
+mod core_loop;
 mod discord;
 mod effects;
 mod heads;
+mod health;
 mod instruments;
 mod liveness;
 mod microsoft_login;
@@ -20,20 +22,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use axum::Router;
-use axum::http::{StatusCode, header};
-use axum::routing::get;
-use opentelemetry::trace::SpanContext;
-use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
-use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{ByKey, Core, Event, Key, SettingValue, Settings, Side, StopReason};
+use crate::bridge::{ByKey, Core, Event, Key, SettingValue, Settings, StopReason};
 use crate::config::{Config, HEALTH_PORT};
+use crate::core_loop::{core_stall, run_core};
 use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
@@ -259,14 +256,14 @@ async fn main() -> ExitCode {
 
     let (stop_serving, serving) = watch::channel(());
     // The servers run on their own tasks, so the probes keep their answers during the stop.
-    let mut health = tokio::spawn(serve(
+    let mut health = tokio::spawn(health::serve(
         "health",
         HEALTH_PORT,
-        health_router(readiness.clone(), heartbeat.clone()),
+        health::router(readiness.clone(), heartbeat.clone()),
         serving.clone(),
     ));
     let mut metrics = config.metrics.enabled.value.then(|| {
-        tokio::spawn(serve(
+        tokio::spawn(health::serve(
             "metrics",
             config.metrics.port.value,
             telemetry.metrics_router(),
@@ -388,134 +385,11 @@ fn log_config(config: &Config) {
     }
 }
 
-async fn run_core(
-    mut core: Core,
-    mut events: mpsc::Receiver<Event>,
-    mut priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
-    mut effects: Effects,
-    heartbeat: Arc<Heartbeat>,
-) {
-    let mut traces = spans::Traces::default();
-    let mut ticks = tokio::time::interval(Duration::from_millis(100));
-    // The core reads the time from each event, so a missed tick needs no catch-up burst.
-    ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
-    loop {
-        let (event, cause) = tokio::select! {
-            biased;
-            Some(linked) = priority.recv() => linked,
-            _ = ticks.tick() => (Event::Tick, SpanContext::NONE),
-            event = events.recv() => match event {
-                Some(event) => (event, SpanContext::NONE),
-                None => return,
-            },
-        };
-        let stop = matches!(event, Event::ShuttingDown(_));
-        effects.stopping = stop;
-        match event {
-            // The alert on a silent connection also covers one that never sends a keepalive.
-            Event::Connected(Side::Minecraft) => {
-                effects.instruments.connection(Side::Minecraft, true);
-                effects.instruments.keepalive(SystemTime::now());
-            }
-            Event::Connected(side) => effects.instruments.connection(side, true),
-            Event::Disconnected(side) => effects.instruments.connection(side, false),
-            Event::ChatLine(_) => effects.instruments.game_line(SystemTime::now()),
-            Event::KeepAlive => effects.instruments.keepalive(SystemTime::now()),
-            _ => {}
-        }
-        let name = instruments::event_name(&event);
-        let fields = spans::event_fields(&event);
-        let now = Instant::now();
-        let (actions, note) = core.handle_traced(event, now);
-        if let Some(span) = traces.event(name, fields, &actions, cause, &note, now) {
-            async {
-                for action in actions {
-                    let span = traces.action(&action, &note, now);
-                    effects.apply(action, span).await;
-                }
-            }
-            .instrument(span)
-            .await;
-        }
-        effects.instruments.event(name, now.elapsed());
-        heartbeat.beat(Instant::now());
-        if stop {
-            return;
-        }
-    }
-}
-
-// Docker and systemd restart a process that exits, but they do not act on the liveness probe.
-async fn core_stall(heartbeat: &Heartbeat) -> StopReason {
-    let mut checks = tokio::time::interval(Duration::from_secs(30));
-    loop {
-        checks.tick().await;
-        if let Some(stall) = heartbeat.stall(Instant::now()) {
-            return stall;
-        }
-    }
-}
-
 // As PID 1 in a container, the process gets no default handler for SIGTERM.
 async fn shutdown_signal() -> StopReason {
     let mut terminate = signal(SignalKind::terminate()).expect("installing a SIGTERM handler");
     tokio::select! {
         _ = terminate.recv() => StopReason::Sigterm,
         _ = tokio::signal::ctrl_c() => StopReason::Sigint,
-    }
-}
-
-async fn serve(name: &'static str, port: u16, router: Router, mut stopping: watch::Receiver<()>) {
-    let served = async {
-        let listener = TcpListener::bind(("0.0.0.0", port)).await?;
-        info!(server = name, port, "listening");
-        axum::serve(listener, router)
-            .with_graceful_shutdown(async move {
-                let _ = stopping.changed().await;
-            })
-            .await
-    };
-    if let Err(err) = served.await {
-        error!(server = name, error = %err, "server failed");
-    }
-}
-
-fn health_router(readiness: Arc<AtomicBool>, heartbeat: Arc<Heartbeat>) -> Router {
-    let health = readiness.clone();
-    let beats = heartbeat.clone();
-    Router::new()
-        .route(
-            "/health",
-            get(move || async move {
-                let ready = health.load(Ordering::Relaxed);
-                let live = beats.live(Instant::now());
-                (
-                    ready_code(ready),
-                    [(header::CONTENT_TYPE, "application/json")],
-                    format!(r#"{{"live":{live},"ready":{ready}}}"#),
-                )
-            }),
-        )
-        .route(
-            "/healthz/liveness",
-            get(move || async move {
-                let live = heartbeat.live(Instant::now());
-                (ready_code(live), if live { "live" } else { "not live" })
-            }),
-        )
-        .route(
-            "/healthz/readiness",
-            get(move || async move {
-                let ready = readiness.load(Ordering::Relaxed);
-                (ready_code(ready), if ready { "ready" } else { "not ready" })
-            }),
-        )
-}
-
-fn ready_code(ready: bool) -> StatusCode {
-    if ready {
-        StatusCode::OK
-    } else {
-        StatusCode::SERVICE_UNAVAILABLE
     }
 }
