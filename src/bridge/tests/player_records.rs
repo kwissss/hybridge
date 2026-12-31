@@ -97,9 +97,9 @@ fn read_back(fetch: &Fetch, body: &str) -> Option<String> {
 #[test]
 fn each_command_reads_the_same_from_a_record_as_from_the_answer() {
     let mut from_a_record = BTreeSet::new();
-    // !lastrun shows the names of the teammates and !seen the time of the last logout. A record
-    // leaves both out.
-    let left_out = ["lastrun", "seen"];
+    // !lastrun shows the names of the teammates, !seen the time of the last logout, and !jacob each
+    // contest. A record leaves these out.
+    let left_out = ["lastrun", "seen", "jacob"];
     for (command, asks, _) in rows().filter(|(command, ..)| !left_out.contains(command)) {
         let answers = |change: &mut dyn FnMut(&mut Fetched)| {
             // The data of a row can have a Steve already.
