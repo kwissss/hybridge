@@ -54,7 +54,7 @@ pub(super) struct BridgeAccount {
     // Hypixel's refusal of the account's own line while a mute lasts.
     mute: Option<OutsideText>,
     next_speak_check: Option<Instant>,
-    // How often the bridge turned guild chat on since the account last spoke.
+    // The toggles in a row that did not help yet.
     toggles: u8,
     // The Microsoft login link while the account is not logged in.
     login_link: Option<String>,

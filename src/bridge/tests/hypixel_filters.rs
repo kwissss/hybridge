@@ -243,6 +243,37 @@ fn a_toggle_that_does_not_help_goes_twice_and_again_at_the_next_check() {
 }
 
 #[test]
+fn a_toggle_that_helped_does_not_count_against_the_next_one() {
+    let mut game = Game::refused(1);
+    game.play(1..=8);
+    for id in 2..=3 {
+        let second = 10 * id;
+        game.on = false;
+        game.handle(second, discord_with_id(id, &format!("m{id}")));
+        game.handle(second, guild_chat_off());
+        game.play(second + 1..=second + 8);
+    }
+    assert_eq!(game.sent_about_guild_chat(), [TOGGLE, ONLINE].repeat(3));
+    assert_eq!(game.alerts, 3);
+}
+
+#[test]
+fn a_member_list_during_the_pause_keeps_the_next_check() {
+    let mut game = Game::refused(1);
+    game.toggle_works = false;
+    game.play(1..=10);
+    // The bridge reads the member list after this refusal.
+    game.handle(10, line("You must be in a guild to use this command!"));
+    game.play(11..=12);
+    assert_eq!(game.sent.last().map(String::as_str), Some("g members"));
+    feed_online_list(&mut game.core, game.start + Duration::from_secs(12));
+    game.sent.clear();
+    game.toggle_works = true;
+    game.play(13..=320);
+    assert_eq!(game.sent_about_guild_chat(), [ONLINE, TOGGLE, ONLINE]);
+}
+
+#[test]
 fn a_new_connection_shows_first_whether_guild_chat_is_still_off() {
     for (on, expected) in [(false, vec![ONLINE, TOGGLE, ONLINE]), (true, vec![ONLINE])] {
         let mut game = Game::refused(1);

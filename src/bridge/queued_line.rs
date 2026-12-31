@@ -225,7 +225,6 @@ impl SendQueue {
         self.push_front(line);
     }
 
-    // The online line right after it shows whether it helped.
     pub(super) fn push_toggle_first(&mut self) {
         self.push_probe_first();
         self.push_fixed_first(GUILD_CHAT_TOGGLE);
