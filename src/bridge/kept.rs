@@ -1,10 +1,6 @@
 use std::num::NonZeroU64;
 use std::time::SystemTime;
 
-use super::{
-    Action, Art, Change, HeadArt, MessageRef, NamedRanks, PlayerUuid, Recommended, RolePermissions,
-};
-// The types of the kept state.
 pub use super::accounts::Link;
 pub use super::anniversaries::JoinDate;
 pub use super::ban_cards::BanCard;
@@ -28,6 +24,9 @@ pub use super::rank_records::{GivenRank, GracePeriod, PendingDemotion};
 pub use super::rank_rule::RankRule;
 pub use super::role_records::WaitingRemovals;
 pub use super::waitlist::{Offer, WaitlistState};
+use super::{
+    Action, Art, Change, HeadArt, MessageRef, NamedRanks, PlayerUuid, Recommended, RolePermissions,
+};
 
 // The rows of a table keyed by player that changed since the last save.
 #[derive(Debug, Clone, PartialEq)]
