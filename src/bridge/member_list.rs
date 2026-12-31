@@ -32,14 +32,57 @@ pub(super) enum ListWanted {
     Known,
 }
 
-// Whether a player is in the guild, as the member list shows it.
+// Whether a player is in the guild, as the member list shows it. Compare only `In` with `==`. A
+// `match` that names each of the others makes the compiler ask every reader about MaybeRenamed.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Membership {
     In,
+    // The player left, or no listed name can be theirs. Without a Hypixel API key, a member whom
+    // the list shows by an old name is Outside too.
     Outside,
     // No list since the start, or a listed name whose lookup has not answered or failed, which
     // can be this player's.
     Unknown,
+    // The list does not have the player, but it can show them by an old name. Only a list after
+    // their next login to Hypixel, or the guild data, tells more.
+    MaybeRenamed,
+}
+
+impl Membership {
+    // Whether what a member has or gets as a member may go for good, such as a role or a record.
+    pub(super) fn may_take_away(self) -> bool {
+        match self {
+            Self::Outside => true,
+            Self::In | Self::Unknown | Self::MaybeRenamed => false,
+        }
+    }
+
+    // Whether what somebody asks for now, such as a ban, takes the player for an outsider.
+    // Otherwise an officer could not ban a renamed member until the next login.
+    pub(super) fn treat_as_outsider(self) -> bool {
+        match self {
+            Self::Outside | Self::MaybeRenamed => true,
+            Self::In | Self::Unknown => false,
+        }
+    }
+
+    // Whether to wait for the next answer about the list. No answer names a renamed member before
+    // their next login, so with a wait, one such player would stop the whole waitlist.
+    pub(super) fn wait_for_list(self) -> bool {
+        match self {
+            Self::Unknown => true,
+            Self::In | Self::Outside | Self::MaybeRenamed => false,
+        }
+    }
+
+    // Whether everything about the player stays as it is until the bridge knows more, such as the
+    // roles of a linked member.
+    pub(super) fn leave_as_is(self) -> bool {
+        match self {
+            Self::Unknown | Self::MaybeRenamed => true,
+            Self::In | Self::Outside => false,
+        }
+    }
 }
 
 // What the member list tells the features that read it.
@@ -120,7 +163,7 @@ impl MemberList {
     }
 
     // Only a list without unknown names or a guild notification shows that a member is outside
-    // the guild.
+    // the guild. It never gives MaybeRenamed, which needs the guild data.
     fn membership(&self, uuid: PlayerUuid) -> Membership {
         if !self.known {
             Membership::Unknown
@@ -311,14 +354,18 @@ impl Core {
     // this player's.
     pub(super) fn membership(&self, uuid: PlayerUuid) -> Membership {
         let list = &self.member_list;
-        match (list.membership(uuid), list.read_at) {
+        let membership = match (list.membership(uuid), list.read_at) {
             (Membership::Unknown, Some(read_at))
                 if self.directory.named_since(uuid, self.wall_time(read_at)) =>
             {
                 Membership::Outside
             }
             (membership, _) => membership,
+        };
+        if membership == Membership::Outside && self.maybe_renamed(uuid) {
+            return Membership::MaybeRenamed;
         }
+        membership
     }
 
     // Counts only a full list or a join from after `since`, because an older list can still show a

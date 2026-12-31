@@ -330,9 +330,13 @@ impl Core {
         };
         match self.membership(uuid) {
             Membership::In => Eligibility::InGuild,
-            _ if self.bans.of(uuid).is_some() => Eligibility::Banned,
+            Membership::Outside | Membership::Unknown | Membership::MaybeRenamed
+                if self.bans.of(uuid).is_some() =>
+            {
+                Eligibility::Banned
+            }
             Membership::Unknown => Eligibility::NotKnownYet(uuid),
-            Membership::Outside => Eligibility::Eligible(uuid),
+            Membership::Outside | Membership::MaybeRenamed => Eligibility::Eligible(uuid),
         }
     }
 

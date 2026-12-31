@@ -42,30 +42,21 @@ impl Core {
         self.list_announced(ListAnnouncement::Settled, now)
     }
 
-    // For a reader that takes something away for good, such as a role. It gives Unknown in place of
-    // Outside for a player whose old name the list can still show. Other readers ask `membership`,
-    // because with Unknown there, an officer could not ban a renamed member, and one such player
-    // would stop the whole waitlist.
-    pub(in crate::bridge) fn sure_membership(&self, uuid: PlayerUuid) -> Membership {
-        let membership = self.membership(uuid);
+    // Whether the list can show this player, who has none of its known names, by an old name.
+    pub(super) fn maybe_renamed(&self, uuid: PlayerUuid) -> bool {
         let list = &self.member_list;
-        if membership != Membership::Outside || list.left.contains(&uuid) {
-            return membership;
+        if list.left.contains(&uuid) {
+            return false;
         }
-        let maybe_listed = if list.has_unknown() {
-            // `membership` gives Outside for a player who logged in under a new name since the list.
-            self.guild_data.member(uuid).is_some()
-        } else {
-            list.has_old_names() && self.settings.lookups() && !self.guild_data_lacks(uuid)
-        };
-        if maybe_listed {
-            Membership::Unknown
-        } else {
-            Membership::Outside
+        if list.has_unknown() {
+            // `membership` asks this only about a player who logged in under a new name since the
+            // list.
+            return self.guild_data.member(uuid).is_some();
         }
+        list.has_old_names() && self.settings.lookups() && !self.guild_data_lacks(uuid)
     }
 
-    // For the join date, which no later list brings back. Without a key, `sure_membership` gives
+    // For the join date, which no later list brings back. Without a key, `membership` gives
     // Outside for a member whom the list shows by an old name. Guild data newer than the list can
     // name a member whose rejoin the bridge missed.
     pub(in crate::bridge) fn surely_left(&self, uuid: PlayerUuid) -> bool {
@@ -80,7 +71,7 @@ impl Core {
     // For the choice of the Hypixel key, and before a join date goes. `membership` gives Outside for a player whom the directory
     // named since the list, also while the list shows a name that can be their old one.
     pub(in crate::bridge) fn may_be_member(&self, uuid: PlayerUuid) -> bool {
-        self.sure_membership(uuid) != Membership::Outside
+        self.membership(uuid) != Membership::Outside
             || self.member_list.membership(uuid) == Membership::Unknown
     }
 
