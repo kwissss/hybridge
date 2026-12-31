@@ -13,6 +13,7 @@ mod approvals;
 mod auto_accept;
 mod auto_accept_waits;
 mod auto_rank_ladders;
+mod auto_rank_old_names;
 mod auto_rank_previews;
 mod auto_rank_runs;
 mod auto_ranks;

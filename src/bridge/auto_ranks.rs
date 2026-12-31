@@ -102,8 +102,10 @@ pub(super) struct Judgement {
     // The members whose read failed, who stay at their rank.
     pub(super) places_failed: Vec<ShownName>,
     pub(super) waiting: Option<&'static str>,
-    // The members of chosen ranks whose listed name is pending.
+    // The members of chosen ranks whose listed name has no answer yet, or a failed one.
     pub(super) unknown: Vec<String>,
+    // The members of chosen ranks whose listed name no player has. Nothing waits for them.
+    pub(super) left_out: Vec<ShownName>,
     // The members whom a days rule could move but who have no join date.
     pub(super) no_join_date: usize,
 }
@@ -130,6 +132,9 @@ pub(super) struct AutoRanks {
     missed: bool,
     // The last run had a failed read of a place, and its alert went out.
     pub(super) places_alerted: bool,
+    // Whom the last full run left out and an alert named, by lowercase listed name, because no
+    // player has the name and so no UUID stands for it.
+    pub(super) left_out: HashSet<String>,
     pub(super) held: HeldDemotions,
 }
 
@@ -250,7 +255,11 @@ impl Core {
             let name = member.name;
             let Some(uuid) = member.uuid else {
                 if rules.iter().any(|rule| place(&rule.rank) == Some(from)) {
-                    judgement.unknown.push(name.plain().to_string());
+                    if self.member_list_has_old_name(name.plain()) {
+                        judgement.left_out.push(name);
+                    } else {
+                        judgement.unknown.push(name.plain().to_string());
+                    }
                 }
                 continue;
             };
@@ -292,6 +301,7 @@ impl Core {
             .sort_by_key(|promotion| promotion.name.sort_key());
         judgement.held.sort_by_key(|(name, _)| name.sort_key());
         judgement.places_failed.sort_by_key(ShownName::sort_key);
+        judgement.left_out.sort_by_key(ShownName::sort_key);
         judgement
     }
 
@@ -394,6 +404,7 @@ impl Core {
         }
         self.auto_ranks.missed = false;
         actions.extend(self.places_checked(&judgement.places_failed));
+        actions.extend(self.names_left_out(&judgement.left_out));
         (judgement.promotions)
             .retain(|promotion| self.promotion_on_its_way(promotion.uuid).is_none());
         actions.extend(self.promote(judgement.promotions, now));
