@@ -31,7 +31,7 @@ pub const LOGOUT: Definition = Definition {
 fn logout_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     let account = input
         .account
-        .ok_or("No bridge account is logged in. The login link is in the log channel.")?;
+        .ok_or("No bridge account is logged in. Press Log in on /config once it shows.")?;
     input.player = account.to_string();
     Ok(GameLine::fixed(""))
 }

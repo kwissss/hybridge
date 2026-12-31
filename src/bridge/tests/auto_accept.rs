@@ -207,7 +207,7 @@ fn with_only_a_guild_key_the_officers_read_why_the_level_is_missing() {
                 &[
                     "🔗 Linked to <@8>.",
                     NOT_BANNED,
-                    "📈 Couldn't check the SkyBlock level. The bridge's Guild key reads only guild members. Ask an admin to set an API key too.",
+                    "📈 Couldn't check the SkyBlock level. The bridge's Guild key reads only guild members. The person who hosts the bridge can set an API key too.",
                 ],
                 "Auto-accept didn't take this player, because the Guild key reads only guild members and the API key is missing.",
                 true

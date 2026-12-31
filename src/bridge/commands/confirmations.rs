@@ -206,8 +206,12 @@ impl Core {
         self.connections.plan_reconnect();
         self.connections.end_stop();
         self.bridge_account.logged_out();
+        let also = match self.access().log_channel() {
+            Some(_) => " and in the log channel",
+            None => "",
+        };
         let text = format!(
-            "Logging out **{}**. The login link follows here and in the log channel.",
+            "Logging out **{}**. The login link follows here{also}.",
             OutsideText::from(&request.player)
         );
         let card = Card::titled(request.definition.title, &text, YELLOW);

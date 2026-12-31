@@ -25,8 +25,7 @@ pub(super) const GUILD_TTL: Duration = Duration::from_secs(3600);
 const INVALID_KEY: &str = "Invalid API key";
 pub(super) const OUTSIDE_GUILD: &str = "Target is outside this key's guild";
 
-pub(super) const ONLY_MEMBERS: &str =
-    "The bridge's Guild key reads only guild members. Ask an admin to set an API key too.";
+pub(super) const ONLY_MEMBERS: &str = "The bridge's Guild key reads only guild members. The person who hosts the bridge can set an API key too.";
 
 pub(super) enum Outcome {
     // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
