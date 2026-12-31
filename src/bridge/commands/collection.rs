@@ -3,7 +3,7 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::profile_lookups::lookup;
-use super::skyblock::{amount, api_off, experience, level_of};
+use super::skyblock::{api_off, experience, kinds, level_of};
 use super::{Argument, Definition, Invocation, Kind, PLAYER};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
@@ -59,7 +59,8 @@ fn unlocked_tier(unlocked: &Value, item: &str) -> Option<usize> {
 }
 
 pub fn own_amount(member: &Value, collection: &Collection) -> Option<u64> {
-    amount(&member["collection"][&collection.item])
+    let [amount] = kinds(&member["collection"], [&collection.item]);
+    amount
 }
 
 // Pridge redraws a line in the exact shape of its rule for a next tier as a block, and splits a line

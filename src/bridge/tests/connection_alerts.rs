@@ -248,6 +248,7 @@ fn each_alert_kind_logs_at_its_level() {
         (AlertKind::PlayerHistoryFailing, AlertLevel::Error),
         (AlertKind::PlayerHistoryGrows, AlertLevel::Error),
         (AlertKind::PlayerHistoryOff, AlertLevel::Error),
+        (AlertKind::PlayerHistoryShort, AlertLevel::Error),
         (AlertKind::Problem, AlertLevel::Error),
         (AlertKind::Reconnecting, AlertLevel::Info),
         (AlertKind::ReconnectsStopped, AlertLevel::Error),

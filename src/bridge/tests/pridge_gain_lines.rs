@@ -96,7 +96,7 @@ fn a_gain_in_the_game_shows_in_the_part_of_its_number_in_the_block_of_pridge() {
         &'static str,
         &'static [(usize, &'static str)],
     );
-    let rows: [Row; 11] = [
+    let rows: [Row; 13] = [
         (
             "!level PolarBlunk",
             level(53_900),
@@ -145,6 +145,23 @@ fn a_gain_in_the_game_shows_in_the_part_of_its_number_in_the_block_of_pridge() {
             "Zombie slayer data for **PolarBlunk** (Apple): Total XP: **1,700** (+1,200) | Tier kills: (5 | 0 | 0 | 0 | 0)",
             PRIDGE_SLAYER,
             &[(3, "1,700 (+1,200)")],
+        ),
+        // It leaves out a class and a slayer in the same way.
+        (
+            "!catacombs PolarBlunk mage",
+            json!({"dungeons": {"player_classes": {"healer": {"experience": 5}}}}),
+            mage(60),
+            "Mage level for **PolarBlunk** (Apple): **1** | Total XP: 60 (+60) | XP for level 2: 65",
+            PRIDGE_LEVEL,
+            &[(4, "60 (+60)")],
+        ),
+        (
+            "!slayer PolarBlunk zombie",
+            json!({"slayer": {"slayer_bosses": {"spider": {"xp": 5}, "zombie": {}}}}),
+            zombies(5, 1),
+            "Zombie slayer data for **PolarBlunk** (Apple): Total XP: **5** (+5) | Tier kills: (1 | 0 | 0 | 0 | 0)",
+            PRIDGE_SLAYER,
+            &[(3, "5 (+5)")],
         ),
         (
             "!f7 PolarBlunk",
@@ -267,6 +284,21 @@ fn a_collection_at_its_last_tier_shows_its_gain_in_the_game_too() {
     assert_eq!(shown.post, post);
     assert_eq!(shown.line, post.replace("**", ""));
     assert_eq!(drawn(&shown.line), None);
+}
+
+// Hypixel leaves out a collection that the player never started, and all of them while the API is off.
+#[test]
+fn a_new_collection_counts_from_0_only_when_the_record_has_other_ones() {
+    let now = collected("MITHRIL_ORE", 6_075_164);
+    for (before, expected) in [
+        (collected("LOTUS", 5), "6,075,164 (+6,075,164)"),
+        (json!({}), "6,075,164"),
+    ] {
+        assert_eq!(
+            shown("!collection PolarBlunk mithril", Some(&before), &now).line,
+            format!("PolarBlunk (Apple) has {expected} Mithril.")
+        );
+    }
 }
 
 // With each number at a billion or above, which is more than any player has.

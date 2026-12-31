@@ -49,6 +49,21 @@ pub(super) fn commissions(player: PlayerUuid, count: u64, at: SystemTime) -> Pla
     answer(Fetch::Player(player), &body.to_string(), at)
 }
 
+// An answer about a player with numbers that do not compress well. A record of it takes about 40 KB.
+pub(super) fn large(player: PlayerUuid, seed: u64, at: SystemTime) -> PlayerHistoryEntry {
+    let mut number = seed + 1;
+    let numbers: Vec<u64> = std::iter::repeat_with(|| {
+        number = number
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        number
+    })
+    .take(4_000)
+    .collect();
+    let body = json!({"success": true, "player": {"numbers": numbers}});
+    answer(Fetch::Player(player), &body.to_string(), at)
+}
+
 fn profiles(player: PlayerUuid, profiles: &[(&str, u64)]) -> String {
     let profiles: Vec<Value> = (profiles.iter())
         .map(|(id, experience)| {
@@ -71,7 +86,7 @@ pub(super) fn total(coins: f64, at: SystemTime) -> NetworthTotal {
 }
 
 pub(super) fn write(history: &mut PlayerHistory, entry: PlayerHistoryEntry, now: SystemTime) {
-    history.write(&entry, now).expect("data").unwrap();
+    history.write(&entry, now, u64::MAX).expect("data").unwrap();
 }
 
 fn save(history: &mut PlayerHistory, entry: PlayerHistoryEntry) {
@@ -229,7 +244,7 @@ fn an_answer_without_data_writes_nothing() {
         r#"{"success":true,"player":null}"#,
         at(1),
     );
-    assert!(history.write(&entry, at(1)).is_none());
+    assert!(history.write(&entry, at(1), u64::MAX).is_none());
     assert_eq!(rows(&folder), []);
 }
 
@@ -296,21 +311,27 @@ fn a_read_is_compared_with_the_same_kind_player_and_profile_only() {
 }
 
 #[test]
-fn a_second_total_of_the_same_data_replaces_the_first() {
+fn the_first_total_of_the_same_data_stays_until_one_counts_more() {
     let folder = Folder::new("history-networths");
     let mut history = open(&folder);
     let mut save = |total| save(&mut history, PlayerHistoryEntry::Networth(total));
+    // The item prices moved in between.
     save(total(5.5, at(1)));
-    save(NetworthTotal {
-        bank: false,
+    save(total(6.5, at(1)));
+    assert_eq!(networths(&folder), [(1, 5.5, true, false)]);
+    // The museum could not be read for the first one, and later not again.
+    let museum = |coins| NetworthTotal {
         museum: true,
-        ..total(7.5, at(1))
-    });
-    assert_eq!(networths(&folder), [(1, 7.5, false, true)]);
+        ..total(coins, at(1))
+    };
+    save(museum(7.5));
+    save(total(8.5, at(1)));
+    save(museum(9.5));
+    assert_eq!(networths(&folder), [(1, 7.5, true, true)]);
     save(total(8.5, at(2)));
     assert_eq!(
         networths(&folder),
-        [(1, 7.5, false, true), (2, 8.5, true, false)]
+        [(1, 7.5, true, true), (2, 8.5, true, false)]
     );
 }
 
@@ -322,7 +343,7 @@ fn a_failed_write_reports_its_error_and_keeps_nothing_of_the_answer() {
     let journal = folder.0.join("player-history.db-journal");
     std::fs::create_dir(&journal).unwrap();
     let entry = commissions(STEVE, 1, at(1));
-    let err = history.write(&entry, at(1)).unwrap().unwrap_err();
+    let err = history.write(&entry, at(1), u64::MAX).unwrap().unwrap_err();
     assert_eq!(err.to_string(), "disk I/O error");
     std::fs::remove_dir(&journal).unwrap();
     assert_eq!(rows(&folder), []);

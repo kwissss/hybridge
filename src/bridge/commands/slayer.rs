@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, Levels, amount, choice, experience, level_of, names, pick};
+use super::skyblock::{Answer, Levels, choice, experience, level_of, names, pick};
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::bold::bold;
@@ -70,7 +70,9 @@ fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 }
 
 fn slayer_xp(member: &serde_json::Value, slayer: &Slayer) -> Option<u64> {
-    amount(&member["slayer"]["slayer_bosses"][slayer.name.to_lowercase()]["xp"])
+    let bosses = &member["slayer"]["slayer_bosses"];
+    let xp = || experience(&bosses[slayer.name.to_lowercase()]["xp"]);
+    bosses.is_object().then(xp)
 }
 
 pub(super) fn slayer_levels(member: &serde_json::Value) -> Levels {

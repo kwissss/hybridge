@@ -236,6 +236,31 @@ fn a_long_history_without_the_variable_posts_an_alert_that_names_it() {
 }
 
 #[test]
+fn a_nearly_full_volume_posts_an_alert_that_says_what_happens_to_new_data() {
+    let (mut core, now) = settled_core();
+    for (news, text, color) in [
+        (
+            PlayerHistoryNews::OldestDeleted,
+            "The volume of Hybridge has less than 64 MiB free, so new data about players replaces \
+             the oldest. The player history then covers less time than it should. Free some \
+             space or make the volume larger.",
+            YELLOW,
+        ),
+        (
+            PlayerHistoryNews::NothingStored,
+            "The volume of Hybridge has less than 64 MiB free, so Hybridge stores no new data \
+             about players. Free some space or make the volume larger.",
+            RED,
+        ),
+    ] {
+        assert_eq!(
+            core.handle(Event::PlayerHistory(news), now),
+            [alert(AlertKind::PlayerHistoryShort, text, color)]
+        );
+    }
+}
+
+#[test]
 fn only_the_first_failed_write_of_a_run_posts_an_alert() {
     let (mut core, now) = settled_core();
     let failed = |err: &str| Event::PlayerHistory(PlayerHistoryNews::Written(Err(err.into())));

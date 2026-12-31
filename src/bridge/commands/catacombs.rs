@@ -111,7 +111,11 @@ fn class_xp<'a>(dungeons: &'a Value, class: &str) -> &'a Value {
 // The experience of the class, or the secrets without one.
 fn shown_total(member: &Value, class: Option<&str>) -> Option<u64> {
     let dungeons = &member["dungeons"];
-    amount(class.map_or(&dungeons["secrets"], |class| class_xp(dungeons, class)))
+    let Some(class) = class else {
+        return amount(&dungeons["secrets"]);
+    };
+    let xp = || experience(class_xp(dungeons, class));
+    dungeons["player_classes"].is_object().then(xp)
 }
 
 pub(super) fn class_levels(member: &Value) -> Levels {
