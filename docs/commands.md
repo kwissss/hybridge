@@ -171,6 +171,8 @@ Hypixel gives the sacks only with the Inventory API. A player who never had a sa
 
 The name of a pet after the player shows that pet, also when it is not out: `!pet Steve golden dragon` answers `Steve (Apple) has a level 187 Legendary Golden Dragon.` With several of a kind, it shows the one with the highest level, and between two with the same level the one with the higher rarity.
 
+A part of a name is enough: `!pet Steve flying` finds the Flying Fish, and `gold drag` the Golden Dragon. When it fits several of the player's pets, a name that starts with your word comes first, and then the highest level counts.
+
 Above the last level of the game, 100 or 200, Hybridge counts on with the overflow XP, and each level costs as much as the last one did. The answer shows both: `Steve (Apple) has a level 100 Legendary Tiger out (107 with overflow).`
 
 Hypixel names no pet that is out both for a player without pets and for one who put the pet away, so both get the same answer.

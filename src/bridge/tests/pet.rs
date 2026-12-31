@@ -20,6 +20,7 @@ const ITEMS: &str = r#"[
 ]"#;
 
 const NO_PET: &str = "PolarBlunk (Apple) has no pet out.";
+const NONE: &str = "no pet with that name";
 
 fn items() -> Event {
     fetched(Fetch::ItemNames, ITEMS)
@@ -271,14 +272,26 @@ fn pet_takes_a_profile_name() {
     }
 }
 
+fn away(kind: &str, tier: &str, exp: f64) -> Value {
+    let mut pet = pet(kind, tier, exp, json!(null));
+    pet["active"] = false.into();
+    pet
+}
+
+fn assert_finds(pets: Value, rows: &[(&str, &str)]) {
+    let profiles = polarblunk_profiles(with_pets(pets));
+    for (typed, expected) in rows {
+        let (mut core, now) = settled_core_with(knows_steve());
+        let asks = steve_types(&format!("!pet PolarBlunk {typed}"));
+        let (actions, _) = answered(&mut core, asks, now, &profiles, items);
+        let expected = gc(&format!("PolarBlunk (Apple) has {expected}."));
+        assert_eq!(answers(&mut core, actions, now), [expected], "{typed}");
+    }
+}
+
 #[test]
 fn a_named_pet_shows_the_best_one_that_the_player_owns() {
-    let away = |kind: &str, tier: &str, exp: f64| {
-        let mut pet = pet(kind, tier, exp, json!(null));
-        pet["active"] = false.into();
-        pet
-    };
-    let profiles = polarblunk_profiles(with_pets(json!([
+    let pets = json!([
         pet("TIGER", "LEGENDARY", 573_730.0, json!("PET_ITEM_EXP_SHARE")),
         away("GOLDEN_DRAGON", "LEGENDARY", 119_688_230.0),
         away("GOLDEN_DRAGON", "LEGENDARY", 0.0),
@@ -288,32 +301,119 @@ fn a_named_pet_shows_the_best_one_that_the_player_owns() {
         away("BEE", "EPIC", 30_000_000.0),
         away("BEE", "LEGENDARY", 25_353_230.0),
         away("TYRANNOSAURUS", "EPIC", 0.0),
-    ])));
+    ]);
     let tiger = "a level 50 Legendary Tiger out, with an Exp Share";
     let golden = "a level 150 Legendary Golden Dragon";
-    let none = "no pet with that name";
-    for (typed, expected) in [
+    let rows = [
         ("golden dragon", golden),
         ("GoldenDragon", golden),
         ("golden dragon apple x7f ....", golden),
         ("ender dragon", "a level 1 Epic Ender Dragon"),
-        ("t-rex", "a level 1 Epic Tyrannosaurus"),
-        ("tyrannosaurus", "a level 1 Epic Tyrannosaurus"),
+        ("t-rex", "a level 1 Epic T-Rex"),
+        ("tyrannosaurus", "a level 1 Epic T-Rex"),
         ("tiger", tiger),
         ("....", tiger),
         ("bee", "a level 100 Legendary Bee"),
         ("skeleton", "a level 1 Epic Skeleton"),
         ("skeleton x7f", "a level 1 Epic Skeleton"),
         // the whole name is another pet
-        ("skeleton horse", none),
-        ("skeleton horse x7f", none),
-        ("dragon", none),
+        ("skeleton horse", NONE),
+        ("skeleton horse x7f", NONE),
+    ];
+    assert_finds(pets, &rows);
+}
+
+#[test]
+fn a_part_of_a_name_finds_the_pet() {
+    let pets = json!([
+        away("FLYING_FISH", "RARE", 0.0),
+        away("ENDER_DRAGON", "LEGENDARY", 573_730.0),
+        away("GOLDEN_DRAGON", "LEGENDARY", 0.0),
+        away("PIGMAN", "EPIC", 0.0),
+    ]);
+    let flying = "a level 1 Rare Flying Fish";
+    let rows = [
+        ("flying", flying),
+        ("flying x7f", flying),
+        ("gold drag", "a level 1 Legendary Golden Dragon"),
+        // both names have it, and the Ender Dragon has the higher level
+        ("dragon", "a level 50 Legendary Ender Dragon"),
+        ("pigm", "a level 1 Epic Pigman"),
+        ("... unicorn", NONE),
+    ];
+    assert_finds(pets, &rows);
+}
+
+#[test]
+fn a_name_that_starts_with_the_typed_word_comes_before_a_higher_level() {
+    let pets = json!([
+        away("MITHRIL_GOLEM", "LEGENDARY", 573_730.0),
+        away("GOLDEN_DRAGON", "LEGENDARY", 0.0),
+        away("GOLEM", "EPIC", 0.0),
+    ]);
+    let rows = [
+        ("go", "a level 1 Legendary Golden Dragon"),
+        ("golem", "a level 50 Legendary Mithril Golem"),
+        ("golem 7", "a level 50 Legendary Mithril Golem"),
+    ];
+    assert_finds(pets, &rows);
+}
+
+#[test]
+fn a_whole_name_comes_before_a_part_of_a_name_with_a_higher_level() {
+    let pets = json!([
+        away("SKELETON", "EPIC", 0.0),
+        away("SKELETON_HORSE", "LEGENDARY", 573_730.0),
+    ]);
+    let horse = "a level 50 Legendary Skeleton Horse";
+    let rows = [
+        ("skeleton", "a level 1 Epic Skeleton"),
+        ("skeleton x7f", "a level 1 Epic Skeleton"),
+        ("skeleton horse", horse),
+        ("skeleton ho", horse),
+        ("skel", horse),
+    ];
+    assert_finds(pets, &rows);
+}
+
+#[test]
+fn the_whole_name_of_a_pet_finds_no_other_pet() {
+    for (owned, typed) in [
+        ("SKELETON", "skeleton horse"),
+        ("SKELETON", "skeleton horse x7f"),
+        ("SKELETON_HORSE", "skeleton"),
+        ("WITHER_SKELETON", "skeleton x7f"),
+        ("SKELETON_HORSE", "horse"),
+        ("PIGMAN", "pig"),
+        ("GRANDMA_WOLF", "wolf"),
+        ("ENDERMAN", "ender dragon"),
+        ("GOLDEN_DRAGON", "gold golem"),
+        ("TIGER", "t rex"),
     ] {
-        let (mut core, now) = settled_core_with(knows_steve());
-        let asks = steve_types(&format!("!pet PolarBlunk {typed}"));
-        let (actions, _) = answered(&mut core, asks, now, &profiles, items);
-        let expected = gc(&format!("PolarBlunk (Apple) has {expected}."));
-        assert_eq!(answers(&mut core, actions, now), [expected], "{typed}");
+        let pets = json!([away(owned, "EPIC", 0.0)]);
+        assert_finds(pets, &[(typed, NONE)]);
+    }
+}
+
+#[test]
+fn a_pet_shows_its_name_in_the_game() {
+    for (kind, typed, name) in [
+        ("TYRANNOSAURUS", "t-rex", "T-Rex"),
+        ("TYRANNOSAURUS", "trex", "T-Rex"),
+        ("GOLEM", "iron golem", "Iron Golem"),
+        ("FRACTURED_MONTEZUMA_SOUL", "montezuma", "Montezuma"),
+        (
+            "FRACTURED_MONTEZUMA_SOUL",
+            "FRACTURED_MONTEZUMA_SOUL",
+            "Montezuma",
+        ),
+    ] {
+        let expected = format!("a level 1 Rare {name}");
+        assert_finds(json!([away(kind, "RARE", 0.0)]), &[(typed, &expected)]);
+        assert_eq!(
+            line_of(pet(kind, "RARE", 0.0, json!(null))),
+            format!("PolarBlunk (Apple) has {expected} out.")
+        );
     }
 }
 
