@@ -5,6 +5,7 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
 use tracing::{Instrument, Level};
 
+use crate::answer_body::{ReadError, read_up_to, text};
 use crate::bridge::{ApiResponse, ByKey, Fetch, Fetched, HypixelKey, NetworthTable, RateLimit};
 use crate::networth::Networth;
 use crate::telemetry::{self, HttpRequest, Outcome};
@@ -27,6 +28,8 @@ const USER_AGENT_TEXT: &str = concat!(
 
 // A member waits for the answer, so a slow API fails the lookup instead.
 const TIMEOUT: Duration = Duration::from_secs(10);
+
+const ANSWER_LIMIT_MIB: usize = 32;
 
 #[derive(Clone)]
 pub struct Api {
@@ -101,10 +104,10 @@ impl Api {
             let status = response.status().as_u16();
             let rate_limit = rate_limit(response.headers());
             let retry_after = retry_after(response.headers());
-            let body = response.text().await?;
-            Ok::<_, reqwest::Error>(ApiResponse {
+            let body = read_up_to(ANSWER_LIMIT_MIB, &host, response).await?;
+            Ok::<_, ReadError>(ApiResponse {
                 status,
-                body,
+                body: text(body),
                 rate_limit,
                 retry_after,
             })
@@ -113,7 +116,7 @@ impl Api {
         .await;
         http.finish(match &result {
             Ok(response) => Outcome::Status(response.status),
-            Err(err) if err.is_timeout() => Outcome::Timeout,
+            Err(ReadError::Request(err)) if err.is_timeout() => Outcome::Timeout,
             Err(_) => Outcome::Failed,
         });
         if let Ok(ApiResponse {

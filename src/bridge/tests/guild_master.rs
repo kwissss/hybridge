@@ -1,5 +1,6 @@
 use super::account_leaves::{KICKED, LEFT};
 use super::members_page::{feed, list_of, listed, officer_opens};
+use super::other_guild::{CONFIRM, press};
 use super::player_links::directory_knows;
 use super::*;
 
@@ -181,8 +182,8 @@ fn a_transfer_in_a_renamed_guild_alerts_while_half_of_the_other_members_are_in_i
         ),
         (
             "a member without a UUID in both lists",
-            vec![STEVE, ACCOUNT, old_name],
-            vec![ACCOUNT, old_name],
+            vec![STEVE, ACCOUNT, alex, old_name],
+            vec![ACCOUNT, alex, old_name],
             true,
         ),
         (
@@ -272,6 +273,13 @@ fn a_new_guild_whose_guild_master_is_the_bridge_account_gives_no_alert() {
             Vec::from_iter(alerted.then(guild_master_alert)),
             "{case}"
         );
+        if guild != HARBOR {
+            core.handle(press(CONFIRM, ADMIN_ROLE), now);
+            assert_eq!(
+                alerts(feed(&mut core, list_of_two(guild, other, master), now)),
+                []
+            );
+        }
         // The new guild has a first list now, so a later transfer in it counts.
         next_read(&mut core, &mut now, list_of_two(guild, other, !master));
         let shown = next_read(&mut core, &mut now, list_of_two(guild, other, master));

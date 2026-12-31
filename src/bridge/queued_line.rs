@@ -15,6 +15,9 @@ const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
 const ONLINE_LINE: &str = "gc Bridge is online.";
 
+// Turns guild chat on when it is off for the bridge account, and off when it is on.
+pub(super) const GUILD_CHAT_TOGGLE: &str = "g toggle";
+
 // One queued line, which another line with the same text is not.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct LineId(pub(super) u64);
@@ -165,11 +168,6 @@ impl SendQueue {
         self.push_back(line);
     }
 
-    // A fixed line, such as `limbo`, is its own kind.
-    pub(super) fn push_fixed(&mut self, line: &'static str) {
-        self.push(line, GameLine::fixed(line));
-    }
-
     pub(super) fn push_reply(&mut self, chat: Chat, line: GameLine, after: Option<AfterLine>) {
         let line = Line {
             after,
@@ -229,6 +227,12 @@ impl SendQueue {
         self.push_front(line);
     }
 
+    pub(super) fn push_toggle_first(&mut self) {
+        self.push_probe_first();
+        self.push_fixed_first(GUILD_CHAT_TOGGLE);
+    }
+
+    // A fixed line, such as `limbo`, is its own kind.
     pub(super) fn push_fixed_first(&mut self, line: &'static str) -> LineId {
         let line = self.line(line, Sort::Move, GameLine::fixed(line));
         self.push_front(line)
