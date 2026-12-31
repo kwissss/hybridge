@@ -6,17 +6,17 @@ use super::join_requests::polarblunk_request;
 use super::members_page::{BRIDGE_ACCOUNT, fetches, four_members};
 use super::offers::offer;
 use super::old_name_bridge::guild_named;
+use super::old_name_roles::NOTHING;
 use super::other_guild::{
     World, all_records, changes, confirmed, moved, no_records, other_guild, role_syncs, sent,
 };
-use super::other_guild_commands::MUST_CONFIRM;
+use super::other_guild_commands::{MUST_CONFIRM, answers};
 use super::panel::member_press;
 use super::player_links::{directory_knows, link, press};
 use super::roles::synced_settings;
+use super::top_week::top;
 use super::waitlist::{SIGN_UP_CHANNEL, sign_up_access, sign_up_ref, state};
 use super::*;
-
-const NOTHING: [&str; 0] = [];
 
 fn posted(actions: &[Action]) -> Vec<String> {
     (actions.iter())
@@ -238,7 +238,11 @@ fn guild_saves(actions: &[Action]) -> usize {
 fn guild_data_read(world: &mut World) -> Vec<Action> {
     world.now += Duration::from_secs(2 * 3_600);
     let opened = world.handle(member_press("open:purge", &[], &[ADMIN_ROLE], false, "t1"));
-    assert!(fetches(&opened).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
+    assert!(
+        fetches(&opened).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)),
+        "{:?} {opened:?}",
+        world.now
+    );
     world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, STEVE, CARL]))
 }
 
@@ -249,12 +253,30 @@ fn the_guild_data_of_the_other_guild_counts_only_after_the_confirmation() {
     let records = world.store.kept(wall(2)).unwrap().join_dates;
     assert_eq!(guild_saves(&guild_data_read(&mut world)), 0);
     assert_eq!(world.store.kept(wall(2)).unwrap().join_dates, records);
+    // The page asked for a list too, which doesn't come.
+    world.wait(12);
     confirmed(&mut world);
     assert_ne!(guild_saves(&guild_data_read(&mut world)), 0);
 
     // Before the first list after a start, only the name can tell.
     let mut world = World::new("other-guild-early-data").restart();
     assert_eq!(guild_saves(&guild_data_read(&mut world)), 0);
+}
+
+// The Hypixel API answered, so the bridge treats it as working after the confirmation.
+#[test]
+fn the_guild_data_of_the_other_guild_is_no_failed_read() {
+    let mut world = World::new("other-guild-top-week");
+    moved(&mut world);
+    top(&mut world.core, "week", "t1", world.now);
+    let refused = world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, CARL]));
+    assert_eq!(answers(&refused), [MUST_CONFIRM]);
+    confirmed(&mut world);
+    world.wait(10);
+    let mut actions = top(&mut world.core, "week", "t2", world.now);
+    actions.extend(world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, CARL])));
+    let shown = answers(&actions).join("\n");
+    assert!(shown.contains("The guild data is from"), "{actions:?}");
 }
 
 #[test]

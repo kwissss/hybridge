@@ -336,8 +336,8 @@ impl Core {
             return actions;
         }
         if self.guild_unconfirmed() {
-            // The run that is on starts again once a list counts.
-            if std::mem::take(&mut self.auto_ranks.running) {
+            // The run that is on goes on after the list of a login, or starts again later.
+            if self.guild_refusal().is_some() && std::mem::take(&mut self.auto_ranks.running) {
                 self.run_ranks_again();
             }
             return actions;

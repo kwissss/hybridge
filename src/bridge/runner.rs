@@ -236,6 +236,11 @@ impl Runner {
         unsent
     }
 
+    // The lines of this kind that a lost connection left without an answer.
+    pub(super) fn forget_sent(&mut self, kind: &str) {
+        (self.entries).retain(|entry| entry.sent.is_none() || entry.work.kind() != kind);
+    }
+
     fn push(&mut self, queued: LineId, work: Work) {
         self.entries.push_back(Entry {
             queued,
@@ -441,14 +446,24 @@ impl Core {
         self.fail_unsent(entries, self.late_reason(), now)
     }
 
-    // The last gate before the game: no line that changes the guild goes out while the bridge
-    // account can be in another one, whoever asked for it.
+    // With `guild_lines_waiting`, the last gate before the game: no line that changes the guild
+    // goes out while the bridge account can be in another one, whoever asked for it.
     pub(super) fn in_flight_unconfirmed(&mut self, now: Instant) -> Vec<Action> {
         let Some(reason) = self.guild_refusal() else {
             return vec![];
         };
         let entries = self.runner.unsent(|entry| entry.work.changes_guild());
         self.fail_unsent(entries, reason, now)
+    }
+
+    pub(super) fn guild_lines_waiting(&self) -> Vec<LineId> {
+        if !self.guild_line_waits() {
+            return vec![];
+        }
+        let entries = self.runner.entries.iter();
+        (entries.filter(|entry| entry.work.changes_guild()))
+            .map(|entry| entry.queued)
+            .collect()
     }
 
     fn fail_unsent(&mut self, entries: VecDeque<Entry>, reason: &str, now: Instant) -> Vec<Action> {

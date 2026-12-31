@@ -204,7 +204,6 @@ impl Core {
             return vec![];
         };
         let ended = schedule.end.filter(|&end| wall >= end);
-        let unconfirmed = self.guild_unconfirmed();
         let permitted = self.can_run(Feature::MotdChanges);
         let without = || {
             format!(
@@ -213,8 +212,10 @@ impl Core {
             )
         };
         if let (None, Some(end)) = (&schedule.previous, ended) {
-            let why = if unconfirmed {
+            let why = if self.guild_asked_about().is_some() {
                 "the bridge account was in another guild".into()
+            } else if self.guild_refusal().is_some() {
+                "Hybridge couldn't read which guild the bridge account was in".into()
             } else if permitted {
                 "the bridge was offline the whole time".into()
             } else {
@@ -227,7 +228,7 @@ impl Core {
             );
             return self.schedule_over(&text);
         }
-        if unconfirmed {
+        if self.guild_unconfirmed() {
             return vec![];
         }
         let due = schedule.previous.is_none() && wall >= schedule.start;

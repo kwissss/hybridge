@@ -76,6 +76,7 @@ impl Core {
         let changes_guild =
             !matches!(action.work, Work::Ban { .. }) && guild::of(action.definition).changes_guild;
         if let Some(text) = self.guild_refusal().filter(|_| changes_guild) {
+            self.left_open(&action);
             return self.refused(&action, reply, text);
         }
         let limit = action.limit;

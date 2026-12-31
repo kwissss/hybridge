@@ -37,8 +37,22 @@ pub(super) fn guild_alert(kept: &KeptGuild, new: &str) -> Action {
 }
 
 impl Core {
-    // The line of the overview and the status card.
+    pub(super) fn until_guild_shown(&self) -> String {
+        match self.guild_asked_about() {
+            Some(_) => "until an admin confirms the bridge account's new guild.".into(),
+            None => "until Hybridge knows which guild the bridge account is in.".into(),
+        }
+    }
+
     pub(super) fn guild_problem(&self) -> Option<String> {
+        if let Some(guild) = self.guild_unread() {
+            let guild = OutsideText::from(guild);
+            return Some(notice(
+                &self.mark(Mark::Warning),
+                "Hybridge can't read which guild the bridge account is in.",
+                &format!("If it is {guild}, an admin can confirm it."),
+            ));
+        }
         let (old, new) = self.guild_asked_about()?;
         let (old, new) = (OutsideText::from(old), OutsideText::from(new));
         Some(notice(
@@ -48,11 +62,13 @@ impl Core {
         ))
     }
 
-    // For the overview of an admin, because the alert comes once and needs a log channel.
+    // For the overview of an admin, because the alert comes once and needs a log channel. A guild
+    // that Hypixel doesn't show has no alert.
     pub(super) fn guild_confirm_button(&self) -> Option<PanelButton> {
-        let (_, new) = self.guild_asked_about()?;
+        let asked = self.guild_asked_about().map(|(_, new)| new);
+        let guild = asked.or_else(|| self.guild_unread())?;
         Some(PanelButton {
-            id: format!("{GUILD_CONFIRM}{new}"),
+            id: format!("{GUILD_CONFIRM}{guild}"),
             label: CONFIRM.into(),
             style: Style::Danger,
             disabled: false,
@@ -94,6 +110,7 @@ impl Core {
             )),
         ];
         if refused.is_none() {
+            actions.extend(self.late_news_counted(now));
             actions.extend(self.save_kept_guild());
             self.want_member_list(ListWanted::Fresh, now);
         }

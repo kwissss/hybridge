@@ -15,6 +15,7 @@ mod pending;
 mod read;
 
 use other_guild::GuildCheck;
+pub(super) use other_guild::News;
 pub use other_guild::{KeptGuild, NewGuild};
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -191,6 +192,9 @@ impl Core {
     // ahead of the lines that wait.
     pub(super) fn member_list_on_login(&mut self) {
         self.member_list.next_refresh = None;
+        // A read that the lost connection left without an answer would take the lines of the new list.
+        self.runner.forget_sent(read::G_MEMBERS);
+        self.guild_unchecked();
         self.member_list_joined();
     }
 

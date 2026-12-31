@@ -56,6 +56,7 @@ impl Missing {
 }
 
 // A name that the player directory found no UUID for.
+#[derive(Clone)]
 pub(super) struct Unknown {
     // As asked.
     pub name: String,

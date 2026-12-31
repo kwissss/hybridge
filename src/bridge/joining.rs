@@ -245,8 +245,9 @@ impl Core {
         seen: BannedSeen,
         now: Instant,
     ) -> Vec<Action> {
-        // The first list that counts shows the player again.
-        if self.guild_unconfirmed() {
+        // The first list that counts shows a new player again, and one whom an officer banned
+        // since gets a card.
+        if self.guild_refusal().is_some() {
             return vec![];
         }
         let seen = match seen {
@@ -295,7 +296,7 @@ impl Core {
                 note: String::new(),
             });
         }
-        if self.guild_unconfirmed() {
+        if self.guild_refusal().is_some() {
             return Decision::Officers(JoinCheck::unbanned(uuid, ""));
         }
         // The waitlist already let the offer holder in, so auto-accept need not be on.

@@ -15,6 +15,8 @@ pub(super) struct World {
     pub(super) now: Instant,
     // The guild of the last list.
     guild: String,
+    // A read of the member list went out and has no answer.
+    asked: bool,
 }
 
 const NAMES: [&str; 6] = ["Steve", "Alex", "Bob", "Carl", "Dave", "TIDEWATERRRRRRRR"];
@@ -93,6 +95,7 @@ impl World {
             core,
             now,
             guild: String::new(),
+            asked: false,
         }
     }
 
@@ -108,11 +111,22 @@ impl World {
         Self::start(folder, store, settings)
     }
 
+    // As after a lost connection. The same account logs in again.
+    pub(super) fn reconnect(&mut self) {
+        self.handle(Event::Disconnected(Side::Minecraft));
+        self.handle(Event::Connected(Side::Minecraft));
+    }
+
     pub(super) fn handle(&mut self, event: Event) -> Vec<Action> {
+        if matches!(&event, Event::ChatLine(chat) if chat.text.starts_with("Total Members: ")) {
+            self.asked = false;
+        }
         let mut actions = self.core.handle(event, self.now);
         for action in &actions {
-            if let Action::Save(part) = action {
-                self.store.save(part, wall(2)).unwrap();
+            match action {
+                Action::Save(part) => self.store.save(part, wall(2)).unwrap(),
+                Action::SendInGame(text) if text == "g members" => self.asked = true,
+                _ => {}
             }
         }
         let answers: Vec<Event> = (actions.iter())
@@ -140,7 +154,12 @@ impl World {
 
     // Hypixel answers the read of the member list, once it went out.
     pub(super) fn list(&mut self, events: Vec<Event>) -> Vec<Action> {
-        let mut actions = self.wait(5);
+        let mut actions = Vec::new();
+        for _ in 0..5 {
+            if !self.asked {
+                actions.extend(self.wait(1));
+            }
+        }
         for event in events {
             if let Event::ChatLine(chat) = &event
                 && let Some(name) = chat.text.strip_prefix("Guild Name: ")
@@ -149,7 +168,7 @@ impl World {
             }
             actions.extend(self.handle(event));
         }
-        actions.extend(self.wait(3));
+        actions.extend(self.wait(8));
         actions
     }
 
@@ -161,6 +180,7 @@ impl World {
     // The list of the next read, 6 hours later.
     pub(super) fn next_list(&mut self, events: Vec<Event>) -> Vec<Action> {
         self.now += Duration::from_secs(6 * 3600);
+        self.asked = false;
         self.list(events)
     }
 
@@ -259,6 +279,21 @@ pub(super) fn list_with(name: &str, account: &str, members: &[&str]) -> Vec<Even
 
 pub(super) fn other_guild() -> Vec<Event> {
     list_of_guild("MyGuild", &["Carl", "Dave"])
+}
+
+// The list without the line of its last member, so it doesn't add up.
+pub(super) fn cut(mut events: Vec<Event>) -> Vec<Event> {
+    let is_member =
+        |event: &Event| matches!(event, Event::ChatLine(chat) if chat.text.contains('●'));
+    let last = events.iter().rposition(is_member).unwrap();
+    events.remove(last);
+    events
+}
+
+pub(super) fn without_name(mut events: Vec<Event>) -> Vec<Event> {
+    let is_name = |event: &Event| matches!(event, Event::ChatLine(chat) if chat.text.starts_with("Guild Name: "));
+    events.retain(|event| !is_name(event));
+    events
 }
 
 pub(super) fn role_syncs(actions: &[Action]) -> Vec<&MemberSync> {

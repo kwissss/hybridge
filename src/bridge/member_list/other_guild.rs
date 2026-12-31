@@ -33,12 +33,24 @@ pub(super) struct GuildCheck {
     // None until the first list that counts, also in a database from before the bridge kept it.
     kept: Option<KeptGuild>,
     saved: Option<KeptGuild>,
-    // The account can be in another guild than the kept one, and no list that counts came since.
+    // The account can be in another guild than the kept one, and no list showed since that it
+    // isn't.
     unchecked: bool,
+    // A read of the list failed since then.
+    unread: bool,
+    // Counts up when the guild can be another one, or is, so no news from before it counts.
+    checks: u32,
     // The list that waits for the lookups of its names.
     held: Option<HeldList>,
-    // The last account that logged in.
-    account: Option<PlayerUuid>,
+}
+
+// What a guild notification changes beside its post.
+#[derive(Clone, Copy, PartialEq)]
+pub(in crate::bridge) enum News {
+    Counts,
+    // It counts once a list shows that this check found the kept guild.
+    Waits(u32),
+    Never,
 }
 
 struct HeldList {
@@ -46,9 +58,16 @@ struct HeldList {
     finding: Waiting<()>,
 }
 
-const MUST_CONFIRM: &str = "The bridge account is in another guild now. An admin must confirm it on the first page of /config first.";
+const MUST_CONFIRM: &str = "The bridge account is in another guild now. An admin must confirm it on the first page of /config.";
 const CHECKING: &str =
     "Hybridge is checking which guild the bridge account is in. Try again in a minute.";
+const NOT_READ: &str = "Hybridge couldn't read which guild the bridge account is in. It keeps trying, and an admin can confirm the guild on the first page of /config.";
+
+impl KeptGuild {
+    fn confirmed(&self, name: &str) -> bool {
+        (self.question.as_ref()).is_some_and(|guild| guild.confirmed && guild.name == name)
+    }
+}
 
 impl GuildCheck {
     pub(super) fn new(kept: Option<KeptGuild>) -> Self {
@@ -70,8 +89,7 @@ impl GuildCheck {
         let Some(kept) = &self.kept else {
             return false;
         };
-        let confirmed = |guild: &NewGuild| guild.confirmed && guild.name == name;
-        if kept.name == name || kept.question.as_ref().is_some_and(confirmed) {
+        if kept.name == name || kept.confirmed(name) {
             return false;
         }
         let others: Vec<PlayerUuid> = (kept.members.iter())
@@ -92,8 +110,17 @@ impl GuildCheck {
         }
     }
 
-    fn closed(&mut self) {
+    pub(super) fn keeps_guild(&self) -> bool {
+        self.kept.is_some()
+    }
+
+    fn checked(&mut self) {
         self.unchecked = false;
+        self.unread = false;
+    }
+
+    fn closed(&mut self) {
+        self.checked();
         self.held = None;
         if let Some(kept) = &mut self.kept {
             kept.question = None;
@@ -103,7 +130,7 @@ impl GuildCheck {
 
 impl Core {
     // Whether the bridge account is in a guild whose list doesn't count, or can be in one. The
-    // kept members then keep their roles and records, and the bridge changes nothing in the guild.
+    // kept members then keep their roles and records.
     pub(in crate::bridge) fn guild_unconfirmed(&self) -> bool {
         let check = &self.member_list.guild;
         (check.kept.as_ref()).is_some_and(|kept| check.unchecked || kept.question.is_some())
@@ -124,28 +151,90 @@ impl Core {
         Some((&kept.name, &asked.name))
     }
 
-    // Why the bridge changes nothing in the guild now.
-    pub(in crate::bridge) fn guild_refusal(&self) -> Option<&'static str> {
-        (self.guild_unconfirmed()).then_some(match self.guild_asked_about() {
-            Some(_) => MUST_CONFIRM,
-            None => CHECKING,
-        })
-    }
-
-    pub(in crate::bridge) fn guild_unchecked(&mut self) {
-        self.member_list.guild.unchecked = true;
-    }
-
-    pub(in crate::bridge) fn guild_account_logged_in(&mut self, uuid: PlayerUuid) {
-        let before = self.member_list.guild.account.replace(uuid);
-        if before.is_some_and(|before| before != uuid) {
-            self.guild_unchecked();
+    // The guild that the account should be in, while Hypixel doesn't show which one it is in.
+    pub(in crate::bridge) fn guild_unread(&self) -> Option<&str> {
+        let check = &self.member_list.guild;
+        let kept = check.kept.as_ref().filter(|_| check.unread)?;
+        match &kept.question {
+            Some(asked) if !asked.confirmed => None,
+            Some(confirmed) => Some(&confirmed.name),
+            None => Some(&kept.name),
         }
+    }
+
+    // None also in the moment between a login or a join and the member list, because the lines
+    // that change the guild then wait for the list. See `guild_line_waits`.
+    pub(in crate::bridge) fn guild_refusal(&self) -> Option<&'static str> {
+        if self.guild_asked_about().is_some() {
+            Some(MUST_CONFIRM)
+        } else if self.member_list.guild.held.is_some() {
+            Some(CHECKING)
+        } else {
+            self.guild_unread().map(|_| NOT_READ)
+        }
+    }
+
+    // Whether a line that changes the guild waits until the member list shows which one it is.
+    pub(in crate::bridge) fn guild_line_waits(&self) -> bool {
+        let check = &self.member_list.guild;
+        check.kept.is_some() && check.unchecked && self.guild_refusal().is_none()
+    }
+
+    // A login or a join. A list from before it says nothing now.
+    pub(in crate::bridge) fn guild_unchecked(&mut self) {
+        let check = &mut self.member_list.guild;
+        check.unchecked = true;
+        check.unread = false;
+        check.held = None;
+        check.checks += 1;
+    }
+
+    pub(in crate::bridge) fn guild_news(&self) -> News {
+        let check = &self.member_list.guild;
+        let asked = check.kept.as_ref().and_then(|kept| kept.question.as_ref());
+        match (self.guild_unconfirmed(), asked) {
+            (false, _) => News::Counts,
+            (true, None) => News::Waits(check.checks),
+            (true, Some(_)) => News::Never,
+        }
+    }
+
+    // What news that waited is now.
+    pub(in crate::bridge) fn guild_news_now(&self, news: News) -> News {
+        match news {
+            News::Waits(check) if check == self.member_list.guild.checks => self.guild_news(),
+            News::Waits(_) => News::Never,
+            news => news,
+        }
+    }
+
+    // A cut list still names its guild. The members of a confirmed one count only with a whole
+    // list, but nothing holds back the lines that change it.
+    pub(super) fn guild_named(&mut self, name: &str, now: Instant) -> Vec<Action> {
+        let check = &mut self.member_list.guild;
+        let Some(kept) = &check.kept else {
+            return vec![];
+        };
+        if kept.name == name {
+            check.closed();
+        } else if kept.confirmed(name) {
+            check.checked();
+        }
+        let mut actions = self.late_news_counted(now);
+        actions.extend(self.save_kept_guild());
+        actions
+    }
+
+    pub(super) fn guild_not_read(&mut self) {
+        let check = &mut self.member_list.guild;
+        check.unread = check.unchecked;
     }
 
     // The kept members stay for the next guild that the account joins.
     pub(in crate::bridge) fn guild_left(&mut self) -> Option<Action> {
-        self.member_list.guild.closed();
+        let check = &mut self.member_list.guild;
+        check.closed();
+        check.checks += 1;
         self.save_kept_guild()
     }
 
@@ -158,7 +247,9 @@ impl Core {
         pending: Vec<String>,
         now: Instant,
     ) -> Vec<Action> {
-        self.guild_unchecked();
+        let check = &mut self.member_list.guild;
+        check.unchecked = true;
+        check.unread = false;
         let mut actions = self.list_not_counted(now);
         actions.extend(self.account_listed(true, &OutsideText::default(), now));
         if pending.is_empty() {
@@ -194,10 +285,13 @@ impl Core {
         let ended = |held: &mut HeldList| {
             !held.finding.collect(announcement).is_empty() && held.finding.is_empty()
         };
-        match self.member_list.guild.held.take_if(ended) {
-            Some(held) => self.member_list_looked_up(held.answer, now),
-            None => vec![],
-        }
+        let Some(held) = self.member_list.guild.held.take_if(ended) else {
+            return vec![];
+        };
+        let mut actions = self.member_list_looked_up(held.answer, now);
+        // The list is from before them.
+        actions.extend(self.late_news_counted(now));
+        actions
     }
 
     pub(super) fn ask_about_guild(&mut self, guild: &str) -> Vec<Action> {
@@ -212,17 +306,23 @@ impl Core {
             confirmed: false,
         });
         let alert = guild_alert(kept, guild);
+        self.member_list.guild.checks += 1;
         let saved = self.save_kept_guild();
         saved.into_iter().chain([alert]).collect()
     }
 
-    // Whether the bridge asks about this guild.
+    // Marks the guild as confirmed. False when the bridge doesn't ask about it.
     pub(in crate::bridge) fn confirm_guild(&mut self, guild: &str) -> bool {
-        let kept = self.member_list.guild.kept.as_mut();
-        let question = kept.and_then(|kept| kept.question.as_mut());
+        if self.guild_unread() == Some(guild) {
+            self.member_list.guild.checked();
+            return true;
+        }
+        let check = &mut self.member_list.guild;
+        let question = (check.kept.as_mut()).and_then(|kept| kept.question.as_mut());
         match question.filter(|asked| asked.name == guild) {
             Some(asked) => {
                 asked.confirmed = true;
+                check.unread = false;
                 true
             }
             None => false,

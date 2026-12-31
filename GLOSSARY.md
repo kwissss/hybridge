@@ -74,8 +74,8 @@ _Avoid_: Guild API data, guild info (that is the answer to `/g info`)
 What Hypixel last showed in the game about the bridge account's guild, whichever answer or line showed it.
 
 **Kept guild**:
-The guild whose members have the guild roles and records, with those members, from the last member list that counted. When the bridge account moves, the shown guild is another one until an admin confirms it.
-_Avoid_: Old guild, home guild
+The guild whose members have the guild roles and records, with those members, from the last member list that counted.
+_Avoid_: Home guild
 
 **Last seen**:
 The last time that a guild member was in the game, as the bridge itself saw it.

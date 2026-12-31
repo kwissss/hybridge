@@ -8,12 +8,15 @@ use super::grouped_notices::{GroupLine, Who};
 use super::held_posts::HeadWait;
 use super::invites::SentInvite;
 use super::login_notices::login_text;
+use super::member_list::News;
 use super::{Action, Card, Core, GREEN, LoginNotices, NamedPlayer, PlayerLog, RED, notification};
 
 // The guild notifications that wait for the UUID of their player, one lookup for each line.
 #[derive(Default)]
 pub(super) struct GuildNotifications {
     pub(super) finding: Waiting<Line>,
+    // The news that wait until a member list shows which guild they are about.
+    late: Vec<(Line, Result<Player, Unknown>)>,
     pub(super) next: u64,
 }
 
@@ -35,8 +38,8 @@ pub(super) struct Line {
     // The time of the line.
     now: Instant,
     at: SystemTime,
-    // False while no admin confirmed another guild, whose news change no list, role, or record.
-    counts: bool,
+    // The news of another guild change no list, role, or record.
+    news: News,
     // The join needs no check, and the welcome went before the lookup.
     welcomed: bool,
     // The card went out before the lookup to keep its place, and waits for it as a held post.
@@ -76,7 +79,11 @@ impl Core {
             officer,
             now,
             at: self.wall_time(now),
-            counts: !self.guild_unconfirmed(),
+            // A login or a logout says the same about a player in any guild.
+            news: match kind.is_login_notice() && self.guild_asked_about().is_none() {
+                true => News::Counts,
+                false => self.guild_news(),
+            },
             welcomed: false,
             held: false,
         };
@@ -92,7 +99,7 @@ impl Core {
             self.account_joined(None);
             return vec![];
         }
-        if line.counts {
+        if line.news == News::Counts {
             line.welcomed = kind == Notification::JoinedGuild && self.guild_joined(&player);
             self.slot_freed(kind, now);
         }
@@ -114,10 +121,11 @@ impl Core {
     // Each feature keeps its own rule for a player whom the player directory found no UUID for.
     pub(super) fn notification_found(
         &mut self,
-        line: Line,
+        mut line: Line,
         found: Result<Player, Unknown>,
         now: Instant,
     ) -> Vec<Action> {
+        line.news = self.guild_news_now(line.news);
         let player = found.as_ref().ok().cloned();
         let player = player.as_ref();
         let kind = line.kind;
@@ -126,9 +134,9 @@ impl Core {
             None => NamedPlayer::unknown(&line.player),
         }
         .and_then(|player| PlayerLog::of_notification(kind, player));
-        let (invite, mut actions) = match line.counts {
-            true => self.notification_recorded(&line, found, now),
-            false => (None, vec![]),
+        let (invite, mut actions) = match line.news {
+            News::Counts => self.notification_recorded(&line, found.clone(), now),
+            News::Waits(_) | News::Never => (None, vec![]),
         };
         // The notice names the officer, so the bridge account's head would mislead.
         let head = player
@@ -148,6 +156,25 @@ impl Core {
             }
         }
         actions.extend(log.map(Action::LogPlayer));
+        if let News::Waits(_) = line.news {
+            self.notifications.late.push((line, found));
+        }
+        actions
+    }
+
+    // The news that waited, oldest first, once the bridge knows which guild they are about.
+    pub(super) fn late_news_counted(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for (line, found) in std::mem::take(&mut self.notifications.late) {
+            match self.guild_news_now(line.news) {
+                News::Counts => {
+                    self.slot_freed(line.kind, now);
+                    actions.extend(self.notification_recorded(&line, found, now).1);
+                }
+                News::Waits(_) => self.notifications.late.push((line, found)),
+                News::Never => {}
+            }
+        }
         actions
     }
 

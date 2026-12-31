@@ -2,16 +2,17 @@
 use super::moderation::{self, officer_slash, submit};
 use super::motd::motd_list;
 use super::motd_schedule::{END, START, officer_posts, schedule};
+use super::old_name_roles::NOTHING;
 use super::other_guild::{CONFIRM, World, changes, confirmed, moved, other_guild, sent};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::purge::LONG_AGO;
 use super::roles::synced_settings;
 use super::*;
 
-pub(super) const MUST_CONFIRM: &str = "The bridge account is in another guild now. An admin must confirm it on the first page of /config first.";
+pub(super) const MUST_CONFIRM: &str = "The bridge account is in another guild now. An admin must confirm it on the first page of /config.";
 
 // The event of an officer, from an admin who is no member of a guild.
-fn by_admin(event: Event) -> Event {
+pub(super) fn by_admin(event: Event) -> Event {
     let (user, roles) = (
         NonZeroU64::new(5).unwrap(),
         vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
@@ -32,7 +33,7 @@ fn by_admin(event: Event) -> Event {
 }
 
 // The private answers of a press or a command, as text.
-fn answers(actions: &[Action]) -> Vec<String> {
+pub(super) fn answers(actions: &[Action]) -> Vec<String> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::Respond {
@@ -45,7 +46,7 @@ fn answers(actions: &[Action]) -> Vec<String> {
         .collect()
 }
 
-fn runs(world: &mut World, name: &str, arguments: &[&str]) -> Vec<Action> {
+pub(super) fn runs(world: &mut World, name: &str, arguments: &[&str]) -> Vec<Action> {
     let mut actions = world.handle(by_admin(officer_slash(name, arguments, "t1")));
     actions.extend(world.wait(3));
     actions
@@ -78,10 +79,8 @@ fn a_command_that_changes_the_guild_waits_for_the_confirmation() {
     }
 }
 
-const NOTHING: [&str; 0] = [];
-
 // The admin confirms the question and types the name.
-fn checked(world: &mut World, name: &str) -> Vec<Action> {
+pub(super) fn checked(world: &mut World, name: &str) -> Vec<Action> {
     let mut actions = world.handle(by_admin(moderation::press("confirm:600", "b1")));
     actions.extend(world.handle(by_admin(submit(name))));
     actions.extend(world.wait(3));
@@ -106,7 +105,7 @@ fn a_kick_waits_for_the_confirmation_and_a_leave_does_not() {
     assert_eq!(sent(&checked(&mut world, "MyGuild")), ["g leave"]);
 }
 
-fn opens(world: &mut World, page: &str, events: Vec<Event>) -> Vec<Action> {
+pub(super) fn opens(world: &mut World, page: &str, events: Vec<Event>) -> Vec<Action> {
     let open = member_press(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1");
     let mut actions = world.handle(open);
     actions.extend(world.wait(3));
@@ -221,7 +220,8 @@ fn a_purge_stops_when_the_account_moves_to_another_guild() {
         _ => None,
     });
     let page = page.expect("the page shows the end of the purge");
-    let why = "Stopped, because the bridge account is in another guild.";
+    // The kick that was on its way ended before the list of the other guild came.
+    let why = "Stopped, because Hybridge doesn't know which guild the bridge account is in.";
     assert!(page.contains(why), "{page}");
 }
 
@@ -244,7 +244,6 @@ fn a_command_that_waits_for_the_held_list_gets_an_answer() {
     assert_eq!(sent(&listed)[..2], ["g mypermissions", "g info"]);
 }
 
-// The first command goes out before the list comes, and the second one waits behind it.
 #[test]
 fn a_command_that_waits_to_go_out_fails_once_the_list_is_held() {
     let mut world = World::new("other-guild-queued").restart();
@@ -262,10 +261,10 @@ fn a_command_that_waits_to_go_out_fails_once_the_list_is_held() {
             .any(|line| line.starts_with("g mute ")),
         "{actions:?}"
     );
-    assert_eq!(answers(&actions), [MUST_CONFIRM]);
+    assert_eq!(answers(&actions), [MUST_CONFIRM; 2]);
 }
 
-fn overview(world: &mut World, role: u64) -> Panel {
+pub(super) fn overview(world: &mut World, role: u64) -> Panel {
     let open = member_press("open:overview", &[], &[role], false, "t9");
     panel_of(&world.handle(open)).clone()
 }

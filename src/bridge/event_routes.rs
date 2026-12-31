@@ -81,7 +81,6 @@ impl Core {
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {
                 self.bridge_account.logged_in(name, uuid);
-                self.guild_account_logged_in(uuid);
                 self.logged_in_replies(now)
             }
             Event::Tick => vec![],

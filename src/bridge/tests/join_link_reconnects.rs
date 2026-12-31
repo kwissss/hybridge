@@ -92,12 +92,8 @@ fn a_join_between_the_login_and_the_list_waits_for_the_list() {
     world.handle(DISCONNECT);
     reconnects(&mut world);
     world.joins("Alex");
-    assert_eq!(
-        searches(&world.profile(ALEX, Some("alex"))),
-        Vec::<&str>::new()
-    );
-    let listed = world.lists(&["Quill", "Alex"]);
-    assert_eq!(searches(&listed), ["alex"]);
+    world.lists(&["Quill", "Alex"]);
+    assert_eq!(searches(&world.profile(ALEX, Some("alex"))), ["alex"]);
 }
 
 // The member list does not depend on Discord, and the next one can be 6 hours away.

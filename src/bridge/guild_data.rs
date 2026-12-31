@@ -215,18 +215,15 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        // The members and the ranks of a guild that no admin confirmed do not count.
-        let read = read.and_then(|read| match &read.guild {
-            Some(guild) if self.guild_not_counted(&guild.name) => {
-                Err("The guild isn't confirmed.".into())
-            }
-            _ => Ok(read),
-        });
         self.guild_data.asking = false;
         self.guild_data.failed_at = read.is_err().then_some(now);
         let Ok(read) = read else {
             return actions;
         };
+        // The members and the ranks of a guild that no admin confirmed do not count.
+        if (read.guild.as_ref()).is_some_and(|guild| self.guild_not_counted(&guild.name)) {
+            return actions;
+        }
         // The cached answer of the kept read would bring back the members who left since, and
         // the old join date of a member who came back.
         if (self.guild_data.last.as_ref()).is_some_and(|last| last.at == read.at) {

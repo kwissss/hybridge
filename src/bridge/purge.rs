@@ -224,9 +224,12 @@ impl Core {
     fn purge_next(&mut self, now: Instant) -> Vec<Action> {
         let stopped = if !self.connections.minecraft() {
             Some("Stopped, because the bridge disconnected from Hypixel.")
+        } else if self.guild_asked_about().is_some() {
+            Some("Stopped, because the bridge account is in another guild.")
         } else {
-            (self.guild_unconfirmed())
-                .then_some("Stopped, because the bridge account is in another guild.")
+            self.guild_unconfirmed().then_some(
+                "Stopped, because Hybridge doesn't know which guild the bridge account is in.",
+            )
         };
         let Some(run) = self.purge.run.as_mut().filter(|run| run.current.is_none()) else {
             return vec![];

@@ -157,15 +157,19 @@ impl SendQueue {
         self.chat_from = Some(now + LOGIN_HOLD);
     }
 
-    fn take_next(&mut self, now: Instant) -> Option<Line> {
-        if self.chat_from.is_some_and(|from| now < from) {
-            let next = (self.lines.iter()).position(|line| !line.sort.is_chat())?;
-            return self.lines.remove(next);
+    fn take_next(&mut self, waiting: &[LineId], now: Instant) -> Option<Line> {
+        let hold = self.chat_from.is_some_and(|from| now < from);
+        let next = (self.lines.iter())
+            .position(|line| !(hold && line.sort.is_chat()) && !waiting.contains(&line.id));
+        match next {
+            Some(next) => self.lines.remove(next),
+            None if hold => None,
+            None => self.reaction_lines.pop_front(),
         }
-        (self.lines.pop_front()).or_else(|| self.reaction_lines.pop_front())
     }
 
-    pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
+    // The lines in `waiting` stay, and the others pass them.
+    pub(super) fn next(&mut self, waiting: &[LineId], now: Instant) -> Option<Sent> {
         if self
             .last_send
             .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
@@ -173,7 +177,7 @@ impl SendQueue {
         {
             return None;
         }
-        let mut line = self.take_next(now)?;
+        let mut line = self.take_next(waiting, now)?;
         line.went_out = true;
         self.last_send = Some(now);
         let answer_due = line.sort.is_chat().then_some(now + ANSWER_WAIT);
@@ -385,7 +389,8 @@ impl Core {
         if !self.connections.minecraft() {
             return actions;
         }
-        let Some(mut sent) = self.send_queue.next(now) else {
+        let waiting = self.guild_lines_waiting();
+        let Some(mut sent) = self.send_queue.next(&waiting, now) else {
             return actions;
         };
         let mut version_save = None;

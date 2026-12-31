@@ -270,8 +270,14 @@ impl Core {
                 Approval::By(approver) => Approval::By(approver),
                 _ => self.approval(&KICK, level),
             };
-            kick.question = Some(format!("{text}\nKick {shown} now?"));
-            actions.extend(self.pass_gates(kick, reply, now));
+            if let Some(why) = self.guild_refusal() {
+                self.left_open(&kick);
+                let text = format!("{text}\nNo kick yet. {why}");
+                actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
+            } else {
+                kick.question = Some(format!("{text}\nKick {shown} now?"));
+                actions.extend(self.pass_gates(kick, reply, now));
+            }
         }
         let audit = ban_audit(&ban, &player, action.approval);
         let uuid = ban.uuid;

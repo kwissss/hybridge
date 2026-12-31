@@ -40,6 +40,7 @@ If the bridge account is in another guild than before, the members of the old gu
 
 - If the new guild is the right one, press Confirm guild in the log channel or on the first page of `/config`. Everyone who isn't in it then loses their guild roles and records.
 - If the account is in the wrong guild, run `/leave`, and invite the account to your guild again.
+- If Hybridge can't read which guild it is in, but you know that it is still in yours, press Confirm guild on the first page of `/config`.
 
 ## Discord bot
 
