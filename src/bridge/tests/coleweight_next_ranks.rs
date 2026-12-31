@@ -426,7 +426,7 @@ fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
 }
 
 // The second try of a repeated line has room for 211 characters and its ending. The whole line
-// takes 211 with a rank of 15 letters, and 212 with one of 16.
+// takes 211 with a rank of 15 letters, and 212 with one of 16. The level that Alex already has stays.
 #[test]
 fn the_longest_game_line_that_fits_twice_keeps_the_missing_coleweight() {
     let name = "Abcdefghijklmnop";
@@ -442,7 +442,7 @@ fn the_longest_game_line_that_fits_twice_keeps_the_missing_coleweight() {
     ] {
         let next = RankRule {
             global_place: Some(5),
-            ..rule(rank, None, Some(1_000), Some(500))
+            ..rule(rank, None, Some(1_000), Some(100))
         };
         assert_eq!(
             game_line(
@@ -451,7 +451,7 @@ fn the_longest_game_line_that_fits_twice_keeps_the_missing_coleweight() {
                 vec![next, rule("Officer", None, Some(200), None)]
             ),
             format!(
-                "{name}'s next rank is {rank}, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, and {place}. They get Officer now."
+                "{name}'s next rank is {rank}, with SkyBlock level 188 of 100, 231 of 1,000 days in the guild, and {place}. They get Officer now."
             )
         );
     }
