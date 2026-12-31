@@ -2,16 +2,16 @@ use super::auto_accept::accept_audit;
 use super::auto_ranks::profile;
 use super::coleweight::{GOOD, asked, at_place, coleweight, coleweight_on, hidden, throttled};
 use super::join_requests::{
-    CARD, JOINED, NO_STATS, NOT_BANNED, READ, REQUEST, edits, request_card, request_post,
+    CARD, JOINED, NO_STATS, NOT_BANNED, READ, REQUEST, request_card, request_post,
 };
 use super::lookups::{answered, profiles};
 use super::panel::{member_press, panel_press};
 use super::player_links::{MOJANG_STEVE, directory_knows, link};
 use super::*;
 
-const LINKED: &str = "🔗 Linked to <@8>.";
+pub(super) const LINKED: &str = "🔗 Linked to <@8>.";
 const LEVEL: &str = "📈 SkyBlock level 200.";
-const GOOD_LINE: &str = "⛏️ 727.59 coleweight (Banana), place 17,745.";
+pub(super) const GOOD_LINE: &str = "⛏️ 727.59 coleweight (Banana), place 17,745.";
 // Five seconds after connected_core.
 const READ_LATE: &str = "-# Updated <t:1700000007:R>.";
 const HIDDEN_LINE: &str = "⛏️ No coleweight, because the SkyBlock API is hidden.";
@@ -20,12 +20,12 @@ const FAILED_LINE: &str =
 const LEVEL_WAITS: &str = "📈 Still looking up the SkyBlock level.";
 const COLEWEIGHT_WAITS: &str = "⛏️ Still looking up the coleweight.";
 
-fn seconds(count: u64) -> Duration {
+pub(super) fn seconds(count: u64) -> Duration {
     Duration::from_secs(count)
 }
 
 // The player directory knows Steve, and he is linked.
-fn linked_steve(settings: Settings) -> (Settings, Kept) {
+pub(super) fn linked_steve(settings: Settings) -> (Settings, Kept) {
     let kept = Kept {
         links: vec![link(8, "Steve")],
         player_names: directory_knows(&["Steve"]),
@@ -35,23 +35,23 @@ fn linked_steve(settings: Settings) -> (Settings, Kept) {
 }
 
 // Officers decide, and no Hypixel key is set, so only the coleweight is looked up.
-fn officers_decide() -> Settings {
+pub(super) fn officers_decide() -> Settings {
     coleweight_on().with_lookups(false)
 }
 
-fn least_5000() -> Settings {
+pub(super) fn least_5000() -> Settings {
     officers_decide()
         .with_auto_accept(true)
         .with_max_coleweight_place(Some(5_000))
 }
 
-fn posts(actions: Vec<Action>) -> Vec<Action> {
+pub(super) fn posts(actions: Vec<Action>) -> Vec<Action> {
     let mut posts = untagged(actions);
     posts.retain(|action| matches!(action, Action::Post { .. }));
     posts
 }
 
-fn accepts(actions: &[Action]) -> bool {
+pub(super) fn accepts(actions: &[Action]) -> bool {
     super::auto_accept::accepts(actions)
 }
 
@@ -108,7 +108,7 @@ fn the_card_escapes_the_name_of_the_profile() {
     );
 }
 
-fn line_of_request() -> Event {
+pub(super) fn line_of_request() -> Event {
     line(REQUEST)
 }
 
@@ -205,50 +205,6 @@ fn an_answer_before_discord_names_the_card_still_edits_it() {
         core.handle(posted(&post, Some(CARD)), now + seconds(5)),
         [edited(&[GOOD_LINE], "")]
     );
-}
-
-#[test]
-fn a_card_that_ends_leaves_out_what_never_came() {
-    let (mut core, now) = connected_core_with(linked_steve(officers_decide()));
-    core.handle(line_of_request(), now);
-    let post = core.handle(Event::Tick, now + seconds(3));
-    core.handle(posted(&post, Some(CARD)), now + seconds(3));
-    let joined = edits(core.handle(line(JOINED), now + seconds(4)));
-    let [Action::EditMessage { card, .. }] = joined.as_slice() else {
-        panic!("{joined:?}");
-    };
-    assert_eq!(card.sections[1], format!("{LINKED}\n{NOT_BANNED}"));
-    let good = fetched(coleweight(STEVE), GOOD);
-    assert_eq!(edits(core.handle(good, now + seconds(5))), []);
-}
-
-#[test]
-fn the_card_of_an_expired_request_still_gets_a_late_answer() {
-    let (mut core, now) = connected_core_with(linked_steve(officers_decide()));
-    core.handle(line_of_request(), now);
-    let post = core.handle(Event::Tick, now + seconds(3));
-    core.handle(posted(&post, Some(CARD)), now + seconds(3));
-    core.handle(Event::Tick, now + seconds(303));
-    let late = edits(core.handle(fetched(coleweight(STEVE), GOOD), now + seconds(304)));
-    let [
-        Action::EditMessage {
-            card,
-            enabled: true,
-            ..
-        },
-    ] = late.as_slice()
-    else {
-        panic!("{late:?}");
-    };
-    assert_eq!(
-        card.sections[0],
-        "## ⌛ Join request\nThe request from **Steve** expired."
-    );
-    assert_eq!(
-        card.sections[1],
-        format!("{LINKED}\n{NOT_BANNED}\n{GOOD_LINE}")
-    );
-    assert_eq!(card.buttons.len(), 1);
 }
 
 #[test]
@@ -428,75 +384,4 @@ fn an_admin_sets_the_minimum_place_on_the_joining_page() {
     core.handle(line_of_request(), now);
     let answer = fetched(coleweight(STEVE), &at_place(16_999));
     assert!(accepts(&core.handle(answer, now)));
-}
-
-// An officer accepted the player in the game before the card went out. Without the join, each case
-// shows a card or accepts the player.
-#[test]
-fn a_player_who_joins_before_the_card_goes_out_gets_no_card_and_no_accept() {
-    let weight = || fetched(coleweight(STEVE), GOOD);
-    let level = || fetched(profiles(STEVE), &profile(STEVE, 20_000));
-    let place_100 = || fetched(coleweight(STEVE), &at_place(100));
-    let least_level = || settings().with_auto_accept(true).with_min_level(200);
-    for joins in [true, false] {
-        for (label, settings, at, late) in [
-            ("the coleweight", officers_decide(), 2, weight()),
-            (
-                "the coleweight after the limit",
-                officers_decide(),
-                4,
-                weight(),
-            ),
-            ("the level", settings(), 2, level()),
-            ("the level after the limit", settings(), 4, level()),
-            ("the place of auto-accept", least_5000(), 2, place_100()),
-            ("the level of auto-accept", least_level(), 2, level()),
-        ] {
-            let (mut core, now) = connected_core_with(linked_steve(settings));
-            core.handle(account_login("TIDEWATERRRRRRRR"), now);
-            core.handle(line_of_request(), now);
-            if joins {
-                core.handle(line(JOINED), now + seconds(1));
-            }
-            let mut after = core.handle(Event::Tick, now + seconds(at - 1));
-            after.extend(core.handle(late, now + seconds(at)));
-            for second in [5, 6, 306] {
-                after.extend(core.handle(Event::Tick, now + seconds(second)));
-            }
-            let shows = accepts(&after) || !posts(after).is_empty();
-            assert_eq!(shows, !joins, "{label}, joins: {joins}");
-        }
-    }
-}
-
-// The name of the player comes from Mojang after the join.
-#[test]
-fn a_player_who_joins_before_their_name_is_known_gets_no_card() {
-    let (settings, kept) = linked_steve(officers_decide());
-    let kept = Kept {
-        player_names: vec![],
-        ..kept
-    };
-    let (mut core, now) = connected_core_with((settings, kept));
-    core.handle(line_of_request(), now);
-    core.handle(line(JOINED), now + seconds(1));
-    let mojang = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
-    let mut after = core.handle(mojang, now + seconds(2));
-    after.extend(core.handle(Event::Tick, now + seconds(3)));
-    let requests = |action: &Action| format!("{action:?}").contains("wants to join the guild");
-    assert!(!after.iter().any(requests), "{after:?}");
-    assert_eq!(asked(&after), []);
-}
-
-// The kept join date is older than the request, so it does not count as a join.
-#[test]
-fn a_former_member_who_asks_again_gets_a_card() {
-    let (mut core, now) = connected_core_with(linked_steve(officers_decide()));
-    core.handle(line(JOINED), now);
-    core.handle(line("[VIP] Steve left the guild!"), now + seconds(60));
-    core.handle(line_of_request(), now + seconds(120));
-    let answered = core.handle(fetched(coleweight(STEVE), GOOD), now + seconds(121));
-    let cards = posts(answered);
-    let wants = |action: &Action| format!("{action:?}").contains("wants to join the guild");
-    assert!(matches!(&cards[..], [card] if wants(card)), "{cards:?}");
 }

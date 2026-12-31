@@ -1,12 +1,10 @@
 use std::io;
-use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use axum::Router;
 use axum::http::header;
 use axum::routing::get;
-use opentelemetry::metrics::{Counter, Gauge, Histogram, Meter};
-use opentelemetry::trace::{SpanContext, TraceContextExt, TracerProvider};
+use opentelemetry::trace::TracerProvider;
 use opentelemetry::{KeyValue, global};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_otlp::{LogExporter, MetricExporter, SpanExporter};
@@ -16,10 +14,8 @@ use opentelemetry_sdk::metrics::{PeriodicReader, SdkMeterProvider};
 use opentelemetry_sdk::resource::{EnvResourceDetector, TelemetryResourceDetector};
 use opentelemetry_sdk::trace::{SdkTracer, SdkTracerProvider};
 use prometheus::{Registry, TextEncoder};
-use tokio::sync::mpsc;
 use tracing::field::Empty;
 use tracing::{Metadata, Span, Subscriber, info_span};
-use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
@@ -27,24 +23,22 @@ use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
-use crate::bridge::HypixelKey;
 use crate::config::Otlp;
 
 mod failure;
 mod json_logs;
+mod metrics;
 mod queued;
 mod root_end;
 #[cfg(test)]
 pub(crate) mod test_spans;
 
 pub(crate) use failure::{FULL_ERROR, NOT_THE_JSON, StatusText, failed, log_error, warn_failed};
-pub use queued::{Traced, queue_waited, start_action_span, with_action_span};
+use metrics::HTTP_DURATION;
+pub(crate) use metrics::{SECONDS, meter};
+pub use metrics::{failed_backup, failed_write, hypixel_rate_limit};
+pub use queued::{Linked, Traced, linked, queue_waited, start_action_span, with_action_span};
 use root_end::RootEnd;
-
-// The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
-pub(crate) const SECONDS: [f64; 14] = [
-    0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0,
-];
 
 // The target of a log line that holds the Microsoft login code, which logs in any account that
 // uses it as the bridge account until it expires. The logs on stdout keep the line for the admin,
@@ -53,41 +47,6 @@ pub const LOGIN_CODE: &str = "hybridge::login_code";
 
 // The flush at shutdown must fit in the time that Docker and Kubernetes give after SIGTERM.
 const FLUSH: Duration = Duration::from_secs(3);
-
-// The global meter gives no-op instruments before Telemetry::init, so these start on first use.
-static HTTP_DURATION: LazyLock<Histogram<f64>> = LazyLock::new(|| {
-    meter()
-        .f64_histogram("http.client.request.duration")
-        .with_description("Duration of requests to Discord, Hypixel, and Mojang")
-        .with_unit("s")
-        .with_boundaries(SECONDS.to_vec())
-        .build()
-});
-
-static HYPIXEL_RATE_LIMIT: LazyLock<Gauge<u64>> = LazyLock::new(|| {
-    meter()
-        .u64_gauge("hybridge.hypixel.rate_limit.remaining")
-        .with_description("Requests left for each Hypixel key until the limit resets")
-        .build()
-});
-
-static FAILED_WRITES: LazyLock<Counter<u64>> = LazyLock::new(|| {
-    meter()
-        .u64_counter("hybridge.database.failed_writes")
-        .with_description("Writes to the database that failed, so their change is not kept")
-        .build()
-});
-
-static FAILED_BACKUPS: LazyLock<Counter<u64>> = LazyLock::new(|| {
-    meter()
-        .u64_counter("hybridge.database.failed_backups")
-        .with_description("Scheduled backups of the database that failed")
-        .build()
-});
-
-pub(crate) fn meter() -> Meter {
-    global::meter("hybridge")
-}
 
 pub struct Telemetry {
     tracer: Option<SdkTracerProvider>,
@@ -364,42 +323,6 @@ pub fn log_panics() {
         );
         default(panic);
     }));
-}
-
-// The priority queue carries the span context of each event's sender, such as the post whose
-// message ID comes back, so the event's span links to its cause while the core stays pure.
-pub struct Linked<T>(mpsc::UnboundedSender<(T, SpanContext)>);
-
-impl<T> Clone for Linked<T> {
-    fn clone(&self) -> Self {
-        Self(self.0.clone())
-    }
-}
-
-impl<T> Linked<T> {
-    // False once the receiver is gone.
-    pub fn send(&self, item: T) -> bool {
-        let cause = Span::current().context().span().span_context().clone();
-        self.0.send((item, cause)).is_ok()
-    }
-}
-
-pub fn linked<T>() -> (Linked<T>, mpsc::UnboundedReceiver<(T, SpanContext)>) {
-    let (sender, receiver) = mpsc::unbounded_channel();
-    (Linked(sender), receiver)
-}
-
-pub fn hypixel_rate_limit(key: HypixelKey, remaining: u32) {
-    HYPIXEL_RATE_LIMIT.record(u64::from(remaining), &[KeyValue::new("key", key.name())]);
-}
-
-// The data that each write names is one of a few fixed phrases, so the metric has few series.
-pub fn failed_write(what: &'static str) {
-    FAILED_WRITES.add(1, &[KeyValue::new("what", what)]);
-}
-
-pub fn failed_backup() {
-    FAILED_BACKUPS.add(1, &[]);
 }
 
 #[cfg(test)]
