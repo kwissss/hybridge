@@ -253,7 +253,7 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 A player can hide parts of the profile in the game, and the line says what is missing:
 
-- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden, also with `!museum`.
+- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden, because Hypixel gives the same answer for both. `!museum` then says `No museum found`.
 - `museum not available` means that Hypixel didn't answer and Hybridge has no older data of the museum, so the total leaves it out.
 - Without the Inventory API, there is no total.
 
