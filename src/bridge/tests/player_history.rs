@@ -242,8 +242,7 @@ fn a_nearly_full_volume_posts_an_alert_that_says_what_happens_to_new_data() {
         (
             PlayerHistoryNews::OldestDeleted,
             "The volume of Hybridge has less than 64 MiB free, so new data about players replaces \
-             the oldest. The player history then covers less time than it should. Free some \
-             space or make the volume larger.",
+             the oldest. Free some space or make the volume larger.",
             YELLOW,
         ),
         (

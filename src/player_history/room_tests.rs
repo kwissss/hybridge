@@ -11,10 +11,10 @@ use crate::bridge::{Fetch, PlayerUuid};
 use crate::store::tests::Folder;
 
 const LEAST: u64 = 64 << 20;
-const WEEK: HistoryKeep = HistoryKeep::Days(7);
+const WEEK: PlayerHistoryKeep = PlayerHistoryKeep::Days(7);
 
 // Five large records of Steve, a second apart.
-fn five(folder: &Folder, keep: HistoryKeep) -> PlayerHistory {
+fn five(folder: &Folder, keep: PlayerHistoryKeep) -> PlayerHistory {
     let mut history = restarts(folder, &set(keep), 0);
     for read in 0..5 {
         write(&mut history, large(STEVE, read, at(read)), at(read));
@@ -40,6 +40,16 @@ fn kept(folder: &Folder) -> Vec<(PlayerUuid, i64)> {
 
 fn size(folder: &Folder) -> u64 {
     std::fs::metadata(file(folder)).unwrap().len()
+}
+
+// An answer about Steve with these numbers in Apple and in Pear, in this order.
+fn two_profiles([apple, pear]: [Vec<u64>; 2], read_at: SystemTime) -> PlayerHistoryEntry {
+    let profiles = [(APPLE, apple), (PEAR, pear)].map(|(id, numbers)| {
+        let member = json!({"leveling": {"experience": 1}, "numbers": numbers});
+        json!({"profile_id": id, "members": {STEVE.as_str(): member}})
+    });
+    let body = json!({"success": true, "profiles": profiles}).to_string();
+    answer(Fetch::Profiles(STEVE), &body, read_at)
 }
 
 #[test]
@@ -73,7 +83,7 @@ fn on_a_nearly_full_volume_a_new_record_takes_the_place_of_the_oldest() {
 #[test]
 fn on_a_nearly_full_volume_a_history_without_an_end_deletes_and_stores_nothing() {
     let folder = Folder::new("history-room-forever");
-    let mut history = five(&folder, HistoryKeep::Forever);
+    let mut history = five(&folder, PlayerHistoryKeep::Forever);
     write(&mut history, commissions(ALEX, 1, at(5)), at(5));
     let mut expected = kept(&folder);
     let news = write_with(&mut history, large(ALEX, 9, at(9)), 9, 0);
@@ -117,14 +127,27 @@ fn an_answer_with_two_profiles_does_not_replace_its_own_first_record() {
     let folder = Folder::new("history-room-profiles");
     let mut history = restarts(&folder, &set(WEEK), 0);
     write(&mut history, commissions(ALEX, 1, at(0)), at(0));
-    let profiles = [(APPLE, 1), (PEAR, 2)].map(|(id, seed)| {
-        let member = json!({"leveling": {"experience": seed}, "numbers": noise(seed)});
-        json!({"profile_id": id, "members": {STEVE.as_str(): member}})
-    });
-    let body = json!({"success": true, "profiles": profiles}).to_string();
-    let read = answer(Fetch::Profiles(STEVE), &body, at(9));
+    let read = two_profiles([noise(1), noise(2)], at(9));
     assert_eq!(write_with(&mut history, read, 9, 0), None);
     assert_eq!(kept(&folder), [(ALEX, 0), (STEVE, 9), (STEVE, 9)]);
+}
+
+#[test]
+fn a_changed_profile_does_not_replace_the_unchanged_one_of_the_same_answer() {
+    let folder = Folder::new("history-room-unchanged");
+    let mut history = restarts(&folder, &set(WEEK), 0);
+    let read = two_profiles([vec![], noise(2)], at(0));
+    write(&mut history, read, at(0));
+    write(&mut history, large(ALEX, 5, at(1)), at(1));
+    // Apple grew, and its old record is too small to make the room.
+    let read = two_profiles([noise(1), noise(2)], at(9));
+    let news = write_with(&mut history, read, 9, 0);
+    assert_eq!(news, Some(PlayerHistoryNews::OldestDeleted));
+    let pear: Vec<_> = (rows(&folder).into_iter())
+        .filter(|row| row.2.as_deref() == Some(PEAR))
+        .map(|row| (row.3, row.4))
+        .collect();
+    assert_eq!(pear, [(0, 9)]);
 }
 
 // Records that share a page.

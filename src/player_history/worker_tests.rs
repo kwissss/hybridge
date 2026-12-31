@@ -12,8 +12,8 @@ use crate::sqlite::free_space;
 use crate::store::tests::Folder;
 use crate::telemetry::{Traced, linked};
 
-const NOT_SET: Setting<HistoryKeep> = Setting {
-    value: HistoryKeep::Days(7),
+const NOT_SET: Setting<PlayerHistoryKeep> = Setting {
+    value: PlayerHistoryKeep::Days(7),
     source: Source::Default,
 };
 
