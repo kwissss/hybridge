@@ -122,7 +122,7 @@ Usually only one node can mount the volume, so stop Hybridge first. In these ste
 
 ## Lost connections
 
-After a lost connection, Hybridge reconnects by itself. It waits longer after each try, up to 5 minutes.
+After a lost connection, Hybridge reconnects by itself. It waits longer after each try, up to 5 minutes. `/reconnect` ends the wait and tries at once.
 
 Hybridge stops reconnecting in three cases:
 

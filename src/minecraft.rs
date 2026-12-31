@@ -3,18 +3,18 @@ mod game_schedules;
 mod location;
 mod menu;
 mod new_login;
+mod waits;
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use azalea::app::PluginGroup;
-use azalea::auto_reconnect::{AutoReconnectDelay, InternalReconnectAfter};
 use azalea::bot::DefaultBotPlugins;
 use azalea::chat_signing::ChatSigningPlugin;
 use azalea::prelude::*;
 use azalea::task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
 use azalea::{ClientBuilder, DefaultPlugins, Event as GameEvent, NoState};
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tracing::{Span, debug, error, info, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
@@ -29,6 +29,7 @@ use location::{LocationEvents, NewLocation, registration};
 pub use menu::MenuInput;
 use menu::{GameMenus, Menus};
 use new_login::after_disconnect;
+use waits::{Wait, reconnects, wait};
 
 const SERVER: &str = "mc.hypixel.net";
 
@@ -75,6 +76,7 @@ struct Session {
 struct State {
     events: Option<mpsc::Sender<Event>>,
     to_minecraft: Option<Arc<Mutex<mpsc::Receiver<ToMinecraft>>>>,
+    waits: Option<mpsc::Sender<Wait>>,
     session: Arc<Mutex<Session>>,
     location: NewLocation,
     menus: Menus,
@@ -91,6 +93,7 @@ pub async fn run(
     to_minecraft: mpsc::Receiver<ToMinecraft>,
     mut logout: mpsc::Receiver<Logout>,
     mut start: mpsc::Receiver<()>,
+    try_now: Arc<Notify>,
     store: Store,
     stop: LoginStop,
 ) {
@@ -104,9 +107,9 @@ pub async fn run(
         let account = tokio::select! {
             account = async {
                 if let Some(failures) = carried_failures {
-                    tokio::time::sleep(backoff(failures)).await;
+                    wait(&events, &try_now, backoff(failures)).await;
                 }
-                account(&http, &events, &store, &stop, &mut refresh).await
+                account(&http, &events, &try_now, &store, &stop, &mut refresh).await
             } => account,
             Some(_) = logout.recv() => {
                 info!("logging out of Minecraft for /logout before the new login");
@@ -131,12 +134,16 @@ pub async fn run(
             failures,
             ..Session::default()
         }));
+        // A client has one wait at a time.
+        let (waits, waits_rx) = mpsc::channel(1);
         let client = client_builder()
             .set_handler(handle)
-            .reconnect_after(backoff(failures))
+            // azalea's own wait tells nobody when it starts and ends.
+            .reconnect_after(None)
             .set_state(State {
                 events: Some(events.clone()),
                 to_minecraft: Some(to_minecraft.clone()),
+                waits: Some(waits),
                 session: session.clone(),
                 location: NewLocation::default(),
                 menus: Menus::default(),
@@ -166,6 +173,7 @@ pub async fn run(
                 info!("logging out of Minecraft for /logout");
                 true
             }
+            Some(never) = reconnects(&events, &try_now, waits_rx) => match never {},
         };
         // azalea stops the client between reconnects too, also for a banned account.
         let running = session
@@ -208,12 +216,14 @@ async fn account_logout(logout: &mut mpsc::Receiver<Logout>) -> Option<()> {
 async fn account(
     http: &reqwest::Client,
     events: &mpsc::Sender<Event>,
+    try_now: &Notify,
     store: &Store,
     stop: &LoginStop,
     refresh: &mut bool,
 ) -> Option<Account> {
     let mut failures = 0;
     loop {
+        let _ = events.send(Event::TryStarted).await;
         match login(http, events, store, stop, refresh).await {
             Ok(account) => return Some(account),
             // Nobody logged in in time, which is no failure, so a new code comes at once.
@@ -234,7 +244,7 @@ async fn account(
                     saved_login,
                 };
                 let _ = events.send(failed).await;
-                tokio::time::sleep(backoff(failures)).await;
+                wait(events, try_now, backoff(failures)).await;
                 failures += 1;
             }
             Err(LoginError::Stopped) => return None,
@@ -267,18 +277,13 @@ fn client_builder() -> ClientBuilder<NoState, ()> {
         .add_plugins(SingleThreadedSchedules)
 }
 
-// azalea reads the delay when the disconnect happens, so it is set ahead of time.
-fn set_reconnect_delay(client: &Client, delay: Duration) {
-    client
-        .ecs
-        .write()
-        .insert_resource(AutoReconnectDelay::new(delay));
-}
-
 async fn handle(client: Client, event: GameEvent, state: State) {
-    let (Some(events), Some(to_minecraft)) = (state.events, state.to_minecraft) else {
+    let (Some(events), Some(to_minecraft), Some(waits)) =
+        (state.events, state.to_minecraft, state.waits)
+    else {
         return;
     };
+    let mut delay = None;
     // The next handler needs the lock, so it is released before a send waits for room.
     let events_in_order = {
         let mut session = state
@@ -297,7 +302,6 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                         .is_some_and(|since| since.elapsed() >= STABLE_SESSION)
                 {
                     session.failures = 0;
-                    set_reconnect_delay(&client, FIRST_DELAY);
                 }
                 if !session.registered
                     && session
@@ -331,7 +335,6 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                                 } else {
                                     info!("starting a new Minecraft session");
                                     session.forced = true;
-                                    set_reconnect_delay(&client, FORCED_DELAY);
                                     client.disconnect();
                                 }
                                 continue;
@@ -380,10 +383,16 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 let short = session
                     .since
                     .is_none_or(|since| since.elapsed() < STABLE_SESSION);
-                if !session.forced {
-                    session.failures = if short { session.failures + 1 } else { 0 };
+                if !short {
+                    session.failures = 0;
                 }
-                session.forced = false;
+                let next_try = if std::mem::take(&mut session.forced) {
+                    FORCED_DELAY
+                } else {
+                    let wait = backoff(session.failures);
+                    session.failures += u32::from(short);
+                    wait
+                };
                 let reached_game = session.since.take().is_some();
                 let (tries, log_in) = after_disconnect(session.tries, reached_game, &reason);
                 session.tries = tries;
@@ -391,21 +400,13 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 // The core forgets the place and the menu at a disconnect, so none may come after it.
                 state.location.take();
                 state.menus.clear();
-                set_reconnect_delay(&client, backoff(session.failures));
-                // azalea has planned its reconnect before this handler runs, so the stop cancels
-                // it here and cannot wait for the core.
-                if stop_reason(&reason).is_some() {
-                    let mut ecs = client.ecs.write();
-                    ecs.remove_resource::<AutoReconnectDelay>();
-                    ecs.entity_mut(client.entity)
-                        .remove::<InternalReconnectAfter>();
-                }
-                // azalea reconnects with the account of the first login, whose name or session
-                // Hypixel or Microsoft no longer accepts, so only a new login can get in.
+                // azalea connects with the account of the first login, whose name or session Hypixel
+                // or Microsoft no longer accepts, so only a new login can get in.
                 if log_in {
                     session.relogin = true;
-                    client.ecs.write().remove_resource::<AutoReconnectDelay>();
                     client.exit();
+                } else if stop_reason(&reason).is_none() {
+                    delay = Some(next_try);
                 }
                 if !reason.is_empty() {
                     news.push(Event::Closed(reason));
@@ -415,8 +416,8 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             GameEvent::KeepAlive(_) => Event::KeepAlive,
             GameEvent::ConnectionFailed(err) => {
                 warn!(error = %err, "cannot connect to Minecraft");
+                delay = Some(backoff(session.failures));
                 session.failures += 1;
-                set_reconnect_delay(&client, backoff(session.failures));
                 Event::Problem(format!("Cannot connect to Hypixel: {err}"))
             }
             _ => return,
@@ -428,5 +429,9 @@ async fn handle(client: Client, event: GameEvent, state: State) {
     // order that the handlers wait, so the events keep their order.
     for event in events_in_order {
         let _ = events.send(event).await;
+    }
+    // Last, because the core learns of the wait after its reason.
+    if let Some(delay) = delay {
+        let _ = waits.send(Wait { client, delay }).await;
     }
 }

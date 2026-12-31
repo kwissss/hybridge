@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, Invocation, Level, Run};
+use super::logout::NO_ACCOUNT;
+use super::{Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::cards::GREEN;
 use crate::bridge::{Action, Card, CommandAnswer, Core};
 
@@ -23,6 +24,11 @@ fn reconnect(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action>
         )
     } else if core.connections.plan_reconnect() {
         ("Reconnecting to Hypixel.", Some(Action::ReconnectMinecraft))
+    } else if core.bridge_account.login_link().is_some() {
+        let card = failure_card(RECONNECT.title, NO_ACCOUNT);
+        return core.answer(invocation.requester, CommandAnswer::on_discord(card));
+    } else if core.connections.try_started() {
+        ("Trying to connect to Hypixel now.", Some(Action::TryNow))
     } else {
         ("The bridge is already reconnecting to Hypixel.", None)
     };

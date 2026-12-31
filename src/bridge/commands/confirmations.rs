@@ -209,6 +209,7 @@ impl Core {
     fn log_out(&mut self, request: OfficerAction, reply: Reply) -> Vec<Action> {
         self.connections.plan_reconnect();
         self.connections.end_stop();
+        self.connections.try_started();
         self.bridge_account.logged_out();
         let text = format!(
             "Logging out **{}**. {}",
