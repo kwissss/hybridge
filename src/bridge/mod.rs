@@ -263,24 +263,17 @@ use commands::Level;
 #[cfg(test)]
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
-use commands::bingo::BingoCommands;
 use commands::coleweight::ColeweightCommands;
-use commands::commissions::CommissionsCommands;
 use commands::fire_sale::FireSales;
 use commands::forge::Forges;
 pub use commands::fun::Random;
-use commands::garden::GardenCommands;
-use commands::guild_by_name::GuildByNameCommands;
-use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
 use commands::museum::Museums;
 use commands::next_rank::NextRanks;
-use commands::nucleus::NucleusCommands;
 use commands::online::Asked;
 use commands::player_commands::PlayerCommands;
 use commands::raw::RawLines;
-use commands::seen::SeenCommands;
 pub use commands::{Argument, Definition, Kind, slash as slash_commands};
 use competitions::Competitions;
 pub use competitions::{Competition, CompetitionChange, Stage};
@@ -424,13 +417,6 @@ pub struct Core {
     lookups: Lookups,
     player_commands: PlayerCommands,
     lookup_commands: LookupCommands,
-    seen_commands: SeenCommands,
-    guild_of_commands: GuildOfCommands,
-    commissions_commands: CommissionsCommands,
-    nucleus_commands: NucleusCommands,
-    guild_by_name_commands: GuildByNameCommands,
-    garden_commands: GardenCommands,
-    bingo_commands: BingoCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
     forges: Forges,
@@ -607,13 +593,6 @@ impl Core {
             lookups: Lookups::default(),
             player_commands: PlayerCommands::default(),
             lookup_commands: LookupCommands::default(),
-            seen_commands: SeenCommands::default(),
-            guild_of_commands: GuildOfCommands::default(),
-            commissions_commands: CommissionsCommands::default(),
-            nucleus_commands: NucleusCommands::default(),
-            guild_by_name_commands: GuildByNameCommands::default(),
-            garden_commands: GardenCommands::default(),
-            bingo_commands: BingoCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),
