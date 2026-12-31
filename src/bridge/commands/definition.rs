@@ -310,6 +310,9 @@ pub enum Kind {
     // Text that can hold spaces, such as a question, so with the prefix it takes the rest of the
     // message.
     Rest,
+    // A sum, which takes the rest of the message with the signs at its end, because one of them can be
+    // the bracket that closes it. Only commands with the prefix take one.
+    Sum,
     // A guild rank as text, to filter by. With the prefix it is the longest start of the rest that
     // names a rank of the guild.
     RankFilter,
