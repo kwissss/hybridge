@@ -10,7 +10,7 @@ use super::panel::Change;
 use super::panel_pages::{Area, Blocks, Control, Page};
 use super::setting::{Key, describe};
 use super::setting_value::SettingKind;
-use super::{Chat, Core, Mark};
+use super::{AccountState, Chat, Core, Mark};
 
 pub(super) const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
@@ -254,7 +254,7 @@ impl Core {
         let hypixel = match (self.connections.minecraft(), self.bridge_account.name()) {
             (true, Some(name)) => format!("-# {online} Connected to Hypixel as {name}"),
             (true, None) => format!("-# {online} Connected to Hypixel"),
-            (false, _) => format!("{} Not connected to Hypixel", self.mark(Mark::Disconnected)),
+            (false, _) => self.disconnected_line(),
         };
         let relay = match (self.not_relaying(), self.settings.guild_channel()) {
             (None, Some(channel)) => format!("-# {online} Guild chat goes to <#{channel}>"),
@@ -264,6 +264,11 @@ impl Core {
             }
         };
         format!("{hypixel}\n{relay}")
+    }
+
+    fn disconnected_line(&self) -> String {
+        let disconnected = self.mark(Mark::Disconnected);
+        format!("{disconnected} {}", self.connections.disconnected())
     }
 
     // The problems under their heading, or nothing without a problem.
@@ -282,14 +287,26 @@ impl Core {
                 Some("Guild chat is off: not connected to Hypixel")
             }
             Some(_) if self.bridge_channel(Chat::Guild).is_none() => Some("Guild chat is off"),
-            Some(_) => None,
+            Some(_) => match self.bridge_account.state() {
+                Some(AccountState::OutsideGuild) => Some("Guild chat is off: not in a guild"),
+                Some(AccountState::Muted) => Some("Guild chat is one-way: the account is muted"),
+                Some(AccountState::Speaking) | None => None,
+            },
         }
     }
 
-    // The disabled features, the waitlist's missing level check, the ladder ranks out of
-    // the rank reach, the roles above the bot's, and the deleted roles.
+    // The muted bridge account, the disabled features, the waitlist's missing level check, the
+    // ladder ranks out of the rank reach, the roles above the bot's, and the deleted roles.
     pub(super) fn problems(&self) -> Vec<String> {
-        let mut lines = self.disabled_lines();
+        let mut lines = Vec::new();
+        if self.bridge_account.state() == Some(AccountState::Muted) {
+            lines.push(notice(
+                &self.mark(Mark::Warning),
+                "The bridge account is muted,",
+                "so Discord messages don't reach the game.",
+            ));
+        }
+        lines.extend(self.disabled_lines());
         lines.extend(self.unchecked_minimums());
         if self.settings.auto_ranks() {
             lines.extend(self.closed_ranks(&self.auto_ranks.rules));
@@ -330,6 +347,8 @@ impl Core {
         let mut status = self.setup_checklist(panel, level);
         if status.is_empty() {
             status.push(Block::Text(self.status_lines()));
+        } else if self.connections.stopped().is_some() {
+            status.insert(0, Block::Text(self.disconnected_line()));
         }
         let mut blocks = vec![
             Block::Header {

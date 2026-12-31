@@ -169,7 +169,7 @@ impl Core {
                     until,
                     ..
                 } = self.joining.checks.auto_accepts.remove(index);
-                let decision = match (self.join_decision(uuid), outcome) {
+                let decision = match (self.join_decision(uuid, now), outcome) {
                     (Decision::Minimums, Ok(reason)) => Decision::Accept(reason),
                     (Decision::Minimums, Err(why)) => Decision::not_taken(uuid, &why),
                     (decision, _) => decision,

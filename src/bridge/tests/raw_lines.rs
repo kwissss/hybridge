@@ -3,7 +3,7 @@ use super::*;
 
 const TITLE: &str = "Raw Command";
 
-fn raw_settings() -> Settings {
+pub(super) fn raw_settings() -> Settings {
     settings().with_raw_commands(true)
 }
 
@@ -15,7 +15,7 @@ fn raw(text: &str, token: &str, roles: &[u64]) -> Event {
     event
 }
 
-fn admin_raw(text: &str) -> Event {
+pub(super) fn admin_raw(text: &str) -> Event {
     raw(text, "t1", &[ADMIN_ROLE])
 }
 
