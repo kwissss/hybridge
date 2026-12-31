@@ -30,6 +30,8 @@ macro_rules! settings {
             admin_users: Vec<NonZeroU64>,
             // The scheduled backups to keep, or 0 for none.
             backups: u32,
+            // Whether the bridge reads the releases of Hybridge, which only a variable turns off.
+            update_check: bool,
             // Whether admins have /raw, which only a variable turns on.
             raw_commands: bool,
             // The webhook of live tests, whose messages count as those of a member.
@@ -48,6 +50,7 @@ macro_rules! settings {
                     version: VERSION,
                     admin_users: Vec::new(),
                     backups: 0,
+                    update_check: false,
                     raw_commands: false,
                     test_webhook: None,
                 }

@@ -336,6 +336,7 @@ mod refused_requests;
 mod rejected_keys;
 mod rejoins;
 mod relay_counts;
+mod releases;
 pub(crate) mod render_samples;
 mod repeat_endings;
 mod repeated_commands;

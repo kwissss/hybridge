@@ -78,6 +78,7 @@ impl Core {
             actions.extend(self.alive_tick(now));
             actions.extend(self.chips_tick(now));
             actions.extend(self.backup_tick(now));
+            actions.extend(self.releases_tick(now));
         }
         actions.extend(self.close_idle_panels(now));
         actions.extend(self.name_search_tick(now));

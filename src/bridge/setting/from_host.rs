@@ -53,6 +53,15 @@ impl Settings {
         &self.admin_users
     }
 
+    pub fn with_update_check(mut self, update_check: bool) -> Self {
+        self.update_check = update_check;
+        self
+    }
+
+    pub(in crate::bridge) fn update_check(&self) -> bool {
+        self.update_check
+    }
+
     pub(in crate::bridge) fn backups(&self) -> u32 {
         self.backups
     }

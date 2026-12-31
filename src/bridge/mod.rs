@@ -181,6 +181,7 @@ mod rank_rule;
 mod reactions;
 mod refused_commands;
 mod rejections;
+mod releases;
 mod repeat_endings;
 mod repeated_text;
 mod request_limits;
@@ -357,6 +358,7 @@ use rank_records::RankRecords;
 use reactions::Reactions;
 pub use reactions::{ReactedEmoji, Reaction, ReactionLineOutcome, ReactionResult, SeenReaction};
 use rejections::Rejection;
+use releases::Releases;
 use requester::{Caller, CommandAnswer, CooldownOwner, Requester};
 pub use role_queue::ROLE_QUEUE;
 use role_queue::RoleQueue;
@@ -471,6 +473,7 @@ pub struct Core {
     writes_failing: bool,
     backups: Backups,
     version_notice: VersionNotice,
+    releases: Releases,
     game_refusals: GameRefusals,
     // The trace facts of the event that the core handles.
     trace: TraceNote,
@@ -512,6 +515,7 @@ impl Core {
             invites,
             skyblock_version,
             announced_version,
+            told_release,
             been_in_guild,
             bridge_server,
             left_server,
@@ -624,6 +628,7 @@ impl Core {
             marks: Marks::new(mark_art),
             writes_failing: false,
             backups: Backups::default(),
+            releases: Releases::new(told_release),
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
         }

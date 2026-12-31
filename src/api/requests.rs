@@ -7,6 +7,7 @@ const MOJANG: &str = "api.minecraftservices.com";
 const STATUS: &str = "status.hypixel.net";
 const COLEWEIGHT: &str = "ninjune.dev";
 const GITHUB: &str = "raw.githubusercontent.com";
+const GITHUB_API: &str = "api.github.com";
 
 pub(super) struct OutsideRequest {
     pub method: Method,
@@ -133,6 +134,12 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
             Carries::UserAgent,
         ),
         Fetch::ColeweightCosts => fixed(COLEWEIGHT, "/api/cwinfo", Carries::UserAgent),
+        // GitHub refuses a request without a User-Agent.
+        Fetch::LatestRelease => fixed(
+            GITHUB_API,
+            "/repos/kwissss/hybridge/releases/latest",
+            Carries::UserAgent,
+        ),
     }
 }
 
@@ -206,6 +213,7 @@ mod tests {
             Fetch::FireSales => 27,
             Fetch::Bingo(_) => 28,
             Fetch::BingoEvent => 29,
+            Fetch::LatestRelease => 30,
         }
     }
 
@@ -422,6 +430,13 @@ mod tests {
                 "https://api.hypixel.net/v2/resources/skyblock/bingo",
                 "/v2/resources/skyblock/bingo",
                 Carries::Neither,
+            ),
+            (
+                Fetch::LatestRelease,
+                Method::Get,
+                "https://api.github.com/repos/kwissss/hybridge/releases/latest",
+                "/repos/kwissss/hybridge/releases/latest",
+                Carries::UserAgent,
             ),
         ];
         let address = Url::parse(lowest_bins).unwrap();

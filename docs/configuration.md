@@ -81,8 +81,11 @@ Where a row lists several values, the first one is the default.
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`, only with the variable                                                           |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`, only with the variable                                                           |
 | `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                               |
+| `updates.check`                 | `HYBRIDGE__UPDATES__CHECK`                 | `true`, only with the variable                                                           |
 | `debug.raw_commands`            | `HYBRIDGE__DEBUG__RAW_COMMANDS`            | `false`, only with the variable                                                          |
 | `debug.test_webhook`            | `HYBRIDGE__DEBUG__TEST_WEBHOOK`            | none, only with the variable                                                             |
+
+With `updates.check`, Hybridge looks for a new version on GitHub once a day and [posts it in the log channel](operations.md#upgrades).
 
 The setting `debug.raw_commands` is for test installs. While it is `true`, admins have [`/raw`](commands.md#raw-commands), which gives them full control of the bridge account.
 

@@ -50,6 +50,7 @@ mod recommended_pressed;
 mod schema;
 mod settings;
 mod skyblock_version;
+mod told_release;
 mod waitlist;
 mod worker;
 
@@ -144,6 +145,7 @@ impl Store {
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
             announced_version: self.announced_version()?,
+            told_release: self.told_release()?,
             been_in_guild: self.been_in_guild()?,
             bridge_server: self.bridge_server()?,
             left_server: self.left_server()?,
@@ -193,6 +195,7 @@ impl Store {
             Part::Invites(invites) => self.save_invites(invites, now),
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
             Part::AnnouncedVersion(version) => self.save_announced_version(version.as_deref()),
+            Part::ToldRelease(version) => self.save_told_release(version.as_deref()),
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),
             Part::BridgeServer(server) => self.save_bridge_server(*server),
             Part::LeftServer(server) => self.save_left_server(*server),
@@ -322,3 +325,5 @@ mod player_tests;
 mod schema_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod told_release_tests;

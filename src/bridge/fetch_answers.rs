@@ -53,6 +53,7 @@ impl Core {
             Fetch::Coleweight(uuid) => self.coleweight_fetched(uuid, body, now),
             Fetch::ColeweightLeaderboard => self.leaderboard_fetched(body, now),
             Fetch::ColeweightCosts => self.coleweight_costs_fetched(body),
+            Fetch::LatestRelease => self.release_fetched(&fetched.result).into_iter().collect(),
         };
         actions.extend(self.fetch_tick(now));
         actions

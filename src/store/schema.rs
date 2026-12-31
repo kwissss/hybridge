@@ -275,4 +275,6 @@ pub(super) const MIGRATIONS: &[&str] = &["
         last_daily INTEGER,
         streak INTEGER NOT NULL
     ) STRICT;
+", "
+    CREATE TABLE told_release (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
 "];

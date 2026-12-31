@@ -45,6 +45,7 @@ alert_kinds! {
     LoginPrompt,
     MinecraftSilent,
     Muted,
+    NewRelease,
     OfferDmFailed,
     OfferInviteFailed,
     OtherGuild,
@@ -84,6 +85,7 @@ impl AlertKind {
             | AlertKind::InvitationAccepted
             | AlertKind::LoggingOut
             | AlertKind::LoginExpired
+            | AlertKind::NewRelease
             | AlertKind::Reconnecting
             | AlertKind::Speaking
             | AlertKind::Stopping => AlertLevel::Info,
@@ -154,6 +156,7 @@ impl AlertKind {
             | AlertKind::LoggingOut
             | AlertKind::LoginExpired
             | AlertKind::MinecraftSilent
+            | AlertKind::NewRelease
             | AlertKind::OfferDmFailed
             | AlertKind::OfferInviteFailed
             | AlertKind::OtherGuild
@@ -201,6 +204,7 @@ impl AlertKind {
             AlertKind::LoginPrompt => "login_prompt",
             AlertKind::MinecraftSilent => "minecraft_silent",
             AlertKind::Muted => "muted",
+            AlertKind::NewRelease => "new_release",
             AlertKind::OfferDmFailed => "offer_dm_failed",
             AlertKind::OfferInviteFailed => "offer_invite_failed",
             AlertKind::OtherGuild => "other_guild",
