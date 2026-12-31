@@ -43,8 +43,12 @@ pub enum Event {
     // Something an admin needs to know, such as a kick reason or a login error.
     Problem(String),
     LoginPrompt(String),
-    // The login of the bridge account failed, with the problem. The next try brings a new code.
-    LoginFailed(String),
+    // The login of the bridge account failed.
+    LoginFailed {
+        problem: String,
+        // The next try uses the saved token again. Otherwise it can bring a new code.
+        saved_login: bool,
+    },
     // Nobody logged in with the login code before it expired. A new code follows at once.
     LoginExpired,
     DiscordMessage(Box<DiscordMessage>),

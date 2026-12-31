@@ -217,7 +217,11 @@ fn a_payment_that_waits_for_a_name_stops_when_the_bridge_account_logs_out() {
     core.handle(super::logout::admin_slash("logout", "t2"), now);
     core.handle(press("confirm:600", "b1"), now);
     let logged_out = core.handle(submit("TIDEWATERRRRRRRR"), now);
-    assert_eq!(logged_out.last(), Some(&Action::Logout), "{logged_out:?}");
+    assert_eq!(
+        logged_out.last(),
+        Some(&Action::Logout(Logout::Account)),
+        "{logged_out:?}"
+    );
     let found = core.handle(mojang("Zoe"), now);
     assert!(saves(&found).is_empty(), "{found:?}");
     assert_eq!(answer_card(found), answer("Pay", NO_ACCOUNT, RED));

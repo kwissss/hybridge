@@ -48,6 +48,8 @@ pub(super) struct BridgeAccount {
     toggles: u8,
     // The Microsoft login link while the account is not logged in.
     login_link: Option<String>,
+    // The last login failed, and the next try uses the saved token again.
+    saved_login_failed: bool,
     pub(super) been_in_guild: bool,
     // The account's own join line came, and the member list has not shown it in the guild since.
     pub(super) joining: bool,
@@ -94,20 +96,23 @@ impl BridgeAccount {
         self.name = Some(name.into());
         self.uuid = Some(uuid);
         self.login_link = None;
+        self.saved_login_failed = false;
     }
 
     pub(super) fn connected(&mut self) {
         self.toggles = 0;
     }
 
-    pub(super) fn login_failed(&mut self) {
+    pub(super) fn login_failed(&mut self, saved_login: bool) {
         self.login_link = None;
+        self.saved_login_failed = saved_login;
     }
 
     pub(super) fn logged_out(&mut self) {
         self.name = None;
         self.uuid = None;
         self.login_link = None;
+        self.saved_login_failed = false;
         // The next account can be another one. The gauges get its state once Hypixel shows it.
         self.mute = None;
         // Outside a guild, the old guild's name is still stored and must not show again.
@@ -121,6 +126,11 @@ impl BridgeAccount {
     pub(super) fn prompted(&mut self, link: String) {
         self.logged_out();
         self.login_link = Some(link);
+    }
+
+    // No account is known by name, so a /logout can only remove the saved login.
+    pub(super) fn may_remove_saved_login(&self) -> bool {
+        self.name.is_none() && self.saved_login_failed
     }
 
     pub(super) fn login_link(&self) -> Option<&str> {

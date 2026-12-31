@@ -12,7 +12,8 @@ use super::{Action, Card, Core, Interaction, MessageRef, Response};
 pub(super) enum Reply {
     // A slash command, a member card button or form, or the Bans page, with no answer yet.
     New(Interaction),
-    // The name check form, whose answer replaces the question.
+    // The name check form, or the Confirm button of a question without one, whose answer replaces
+    // the question.
     NameCheck(Interaction),
     // A second officer's press on the approval request, whose answer replaces the request.
     Approved(Interaction),

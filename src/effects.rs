@@ -6,7 +6,7 @@ use tokio::sync::mpsc::error::TrySendError;
 use tracing::Instrument;
 
 use crate::api::Api;
-use crate::bridge::{Event, Fetch, Fetched, HypixelKey, StopReason};
+use crate::bridge::{Event, Fetch, Fetched, HypixelKey, Logout, StopReason};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
@@ -50,7 +50,7 @@ pub struct Effects {
     pub member_finder: Arc<MemberFinder>,
     pub role_jobs: mpsc::Sender<Traced<QueuedJob>>,
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
-    pub logout: mpsc::Sender<()>,
+    pub logout: mpsc::Sender<Logout>,
     pub start_minecraft: mpsc::Sender<()>,
     pub stop: mpsc::Sender<StopReason>,
     pub instruments: Instruments,

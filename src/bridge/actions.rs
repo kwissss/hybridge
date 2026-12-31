@@ -7,6 +7,15 @@ use super::{
     PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome, SeenReaction, StopReason,
 };
 
+// What a /logout is for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Logout {
+    // The account that the bridge knows by name.
+    Account,
+    // A saved login that failed. It must not end a login that worked in the meantime.
+    SavedLogin,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Response {
     // Discord shows "thinking" until EditResponse replaces it.
@@ -267,8 +276,8 @@ pub enum Action {
     StartMinecraft,
     // The process exits, so the container runtime starts it again.
     Stop(StopReason),
-    // Log the bridge account out and start a new Microsoft login.
-    Logout,
+    // Remove the saved login and start a new Microsoft login.
+    Logout(Logout),
     // Without a key, or with the application key where Hypixel asks for one.
     Fetch(Fetch),
     FetchWithGuildKey(Fetch),

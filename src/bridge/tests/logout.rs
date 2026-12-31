@@ -96,7 +96,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
                 "Logged out. A new login starts.",
                 GREEN
             ),
-            Action::Logout,
+            Action::Logout(Logout::Account),
         ]
     );
     let logged_out = core.handle(Event::Disconnected(Side::Minecraft), now);
@@ -207,7 +207,11 @@ fn logout_works_while_hypixel_is_down() {
     core.handle(admin_slash("logout", "t1"), now);
     core.handle(press("confirm:600", "b1"), now);
     let actions = core.handle(submit("Bridgy"), now);
-    assert_eq!(actions.last(), Some(&Action::Logout), "{actions:?}");
+    assert_eq!(
+        actions.last(),
+        Some(&Action::Logout(Logout::Account)),
+        "{actions:?}"
+    );
 }
 
 // The logout starts a session of its own, so a second one would interrupt its login.
