@@ -2,7 +2,8 @@ use std::time::Instant;
 
 use super::cards::{RED, alert};
 use super::fetches::Fetch;
-use super::lookups::{Answer, OUTSIDE_GUILD, Outcome, Question};
+use super::lookups::{OUTSIDE_GUILD, Outcome};
+use super::questions::{Answer, Question};
 use super::{Action, AlertKind, Cause, Core, PlayerHistoryEntry};
 
 // Nobody waits for an answer asked in the background, so its fetch goes again after a short
@@ -45,6 +46,18 @@ impl Core {
         }
         actions.extend(self.hypixel_outcomes(rest, now));
         actions
+    }
+
+    // For a feature that a failed read of another one must not hold back.
+    pub(super) fn ask_hypixel_despite_failure(
+        &mut self,
+        question: Question,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Action> {
+        let key = self.key_for(&question);
+        let outcomes = (self.lookups).ask_despite_failure(question, key, cause, now);
+        self.hypixel_outcomes(outcomes, now)
     }
 
     // For a kept answer that does not help the person who waits.
@@ -122,14 +135,11 @@ impl Core {
             Answer::GuildOf(uuid, guild) => self.guild_of_read(uuid, guild, now),
             Answer::GuildByName(name, guild) => self.guild_by_name_read(&name, guild, now),
             Answer::Museum(uuid, profile, read) => {
-                if let Err(text) = &read {
-                    self.museums.read_failed(profile, text, now);
-                }
                 let mut actions = self.museum_read(uuid, profile, &read, now);
                 actions.extend(self.networth_museum(uuid, profile, read, now));
                 actions
             }
-            Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, read, now),
+            Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, &read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);

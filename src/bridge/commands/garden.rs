@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
 use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
@@ -9,9 +8,10 @@ use super::{Argument, Definition, Invocation, Kind, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{noun, shortened, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
+use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::{ActiveProfiles, Garden};
+use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
 
 pub const GARDEN: Definition = Definition {
@@ -82,7 +82,6 @@ const XP_ABOVE: u64 = 10_000;
 pub(in crate::bridge) struct GardenCommands {
     asking: Asking<(ProfileAsk, Option<&'static Crop>)>,
     waiting: Asking<(FoundProfile, Option<&'static Crop>)>,
-    failed: FailedReads<ProfileId>,
 }
 
 fn garden(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -156,7 +155,7 @@ impl Core {
     pub(in crate::bridge) fn garden_profile(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Option<ActiveProfiles>>, String>,
+        read: &PlayerRead<Option<ActiveProfiles>>,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
@@ -165,7 +164,7 @@ impl Core {
                 Ok((found, cause)) => {
                     let id = found.id;
                     self.garden_commands.waiting.push(uuid, (found, crop));
-                    actions.extend(self.ask_garden(uuid, id, cause, now));
+                    actions.extend(self.ask_hypixel(Question::Garden(uuid, id), cause, now));
                 }
                 Err(answer) => actions.extend(answer),
             }
@@ -173,50 +172,23 @@ impl Core {
         actions
     }
 
-    fn ask_garden(
-        &mut self,
-        uuid: PlayerUuid,
-        id: ProfileId,
-        cause: Cause,
-        now: Instant,
-    ) -> Vec<Action> {
-        if let Some(text) = self.garden_commands.failed.get(&id, now) {
-            let failed = Err(text.into());
-            return self.answer_garden(uuid, id, &failed, now);
-        }
-        self.ask_hypixel(Question::Garden(uuid, id), cause, now)
-    }
-
     pub(in crate::bridge) fn garden_read(
         &mut self,
         uuid: PlayerUuid,
         id: ProfileId,
-        read: Result<Read<Option<Garden>>, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        if let Err(text) = &read {
-            self.garden_commands.failed.insert(id, text, now);
-        }
-        self.answer_garden(uuid, id, &read, now)
-    }
-
-    fn answer_garden(
-        &mut self,
-        uuid: PlayerUuid,
-        id: ProfileId,
-        read: &Result<Read<Option<Garden>>, String>,
+        read: &PlayerRead<Option<Garden>>,
         now: Instant,
     ) -> Vec<Action> {
         let waiting = (self.garden_commands.waiting).collect_if(uuid, |(one, _)| one.id == id);
         let mut actions = Vec::new();
         for (one, crop) in waiting {
-            actions.extend(match read {
-                Ok(read) => {
-                    let line = garden_answer(&one.player, &one.profile, read.found.as_ref(), crop);
-                    let at = self.old_read(one.read_at.min(read.at), now);
-                    self.answer(one.requester, CommandAnswer::in_game(line).read_at(at))
+            actions.extend(match or_old(read) {
+                Ok((found, time)) => {
+                    let line = garden_answer(&one.player, &one.profile, found.as_ref(), crop);
+                    let age = self.data_age(one.read_at.older(time), now);
+                    self.answer(one.requester, CommandAnswer::in_game(line).read_at(age))
                 }
-                Err(text) => self.lookup_failure(&GARDEN, one.requester, text.clone()),
+                Err(text) => self.lookup_failure(&GARDEN, one.requester, text.into()),
             });
         }
         actions

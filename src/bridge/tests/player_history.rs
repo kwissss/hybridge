@@ -176,6 +176,20 @@ fn a_networth_total_has_the_time_of_its_data() {
     assert_eq!(at, [wall(3)]);
 }
 
+// It would replace the total that the first read gave at that time.
+#[test]
+fn a_networth_with_data_that_stands_in_for_a_failed_read_does_not_go_to_the_history() {
+    let mut world = World::new();
+    world.total = Ok(1.0);
+    let read = world.at(0);
+    let (actions, _) = world.run(prefix_from(7, "!networth PolarBlunk"), read);
+    assert_eq!(totals_kept(&actions).len(), 1);
+    world.museum.0 = 500;
+    let later = world.at(5 * 3600);
+    let (actions, answer) = world.run(prefix_from(8, "!networth PolarBlunk"), later);
+    assert!(totals_kept(&actions).is_empty(), "{answer:?}: {actions:?}");
+}
+
 #[test]
 fn a_networth_without_a_total_or_a_valid_profile_id_does_not_go_to_the_history() {
     let mut world = World::new();

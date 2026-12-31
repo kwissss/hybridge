@@ -10,7 +10,8 @@ use super::*;
 
 pub(super) const JOINED: &str =
     "You're number 1 on the waitlist. You get a DM when a slot is yours.";
-const TRY_AGAIN: &str = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
+pub(super) const TRY_AGAIN: &str =
+    "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
 const NO_LEVEL_CHECK: &str =
     "⚠️ **The waitlist doesn't check SkyBlock levels** until Hybridge has a Hypixel API key.";
 
