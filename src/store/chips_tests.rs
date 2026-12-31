@@ -45,9 +45,9 @@ fn chips_survive_a_restart_and_a_save_changes_only_its_rows() {
 }
 
 #[test]
-fn a_database_of_version_20_keeps_its_values_and_has_no_chips() {
+fn a_database_of_version_23_keeps_its_values_and_has_no_chips() {
     let folder = Folder::new("migrate-chips");
-    let connection = database_at(&folder, 20);
+    let connection = database_at(&folder, 23);
     connection
         .execute("INSERT INTO rank_holds (uuid) VALUES (?1)", [STEVE])
         .unwrap();
