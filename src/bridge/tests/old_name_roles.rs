@@ -16,7 +16,7 @@ use super::*;
 const DAY: u64 = 86_400;
 const HOUR: Duration = Duration::from_secs(3600);
 
-const NOTHING: [&str; 0] = [];
+pub(super) const NOTHING: [&str; 0] = [];
 const EVERYTHING: [&str; 7] = [
     "roles",
     "save_coleweight",
