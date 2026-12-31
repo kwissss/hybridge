@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use rusqlite::InterruptHandle;
-use tokio::sync::mpsc;
+use tokio::sync::{Notify, mpsc};
 use tokio::task::{JoinHandle, spawn_blocking};
 
 use super::PlayerHistory;
@@ -16,6 +16,9 @@ use crate::telemetry::{Linked, Traced};
 // An answer has up to 5 MB, and the pod has 128 MiB.
 const QUEUE: usize = 4;
 
+// SQLite ends no commit and no rollback early, and a slow disk can take long for one.
+const INTERRUPTING: Duration = Duration::from_secs(3);
+
 pub struct Worker {
     task: JoinHandle<()>,
     stop: Arc<Stop>,
@@ -24,6 +27,8 @@ pub struct Worker {
 #[derive(Default)]
 struct Stop {
     out_of_time: AtomicBool,
+    // Wakes a worker that waits for an entry, because a core that hangs never closes the queue.
+    wake: Notify,
     connection: OnceLock<InterruptHandle>,
 }
 
@@ -35,13 +40,17 @@ impl Worker {
             return true;
         }
         self.stop.out_of_time.store(true, Ordering::Relaxed);
+        self.stop.wake.notify_one();
         // An interrupt ends only the statement that runs, and another one can follow it.
-        while !self.task.is_finished() {
-            if let Some(connection) = self.stop.connection.get() {
-                connection.interrupt();
+        let interrupts = async {
+            while !self.task.is_finished() {
+                if let Some(connection) = self.stop.connection.get() {
+                    connection.interrupt();
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
             }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
+        };
+        let _ = tokio::time::timeout(INTERRUPTING, interrupts).await;
         false
     }
 }
@@ -83,9 +92,14 @@ pub fn spawn(
         }
         let history = Arc::new(Mutex::new(history));
         let mut failing = false;
-        while let Some(queued) = queue.recv().await
-            && !out_of_time()
-        {
+        let mut next = async || {
+            tokio::select! {
+                biased;
+                () = stopped.wake.notified() => None,
+                queued = queue.recv() => queued,
+            }
+        };
+        while let Some(queued) = next().await {
             let (entry, span) = queued.start(Queue::PlayerHistory);
             let (history, job_span) = (history.clone(), span.clone());
             let written = spawn_blocking(move || {

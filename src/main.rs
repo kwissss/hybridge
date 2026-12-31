@@ -373,7 +373,7 @@ async fn stop(
     .await;
     // A role change that is still in the queue would wait for the next start, so the
     // queue empties first.
-    // With the telemetry flush, a stop can take 32 seconds, so the grace period of the
+    // With the telemetry flush, a stop can take 35 seconds, so the grace period of the
     // container runtime must be longer.
     if !role_worker.is_finished() {
         let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;

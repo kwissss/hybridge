@@ -118,6 +118,19 @@ async fn a_long_history_without_the_variable_gives_one_notice_at_the_start() {
     assert_eq!(rows(&folder).len(), 3);
 }
 
+// A core that hangs keeps its end of the queue.
+#[tokio::test]
+async fn an_idle_worker_ends_after_the_time_of_the_stop_while_the_queue_is_open() {
+    let folder = Folder::new("history-worker-idle");
+    let (priority, _events) = linked();
+    let (entries, worker) = spawn(file(&folder), FOREVER, priority);
+    entries.send(read(1)).await.unwrap();
+    let finished = worker.finish(Duration::from_millis(100));
+    let finished = tokio::time::timeout(Duration::from_secs(2), finished).await;
+    assert_eq!(finished, Ok(false));
+    assert!(entries.is_closed());
+}
+
 // Statements that never end stand for the deletes and the vacuum of a large file.
 #[tokio::test]
 async fn a_statement_that_still_runs_after_the_time_of_the_stop_ends_without_a_notice() {
