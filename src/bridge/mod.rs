@@ -59,6 +59,7 @@ mod emoji_slots;
 mod event_routes;
 mod event_steps;
 mod events;
+mod failed_reads;
 mod fetch_queue;
 mod fetches;
 mod full_standings;

@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use super::failed_reads::FailedReads;
 use super::player_commands::PlayerCommand;
 use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
@@ -82,7 +81,6 @@ const XP_ABOVE: u64 = 10_000;
 pub(in crate::bridge) struct GardenCommands {
     asking: Asking<(ProfileAsk, Option<&'static Crop>)>,
     waiting: Asking<(FoundProfile, Option<&'static Crop>)>,
-    failed: FailedReads<ProfileId>,
 }
 
 fn garden(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -165,7 +163,7 @@ impl Core {
                 Ok((found, cause)) => {
                     let id = found.id;
                     self.garden_commands.waiting.push(uuid, (found, crop));
-                    actions.extend(self.ask_garden(uuid, id, cause, now));
+                    actions.extend(self.ask_hypixel(Question::Garden(uuid, id), cause, now));
                 }
                 Err(answer) => actions.extend(answer),
             }
@@ -173,34 +171,7 @@ impl Core {
         actions
     }
 
-    fn ask_garden(
-        &mut self,
-        uuid: PlayerUuid,
-        id: ProfileId,
-        cause: Cause,
-        now: Instant,
-    ) -> Vec<Action> {
-        if let Some(text) = self.garden_commands.failed.get(&id, now) {
-            let failed = Err(text.into());
-            return self.answer_garden(uuid, id, &failed, now);
-        }
-        self.ask_hypixel(Question::Garden(uuid, id), cause, now)
-    }
-
     pub(in crate::bridge) fn garden_read(
-        &mut self,
-        uuid: PlayerUuid,
-        id: ProfileId,
-        read: Result<Read<Option<Garden>>, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        if let Err(text) = &read {
-            self.garden_commands.failed.insert(id, text, now);
-        }
-        self.answer_garden(uuid, id, &read, now)
-    }
-
-    fn answer_garden(
         &mut self,
         uuid: PlayerUuid,
         id: ProfileId,

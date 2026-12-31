@@ -98,6 +98,7 @@ mod every_line_kind;
 mod expected_cards;
 mod expired_requests;
 mod faction;
+mod failed_reads;
 mod feature_permissions;
 mod fetchur;
 mod finding_members;
