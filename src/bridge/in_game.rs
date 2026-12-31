@@ -4,7 +4,7 @@ use super::answer_style::duration;
 use super::bold::without_bold;
 use super::chat_line::Chat;
 use super::chat_posts::{carded_player, webhook_player};
-use super::emoji_names::emoji_names;
+use super::emoji_names::{emoji_names, without_emoji};
 use super::{DiscordMessage, LinkEncoder, MentionNames, VoiceMessage, calendar, links};
 
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8. ADR 0003 has
@@ -444,14 +444,14 @@ pub fn speaker(display_name: &str, username: &str, filtered_words: &[String]) ->
     without_separators(&name)
 }
 
-// Bridge mods split a relayed line at these characters to find the author.
 fn in_game_name(display_name: &str, username: &str) -> String {
-    match without_separators(display_name).trim() {
+    match without_emoji(&without_separators(display_name)).trim() {
         "" => username.to_string(),
         name => name.to_string(),
     }
 }
 
+// Bridge mods split a relayed line at these characters to find the author.
 fn without_separators(name: &str) -> String {
     without_bold(name)
         .chars()

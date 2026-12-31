@@ -153,9 +153,9 @@ pub enum ConfigError {
         var: String,
         file_var: String,
     },
+    // Without the path, which can be a secret that an operator put into the wrong variable.
     Unreadable {
         var: String,
-        path: String,
         reason: String,
     },
     Unknown {
@@ -178,8 +178,8 @@ impl std::fmt::Display for ConfigError {
             ConfigError::Conflict { var, file_var } => {
                 write!(f, "set {var} or {file_var}, not both")
             }
-            ConfigError::Unreadable { var, path, reason } => {
-                write!(f, "{var}: cannot read {path}: {reason}")
+            ConfigError::Unreadable { var, reason } => {
+                write!(f, "{var}: cannot read the file that it names: {reason}")
             }
             ConfigError::Unknown { source } => write!(f, "{source} is not a known setting"),
             ConfigError::NotUtf8 { var } => write!(f, "{var} is not valid UTF-8"),
@@ -245,7 +245,6 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
                 Err(error) => {
                     self.errors.push(ConfigError::Unreadable {
                         var: file_var,
-                        path: path.clone(),
                         reason: error.to_string(),
                     });
                     Lookup::Failed

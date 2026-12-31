@@ -26,10 +26,9 @@ fn error_messages() {
         (
             ConfigError::Unreadable {
                 var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
-                path: "/run/secrets/nope".into(),
                 reason: "entity not found".into(),
             },
-            "HYBRIDGE__DISCORD__TOKEN_FILE: cannot read /run/secrets/nope: entity not found",
+            "HYBRIDGE__DISCORD__TOKEN_FILE: cannot read the file that it names: entity not found",
         ),
         (
             ConfigError::Unknown {
@@ -179,7 +178,6 @@ fn errors() {
             &[],
             &[ConfigError::Unreadable {
                 var: "HYBRIDGE__DISCORD__TOKEN_FILE".into(),
-                path: "/run/secrets/nope".into(),
                 reason: "entity not found".into(),
             }],
         ),
@@ -348,6 +346,27 @@ fn errors() {
     ];
     for (name, env, files, expected) in cases {
         assert_eq!(run(env, files).unwrap_err(), *expected, "{name}");
+    }
+}
+
+// The errors go to the log.
+#[test]
+fn a_secret_in_place_of_its_file_stays_out_of_the_error() {
+    for var in [
+        "HYBRIDGE__DISCORD__TOKEN",
+        "HYBRIDGE__HYPIXEL__API_KEY",
+        "HYBRIDGE__HYPIXEL__GUILD_KEY",
+    ] {
+        let file_var = format!("{var}_FILE");
+        let mut env = vec![CHANNEL, (&file_var, "s3cret")];
+        if var != TOKEN.0 {
+            env.push(TOKEN);
+        }
+        let errors = run(&env, &[]).unwrap_err();
+        let shown: Vec<String> = errors.iter().map(ToString::to_string).collect();
+        let expected = format!("{file_var}: cannot read the file that it names: entity not found");
+        assert_eq!(shown, [expected]);
+        assert!(!format!("{errors:?}").contains("s3cret"), "{errors:?}");
     }
 }
 
