@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::failed_reads::FAILURE_COUNTS;
 use super::seen::counts;
 use super::{Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run};
 use crate::bridge::answer_style::{duration, noun, plural};
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::calendar::date;
+use crate::bridge::failed_reads::FAILURE_COUNTS;
 use crate::bridge::guild_api::NamedGuild;
 use crate::bridge::lookup_answers::NO_API_KEY;
-use crate::bridge::lookups::Question;
+use crate::bridge::questions::Question;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, Requester, unix};
 
 pub const GUILD_BY_NAME: Definition = Definition {
@@ -126,8 +126,8 @@ impl Core {
             Ok(Some(guild)) => guild,
             Ok(None) => {
                 let answer = CommandAnswer::in_game("No guild has that name.".into());
-                let at = self.old_read(read, now);
-                return self.answer(requester, answer.read_at(at));
+                let age = self.data_age(read, now);
+                return self.answer(requester, answer.read_at(age));
             }
             Err(text) => return self.lookup_failure(&GUILD_BY_NAME, requester, text),
         };
@@ -204,7 +204,7 @@ impl Core {
         let answer = CommandAnswer::in_game(format!("{line}, created {age} ago."))
             .posted_as(post)
             .outside();
-        let at = self.old_read(read, now);
-        self.answer(requester, answer.read_at(at))
+        let age = self.data_age(read, now);
+        self.answer(requester, answer.read_at(age))
     }
 }

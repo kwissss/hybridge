@@ -40,20 +40,21 @@ pub(super) struct ListLookups<T> {
 impl<T> Default for ListLookups<T> {
     fn default() -> Self {
         Self {
-            list: Cached::default(),
+            // The lists change rarely.
+            list: Cached::old_after_failure(LIST_COUNTS),
             waiting: Vec::new(),
         }
     }
 }
 
 impl<T> ListLookups<T> {
-    pub fn state(&self, now: Instant) -> State {
-        self.list.state(LIST_COUNTS, now)
+    pub fn state(&self, now: Instant) -> State<&T> {
+        self.list.state(now)
     }
 
-    // The list of the last good read, however old it is.
-    pub fn value(&self) -> Option<&T> {
-        self.list.value()
+    // The list of the last good read, also one that no longer counts.
+    pub fn at_any_age(&self) -> Option<&T> {
+        self.list.at_any_age()
     }
 }
 
@@ -94,12 +95,11 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let lookups = T::lookups(self);
-        if lookups.state(now) == State::Missing {
+        if lookups.state(now).is_missing() {
             lookups.waiting.push((list_use, invocation));
             return self.fetch(T::FETCH, now);
         }
-        // The lists change rarely, so the old one still counts after a failed read.
-        let lookup = match (list_use, lookups.value()) {
+        let lookup = match (list_use, lookups.state(now).ready()) {
             (Use::Names(lookup), list) => Ok(lookup(list)),
             (Use::Find(_), None) => Err(unavailable(&T::FETCH)),
             (Use::Find(typed), Some(list)) => list.find(&typed).ok_or_else(|| T::NO_MATCH.into()),

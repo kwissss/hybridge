@@ -198,7 +198,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
     let invited = now + Duration::from_secs(3);
     assert_eq!(
         sends(core.handle(Event::Tick, invited)),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     assert_eq!(
         core.handle(sent, invited),
@@ -390,7 +390,7 @@ fn a_queued_player_whose_listed_name_waits_for_mojang_gets_no_offer() {
         !actions
             .iter()
             .any(|action| matches!(action, Action::Post { .. }))
-            && !actions.contains(&Action::SendInGame("g invite Steve".into())),
+            && !actions.contains(&Action::SendInGame(format!("g invite {STEVE}"))),
         "{actions:?}"
     );
     // Steve is in the guild and leaves the queue, and the slot goes to Alex. The read of the
@@ -433,7 +433,7 @@ fn a_failed_lookup_of_a_listed_name_is_asked_again_with_a_new_member_list() {
     let actions = core.handle(failed, now);
     let actions = sends_over_time(&mut core, actions, now);
     assert!(
-        !actions.contains(&Action::SendInGame("g invite Steve".into())),
+        !actions.contains(&Action::SendInGame(format!("g invite {STEVE}"))),
         "{actions:?}"
     );
     all_permissions(&mut core, now + Duration::from_secs(6));

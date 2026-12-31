@@ -14,7 +14,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
     assert_eq!(core.handle(line(INVITED), later), []);
     assert_eq!(
         core.handle(line(REQUEST), later),
-        [Action::SendInGame("g accept Steve".into())],
+        [Action::SendInGame(format!("g accept {STEVE}"))],
         "auto-accept is off"
     );
     assert_eq!(
@@ -209,7 +209,7 @@ fn the_offer_holder_can_ask_for_the_invite_again() {
             private(
                 "Hybridge invited Steve again. Accept it in the game within 5 minutes of logging in."
             ),
-            Action::SendInGame("g invite Steve".into()),
+            Action::SendInGame(format!("g invite {STEVE}")),
         ]
     );
     assert_eq!(
@@ -231,7 +231,7 @@ fn the_offer_follows_its_holder_to_a_new_name() {
     );
     assert_eq!(
         without_saves(core.handle(fetched(Fetch::UuidOfName("stevie".into()), mojang), later)),
-        [Action::SendInGame("g accept Stevie".into())],
+        [Action::SendInGame(format!("g accept {STEVE}"))],
         "the holder skips the queue under the new name"
     );
     let actions = core.handle(line("[VIP] Stevie joined the guild!"), later);
@@ -359,7 +359,7 @@ fn the_buttons_of_a_banned_players_offer_invite_and_queue_nobody() {
         assert_eq!(pressed, [refused("You have no offer now.")], "{button}");
         let sent = sends_over_time(&mut core, pressed, later);
         assert!(
-            !sent.contains(&Action::SendInGame("g invite Steve".into())),
+            !sent.contains(&Action::SendInGame(format!("g invite {STEVE}"))),
             "{button}: {sent:?}"
         );
     }
@@ -428,7 +428,7 @@ fn a_ban_withdraws_the_invite_that_waits_in_the_send_queue() {
     let sent = sends_over_time(&mut core, banned, now);
     assert!(sent.contains(&guild_info_read()), "control: {sent:?}");
     assert!(
-        !sent.contains(&Action::SendInGame("g invite Steve".into())),
+        !sent.contains(&Action::SendInGame(format!("g invite {STEVE}"))),
         "{sent:?}"
     );
 }
@@ -445,7 +445,7 @@ fn a_withdrawn_invite_takes_no_reply_from_a_later_one() {
     let invited = core.handle(officer_slash("invite", &["Steve"], "t3"), later);
     let sent = sends_over_time(&mut core, invited, later);
     assert!(
-        sent.contains(&Action::SendInGame("g invite Steve".into())),
+        sent.contains(&Action::SendInGame(format!("g invite {STEVE}"))),
         "{sent:?}"
     );
     let answered = core.handle(line(INVITED), later + Duration::from_secs(6));
@@ -469,7 +469,7 @@ fn an_invite_refused_for_speed_after_the_ban_does_not_go_again() {
     let sent_later = sends_over_time(&mut core, vec![], later);
     sent.extend(sent_later);
     assert!(
-        !sent.contains(&Action::SendInGame("g invite Steve".into())),
+        !sent.contains(&Action::SendInGame(format!("g invite {STEVE}"))),
         "{sent:?}"
     );
 }
@@ -483,7 +483,7 @@ fn an_offer_that_ends_with_a_button_withdraws_its_waiting_invite() {
         let sent = sends_over_time(&mut core, banned, now);
         assert!(sent.contains(&guild_info_read()), "control: {sent:?}");
         assert!(
-            !sent.contains(&Action::SendInGame("g invite Steve".into())),
+            !sent.contains(&Action::SendInGame(format!("g invite {STEVE}"))),
             "{button}: {sent:?}"
         );
     }

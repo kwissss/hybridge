@@ -45,7 +45,6 @@ pub struct PendingApproval {
     pub officer: NonZeroU64,
     // As the officer wrote it.
     pub command: String,
-    // If the player directory knew the player's name at the request.
     pub player_uuid: Option<PlayerUuid>,
 }
 
@@ -82,7 +81,7 @@ impl Core {
     // Posts the request, and answers the officer who asked in place of the question or form.
     pub(in crate::bridge) fn ask_approval(
         &mut self,
-        mut request: OfficerAction,
+        request: OfficerAction,
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
@@ -134,9 +133,6 @@ impl Core {
             },
         };
         let (_, post) = self.posts.post(Owner::Approval(id), post);
-        if let Lookup::NotNeeded(uuid) = &mut request.lookup {
-            *uuid = self.uuid_of(&request.player);
-        }
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));

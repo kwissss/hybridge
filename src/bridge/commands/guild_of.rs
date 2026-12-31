@@ -9,9 +9,9 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::directory::Player;
 use crate::bridge::guild_api::PlayerGuild;
-use crate::bridge::lookup_answers::{AskedPlayer, NO_API_KEY};
-use crate::bridge::lookups::Question;
+use crate::bridge::lookup_answers::NO_API_KEY;
 use crate::bridge::member_list::Membership;
+use crate::bridge::questions::Question;
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester, unix};
 
@@ -40,14 +40,13 @@ pub(in crate::bridge) struct GuildOfCommands {
 }
 
 fn guild_of(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let argument = invocation.argument();
+    let asked = invocation.named_player();
     let requester = invocation.requester;
-    let Some(player) = argument else {
+    let Some(asked) = asked else {
         let prefix = core.settings.command_prefix();
         let text = format!("Name a player, for example {prefix}guildof PolarBlunk.");
         return core.lookup_failure(&GUILD_OF, requester, text);
     };
-    let asked = AskedPlayer::Named(player);
     let cause = Cause::command(&GUILD_OF, &invocation.caller);
     let command = PlayerCommand::GuildOf;
     core.run_player_command(&GUILD_OF, requester, asked, command, cause, now)
@@ -125,8 +124,8 @@ impl Core {
             Ok(None) => CommandAnswer::in_game(format!("{} is in no guild.", name.plain())),
             Err(text) => return self.lookup_failure(&GUILD_OF, requester, text.clone()),
         };
-        let at = self.old_read(*read, now);
-        self.answer(requester, answer.read_at(at))
+        let age = self.data_age(*read, now);
+        self.answer(requester, answer.read_at(age))
     }
 
     fn guild_answer(&self, name: &ShownName, guild: &PlayerGuild, now: Instant) -> CommandAnswer {

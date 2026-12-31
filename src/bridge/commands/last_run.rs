@@ -11,7 +11,7 @@ use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::cards::unix;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::skyblock_election::without_colors;
-use crate::bridge::{CommandAnswer, PlayerUuid};
+use crate::bridge::{CommandAnswer, PlayerUuid, Settings};
 
 pub const LAST_RUN: Definition = lookup(
     "lastrun",
@@ -19,8 +19,8 @@ pub const LAST_RUN: Definition = lookup(
     "Last Run",
     "Show a player's last dungeon or Kuudra run",
     |core, invocation, now| {
-        let lookup = Lookup::new(&LAST_RUN, |profile, _, wall| {
-            Ok(last_run_answer(profile, wall))
+        let lookup = Lookup::new(&LAST_RUN, |profile, settings, wall| {
+            Ok(last_run_answer(profile, settings, wall))
         });
         core.start_lookup(lookup, invocation, now)
     },
@@ -73,8 +73,9 @@ fn teammate(display_name: &str) -> Option<String> {
     Some(format!("{name} ({})", role.trim_end()))
 }
 
-// " alone" or " with Alex (Mage 50)", or nothing while the profile does not tell who was there.
-fn team(run: &Value, player: PlayerUuid) -> String {
+// " alone" or " with Alex (Mage 50)", or nothing while the profile does not tell who was there. It
+// names as many teammates as fit, and counts the other ones.
+fn team(run: &Value, player: PlayerUuid, fits: impl Fn(&str) -> bool) -> String {
     let participants = run["participants"].as_array();
     let (own, others): (Vec<&Value>, Vec<&Value>) =
         (participants.into_iter().flatten()).partition(|participant| {
@@ -90,14 +91,25 @@ fn team(run: &Value, player: PlayerUuid) -> String {
     if named.is_empty() {
         return String::new();
     }
-    let team = format!(" with {}", named.join(", "));
-    match others.len() - named.len() {
-        0 => team,
-        unnamed => format!("{team} and {unnamed} more"),
-    }
+    let team = |shown: usize| {
+        let team = format!(" with {}", named[..shown].join(", "));
+        match others.len() - shown {
+            0 => team,
+            more => format!("{team} and {more} more"),
+        }
+    };
+    (1..=named.len())
+        .rev()
+        .map(team)
+        .find(|team| fits(team))
+        .unwrap_or_else(|| team(1))
 }
 
-fn last_run_answer(profile: &MemberProfile, wall: SystemTime) -> CommandAnswer {
+fn last_run_answer(
+    profile: &MemberProfile,
+    settings: &Settings,
+    wall: SystemTime,
+) -> CommandAnswer {
     let (player, name) = (&profile.player, &profile.profile);
     let runs = profile.member["dungeons"]["treasures"]["runs"].as_array();
     let last = (runs.into_iter().flatten())
@@ -111,8 +123,13 @@ fn last_run_answer(profile: &MemberProfile, wall: SystemTime) -> CommandAnswer {
     let ago = duration(wall.duration_since(ended).unwrap_or_default());
     let line = match place(run) {
         Some(place) => {
-            let team = team(run, profile.uuid);
-            format!("{} ({name}) ran {place}{team}", bold(player))
+            let line = |team: &str| format!("{} ({name}) ran {place}{team}", bold(player));
+            // A whole team fits, but not always together with the age of old data.
+            let team = team(run, profile.uuid, |team| {
+                let whole = format!("{}, {ago} ago", line(team));
+                !profile.stands_in() || profile.line_fits(&whole, settings)
+            });
+            line(&team)
         }
         // An older run would pass for the last one.
         None => format!("{player} ({name}) last ran something that the bridge doesn't know"),

@@ -11,6 +11,8 @@ pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 mod bet;
 pub(super) mod boop;
+mod calc;
+mod calc_sum;
 pub(super) mod catacombs;
 mod chips;
 mod chocolate;
@@ -38,7 +40,6 @@ mod eight_ball;
 pub(super) mod essence;
 mod events;
 mod faction;
-mod failed_reads;
 mod fetchur;
 pub(super) mod fire_sale;
 mod fishing;
@@ -54,13 +55,14 @@ pub(super) mod guild;
 pub(super) mod guild_by_name;
 mod guild_info;
 pub(super) mod guild_of;
-mod help;
+pub(super) mod help;
 mod history;
 mod hotf;
 mod hotm;
 pub(super) mod inactivity;
 pub(super) mod invitation;
 pub(super) mod invite;
+mod jacob;
 mod join;
 pub(super) mod kick;
 mod kills;
@@ -139,7 +141,10 @@ pub use definition::{
     Argument, Category, Definition, GameHelp, Invocation, Kind, Level, ModerationCommand, Query,
     Run, Switch,
 };
-use definition::{GUILD_MEMBER, OPTIONAL_PLAYER, PLAYER, PLAYER_OR_EVERYONE};
+use definition::{
+    GUILD_MEMBER, MEMBER_OR_UUID, OPTIONAL_PLAYER, OPTIONAL_PLAYER_OR_MENTION, PLAYER,
+    PLAYER_OR_EVERYONE, PLAYER_OR_MENTION,
+};
 
 // Every command but /raw, in the order in which help shows them.
 const COMMANDS: &[Definition] = &[
@@ -174,6 +179,7 @@ const COMMANDS: &[Definition] = &[
     fishing::FISHING,
     minions::MINIONS,
     garden::GARDEN,
+    jacob::JACOB,
     safari::SAFARI,
     shards::SHARDS,
     traps::TRAPS,
@@ -216,6 +222,7 @@ const COMMANDS: &[Definition] = &[
     pay::PAY,
     bet::BET,
     slots::SLOTS,
+    calc::CALC,
     status::STATUS,
     help::HELP,
     reconnect::RECONNECT,

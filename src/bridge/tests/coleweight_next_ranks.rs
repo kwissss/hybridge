@@ -14,7 +14,7 @@ use crate::api::price_tables;
 const LEADERBOARD: &str = include_str!("fixtures/coleweight_leaderboard.json");
 
 // The table that the adapter makes from the recorded rows.
-fn leaderboard() -> Event {
+pub(super) fn leaderboard() -> Event {
     let table = price_tables::table(&Fetch::ColeweightLeaderboard, LEADERBOARD);
     fetched(
         Fetch::ColeweightLeaderboard,
@@ -22,16 +22,16 @@ fn leaderboard() -> Event {
     )
 }
 
-fn alex(body: &str) -> Event {
+pub(super) fn alex(body: &str) -> Event {
     fetched(coleweight(ALEX), body)
 }
 
 // Alex's answer with the only profile that they have. The recorded one has two.
-fn one_profile() -> String {
+pub(super) fn one_profile() -> String {
     changed(|body| body["profiles"] = serde_json::json!(["Banana"]))
 }
 
-fn elite_at(place: u32) -> (Settings, Kept) {
+pub(super) fn elite_at(place: u32) -> (Settings, Kept) {
     with_coleweight(start(vec![member_start(), placed("Elite", place)]))
 }
 
@@ -476,5 +476,32 @@ fn a_game_line_that_is_still_too_long_leaves_out_what_the_member_already_has() {
         );
         assert!(line.len() <= 211, "{line}");
         assert_eq!(line_with_officer(needs), line);
+    }
+}
+
+#[test]
+fn an_old_leaderboard_gives_no_amount_after_a_failed_read() {
+    let (mut core, now) = with_guild_data(elite_at(5));
+    let failed = answered(Fetch::ColeweightLeaderboard, 502, "");
+    for (second, board, amount) in [
+        (0, Some(leaderboard()), " and 24,613.24 more coleweight"),
+        (600, Some(failed), ""),
+        (650, None, ""),
+    ] {
+        let at = now + Duration::from_secs(second);
+        let mut actions = core.handle(asked("Alex"), at);
+        actions.extend(core.handle(alex(&one_profile()), at));
+        let read = asked_service(&actions).contains(&Fetch::ColeweightLeaderboard);
+        assert_eq!(read, board.is_some(), "{second}");
+        if let Some(board) = board {
+            actions.extend(core.handle(board, at));
+        }
+        assert_eq!(
+            card_text(&answer_card(actions)),
+            format!(
+                "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5{amount})"
+            ),
+            "{second}"
+        );
     }
 }

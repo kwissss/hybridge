@@ -163,3 +163,14 @@ The button is missing if a variable decides the server:
 If the bot is removed from the bridge's server, Hybridge keeps the settings and does nothing on Discord until the bot is back. Invite the bot to the same server again, and everything works as before. An outage of the Discord server does not count as a removal.
 
 While the bot is not in the bridge's server, the first `/config` in another server moves the bridge there and clears the same settings as a move, unless `HYBRIDGE__DISCORD__SERVER` names the server.
+
+## Private messages to the bridge account
+
+Hypixel lets a player choose who can send them private messages. While the bridge account's Private Message Privacy has another value than None, Hypixel refuses private messages to it from some players. An admin can set it to None without logging in to the account:
+
+1. On the Bridge page of `/config`, press Allow beside "Let anyone message the bridge account".
+2. Read the warning, and then press Allow.
+
+The warning says: "The bridge account leaves Limbo, opens a menu in a lobby, and clicks in it. Hypixel has published no permission for this. It can lead to a ban of the account."
+
+The result shows in the private answer to your press and in the audit log. Until the account is back in Limbo, guild commands wait, and one that waits for 15 seconds fails. Guild chat goes on.

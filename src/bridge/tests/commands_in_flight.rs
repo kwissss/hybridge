@@ -36,9 +36,9 @@ fn three_in_flight() -> (Core, Instant) {
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [
-            Action::SendInGame("g kick Alex Did not meet the stay conditions".into()),
-            Action::SendInGame("g kick Steve griefing".into()),
-            Action::SendInGame("g accept PolarBlunk".into()),
+            Action::SendInGame(format!("g kick {ALEX} Did not meet the stay conditions")),
+            Action::SendInGame(format!("g kick {STEVE} griefing")),
+            Action::SendInGame(format!("g accept {POLARBLUNK}")),
         ]
     );
     (core, now + Duration::from_secs(5))

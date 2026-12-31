@@ -1,10 +1,12 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, Invocation, Level, PLAYER, Run};
-use crate::bridge::{Action, Caller, Core};
+use super::{Definition, Invocation, Level, PLAYER_OR_MENTION, Run};
+use crate::bridge::mentions::mention;
+use crate::bridge::typed_uuids::UuidCommand;
+use crate::bridge::{Action, Caller, Core, PlayerUuid};
 
 pub const UNBAN: Definition = Definition {
-    arguments: &[PLAYER],
+    arguments: &[PLAYER_OR_MENTION],
     ..Definition::new(
         "unban",
         "Unban",
@@ -20,5 +22,18 @@ fn unban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         return vec![];
     };
     let player = invocation.arguments.first().cloned().unwrap_or_default();
-    core.start_unban(&player, officer, invocation.requester, now)
+    let requester = invocation.requester;
+    if let Some(uuid) = PlayerUuid::typed(&player) {
+        return match core.player_with(uuid) {
+            Some(player) => core.unban_found(officer, requester, Ok(player)),
+            None => core.wait_for_name(uuid, UuidCommand::Unban { officer, requester }, now),
+        };
+    }
+    let Some(member) = mention(&player) else {
+        return core.start_unban(&player, officer, requester, now);
+    };
+    match core.links.of_discord(member) {
+        Some(link) => core.unban_found(officer, requester, Ok(core.player_of_link(link))),
+        None => core.refuse_unlinked(UNBAN.title, member, requester),
+    }
 }

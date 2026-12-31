@@ -44,7 +44,7 @@ fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix
     assert_eq!(actions[..1], [deferred_privately("t1")]);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     let reply = "Invited Steve, who has 5m to accept.";
     assert_eq!(
@@ -64,7 +64,7 @@ fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix
     let actions = core.handle(prefix_invite("Steve", &[HELPER_ROLE]), later);
     assert_eq!(
         sends_over_time(&mut core, actions, later),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     assert_eq!(
         core.handle(line(INVITED), later)[..1],

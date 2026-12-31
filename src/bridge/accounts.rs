@@ -7,6 +7,7 @@ use super::cards::{GREEN, YELLOW};
 use super::commands::{self, Level};
 use super::directory::{INVALID_NAME, Player, Unknown, Waiting};
 use super::link_codes::LinkCode;
+use super::mentions::mention;
 use super::profile_links::ProfileLink;
 use super::shown_name::ShownName;
 use super::{Action, Button, Card, CommandAnswer, Core, Part, PlayerLog, PlayerUuid, Requester};
@@ -89,6 +90,13 @@ impl Core {
 
     pub(super) fn link_name(&self, link: &Link) -> ShownName {
         self.shown_name(&link.uuid)
+    }
+
+    pub(super) fn player_of_link(&self, link: &Link) -> Player {
+        Player {
+            uuid: link.uuid,
+            name: self.link_name(link),
+        }
     }
 
     // The buttons act for whoever presses them, so each member changes only their own link.
@@ -240,6 +248,13 @@ impl Core {
             Some(_) if level < Level::Admin => {
                 let refused = answer("Only admins can unlink another member.", super::cards::RED);
                 return self.answer(requester, refused);
+            }
+            Some(player) if let Some(mentioned) = mention(&player) => {
+                let Some(link) = self.links.of_discord(mentioned) else {
+                    let title = commands::unlink::UNLINK.title;
+                    return self.refuse_unlinked(title, mentioned, requester);
+                };
+                Some(link.clone())
             }
             Some(player) => {
                 let (wait, requester) = requester.waits(true);

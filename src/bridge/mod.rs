@@ -44,6 +44,7 @@ mod competitions;
 mod components;
 mod config_change;
 mod connection;
+mod data_ages;
 mod deleted_messages;
 mod departures;
 mod dice;
@@ -60,6 +61,7 @@ mod emoji_slots;
 mod event_routes;
 mod event_steps;
 mod events;
+mod failed_reads;
 mod fetch_queue;
 mod fetches;
 mod full_standings;
@@ -127,6 +129,8 @@ mod member_list;
 mod member_searches;
 mod member_sync;
 mod members_page;
+mod mentions;
+mod message_privacy;
 mod message_ref;
 mod mining_tree;
 mod motd;
@@ -154,10 +158,12 @@ mod player_api;
 mod player_log;
 mod player_uuid;
 mod posts;
+mod private_pages;
 mod profile_id;
 mod profile_links;
 mod purge;
 mod purge_page;
+mod questions;
 mod queued_line;
 mod rank_demotion_preview;
 mod rank_limits;
@@ -198,6 +204,7 @@ mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
 mod staff_summary;
+mod standing_post;
 mod stops;
 mod suggestions;
 mod sync_outcomes;
@@ -207,6 +214,7 @@ mod to_discord;
 mod to_game;
 mod topic_pages;
 mod trace_note;
+mod typed_uuids;
 mod unhandled;
 mod version_notice;
 mod waitlist;
@@ -289,15 +297,14 @@ pub use directory::PlayerName;
 use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
-    Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, Interaction,
-    LinkEncoder, MemberSearch, MentionNames, NamedMember, NicknameRead, Press, PressKind, Reply,
-    Side, SlashCommand, VoiceMessage,
+    Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, GameMenu,
+    GameMenuItem, Interaction, LinkEncoder, MemberSearch, MentionNames, NamedMember, NicknameRead,
+    Press, PressKind, Reply, Side, SlashCommand, VoiceMessage,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]
 pub use fetches::Source;
 pub use fetches::{ApiResponse, Fetch, Fetched, RateLimit};
-use full_standings::FullStandings;
 use game_permissions::GameRefusals;
 use global_places::GlobalPlaces;
 use grouped_notices::GroupedNotices;
@@ -341,6 +348,8 @@ pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
 use member_searches::MemberSearches;
 pub use member_sync::MemberSync;
+use mentions::NameCheck;
+use message_privacy::MessagePrivacy;
 pub use message_ref::{MessageRef, PostOutcome};
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -358,6 +367,7 @@ pub use player_log::PlayerLog;
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
+use private_pages::PrivatePages;
 pub use profile_id::ProfileId;
 use rank_limits::RankWaits;
 use rank_records::RankRecords;
@@ -390,6 +400,7 @@ pub struct Core {
     settings: Settings,
     connections: Connections,
     limbo: Limbo,
+    message_privacy: MessagePrivacy,
     bridge_account: BridgeAccount,
     send_queue: SendQueue,
     chat_posts: ChatPosts,
@@ -436,7 +447,7 @@ pub struct Core {
     coleweight_rounds: ColeweightRounds,
     coleweight_gains: ColeweightGains,
     competitions: Competitions,
-    full_standings: FullStandings,
+    private_pages: PrivatePages,
     links: Links,
     link_notices: LinkNotices,
     link_message: LinkMessage,
@@ -454,6 +465,7 @@ pub struct Core {
     motd: Motd,
     last_seen: LastSeen,
     directory: Directory,
+    name_checks: Vec<NameCheck>,
     dice_stats: DiceStats,
     chips: Chips,
     guild_data: GuildData,
@@ -558,6 +570,7 @@ impl Core {
             ),
             last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),
+            name_checks: Vec::new(),
             dice_stats: DiceStats::new(dice_stats),
             chips: Chips::new(chips),
             ban_cards: BanCards::new(ban_cards, &bans),
@@ -577,6 +590,7 @@ impl Core {
             settings,
             connections: Connections::default(),
             limbo: Limbo::default(),
+            message_privacy: MessagePrivacy::default(),
             bridge_account: BridgeAccount::new(been_in_guild),
             send_queue: SendQueue::default(),
             chat_posts: ChatPosts::default(),
@@ -628,7 +642,7 @@ impl Core {
             ),
             coleweight_gains: ColeweightGains::new(coleweight),
             competitions: Competitions::new(competitions),
-            full_standings: FullStandings::default(),
+            private_pages: PrivatePages::default(),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),

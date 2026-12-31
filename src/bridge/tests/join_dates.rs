@@ -76,7 +76,7 @@ fn saved_dates(actions: &[Action]) -> Option<Vec<PlayerUuid>> {
 #[test]
 fn the_days_before_a_leave_do_not_count_for_a_member_who_came_back_unseen() {
     let left = leaves("Alex", ALEX);
-    let promoted = Action::SendInGame("g setrank Alex Elite".into());
+    let promoted = Action::SendInGame(format!("g setrank {ALEX} Elite"));
     for (name, lines, list, expected) in [
         ("never left", vec![], both(), vec![promoted]),
         ("a line showed the leave", left, only_bob(), vec![]),
@@ -122,7 +122,7 @@ fn a_renamed_member_keeps_the_join_date_with_and_without_a_key() {
         let mut new_name = both();
         new_name.push(mojang_finds("Alex", ALEX));
         let (later, ran) = read_list(&mut core, started, due, new_name);
-        let promoted = Action::SendInGame("g setrank Alex Elite".into());
+        let promoted = Action::SendInGame(format!("g setrank {ALEX} Elite"));
         assert_eq!(sends_over_time(&mut core, ran, later), [promoted]);
     }
 }

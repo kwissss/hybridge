@@ -4,6 +4,7 @@ use super::members_page::BRIDGE_ACCOUNT;
 use super::moderation::{
     OFFICER, audit, deferred_privately, officer_slash, refused, result, slash_interaction,
 };
+use super::old_name_bridge::{Bridge, NEW_NAME, guild_of, kept};
 use super::*;
 
 // From research of Hypixel's replies to /g invite, not captured, because the test guild has no
@@ -151,23 +152,23 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
         // Hypixel never answered the member list of the login, so the bridge knows no members.
         let now = now + Duration::from_secs(10);
         core.handle(Event::Tick, now);
+        let uuid = match player {
+            "Steve" => STEVE,
+            _ => members_page::BRIDGE_ACCOUNT,
+        };
         assert_eq!(
             invite(&mut core, player, now),
             [
                 deferred_privately("t1"),
-                Action::SendInGame(format!("g invite {player}")),
+                Action::SendInGame(format!("g invite {uuid}")),
             ],
             "{label}"
         );
-        let uuid = match player {
-            "Steve" => Some(STEVE),
-            _ => Some(members_page::BRIDGE_ACCOUNT),
-        };
         assert_eq!(
             core.handle(line(answer), now)[..2],
             [
                 result(slash_interaction("t1"), "Invite", reply, color),
-                invite_entry_at(player, uuid, reply, color, 12),
+                invite_entry_at(player, Some(uuid), reply, color, 12),
             ],
             "{label}"
         );
@@ -223,7 +224,7 @@ fn an_invite_waits_for_the_uuid_and_an_unknown_name_sends_nothing() {
     );
     assert_eq!(
         sends(core.handle(steve(), now)),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     let (mut core, now) = ready_core();
     invite(&mut core, "NoSuchPlayer123", now);
@@ -363,7 +364,7 @@ fn an_officer_invites_with_the_prefix_and_hears_the_outcome_in_the_channel() {
     let actions = core.handle(prefix_invite("Steve", &[OFFICER_ROLE]), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [Action::SendInGame("g invite Steve".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
     let reply = "Invited Steve, who has 5m to accept.";
     assert_eq!(
@@ -439,4 +440,18 @@ fn a_join_after_an_invite_with_the_prefix_names_the_officer() {
         panic!("one join card, got {card:?}")
     };
     assert_eq!(card.sections[1], "Invited by <@7>");
+}
+
+// The member list shows Steve by an old name, so an invite is not refused for a last seen time.
+#[test]
+fn an_invite_goes_out_for_a_member_behind_an_old_name() {
+    let mut bridge = Bridge::new((settings(), kept(&[NEW_NAME], &[STEVE])));
+    bridge
+        .list_with_old_names(&["OldSteve"])
+        .handle(guild_of(&[BRIDGE_ACCOUNT, STEVE]))
+        .wait(Duration::from_secs(90))
+        .forget()
+        .handle(officer_slash("invite", &["Steve"], "t1"));
+    let invite = Action::SendInGame(format!("g invite {STEVE}"));
+    assert!(bridge.actions.contains(&invite), "{:?}", bridge.actions);
 }

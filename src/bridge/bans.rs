@@ -8,14 +8,15 @@ use super::commands::approvals::Approval;
 use super::commands::ban::BAN;
 use super::commands::guild::{LineError, RankChange};
 use super::commands::kick::KICK;
+use super::commands::moderation::PassedCommand;
 use super::commands::{self, Level, failure_card};
-use super::directory::{INVALID_NAME, Player, Unknown, Waiting};
+use super::directory::{INVALID_NAME, Player, Waiting};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
-use super::member_list::Membership;
 use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
+use super::typed_uuids::{UuidCommand, typed_uuid};
 use super::{Action, Card, CommandAnswer, Core, Part, PlayerUuid, Requester, durations};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
@@ -94,6 +95,7 @@ impl Core {
     pub(super) fn start_ban(
         &mut self,
         arguments: &[String],
+        uuid: Option<PlayerUuid>,
         asker: Asker,
         reply: Reply,
         now: Instant,
@@ -102,6 +104,49 @@ impl Core {
             Ok(passed) => passed,
             Err(refused) => return Ok(refused),
         };
+        let mut command = PassedCommand {
+            definition: &BAN,
+            arguments: arguments.to_vec(),
+            officer,
+            reply,
+        };
+        let Some(uuid) = typed_uuid(&BAN, arguments) else {
+            return self.start_passed_ban(command, uuid, now);
+        };
+        let Some(player) = self.player_with(uuid) else {
+            return Ok(self.wait_for_name(uuid, UuidCommand::Ban(command), now));
+        };
+        command.arguments[0] = player.name.plain().into();
+        self.start_passed_ban(command, Some(uuid), now)
+    }
+
+    pub(super) fn ban_with_name(
+        &mut self,
+        mut command: PassedCommand,
+        player: Player,
+        now: Instant,
+    ) -> Vec<Action> {
+        command.arguments[0] = player.name.plain().into();
+        let reply = command.reply.clone();
+        let started = self.start_passed_ban(command, Some(player.uuid), now);
+        started.unwrap_or_else(|text| {
+            let answer = self.answer_officer(reply, failure_card(BAN.title, &text));
+            answer.into_iter().collect()
+        })
+    }
+
+    fn start_passed_ban(
+        &mut self,
+        command: PassedCommand,
+        uuid: Option<PlayerUuid>,
+        now: Instant,
+    ) -> Result<Vec<Action>, String> {
+        let PassedCommand {
+            arguments,
+            officer,
+            reply,
+            ..
+        } = command;
         let argument = |index: usize| arguments.get(index).map_or("", |text| text.trim());
         let (player, reason, duration) = (argument(0), argument(1), argument(2));
         if !commands::valid_player_name(player) {
@@ -115,19 +160,19 @@ impl Core {
             text => Some(durations::parse(text).ok_or(durations::UNREADABLE)?),
         };
         // A banned member gets kicked with the reason, so it must fit into the kick.
-        if let Err(error) = self.guild_line(&KICK, player, reason) {
+        if let Err(error) = self.guild_line(&KICK, player, None, reason) {
             return Err(error.text().into());
         }
         let action = OfficerAction {
             player: player.into(),
-            lookup: Lookup::NotLookedUp,
+            lookup: uuid.map_or(Lookup::NotLookedUp, Lookup::Found),
             reason: reason.into(),
             // Admins have no rank limit.
             rank: (officer.level < Level::Admin).then(|| RankAsked {
                 change: &RankChange::Kept,
                 named: String::new(),
             }),
-            ..self.asked(&BAN, arguments, officer, Work::Ban { length })
+            ..self.asked(&BAN, &arguments, officer, Work::Ban { length })
         };
         Ok(self.pass_gates(action, reply, now))
     }
@@ -197,7 +242,7 @@ impl Core {
         let at = self.wall_time(now);
         let player = action.player;
         // A player whom the member list does not show outside the guild may still be in it.
-        let in_guild = self.membership(uuid) != Membership::Outside;
+        let in_guild = !self.membership(uuid).treat_as_outsider();
         let ban = Ban {
             uuid,
             reason: action.reason,
@@ -216,7 +261,7 @@ impl Core {
         if !in_guild {
             actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
         } else {
-            let line = self.cut_kick_line(&player, &ban.reason);
+            let line = self.cut_kick_line(&player, ban.uuid, &ban.reason);
             let level = action.officer.level;
             let officer = action.officer;
             let mut kick = OfficerAction::kick(&player, ban.uuid, &ban.reason, line, officer);
@@ -241,18 +286,16 @@ impl Core {
         &mut self,
         officer: NonZeroU64,
         requester: Requester,
-        found: Result<Player, Unknown>,
+        found: Result<Player, String>,
     ) -> Vec<Action> {
-        let found = found
-            .map_err(|unknown| unknown.text().to_string())
-            .and_then(|player| {
-                let index = self
-                    .bans
-                    .list
-                    .iter()
-                    .position(|ban| ban.uuid == player.uuid);
-                index.ok_or_else(|| format!("{} is not banned.", player.name))
-            });
+        let found = found.and_then(|player| {
+            let index = self
+                .bans
+                .list
+                .iter()
+                .position(|ban| ban.uuid == player.uuid);
+            index.ok_or_else(|| format!("{} is not banned.", player.name))
+        });
         let index = match found {
             Ok(index) => index,
             Err(text) => {
@@ -283,9 +326,7 @@ impl Core {
     // A player whom the bridge sees outside the guild gets a kick when a list shows them again.
     pub(super) fn bans_outside(&mut self) -> Vec<Action> {
         let outside: Vec<PlayerUuid> = (self.bans.list.iter())
-            .filter(|ban| {
-                ban.left_to_officer && self.sure_membership(ban.uuid) == Membership::Outside
-            })
+            .filter(|ban| ban.left_to_officer && self.membership(ban.uuid).may_take_away())
             .map(|ban| ban.uuid)
             .collect();
         if outside.is_empty() {
@@ -322,8 +363,13 @@ impl Core {
 
     // The kick of a player whose ban stands, or of the purge, which must go out. The filtered
     // words and the player's name can change after the reason was checked, so it is cut to fit.
-    pub(super) fn cut_kick_line(&self, player: &str, reason: &str) -> Result<GameLine, LineError> {
-        self.guild_line(&KICK, player, reason)
+    pub(super) fn cut_kick_line(
+        &self,
+        player: &str,
+        uuid: PlayerUuid,
+        reason: &str,
+    ) -> Result<GameLine, LineError> {
+        self.guild_line(&KICK, player, Some(uuid), reason)
             .or_else(LineError::cut)
     }
 }

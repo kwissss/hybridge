@@ -107,7 +107,8 @@ impl Core {
 
     pub(super) fn level_lines(&self, player: &str, level: &FoundLevel) -> String {
         let mark = self.mark(Mark::SkyBlockLevel);
-        let mut lines = match needed(level, player) {
+        let found = (level.as_ref()).map_or_else(|text| Err(text.as_str()), |read| Ok(&read.found));
+        let mut lines = match needed(found, player) {
             Ok(Progress { level, levels }) => format!("{mark} SkyBlock level {level}.\n{levels}"),
             Err(text) => format!(
                 "{mark} Couldn't check the SkyBlock level. {}",

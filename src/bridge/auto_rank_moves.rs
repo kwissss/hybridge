@@ -31,6 +31,10 @@ impl EntryCommand for AutoMove {
         &self.entry.player
     }
 
+    fn uuid(&self) -> Option<PlayerUuid> {
+        Some(self.uuid)
+    }
+
     fn succeeded(&self, reply: &Reply) -> bool {
         (guild::of(self.entry.definition).succeeded)(reply)
             && reply.line.ends_with(&format!(" to {}", self.to.as_str()))
@@ -79,8 +83,13 @@ fn auto_move(
 }
 
 impl Core {
-    pub(super) fn rank_line(&self, name: &ShownName, to: &Rank) -> Result<GameLine, LineError> {
-        self.guild_line(&SETRANK, name.plain(), to.as_str())
+    pub(super) fn rank_line(
+        &self,
+        name: &ShownName,
+        uuid: PlayerUuid,
+        to: &Rank,
+    ) -> Result<GameLine, LineError> {
+        self.guild_line(&SETRANK, name.plain(), Some(uuid), to.as_str())
     }
 
     pub(super) fn promote(&mut self, promotions: Vec<Promotion>, now: Instant) -> Vec<Action> {
@@ -92,7 +101,7 @@ impl Core {
                 promotion.to,
                 and_list(&promotion.rule.conditions())
             );
-            let line = self.rank_line(&promotion.name, &promotion.to);
+            let line = self.rank_line(&promotion.name, promotion.uuid, &promotion.to);
             let (uuid, to) = (promotion.uuid, promotion.to);
             let promote = auto_move(
                 &promotion.name,
@@ -116,7 +125,7 @@ impl Core {
     // The demotion is saved before its line goes out, so a restart in between leaves no rank hold.
     pub(super) fn demote(&mut self, demotion: PendingDemotion, now: Instant) -> Vec<Action> {
         let name = self.shown_name(&demotion.uuid);
-        let line = self.rank_line(&name, &demotion.to);
+        let line = self.rank_line(&name, demotion.uuid, &demotion.to);
         let uuid = demotion.uuid;
         let demote = auto_move(
             &name,

@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::ops::Range;
 use std::time::Instant;
 
@@ -15,8 +16,12 @@ use crate::bridge::answer_pages::page_number;
 use crate::bridge::answer_style::{and_list, or_list};
 use crate::bridge::cards::GREEN;
 use crate::bridge::commands::run::without_signs;
+use crate::bridge::components::Paging;
 use crate::bridge::in_game::GameLine;
-use crate::bridge::{Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, answer_pages};
+use crate::bridge::private_pages::turn_buttons;
+use crate::bridge::{
+    Action, CONFIG, Card, CommandAnswer, Core, Key, Press, Response, Settings, answer_pages,
+};
 
 pub const HELP: Definition = Definition {
     arguments: &[Argument {
@@ -48,17 +53,44 @@ const CATEGORIES: [Category; 4] = [
 
 enum Topic {
     Everything,
-    // With the page that the game shows.
+    // With the number of the page, from 1 on. A page of the game holds fewer commands than a card.
     Category(Category, usize),
     Command(&'static Definition),
     Config,
     Unknown,
 }
 
-pub(super) fn help(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
+const BUTTON: &str = "help:";
+
+// A press on Previous or Next of the private card of a category.
+pub(in crate::bridge) struct HelpTurn {
+    category: Category,
+    card: NonZeroU64,
+    action: String,
+}
+
+pub(in crate::bridge) fn help_button(id: &str) -> Option<HelpTurn> {
+    let mut parts = id.strip_prefix(BUTTON)?.split(':');
+    let word = parts.next()?;
+    Some(HelpTurn {
+        category: (CATEGORIES.into_iter()).find(|category| category_word(*category) == word)?,
+        card: parts.next()?.parse().ok()?,
+        action: parts.next()?.into(),
+    })
+}
+
+fn category_word(category: Category) -> String {
+    category.name().to_lowercase()
+}
+
+pub(super) fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let text = invocation.argument().unwrap_or_default();
     let topic = topic(&text, &core.settings);
-    let answer = CommandAnswer::new(core.help_line(&topic), core.help_card(&topic));
+    let id = invocation.requester.card();
+    if let (Some(id), Topic::Category(_, page)) = (id, &topic) {
+        core.private_pages.keep(id, page - 1, now);
+    }
+    let answer = CommandAnswer::new(core.help_line(&topic), core.help_card(&topic, id));
     core.answer(invocation.requester, answer.private())
 }
 
@@ -95,6 +127,28 @@ fn topic(text: &str, settings: &Settings) -> Topic {
 }
 
 impl Core {
+    pub(in crate::bridge) fn help_turned(
+        &mut self,
+        press: Press,
+        turn: HelpTurn,
+        now: Instant,
+    ) -> Vec<Action> {
+        let HelpTurn {
+            category,
+            card,
+            action,
+        } = turn;
+        let shown = self.private_pages.page(card).unwrap_or(0);
+        let paging = Paging::of_rows(rows(category, &self.settings), shown);
+        let page = paging.turned(&action).unwrap_or(shown);
+        self.private_pages.keep(card, page, now);
+        let topic = Topic::Category(category, page + 1);
+        vec![Action::Respond {
+            interaction: press.interaction,
+            response: Response::UpdateCard(self.help_card(&topic, Some(card))),
+        }]
+    }
+
     // The setting that turns off what the topic names, while it is off, with the title of the topic.
     fn help_switch(&self, topic: &Topic) -> Option<(Key, &'static str)> {
         let off = |definition: &Definition| definition.off_key(&self.settings);
@@ -165,7 +219,8 @@ impl Core {
         }
     }
 
-    fn help_card(&self, topic: &Topic) -> Card {
+    // The ID names the card in its buttons.
+    fn help_card(&self, topic: &Topic, id: Option<NonZeroU64>) -> Card {
         let settings = &self.settings;
         if let Some((key, title)) = self.help_switch(topic) {
             return failure_card(title, &self.off_on_discord(key));
@@ -173,13 +228,7 @@ impl Core {
         let card = |title: &str, text: &str| Card::titled(title, text.trim_end(), GREEN);
         match topic {
             Topic::Everything => everything(settings),
-            Topic::Category(category, _) => {
-                let mut text = rows(category.commands(), settings);
-                if !category.commands().all(has_slash) {
-                    text.push_str(&prefix_note(settings.command_prefix()));
-                }
-                card(category.name(), &text)
-            }
+            Topic::Category(category, page) => category_card(*category, *page, id, settings),
             Topic::Command(definition) => card(
                 definition.title,
                 &command_text(definition, settings.command_prefix()),
@@ -312,13 +361,34 @@ fn command_text(definition: &Definition, prefix: &str) -> String {
     text
 }
 
-fn prefix_note(prefix: &str) -> String {
-    format!("-# Commands with `{prefix}` work in the bridge channels.\n")
+fn category_card(
+    category: Category,
+    page: usize,
+    id: Option<NonZeroU64>,
+    settings: &Settings,
+) -> Card {
+    let rows = rows(category, settings);
+    let paging = Paging::of_rows(&rows, page - 1);
+    let mut lines = paging.shown(&rows).to_vec();
+    lines.extend(paging.line());
+    if !category.commands().all(has_slash) {
+        let prefix = settings.command_prefix();
+        lines.push(format!(
+            "-# Commands with `{prefix}` work in the bridge channels."
+        ));
+    }
+    let word = category_word(category);
+    let turns =
+        id.map(|id| turn_buttons(&paging, |action| format!("{BUTTON}{word}:{id}:{action}")));
+    Card {
+        buttons: turns.unwrap_or_default(),
+        ..Card::titled(category.name(), &lines.join("\n"), GREEN)
+    }
 }
 
-fn rows(definitions: impl Iterator<Item = &'static Definition>, settings: &Settings) -> String {
+fn rows(category: Category, settings: &Settings) -> Vec<String> {
     let prefix = settings.command_prefix();
-    definitions
+    (category.commands())
         .filter(|definition| definition.is_on(settings))
         .map(|definition| {
             let mut written = card_usage(definition, prefix);
@@ -326,7 +396,7 @@ fn rows(definitions: impl Iterator<Item = &'static Definition>, settings: &Setti
             if !short_names.is_empty() {
                 written.push_str(&format!(" ({})", short_names.join(", ")));
             }
-            format!("{written} · {}\n", definition.description)
+            format!("{written} · {}", definition.description)
         })
         .collect()
 }

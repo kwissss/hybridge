@@ -1,16 +1,17 @@
 use super::guild::{
     Credited, Guild, GuildInput, LineError, Reply, names_player, officer, plain, player,
 };
-use super::{Definition, PLAYER};
+use super::{Definition, PLAYER_OR_MENTION};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::line_parser::Subject;
 
 // The notice of an accepted request names no one who acted.
 pub const ACCEPT: Definition = officer(
     "accept",
     "Accept",
     "Accept a player's request to join the guild",
-    &[PLAYER],
+    &[PLAYER_OR_MENTION],
     Guild {
         explain: accept_explained,
         credit: Credited::Nobody,
@@ -26,7 +27,7 @@ pub(super) fn accept_line(input: &mut GuildInput) -> Result<GameLine, LineError>
 }
 
 fn accepted(reply: &Reply) -> bool {
-    names_player(reply, &[" joined the guild!"])
+    names_player(reply, &Subject::First, &[" joined the guild!"])
 }
 
 // Without a join request, Hypixel reads /guild accept as accepting an invitation to the

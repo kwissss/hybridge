@@ -212,6 +212,11 @@ pub(super) enum Control {
     Move,
     ConfirmMove,
     CancelMove,
+    // The run that lets anyone message the bridge account asks first, and only
+    // ConfirmMessagePrivacy starts it.
+    MessagePrivacy,
+    ConfirmMessagePrivacy,
+    CancelMessagePrivacy,
 }
 
 impl Control {
@@ -234,6 +239,9 @@ impl Control {
             Control::Move => ("move", "server"),
             Control::ConfirmMove => ("confirm_move", "server"),
             Control::CancelMove => ("cancel_move", "server"),
+            Control::MessagePrivacy => ("message_privacy", "account"),
+            Control::ConfirmMessagePrivacy => ("confirm_message_privacy", "account"),
+            Control::CancelMessagePrivacy => ("cancel_message_privacy", "account"),
         };
         format!("cfg:{panel}:{verb}:{argument}")
     }
@@ -259,6 +267,9 @@ impl Control {
             "move" => Control::Move,
             "confirm_move" => Control::ConfirmMove,
             "cancel_move" => Control::CancelMove,
+            "message_privacy" => Control::MessagePrivacy,
+            "confirm_message_privacy" => Control::ConfirmMessagePrivacy,
+            "cancel_message_privacy" => Control::CancelMessagePrivacy,
             page => Control::Page(Area::find(page)?, argument.into()),
         };
         Some((panel.parse().ok()?, control))

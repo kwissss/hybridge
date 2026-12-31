@@ -375,6 +375,38 @@ fn discord_gets_the_raw_command_only_while_raw_commands_are_on() {
     assert_eq!(options, [("line", Some(true), Some(255))]);
 }
 
+// Staff can type a UUID with dashes, or a mention in an option without suggestions, because Discord
+// offers no member to mention in the others.
+#[test]
+fn a_player_option_fits_what_its_command_takes() {
+    let commands = commands(false);
+    for (name, max_length, suggests) in [
+        ("invite", 36, false),
+        ("accept", 36, false),
+        ("unban", 36, false),
+        ("back", 24, false),
+        ("unlink", 24, false),
+        ("mute", 36, true),
+        ("unmute", 36, true),
+        ("kick", 36, true),
+        ("ban", 36, true),
+        ("promote", 36, true),
+        ("demote", 36, true),
+        ("setrank", 36, true),
+        ("member", 16, true),
+        ("link", 16, false),
+    ] {
+        let command = commands.iter().find(|c| c.name == name).unwrap();
+        let player = &command.options[0];
+        assert_eq!(
+            (player.name.as_str(), player.max_length),
+            ("player", Some(max_length)),
+            "{name}"
+        );
+        assert_eq!(player.autocomplete.unwrap_or(false), suggests, "{name}");
+    }
+}
+
 #[test]
 fn dice_offers_its_kinds_as_a_menu() {
     let commands = commands(false);

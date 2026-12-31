@@ -63,6 +63,7 @@ impl Core {
                 vec![]
             }
             Some(ChatLine::AccountLeft { text }) => self.account_left(text.into(), now),
+            Some(ChatLine::MessagePrivacySet { value }) => self.message_privacy_set(&value, now),
             // A list line that no read took, such as one after its wait ran out.
             Some(ChatLine::List(_)) => vec![],
             Some(ChatLine::Message {

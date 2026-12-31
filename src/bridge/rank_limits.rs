@@ -6,7 +6,6 @@ use super::commands::guild::RankChange;
 use super::commands::{Level, failure_card};
 use super::discord_text::OutsideText;
 use super::guild_ranks::{Place, Rank};
-use super::member_list::Membership;
 use super::officer_actions::{Lookup, Officer, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_reach::RANK_UNKNOWN;
@@ -94,7 +93,7 @@ impl Core {
         let kept = *asked.change == RankChange::Kept;
         // A ban of a player outside the guild acts on no member.
         let outside = match action.lookup {
-            Lookup::Found(uuid) => self.membership(uuid) == Membership::Outside,
+            Lookup::Found(uuid) => self.membership(uuid).treat_as_outsider(),
             _ => false,
         };
         if kept && outside {

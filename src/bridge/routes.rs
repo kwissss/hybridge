@@ -5,6 +5,7 @@ use super::ban_cards::ban_kick_button;
 use super::commands::Level;
 use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
+use super::commands::help::help_button;
 use super::commands::invitation::invitation_button;
 use super::competitions::cards::competition_button;
 use super::full_standings::standings_button;
@@ -71,6 +72,9 @@ impl Core {
         }
         if let Some(pressed) = standings_button(&id) {
             return self.standings_pressed(press, pressed, now);
+        }
+        if let Some(turn) = help_button(&id) {
+            return self.help_turned(press, turn, now);
         }
         if let Some((approved, request)) = approval_button(&id) {
             return self.approval_pressed(press, approved, request, now);

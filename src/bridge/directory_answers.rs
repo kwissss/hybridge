@@ -41,6 +41,7 @@ impl Core {
             actions.extend(self.author_found(line, found, now));
         }
         for ((officer, requester), found) in self.bans.finding.collect(announcement) {
+            let found = found.map_err(|unknown| unknown.text().to_string());
             actions.extend(self.unban_found(officer, requester, found));
         }
         for ((action, reply), found) in self.moderation.finding.collect(announcement) {

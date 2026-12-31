@@ -114,21 +114,21 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
     let rows = [
         (
             "promote",
-            "g promote Steve",
+            format!("g promote {STEVE}"),
             "Promote",
             "Member promoted",
             "[VIP] Steve was promoted from Member to Officer",
         ),
         (
             "demote",
-            "g demote Steve",
+            format!("g demote {STEVE}"),
             "Demote",
             "Member demoted",
             "[VIP] Steve was demoted from Officer to Member",
         ),
         (
             "unmute",
-            "g unmute Steve",
+            format!("g unmute {STEVE}"),
             "Unmute",
             "Member unmuted",
             "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve",
@@ -140,7 +140,7 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
         let pressed = officer_presses(&mut core, button, later);
         assert_eq!(
             after_panel(&pressed),
-            [Action::SendInGame(game_line.into())],
+            [Action::SendInGame(game_line)],
             "{button}"
         );
         let answered = core.handle(line(reply), later + Duration::from_secs(2));
@@ -239,7 +239,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
     let later = steve_picked(&mut core, now);
     assert_eq!(
         after_panel(&officer_submits(&mut core, "setrank", &["Officer"], later)),
-        [Action::SendInGame("g setrank Steve Officer".into())]
+        [Action::SendInGame(format!("g setrank {STEVE} Officer"))]
     );
     let (mut core, now) = ranked_core_with(ranked_kept());
     let later = steve_picked(&mut core, now);
@@ -247,7 +247,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
         after_panel(&officer_submits(&mut core, "mute", &["1h"], later)),
         [
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 10)])),
-            Action::SendInGame("g mute Steve 1h".into())
+            Action::SendInGame(format!("g mute {STEVE} 1h"))
         ]
     );
 }
@@ -301,7 +301,7 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
         after_panel(&kicked),
         [
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 10)])),
-            Action::SendInGame("g kick Steve spam".into())
+            Action::SendInGame(format!("g kick {STEVE} spam"))
         ]
     );
     let answered = core.handle(line(KICKED), later + Duration::from_secs(2));
@@ -482,7 +482,7 @@ fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
     let pressed = officer_presses(&mut core, "promote", again);
     assert!(
         sends_over_time(&mut core, pressed, again)
-            .contains(&Action::SendInGame("g promote Steve".into()))
+            .contains(&Action::SendInGame(format!("g promote {STEVE}")))
     );
 }
 
@@ -497,4 +497,44 @@ fn every_button_is_grey_on_the_card_of_the_bridge_account() {
     );
     let why = "-# This is the bridge account, so the grey buttons don't work on it.";
     assert_eq!(footnote, Some(why));
+}
+
+// Steve's name is 15 days old, and Alex took it since.
+#[test]
+fn the_buttons_of_the_card_act_on_its_member_when_another_player_has_the_old_name() {
+    let buttons: [(&str, &[&str], String); 7] = [
+        ("promote", &[], format!("g promote {STEVE}")),
+        ("demote", &[], format!("g demote {STEVE}")),
+        (
+            "setrank",
+            &["Officer"],
+            format!("g setrank {STEVE} Officer"),
+        ),
+        ("mute", &["1h"], format!("g mute {STEVE} 1h")),
+        ("unmute", &[], format!("g unmute {STEVE}")),
+        ("kick", &["spam"], format!("g kick {STEVE} spam")),
+        ("ban", &["spam", ""], format!("g kick {STEVE} spam")),
+    ];
+    for (button, values, game_line) in buttons {
+        let mut kept = ranked_kept();
+        kept.last_seen = vec![Seen {
+            uuid: STEVE,
+            at: wall(0),
+        }];
+        let fifteen_days = Duration::from_secs(15 * 86_400);
+        kept.player_names[0].at -= fifteen_days;
+        let (mut core, now) = ranked_core_with(kept);
+        let later = steve_picked(&mut core, now);
+        let renamed = r#"{"id":"a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0","name":"Steve"}"#;
+        core.handle(fetched(Fetch::NameOfUuid(ALEX), renamed), later);
+        let mut actions = match values {
+            [] => officer_presses(&mut core, button, later),
+            _ => officer_submits(&mut core, button, values, later),
+        };
+        if values.contains(&"spam") {
+            core.handle(card_input("confirm:901", &[], &[OFFICER_ROLE]), later);
+            actions = core.handle(card_input("check:901", &["Steve"], &[OFFICER_ROLE]), later);
+        }
+        assert_eq!(sends(actions), [Action::SendInGame(game_line)], "{button}");
+    }
 }

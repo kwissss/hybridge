@@ -5,6 +5,7 @@ use super::commands::accept::ACCEPT;
 use super::commands::guild;
 use super::commands::invitation::invitation_alert;
 use super::discord_text::OutsideText;
+use super::guild_ranks::GUILD_MASTER;
 use super::member_list::ListWanted;
 use super::rejections::Rejection;
 use super::{AccountState, Action, AlertKind, Core, GREEN, Part, PlayerUuid, RED, YELLOW, alert};
@@ -60,6 +61,9 @@ pub(super) struct BridgeAccount {
     // The leaves and kicks of the account since the start. A list that the bridge asked for before
     // one can come after it and still show the old guild.
     leaves: u32,
+    // Of the last member list with a rank for the account: the account, its guild, and whether it
+    // was the Guild Master there.
+    listed_rank: Option<(PlayerUuid, Option<OutsideText>, bool)>,
 }
 
 impl BridgeAccount {
@@ -351,6 +355,25 @@ impl Core {
         actions
     }
 
+    // The first list of a guild gives no alert, because in some guilds the account is the Guild
+    // Master on purpose. A guild can get a new name, but a guild that the account just made or
+    // joined does not have the members of the old one.
+    pub(super) fn guild_master_listed(&mut self, others_stayed: bool) -> Option<Action> {
+        let uuid = self.bridge_account.uuid?;
+        let master = *self.listed_rank(uuid)? == GUILD_MASTER.into();
+        let guild = self.shown_guild.name().cloned();
+        let shown = (uuid, guild.clone(), master);
+        let before = self.bridge_account.listed_rank.replace(shown);
+        let given = before.is_some_and(|(account, name, was_master)| {
+            account == uuid && !was_master && (name == guild || others_stayed)
+        });
+        (master && given).then(|| {
+            let text = "The bridge account is now the Guild Master. Whoever controls the account \
+                        controls the guild. Give the rank to a player you trust.";
+            Action::alert(AlertKind::GuildMaster, alert(text.into(), RED))
+        })
+    }
+
     // The member list shows the new guild at once, and the online line greets it, ahead of the
     // next retry and speak check and of the waiting messages. Each goes in first, so the member
     // list goes in last to come before the online line. The daily rank run starts on a tick once
@@ -375,6 +398,7 @@ impl Core {
     }
 
     fn account_outside(&mut self) {
+        self.bridge_account.listed_rank = None;
         self.lookups.guild_key_elsewhere = false;
         self.join_links.wait_for_list();
     }
@@ -384,7 +408,7 @@ impl Core {
         let mut actions = Vec::new();
         for invitation in invitations {
             let Invitation { inviter, guild, .. } = invitation;
-            let line = self.guild_line(&ACCEPT, &invitation.accept_as, "");
+            let line = self.guild_line(&ACCEPT, &invitation.accept_as, None, "");
             let Ok(line) = line else {
                 continue;
             };

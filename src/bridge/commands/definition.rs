@@ -3,11 +3,14 @@ use std::time::{Duration, Instant};
 
 use super::all;
 use super::guild::Guild;
+use crate::bridge::directory::Player;
 use crate::bridge::limits::DailyLimit;
+use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::{
-    Action, Caller, Chat, Core, DiscordUser, Interaction, Key, MentionNames, Requester, Settings,
+    Action, Caller, Chat, Core, DiscordUser, Interaction, Key, MentionNames, PlayerUuid, Requester,
+    Settings,
 };
 
 // How a command runs.
@@ -55,6 +58,8 @@ pub struct Invocation {
     pub(in crate::bridge) names: MentionNames,
     // The profile that a lookup reads, or None for the selected one.
     pub(in crate::bridge) profile: Option<&'static str>,
+    // The linked player of the member whom the player argument mentions.
+    pub(in crate::bridge) mentioned: Option<Player>,
 }
 
 impl Invocation {
@@ -75,6 +80,7 @@ impl Invocation {
             display_name: String::new(),
             names: MentionNames::default(),
             profile: None,
+            mentioned: None,
         }
     }
 
@@ -97,6 +103,7 @@ impl Invocation {
             display_name: author.display_name.clone(),
             names: MentionNames::default(),
             profile: None,
+            mentioned: None,
         }
     }
 
@@ -107,14 +114,24 @@ impl Invocation {
             .filter(|argument| !argument.is_empty())
             .cloned()
     }
+
+    pub(in crate::bridge) fn named_player(&self) -> Option<AskedPlayer> {
+        (self.mentioned.clone().map(AskedPlayer::Known))
+            .or_else(|| self.argument().map(AskedPlayer::Named))
+    }
 }
 
 // A moderation command as a member asked for it, before its first gate works out their level.
 pub struct ModerationCommand {
     pub(in crate::bridge) definition: &'static Definition,
     pub(in crate::bridge) arguments: Vec<String>,
+    // The UUID of the player in the first argument, from a button that is about that player.
+    pub(in crate::bridge) player: Option<PlayerUuid>,
     pub(in crate::bridge) asker: Asker,
     pub(in crate::bridge) reply: Reply,
+    // The names of the mentions in a message with the prefix. None for another entry, whose private
+    // answer shows a mention.
+    pub(in crate::bridge) names: Option<MentionNames>,
 }
 
 // Higher levels can use everything that lower levels can.
@@ -297,6 +314,8 @@ pub struct Argument {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
     Text,
+    // A player's name as text, or a mention of a linked Discord member.
+    Player,
     // A yes or no choice, which comes as "true" or "false".
     Flag,
     // A Discord member, which comes as their ID. Only slash commands take one.
@@ -312,6 +331,9 @@ pub enum Kind {
     // Text that can hold spaces, such as a question, so with the prefix it takes the rest of the
     // message.
     Rest,
+    // A sum, which takes the rest of the message with the signs at its end, because one of them can be
+    // the bracket that closes it. Only commands with the prefix take one.
+    Sum,
     // A guild rank as text, to filter by. With the prefix it is the longest start of the rest that
     // names a rank of the guild.
     RankFilter,
@@ -335,14 +357,17 @@ pub(super) const PLAYER: Argument = Argument {
     description: "Minecraft name",
     max_length: 16,
     required: true,
-    kind: Kind::Text,
+    kind: Kind::Player,
 };
+
+// The characters of a UUID with dashes, which staff can type for a player.
+const UUID_LENGTH: u16 = 36;
 
 // Hypixel reads everyone as the whole guild chat.
 pub(super) const PLAYER_OR_EVERYONE: Argument = Argument {
     name: "player",
     description: "Minecraft name, or everyone for all of guild chat",
-    max_length: 16,
+    max_length: UUID_LENGTH,
     required: true,
     kind: Kind::GuildMember,
 };
@@ -352,9 +377,26 @@ pub(super) const GUILD_MEMBER: Argument = Argument {
     ..PLAYER
 };
 
+pub(super) const MEMBER_OR_UUID: Argument = Argument {
+    max_length: UUID_LENGTH,
+    ..GUILD_MEMBER
+};
+
 pub(super) const OPTIONAL_PLAYER: Argument = Argument {
     required: false,
     ..PLAYER
+};
+
+// For staff, who can type a UUID too.
+pub(super) const PLAYER_OR_MENTION: Argument = Argument {
+    max_length: UUID_LENGTH,
+    ..PLAYER
+};
+
+// A mention with `!` and an ID of 20 digits, the longest that Discord can have, has 24 characters.
+pub(super) const OPTIONAL_PLAYER_OR_MENTION: Argument = Argument {
+    max_length: 24,
+    ..OPTIONAL_PLAYER
 };
 
 // The cooldown of a command whose answer can show that the player's name was wrong, so that the
