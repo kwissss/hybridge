@@ -32,7 +32,9 @@ pub(super) enum Sort {
     Probe,
     // A guild command or a guild read, whose line the runner keeps once it went out.
     Command,
-    // A line that the runner does not know, such as `limbo` or a raw line.
+    // A line that moves the account or opens a menu, such as `limbo`.
+    Move,
+    // Another line that the runner does not know, such as a raw line.
     Other,
 }
 
@@ -232,7 +234,7 @@ impl SendQueue {
 
     // A fixed line, such as `limbo`, is its own kind.
     pub(super) fn push_fixed_first(&mut self, line: &'static str) -> LineId {
-        let line = self.line(line, Sort::Other, GameLine::fixed(line));
+        let line = self.line(line, Sort::Move, GameLine::fixed(line));
         self.push_front(line)
     }
 

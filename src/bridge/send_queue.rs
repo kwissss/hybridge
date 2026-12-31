@@ -159,15 +159,23 @@ impl SendQueue {
         self.chat_from = Some(now + LOGIN_HOLD);
     }
 
-    fn take_next(&mut self, now: Instant) -> Option<Line> {
-        if self.chat_from.is_some_and(|from| now < from) {
-            let next = (self.lines.iter()).position(|line| !line.sort.is_chat())?;
+    fn take_next(&mut self, commands_held: bool, now: Instant) -> Option<Line> {
+        let chat_held = self.chat_from.is_some_and(|from| now < from);
+        let next = (self.lines.iter()).position(|line| match line.sort {
+            Sort::Chat | Sort::Probe => !chat_held,
+            Sort::Command | Sort::Other => !commands_held,
+            Sort::Move => true,
+        });
+        if let Some(next) = next {
             return self.lines.remove(next);
         }
-        (self.lines.pop_front()).or_else(|| self.reaction_lines.pop_front())
+        if chat_held {
+            return None;
+        }
+        self.reaction_lines.pop_front()
     }
 
-    pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
+    pub(super) fn next(&mut self, commands_held: bool, now: Instant) -> Option<Sent> {
         if self
             .last_send
             .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
@@ -175,7 +183,7 @@ impl SendQueue {
         {
             return None;
         }
-        let mut line = self.take_next(now)?;
+        let mut line = self.take_next(commands_held, now)?;
         line.went_out = true;
         self.last_send = Some(now);
         let answer_due = line.sort.is_chat().then_some(now + ANSWER_WAIT);
@@ -386,7 +394,8 @@ impl Core {
         if !self.connections.minecraft() {
             return actions;
         }
-        let Some(mut sent) = self.send_queue.next(now) else {
+        let commands_held = self.message_privacy.holds_commands();
+        let Some(mut sent) = self.send_queue.next(commands_held, now) else {
             return actions;
         };
         let mut version_save = None;
@@ -395,6 +404,7 @@ impl Core {
             self.send_queue.set_text_in_flight(sent.line.clone());
         }
         self.raw_lines.sent(sent.id, now);
+        self.message_privacy.sent(sent.id, now);
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
             // Only when an earlier event queued the line.

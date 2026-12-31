@@ -3,8 +3,9 @@ use std::time::{Duration, SystemTime};
 
 use rusqlite::params;
 
+use super::linked_accounts::{OF_MUTES, save_linked_accounts};
 use super::{ReadError, Store, discord_id, player_uuid, sql_id, unix};
-use crate::bridge::{Invite, Link, PlayerUuid, Rank, WaitingRemovals};
+use crate::bridge::{Invite, Link, Mute, PlayerUuid, Rank, WaitingRemovals};
 
 impl Store {
     pub(super) fn links(&self) -> Result<Vec<Link>, ReadError> {
@@ -61,8 +62,9 @@ impl Store {
 
     // The core has no clock of its own, so the store keeps each mute's end as Unix time and
     // the core gets the time left.
-    pub(super) fn mutes(&self, now: SystemTime) -> Result<Vec<(PlayerUuid, Duration)>, ReadError> {
+    pub(super) fn mutes(&self, now: SystemTime) -> Result<Vec<Mute>, ReadError> {
         let now = unix(now);
+        let mut accounts = self.linked_accounts(OF_MUTES)?;
         self.rows(
             "mutes",
             "SELECT uuid, until FROM mutes WHERE until > ?1 ORDER BY place",
@@ -70,26 +72,27 @@ impl Store {
             |row| {
                 let until: i64 = row.get(1)?;
                 let left = Duration::from_secs(until.saturating_sub(now).unsigned_abs());
-                Ok(player_uuid(row.get(0)?).map(|uuid| (uuid, left)))
+                Ok(player_uuid(row.get(0)?).map(|uuid| Mute {
+                    uuid,
+                    left,
+                    accounts: accounts.remove(&uuid).unwrap_or_default(),
+                }))
             },
         )
     }
 
-    pub(super) fn save_mutes(
-        &self,
-        mutes: &[(PlayerUuid, Duration)],
-        now: SystemTime,
-    ) -> rusqlite::Result<()> {
+    pub(super) fn save_mutes(&self, mutes: &[Mute], now: SystemTime) -> rusqlite::Result<()> {
         let now = unix(now);
         self.write("mutes", |transaction| {
             transaction.execute("DELETE FROM mutes", [])?;
             let mut insert = transaction
                 .prepare("INSERT OR REPLACE INTO mutes (uuid, until, place) VALUES (?1, ?2, ?3)")?;
-            for (place, (uuid, left)) in (0_i64..).zip(mutes) {
-                let left = i64::try_from(left.as_secs()).unwrap_or(i64::MAX);
-                insert.execute(params![uuid, now.saturating_add(left), place])?;
+            for (place, mute) in (0_i64..).zip(mutes) {
+                let left = i64::try_from(mute.left.as_secs()).unwrap_or(i64::MAX);
+                insert.execute(params![mute.uuid, now.saturating_add(left), place])?;
             }
-            Ok(())
+            let accounts = mutes.iter().map(|mute| (mute.uuid, &mute.accounts));
+            save_linked_accounts(transaction, OF_MUTES, accounts)
         })
     }
 

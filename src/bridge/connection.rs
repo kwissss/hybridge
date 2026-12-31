@@ -30,8 +30,9 @@ pub(super) struct Transition {
 pub(super) struct Connections {
     minecraft: bool,
     discord: bool,
-    // Hypixel gave a stop reason, so only /reconnect or /logout starts a session.
-    stopped: bool,
+    // The alert's text for Hypixel's stop reason, after which only /reconnect or /logout starts a
+    // session.
+    stopped: Option<&'static str>,
     // Set by /reconnect and /logout, so members see a planned reconnect instead of an outage.
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
@@ -71,13 +72,21 @@ impl Connections {
         self.minecraft
     }
 
-    pub(super) fn stop_reconnecting(&mut self) {
-        self.stopped = true;
+    pub(super) fn stop_reconnecting(&mut self, why: &'static str) {
+        self.stopped = Some(why);
+    }
+
+    pub(super) fn stopped(&self) -> Option<&'static str> {
+        self.stopped
+    }
+
+    pub(super) fn disconnected(&self) -> &'static str {
+        self.stopped.unwrap_or("Not connected to Hypixel")
     }
 
     // Whether a stop reason held the bridge back until now.
     pub(super) fn end_stop(&mut self) -> bool {
-        std::mem::take(&mut self.stopped)
+        self.stopped.take().is_some()
     }
 
     // None when nothing changed.
@@ -259,6 +268,7 @@ impl Core {
         }
         if side == Side::Minecraft && !up {
             self.limbo.disconnected();
+            actions.extend(self.message_privacy_disconnected(now));
             let error = self.mark_reaction(Mark::Error);
             actions.extend(self.send_queue.connection_lost(error, now));
             actions.extend(self.after_lines(now));
