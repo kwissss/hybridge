@@ -146,6 +146,12 @@ impl Core {
             News::Counts => self.notification_recorded(&line, found.clone(), now),
             News::Waits(_) | News::Never => (None, vec![]),
         };
+        // Such a line shows the player in the game, also when it is about another guild.
+        if (kind.is_login_notice() || kind == Notification::JoinedGuild)
+            && let Some(player) = player
+        {
+            actions.extend(self.shown_in_game(player.uuid));
+        }
         // The notice names the officer, so the bridge account's head would mislead.
         let head = player
             .filter(|player| line.officer.is_none() || !self.bridge_account.is(player.uuid))

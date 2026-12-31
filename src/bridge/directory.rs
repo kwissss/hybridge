@@ -214,7 +214,11 @@ impl Core {
             .values()
             .filter(|answer| answer.name.eq_ignore_ascii_case(player))
             .max_by_key(|answer| answer.at)
-            .filter(|answer| self.directory.fresh(answer) || self.last_seen.has(answer.uuid))
+            .filter(|answer| {
+                self.directory.fresh(answer)
+                    || self.last_seen.has(answer.uuid)
+                    || self.last_seen.first_listed.has(answer.uuid)
+            })
             .map(|answer| (answer.uuid, answer.name.as_str()))
     }
 
@@ -322,9 +326,9 @@ impl Core {
         self.directory.fresh_since = wall.checked_sub(FRESH);
     }
 
-    // At the start, a stale name that no link, ban, mute, kick, last seen time, dice stats, chips,
-    // or competition shows goes, so the names do not grow without end. A page that still needs a
-    // name gets it back through find_name.
+    // At the start, a stale name that no link, ban, mute, kick, last seen time, first listed time,
+    // dice stats, chips, or competition shows goes, so the names do not grow without end. A page
+    // that still needs a name gets it back through find_name.
     pub(super) fn forget_unused_names(&mut self) -> Vec<Action> {
         let shown: HashSet<PlayerUuid> = (self.links.all().iter())
             .chain(&self.link_notices.waiting)
@@ -332,6 +336,7 @@ impl Core {
             .chain(self.bans.all().iter().map(|ban| ban.uuid))
             .chain(self.mutes.uuids())
             .chain(self.last_seen.uuids())
+            .chain(self.last_seen.first_listed.uuids())
             .chain(self.kicker_uuids())
             .chain(self.dice_stats.uuids())
             .chain(self.chips.uuids())

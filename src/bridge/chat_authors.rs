@@ -108,13 +108,14 @@ impl Core {
         self.held_card_found(HeadWait::ChatLine(line.number), uuid, Vec::new());
         let waits = HeadWait::ChatLineThumbnail(line.number);
         self.held_card_found(waits, uuid, Vec::new());
-        if let Some(uuid) = uuid {
-            self.seen_in_chat(uuid, line.at);
-        }
-        match line.command {
-            Some(command) => self.author_command_found(line.chat, command, found, now),
+        let mut actions = match uuid {
+            Some(uuid) => self.seen_in_chat(uuid, line.at),
             None => vec![],
+        };
+        if let Some(command) = line.command {
+            actions.extend(self.author_command_found(line.chat, command, found, now));
         }
+        actions
     }
 
     pub(super) fn author_command_found(

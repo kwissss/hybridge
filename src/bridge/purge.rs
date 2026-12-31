@@ -14,6 +14,7 @@ use super::officer_replies::Reply;
 use super::purge_page::PurgeView;
 use super::rank_reach::RANK_UNKNOWN;
 use super::send_queue::LineId;
+use super::shown_name::ShownName;
 use super::{Action, Core, PlayerUuid};
 
 const REASON: &str = "Did not meet the stay conditions";
@@ -30,12 +31,22 @@ pub(super) struct Review {
     pub(super) members: Vec<(PlayerUuid, String)>,
     // The listed members whom the admin leaves out of the kicks.
     pub(super) spared: HashSet<PlayerUuid>,
-    // Members whom no condition can judge, such as without a last seen time or guild data.
-    pub(super) unseen: usize,
+    // Members whom no condition can judge yet, by name.
+    pub(super) no_data: Vec<(NoData, ShownName)>,
     // Members whom the last seen condition would judge gone, but not without the times
     // in which the bridge couldn't see the guild.
     pub(super) offline: usize,
     pub(super) page: usize,
+}
+
+// Why no condition can judge a member yet.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum NoData {
+    NotSeen,
+    // A pending name, which has no UUID yet.
+    NoPlayer,
+    // The bridge saw the member, but only guild experience judges now.
+    NoExperience,
 }
 
 impl Review {
@@ -123,7 +134,7 @@ impl Core {
         let wall = self.wall_time(now);
         let since = |at| wall.duration_since(at).unwrap_or_default();
         let mut members = Vec::new();
-        let mut unseen = 0;
+        let mut no_data = Vec::new();
         let mut offline = 0;
         for member in self.listed_members() {
             // A member who joined after the member list has no known rank, so no protected
@@ -135,7 +146,7 @@ impl Core {
             let protected = stay.protected_ranks().contains(rank);
             // No condition can judge a pending member, who has no UUID yet.
             let Some(uuid) = member.uuid else {
-                unseen += 1;
+                no_data.push((NoData::NoPlayer, member.name));
                 continue;
             };
             let facts = self.member_facts(uuid);
@@ -143,31 +154,36 @@ impl Core {
                 continue;
             }
             let experience = facts.experience.filter(|_| min_experience.is_some());
-            let judged = (stay.last_seen_days().is_some()
-                && !matches!(facts.presence, Presence::NotSeen))
-                || experience.is_some();
-            if !judged {
-                unseen += 1;
-                continue;
-            }
-            if let Some(count) = new_member_days
-                && facts
-                    .days_in_guild(wall)
-                    .is_none_or(|days| days < u64::from(count))
-            {
-                continue;
-            }
-            let seen = match facts.presence {
-                Presence::Seen(at) => Some(at),
-                _ => None,
+            let new = new_member_days.is_some_and(|count| {
+                (facts.days_in_guild(wall)).is_none_or(|days| days < u64::from(count))
+            });
+            let (seen, never_seen) = match facts.presence {
+                Presence::Online => (None, false),
+                Presence::Seen(at) => (Some(at), false),
+                Presence::NotSeen => (None, true),
             };
-            let last_seen = stay.last_seen_days().map(days).zip(seen);
-            let gone = last_seen.is_some_and(|(limit, at)| self.away_since(at, now) > limit);
+            let first_listed = self.first_listed(uuid).filter(|_| never_seen);
+            let limit = stay.last_seen_days().map(days);
+            let gone = (limit.zip(seen.or(first_listed)))
+                .is_some_and(|(limit, at)| self.away_since(at, now) > limit);
+            // The first listed time counts only once it puts the member on the list.
+            let by_last_seen = limit.is_some() && (!never_seen || (gone && !new));
+            if !by_last_seen && experience.is_none() {
+                let why = match never_seen {
+                    true => NoData::NotSeen,
+                    false => NoData::NoExperience,
+                };
+                no_data.push((why, member.name));
+                continue;
+            }
+            if new {
+                continue;
+            }
             let idle = min_experience
                 .zip(experience)
                 .is_some_and(|(least, experience)| experience < u64::from(least));
             if !gone && !idle {
-                if last_seen.is_some_and(|(limit, at)| since(at) > limit) {
+                if (limit.zip(seen)).is_some_and(|(limit, at)| since(at) > limit) {
                     offline += 1;
                 }
                 continue;
@@ -175,6 +191,9 @@ impl Core {
             let mut row = format!("{} · {rank}", member.name);
             if let Some(at) = seen {
                 row.push_str(&format!(" · seen <t:{}:R>", unix(at)));
+            }
+            if let Some(at) = first_listed.filter(|_| gone) {
+                row.push_str(&format!(" · not seen since <t:{}:D>", unix(at)));
             }
             if let Some(experience) = experience {
                 row.push_str(&format!(
@@ -192,10 +211,11 @@ impl Core {
             members.push((uuid, row));
         }
         members.sort_by_key(|(uuid, _)| self.shown_name(uuid).plain().to_ascii_lowercase());
+        no_data.sort_by_key(|(_, name)| name.sort_key());
         Ok(Review {
             members,
             spared: HashSet::new(),
-            unseen,
+            no_data,
             offline,
             page: 0,
         })

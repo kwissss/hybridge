@@ -275,4 +275,6 @@ pub(super) const MIGRATIONS: &[&str] = &["
         last_daily INTEGER,
         streak INTEGER NOT NULL
     ) STRICT;
+", "
+    CREATE TABLE first_listed (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 "];

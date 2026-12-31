@@ -2,19 +2,22 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::plural;
-use super::{Cause, Core, FormField, Mark, PanelResponse, PlayerUuid, Press};
+use super::{
+    Action, Card, Cause, Core, FormField, Mark, PanelResponse, PlayerUuid, Press, Response,
+};
 
 use super::commands::Level;
-use super::components::{Paging, Parts};
+use super::components::{Paging, Parts, grouped};
 use super::connection::NOT_CONNECTED;
 use super::officer_actions::Asker;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, PanelButton, Select, Style, page_button};
-use super::purge::{PurgeRun, Review};
+use super::panel_view::{BLURPLE, Block, PanelButton, Select, Style, page_button};
+use super::purge::{NoData, PurgeRun, Review};
 use super::setting::{Key, SettingValue};
 use super::setting_fields::SettingRows;
 
 const SPARED: &str = "**Spared** · ";
+const NO_DATA_TITLE: &str = "Not on the list yet";
 const WRONG_COUNT: &str = "Wrong number, so nobody was kicked. Press the Kick button to try again.";
 
 pub(super) static PAGE: Page = Page {
@@ -160,6 +163,13 @@ impl Core {
                 }
                 Answer::Redraw(vec![])
             }
+            "no_data" => match self.purge_review(panel) {
+                Some(review) => Answer::Reply(vec![Action::Respond {
+                    interaction: press.interaction.clone(),
+                    response: Response::PrivateCard(no_data_card(review)),
+                }]),
+                None => Answer::Redraw(vec![]),
+            },
             "kick" | "kick_count" if !self.connections.minecraft() => {
                 Answer::Refusal(NOT_CONNECTED.into())
             }
@@ -234,32 +244,63 @@ fn spare(review: &mut Review, page: usize, picks: &[String]) {
 }
 
 // The members whom the list leaves out for now, and why.
-fn notes(review: &Review) -> String {
-    let reasons = [
-        (review.unseen, "the stay conditions have no data on them"),
-        (
-            review.offline,
-            "Hybridge couldn't see the guild for part of the time since it last saw them",
-        ),
-    ];
-    let mut text = String::new();
-    for (count, why) in reasons.into_iter().filter(|(count, _)| *count > 0) {
-        let verb = if count == 1 { "is" } else { "are" };
-        text.push_str(&format!(
-            "\n-# {} {verb} not on the list yet, because {why}.",
+fn note(count: usize, why: &str) -> Option<String> {
+    let verb = if count == 1 { "is" } else { "are" };
+    (count > 0).then(|| {
+        format!(
+            "-# {} {verb} not on the list yet, because {why}.",
             plural(count as u64, "member")
-        ));
-    }
-    text
+        )
+    })
+}
+
+fn offline_note(review: &Review) -> Option<String> {
+    let why = "Hybridge couldn't see the guild for part of the time since it last saw them";
+    note(review.offline, why)
+}
+
+fn no_data_section(panel: NonZeroU64, review: &Review) -> Option<Block> {
+    let why = "the stay conditions have no data on them";
+    note(review.no_data.len(), why).map(|text| Block::Section {
+        text,
+        button: page_button(
+            panel,
+            Area::Purge,
+            "no_data",
+            "Show names",
+            Style::Secondary,
+        ),
+    })
+}
+
+fn no_data_card(review: &Review) -> Card {
+    let groups: Vec<(String, Vec<String>)> = [
+        (NoData::NotSeen, "**Not seen online yet**"),
+        (NoData::NoPlayer, "**No player found with this name**"),
+        (NoData::NoExperience, "**No guild experience read yet**"),
+    ]
+    .into_iter()
+    .map(|(why, heading)| {
+        let names = (review.no_data.iter())
+            .filter(|(reason, _)| *reason == why)
+            .map(|(_, name)| name.to_string());
+        (heading.to_string(), names.collect::<Vec<_>>())
+    })
+    .filter(|(_, names)| !names.is_empty())
+    .collect();
+    let text = grouped(&groups, NO_DATA_TITLE.len() + "****\n".len());
+    Card::titled(NO_DATA_TITLE, &text, BLURPLE)
 }
 
 impl Core {
     fn review_blocks(&self, panel: NonZeroU64, review: &Review) -> Vec<Block> {
         let count = review.members.len();
         if count == 0 {
-            let mut text = "No member fails the stay conditions.".to_string();
-            text.push_str(&notes(review));
-            return vec![Block::Text(text)];
+            let mut lines = vec!["No member fails the stay conditions.".to_string()];
+            lines.extend(offline_note(review));
+            let mut blocks = vec![Block::Text(lines.join("\n"))];
+            blocks.extend(no_data_section(panel, review));
+            return blocks;
         }
         let paging = review_paging(review, review.page);
         let shown = paging.shown(&review.members);
@@ -277,9 +318,10 @@ impl Core {
             format!("{mark}{row}")
         }));
         lines.extend(paging.line());
-        let mut text = lines.join("\n");
-        text.push_str(&notes(review));
-        let mut blocks = vec![Block::Text(text), self.spare_menu(panel, review, &paging)];
+        lines.extend(offline_note(review));
+        let mut blocks = vec![Block::Text(lines.join("\n"))];
+        blocks.extend(no_data_section(panel, review));
+        blocks.push(self.spare_menu(panel, review, &paging));
         blocks.extend(paging.buttons(panel, Area::Purge));
         blocks.push(Block::Buttons(vec![PanelButton {
             disabled: review.to_kick().next().is_none(),

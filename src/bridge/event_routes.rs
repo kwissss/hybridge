@@ -81,7 +81,9 @@ impl Core {
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {
                 self.bridge_account.logged_in(name, uuid);
-                self.logged_in_replies(now)
+                let mut actions = self.shown_in_game(uuid);
+                actions.extend(self.logged_in_replies(now));
+                actions
             }
             Event::Tick => vec![],
             Event::KeepAlive => {
