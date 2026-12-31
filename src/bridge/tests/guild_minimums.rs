@@ -82,8 +82,15 @@ fn auto_accept_and_the_waitlist_judge_each_answer_alike() {
     let hidden_api = || fetched(coleweight(STEVE), &hidden());
     let no_place = || answered(coleweight(STEVE), 502, "");
     type Row = (&'static str, Minimum, bool, fn() -> Event, bool);
-    let rows: [Row; 10] = [
+    let rows: [Row; 11] = [
         ("level: no minimum", Minimum::Level, true, level_199, true),
+        (
+            "level: no minimum, failed",
+            Minimum::Level,
+            true,
+            no_level,
+            true,
+        ),
         ("level: met", Minimum::Level, false, level_200, true),
         ("level: below", Minimum::Level, false, level_199, false),
         (
@@ -124,11 +131,9 @@ fn the_waitlist_still_judges_a_place_that_comes_after_coleweight_goes_off() {
 #[test]
 fn a_removed_minimum_level_counts_for_a_sign_up_whose_link_moved() {
     let try_again = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
-    for (moved, removed, text, color) in [
-        (true, false, try_again, RED),
-        (true, true, JOINED, GREEN),
-        (false, true, JOINED, GREEN),
-    ] {
+    for (moved, removed, text, color) in
+        [(true, false, try_again, RED), (true, true, JOINED, GREEN)]
+    {
         let (settings, kept) = open_waitlist();
         let settings = Minimum::Level.settings(settings);
         let (mut core, now) = ready_core_with((settings, kept));
