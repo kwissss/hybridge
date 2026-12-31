@@ -73,6 +73,11 @@ pub enum ChatLine {
     AccountJoined {
         guild: String,
     },
+    // Hypixel's confirmation of a change of the account's Private Message Privacy, with the new
+    // value.
+    MessagePrivacySet {
+        value: String,
+    },
     // What Hypixel shows only the bridge account when it leaves its guild, is kicked, or its guild
     // is disbanded.
     AccountLeft {
@@ -92,6 +97,7 @@ impl ChatLine {
             | ChatLine::GuildNotification { .. }
             | ChatLine::OfflineInvitations(_)
             | ChatLine::AccountJoined { .. }
+            | ChatLine::MessagePrivacySet { .. }
             | ChatLine::AccountLeft { .. } => false,
         }
     }

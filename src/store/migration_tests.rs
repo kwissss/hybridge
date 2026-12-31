@@ -67,6 +67,7 @@ fn a_database_of_the_starting_schema_keeps_its_values_and_has_no_announced_versi
             at: UNIX_EPOCH,
             until: None,
             left_to_officer: false,
+            accounts: [].into(),
         }]
     );
     assert_eq!(state.announced_version, None);
@@ -165,6 +166,7 @@ fn a_database_of_version_4_keeps_its_bans_and_has_no_ban_cards() {
             at: UNIX_EPOCH,
             until: None,
             left_to_officer: true,
+            accounts: [].into(),
         }]
     );
     assert_eq!(state.ban_cards, []);
