@@ -137,15 +137,20 @@ impl Core {
     }
 
     fn stage_line(&self, competition: &Competition, wall: SystemTime) -> String {
-        let name = competition.name_in_game();
+        let begins = match competition.stage {
+            Stage::Planned => format!("starts on {}", day(competition.first)),
+            Stage::Running => "has started".into(),
+            Stage::Ended => return without_bold(&self.result_line(competition).0),
+        };
+        let last = day(competition.last);
         let sign_up = self.sign_up_hint(competition, wall);
-        let (first, last) = (day(competition.first), day(competition.last));
-        let wins = format!("Whoever gains the most coleweight by the end of {last} UTC wins.");
-        match competition.stage {
-            Stage::Planned => format!("{name} starts on {first}. {wins} {sign_up}"),
-            Stage::Running => format!("{name} has started. {wins} {sign_up}"),
-            Stage::Ended => without_bold(&self.result_line(competition).0),
-        }
+        let told = |name: &str| {
+            format!(
+                "{name} {begins}. Whoever gains the most coleweight by the end of {last} UTC \
+                 wins. {sign_up}"
+            )
+        };
+        told(&self.name_that_fits(&competition.name_in_game(), told))
     }
 
     // The card of each stage goes out once. The post stays due until Discord has it.

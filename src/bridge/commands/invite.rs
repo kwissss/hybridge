@@ -49,7 +49,7 @@ fn invitable(core: &Core, player: &Player) -> Result<(), String> {
     let Player { uuid, name } = player;
     let member = match core.membership(*uuid) {
         Membership::In => true,
-        Membership::Outside => false,
+        Membership::Outside | Membership::MaybeRenamed => false,
         // Without the member list's answer, a member's last seen time shows that they are in
         // the guild.
         Membership::Unknown => core.last_seen.has(*uuid),

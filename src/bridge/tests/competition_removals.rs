@@ -267,3 +267,14 @@ fn the_page_of_five_competitions_with_players_fits_in_a_message() {
     assert_eq!(labels[..5], [3; 5]);
     assert!(component_count(panel_of(&shown)) <= COMPONENTS);
 }
+
+#[test]
+fn an_admin_cannot_remove_a_member_behind_an_old_name_who_is_not_signed_up() {
+    let mut world = signed_up("removals-old-name", &["Alex"]);
+    world.shows_steve_by_an_old_name();
+    let refused = submit(&mut world, "removed", "Steve");
+    let unknown =
+        "**Settings**\nNobody named Steve is signed up or in the guild. Check the spelling.";
+    assert_eq!(refusal(&refused).unwrap(), unknown);
+    assert_eq!(world.stored()[0].removed_players, [].into());
+}

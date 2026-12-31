@@ -97,8 +97,8 @@ impl Core {
         Vec<String>,
         Option<&'static str>,
     )> {
-        let mut words =
-            without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
+        let text = text.strip_prefix(self.settings.command_prefix())?;
+        let mut words = without_padding(text).split(' ');
         let (first, mut named) = commands::typed(without_signs(words.next()?))?;
         let mut words = words.filter(|word| !word.is_empty()).peekable();
         let second = (words.peek()).and_then(|word| first.with_second_word(without_signs(word)));
@@ -136,6 +136,7 @@ impl Core {
                     Some(words.by_ref().collect::<Vec<_>>().join(" "))
                         .filter(|text| !text.is_empty())
                 }
+                commands::Kind::Sum => text.split_once(' ').map(|(_, sum)| sum.to_string()),
                 commands::Kind::DurationAndRest => {
                     let rest = words.by_ref().collect::<Vec<_>>().join(" ");
                     let (length, rest) = durations::split(&rest);

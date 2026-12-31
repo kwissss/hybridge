@@ -1,7 +1,7 @@
 use std::cmp::Reverse;
 use std::time::{Duration, SystemTime};
 
-use super::mayor::next_mayor;
+use super::mayor::{next_mayor, perk_list};
 use super::{Category, Definition, Level, Run};
 use crate::bridge::CommandAnswer;
 use crate::bridge::answer_style::{and_list, duration};
@@ -9,7 +9,7 @@ use crate::bridge::bold::{bold, on_discord, without_bold};
 use crate::bridge::cards::unix;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::skyblock_calendar::MayorVote;
-use crate::bridge::skyblock_election::{Election, Politician};
+use crate::bridge::skyblock_election::{Election, Perk, Politician};
 
 pub const NEXT_MAYOR: Definition = Definition {
     category: Some(Category::SkyBlock),
@@ -40,19 +40,21 @@ pub(super) fn next_mayor_answer(
         None if is_open => Told::plain("Voting for the next mayor opens soon").then(&special),
         None => Told::at("Voting for the next mayor opens", vote.opens(), wall).then(&special),
         Some(open) => {
-            let with = |shown: usize| {
-                let candidates = candidates(&open.candidates, shown);
-                let told = match is_open {
-                    true => Told::at(&format!("{candidates}, voting ends"), vote.ends(), wall),
-                    false => Told::plain(&candidates),
+            let standing = Standing::of(&open.candidates);
+            let ends = is_open.then(|| vote.ends());
+            let post = standing.post(ends);
+            let lines = standing.lines();
+            let with = |line: &String| {
+                let told = match ends {
+                    Some(ends) => Told::at(&format!("{line}, voting ends"), ends, wall),
+                    None => Told::plain(line),
                 };
-                told.then(&special)
+                let post = post.clone().unwrap_or(told.post);
+                Told { post, ..told }.then(&special)
             };
-            (1..=open.candidates.len())
-                .rev()
-                .map(with)
+            (lines.iter().map(with))
                 .find(|told| GameLine::fits_twice(&without_bold(&told.line), filtered_words))
-                .unwrap_or_else(|| with(1))
+                .unwrap_or_else(|| with(&lines[lines.len() - 1]))
         }
     };
     CommandAnswer::in_game(told.line).posted_as(told.post)
@@ -92,27 +94,113 @@ impl Told {
     }
 }
 
-// The first candidates by their votes, or as Hypixel lists them while they have none.
-fn candidates(candidates: &[Politician], shown: usize) -> String {
-    let mut sorted: Vec<&Politician> = candidates.iter().collect();
-    sorted.sort_by_key(|candidate| Reverse(candidate.votes));
-    let mut names = sorted.iter().take(shown);
-    let all: u64 = candidates.iter().map(|candidate| candidate.votes).sum();
-    if all == 0 {
-        let names: Vec<String> = names.map(|one| one.name.plain().into()).collect();
-        return format!("The candidates are {}", and_list(&names));
+// The candidates by their votes, or as Hypixel lists them while they have none.
+struct Standing<'a> {
+    candidates: Vec<&'a Politician>,
+    votes: u64,
+    // The perk of the second candidate as the minister. A special candidate has no such perk, and
+    // has no minister as the mayor.
+    minister: Option<&'a Perk>,
+}
+
+impl<'a> Standing<'a> {
+    fn of(candidates: &'a [Politician]) -> Self {
+        let mut sorted: Vec<&Politician> = candidates.iter().collect();
+        sorted.sort_by_key(|candidate| Reverse(candidate.votes));
+        let as_minister = |place: usize| {
+            sorted
+                .get(place)?
+                .perks
+                .iter()
+                .find(|perk| perk.as_minister)
+        };
+        Self {
+            minister: as_minister(0).and_then(|_| as_minister(1)),
+            votes: candidates.iter().map(|candidate| candidate.votes).sum(),
+            candidates: sorted,
+        }
     }
-    let Some(leader) = names.next() else {
-        return String::new();
-    };
-    let percent = |candidate: &Politician| (candidate.votes * 100 + all / 2) / all;
-    let mut text = format!(
-        "{} leads with {}%",
-        bold(leader.name.plain()),
-        percent(leader)
-    );
-    for candidate in names {
-        text += &format!(", {} {}%", candidate.name.plain(), percent(candidate));
+
+    fn percent(&self, candidate: &Politician) -> u64 {
+        (candidate.votes * 100 + self.votes / 2) / self.votes
     }
-    text
+
+    fn leads(&self) -> String {
+        let leader = self.candidates[0];
+        let name = bold(leader.name.plain());
+        format!("{name} leads with {}%", self.percent(leader))
+    }
+
+    fn share(&self, candidate: &Politician) -> String {
+        format!("{} {}%", candidate.name.plain(), self.percent(candidate))
+    }
+
+    // The lines for the game, from the longest one.
+    fn lines(&self) -> Vec<String> {
+        let count = self.candidates.len();
+        if self.votes == 0 {
+            let names: Vec<&str> = (self.candidates.iter())
+                .map(|candidate| candidate.name.plain())
+                .collect();
+            return (1..=count)
+                .rev()
+                .map(|shown| format!("The candidates are {}", and_list(&names[..shown])))
+                .collect();
+        }
+        (2..=count)
+            .rev()
+            .map(|shown| self.line(shown, true, true))
+            .chain([
+                self.line(2, true, false),
+                self.line(2, false, false),
+                self.line(1, false, false),
+            ])
+            .collect()
+    }
+
+    fn line(&self, shown: usize, with_perks: bool, with_minister: bool) -> String {
+        let mut line = self.leads();
+        let perks = perk_list(self.candidates[0]);
+        if with_perks && !perks.is_empty() {
+            line += &format!(" ({perks})");
+        }
+        for (place, candidate) in self.candidates.iter().enumerate().take(shown).skip(1) {
+            line += &format!(", {}", self.share(candidate));
+            if let Some(perk) = self.minister.filter(|_| with_minister && place == 1) {
+                line += &format!(" (minister with {})", perk.name.plain());
+            }
+        }
+        // Pridge shows a line with ": " as a Discord message.
+        line.replace(": ", " - ")
+    }
+
+    // The text for the bridge channel, or None while nobody has votes.
+    fn post(&self, ends: Option<SystemTime>) -> Option<String> {
+        if self.votes == 0 {
+            return None;
+        }
+        let mut lines = vec![self.leads()];
+        let perks = perk_list(self.candidates[0]);
+        if !perks.is_empty() {
+            lines[0] += &format!(", with {perks}");
+        }
+        let mut others = &self.candidates[1..];
+        if let Some(perk) = self.minister {
+            let share = self.share(others[0]);
+            lines.push(format!(
+                "{share}, would be minister with {}",
+                perk.name.plain()
+            ));
+            others = &others[1..];
+        }
+        if !others.is_empty() {
+            let shares: Vec<String> = others.iter().map(|other| self.share(other)).collect();
+            lines.push(shares.join(", "));
+        }
+        let mut post = on_discord(&lines.join("\n"));
+        if let Some(ends) = ends {
+            post += &format!("\nVoting ends <t:{}:R>", unix(ends));
+        }
+        Some(post)
+    }
 }
