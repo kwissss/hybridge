@@ -165,7 +165,7 @@ A lookup answers about the selected profile. To ask about another one, put its n
 
 ## Main levels
 
-`!sb [player] [profile]` answers with a line such as `Steve (Apple) SkyBlock level 312, skill average 48.2, Catacombs 42.6, class average 41.2, slayers 9/8/7/7/6/5, 1,204 Accessory Power, HotM 9`. Each value is the one that its own command shows. The slayers are in the order of `!slayer`: Zombie, Spider, Wolf, Enderman, Blaze, and Vampire.
+`!sb [player] [profile]` answers with a line such as `Steve (Apple) SkyBlock level 312, skill average 48.2, slayers 9/8/7/7/6/5, Catacombs 42.6, class average 41.2, 1,204 Accessory Power`. Each value is the one that its own command shows. The slayers are in the order of `!slayer`: Zombie, Spider, Wolf, Enderman, Blaze, and Vampire.
 
 The line leaves out what the profile doesn't show, because the player turned off its API or never started it.
 

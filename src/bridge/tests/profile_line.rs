@@ -39,7 +39,6 @@ fn member_with(skill: u64, dungeons: Value, slayers: [u64; 6]) -> Value {
         "dungeons": dungeons,
         "slayer": {"slayer_bosses": bosses},
         "accessory_bag_storage": {"highest_magical_power": 1_204},
-        "skill_tree": {"experience": {"mining": 847_000}},
     })
 }
 
@@ -79,7 +78,6 @@ const SKILL_AVERAGE: &str = "skill average **48.0**";
 const DUNGEONS: &str = "Catacombs **42.6**, class average **41.2**";
 const SLAYERS: &str = "slayers **9/8/7/7/6/5**";
 const POWER: &str = "**1,204** Accessory Power";
-const HOTM: &str = "HotM **9**";
 
 fn line_of(parts: &[&str]) -> String {
     format!("**PolarBlunk** (Apple) {}", parts.join(", "))
@@ -87,24 +85,20 @@ fn line_of(parts: &[&str]) -> String {
 
 #[test]
 fn sb_shows_the_main_levels_in_one_line() {
-    let whole = line_of(&[LEVEL, SKILL_AVERAGE, DUNGEONS, SLAYERS, POWER, HOTM]);
+    let whole = line_of(&[LEVEL, SKILL_AVERAGE, SLAYERS, DUNGEONS, POWER]);
     for command in ["sb", "stats"] {
         assert_answers(command, &steady(), &whole);
     }
-    // the tree of a player who has not played since the update that moved it
-    let mut old = without(&steady(), &["skill_tree"]);
-    old["mining_core"] = json!({"experience": 847_000});
-    assert_answers("sb", &old, &whole);
 }
 
-// The fixture has no Accessory Power and no HotM experience. The other tests of the fixture expect
+// The fixture has no Accessory Power. The other tests of the fixture expect
 // the same values from !level, !skills, !catacombs, and !slayer.
 #[test]
 fn sb_shows_what_the_other_commands_show() {
     assert_eq!(
         game_answer("!sb PolarBlunk", HYPIXEL_MEMBER_PROFILES),
-        "PolarBlunk (Apple) SkyBlock level 552, skill average 55.7, Catacombs 40.3, class average \
-         34.2, slayers 9/9/8/8/6/5"
+        "PolarBlunk (Apple) SkyBlock level 552, skill average 55.7, slayers 9/9/8/8/6/5, \
+         Catacombs 40.3, class average 34.2"
     );
 }
 
@@ -119,14 +113,13 @@ fn sb_without_a_player_is_about_the_player_who_asks() {
 
 #[test]
 fn sb_leaves_out_what_the_profile_does_not_show() {
-    let whole = [LEVEL, SKILL_AVERAGE, DUNGEONS, SLAYERS, POWER, HOTM];
+    let whole = [LEVEL, SKILL_AVERAGE, SLAYERS, DUNGEONS, POWER];
     for (at, field) in [
         "leveling",
         "player_data",
-        "dungeons",
         "slayer",
+        "dungeons",
         "accessory_bag_storage",
-        "skill_tree",
     ]
     .into_iter()
     .enumerate()
@@ -140,7 +133,7 @@ fn sb_leaves_out_what_the_profile_does_not_show() {
     assert_answers(
         "sb",
         &no_power,
-        &line_of(&[LEVEL, SKILL_AVERAGE, DUNGEONS, SLAYERS, HOTM]),
+        &line_of(&[LEVEL, SKILL_AVERAGE, SLAYERS, DUNGEONS]),
     );
 }
 
@@ -158,13 +151,12 @@ pub(super) const PROFILE_LINE_ROWS: &[Row] = &[(
         let mut member = member_with(most, dungeons(most, [most; 5]), [123_456_789; 6]);
         member["leveling"]["experience"] = 123_400.into();
         member["accessory_bag_storage"]["highest_magical_power"] = 12_345.into();
-        member["skill_tree"]["experience"]["mining"] = 1_247_000.into();
         let profiles = polarblunk_profiles(member).replace("Apple", "Pomegranate");
         let answer = fetched(Fetch::Profiles(POLARBLUNK), &profiles);
         asks(player, "!sb", vec![answer])
     },
     // Farming and Taming end at level 50 without their unlocks.
     &[
-        "{player} (Pomegranate) SkyBlock level 1,234, skill average 53.7, Catacombs 97.1, class average 97.0, slayers 9/9/9/9/9/5, 12,345 Accessory Power, HotM 10",
+        "{player} (Pomegranate) SkyBlock level 1,234, skill average 53.7, slayers 9/9/9/9/9/5, Catacombs 97.1, class average 97.0, 12,345 Accessory Power",
     ],
 )];

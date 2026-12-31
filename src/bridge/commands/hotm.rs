@@ -1,8 +1,6 @@
-use serde_json::Value;
-
 use super::Definition;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, amount, experience, level_of};
+use super::skyblock::{Answer, experience};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::skill_tree::{self, level_text};
@@ -26,23 +24,17 @@ const TOTALS: [u64; 10] = [
     0, 3_000, 12_000, 37_000, 97_000, 197_000, 347_000, 557_000, 847_000, 1_247_000,
 ];
 
-fn hotm_experience(member: &Value) -> Option<u64> {
-    amount(&member["skill_tree"]["experience"]["mining"])
-        .or_else(|| amount(&member["mining_core"]["experience"]))
-}
-
-pub(super) fn hotm_level(member: &Value) -> Option<usize> {
-    hotm_experience(member).map(|found| level_of(found, &TOTALS))
-}
-
 fn hotm_answer(profile: &MemberProfile) -> Answer {
     let (player, name) = (&profile.player, &profile.profile);
     let tree = &profile.member["skill_tree"];
     let old = &profile.member["mining_core"];
-    let Some(found) = hotm_experience(&profile.member) else {
+    let Some(found) = [&tree["experience"]["mining"], &old["experience"]]
+        .into_iter()
+        .find(|value| value.is_number())
+    else {
         return Ok(format!("No HotM experience found for {player} ({name})."));
     };
-    let level = level_text("HotM", found, &TOTALS);
+    let level = level_text("HotM", experience(found), &TOTALS);
     let mut line = format!("{} ({name}) {level}", bold(player));
     let slot = skill_tree::slot(&profile.member, "mining");
     let core = if mining_tree::is_old(&profile.member) {

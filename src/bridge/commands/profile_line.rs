@@ -1,7 +1,6 @@
 use super::Definition;
 use super::accessory_power::accessory_power;
 use super::catacombs::{class_levels, shown_catacombs_level};
-use super::hotm::hotm_level;
 use super::level::{skyblock_experience, skyblock_level};
 use super::profile_lookups::lookup;
 use super::skills::{skill_experience, skill_levels};
@@ -34,23 +33,20 @@ fn profile_line(profile: &MemberProfile) -> Answer {
         let average = average_level(&skill_levels(member, all));
         parts.push(format!("skill average {}", bold(format!("{average:.1}"))));
     }
-    if let Some(level) = shown_catacombs_level(member) {
-        let average = average_level(&class_levels(member));
-        parts.push(format!("Catacombs {}", bold(level)));
-        parts.push(format!("class average {}", bold(format!("{average:.1}"))));
-    }
     if member["slayer"]["slayer_bosses"].is_object() {
         let levels: Vec<String> = (slayer_levels(member).iter())
             .map(|(_, level)| level.to_string())
             .collect();
         parts.push(format!("slayers {}", bold(levels.join("/"))));
     }
+    if let Some(level) = shown_catacombs_level(member) {
+        let average = average_level(&class_levels(member));
+        parts.push(format!("Catacombs {}", bold(level)));
+        parts.push(format!("class average {}", bold(format!("{average:.1}"))));
+    }
     let power = accessory_power(member);
     if power > 0 {
         parts.push(format!("{} Accessory Power", bold(thousands(power))));
-    }
-    if let Some(level) = hotm_level(member) {
-        parts.push(format!("HotM {}", bold(level)));
     }
     if parts.is_empty() {
         return Err(api_off("Skills", player, name));
