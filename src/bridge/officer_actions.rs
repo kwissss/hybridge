@@ -213,6 +213,11 @@ impl EntryCommand for OfficerAction {
         self.player_uuid()
     }
 
+    // Nobody waits for one kick of the purge.
+    fn by_officer(&self) -> bool {
+        !matches!(self.reply, Some(Reply::Purge))
+    }
+
     fn credit(&self, outcome: &Outcome) -> Option<Credit> {
         let guild = guild::of(self.definition);
         let credited = guild.credit != guild::Credited::Nobody;

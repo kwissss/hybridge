@@ -12,7 +12,7 @@ const FORM: &str = "link-message:name";
 const PLAYER: Fetch = Fetch::Player(POLARBLUNK);
 const NEXT_READ: &str = "Hybridge can read the profile again <t:1700000302:R>.";
 
-fn form(name: &str) -> Event {
+pub(super) fn form(name: &str) -> Event {
     Event::Press(Press {
         kind: PressKind::Form,
         values: vec![name.into()],
@@ -199,6 +199,35 @@ fn a_lookup_that_hypixel_or_mojang_does_not_answer_gives_the_failure_and_a_code(
         core.handle(form("PolarBlunk"), now);
         let actions = core.handle(failed(&fetch), now);
         assert_code(&actions, &format!("{failure}\n{TYPE_IT}"));
+    }
+}
+
+#[test]
+fn a_limit_of_hypixel_or_mojang_gives_its_text_and_a_code_at_once() {
+    let uuid = Fetch::UuidOfName("polarblunk".into());
+    for (kept, fetch, limited, source) in [
+        (
+            knows_polarblunk(),
+            PLAYER,
+            request_limits::throttled(PLAYER, 240),
+            "Hypixel",
+        ),
+        (
+            Kept::default(),
+            uuid.clone(),
+            mojang_limits::limit(uuid, 240),
+            "Mojang",
+        ),
+    ] {
+        let (mut core, now) = ready_core_with(kept);
+        let at = |seconds| now + Duration::from_secs(seconds);
+        core.handle(form("PolarBlunk"), now);
+        let actions = core.handle(limited, now);
+        let text = format!("{source} limits the bridge right now. Try again in 4m.\n{TYPE_IT}");
+        assert_code(&actions, &text);
+        assert_eq!(core.handle(Event::Tick, at(240)), [], "{source}");
+        let again = core.handle(form("PolarBlunk"), at(240));
+        assert_eq!(fetches(&again), [&fetch], "{source}");
     }
 }
 

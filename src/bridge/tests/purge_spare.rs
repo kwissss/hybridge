@@ -4,7 +4,7 @@ use super::panel_lists::purge_list;
 use super::purge_kicks::reviewed;
 use super::*;
 
-fn kicks(actions: &[Action]) -> Vec<&str> {
+pub(super) fn kicks(actions: &[Action]) -> Vec<&str> {
     actions
         .iter()
         .filter_map(|action| match action {
