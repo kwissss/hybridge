@@ -41,7 +41,7 @@ fn bestiary(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Ac
         Some(typed) => core.ask_list::<Bestiary>(&typed, invocation, now),
         None => {
             let lookup = |table: Option<&Bestiary>| {
-                let families = table.map(|table| Arc::clone(&table.all));
+                let families = table.map(|table| Arc::clone(&table.unique_families));
                 Lookup::with_gains(
                     &BESTIARY,
                     move |member| milestones(member, families.as_deref()),
@@ -53,8 +53,8 @@ fn bestiary(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Ac
     }
 }
 
-// The reached one, which needs the table of the families, and the last one whose reward the player
-// claimed.
+// The reached one and the claimed one. The profile has only the claimed one, which is lower until the
+// player takes the reward, so the reached one needs the table of the families.
 fn milestones(member: &Value, families: Option<&[Family]>) -> [Option<u64>; 2] {
     let claimed = &member["bestiary"]["milestone"]["last_claimed_milestone"];
     [

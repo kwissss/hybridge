@@ -10,7 +10,7 @@ use tokio::task::{JoinHandle, spawn_blocking};
 
 use super::PlayerHistory;
 use crate::bridge::{Event, GainQuestion, PlayerHistoryEntry, PlayerHistoryNews};
-use crate::config::{HistoryKeep, Setting};
+use crate::config::{PlayerHistoryKeep, Setting};
 use crate::instruments::Queue;
 use crate::telemetry::{Linked, Traced};
 
@@ -70,7 +70,7 @@ fn locked(history: &Mutex<PlayerHistory>) -> MutexGuard<'_, PlayerHistory> {
 // closed queue then drops each job.
 pub fn spawn(
     path: PathBuf,
-    keep: Setting<HistoryKeep>,
+    keep: Setting<PlayerHistoryKeep>,
     free_space: fn(&Path) -> io::Result<u64>,
     priority: Linked<Event>,
 ) -> (mpsc::Sender<Traced<Job>>, Worker) {
@@ -95,8 +95,11 @@ pub fn spawn(
             history.give_space_back(|| !opening.out_of_time.load(Ordering::Relaxed));
             Ok(history)
         };
-        let opened = (spawn_blocking(open).await)
-            .unwrap_or_else(|panicked| Err(format!("opening it failed with `{panicked}`")));
+        let opened = (spawn_blocking(open).await).unwrap_or_else(|panicked| {
+            Err(format!(
+                "opening it failed with `{panicked}`. Restart Hybridge to try again"
+            ))
+        });
         let history = match opened {
             Ok(history) => history,
             Err(err) => return tell(PlayerHistoryNews::Off(err)),

@@ -296,7 +296,7 @@ use fetch_queue::FetchQueue;
 #[cfg(test)]
 pub use fetches::Source;
 pub use fetches::{ApiResponse, Fetch, Fetched, RateLimit};
-pub use gains::{GainQuestion, Numbers};
+pub use gains::{GainQuestion, Numbers, Records};
 use game_permissions::GameRefusals;
 use global_places::GlobalPlaces;
 use grouped_notices::GroupedNotices;

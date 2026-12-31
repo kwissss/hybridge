@@ -18,7 +18,7 @@ import sys
 # The list of hybridge.db, and where an older release holds it.
 SCHEMA = "src/store/schema.rs"
 OLD_SCHEMA = "src/store.rs"
-# The list of player-history.db, which the releases up to 0.3.0 do not have.
+# The list of player-history.db, which the releases up to 0.4.0 do not have.
 HISTORY_SCHEMA = "src/player_history/schema.rs"
 RELEASE_TAG = re.compile(r"\d+\.\d+\.\d+")
 LIST_START = re.compile(r"\b(?:const|static) MIGRATIONS: &\[&str\] = &\[")

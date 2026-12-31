@@ -6,19 +6,15 @@ use rusqlite::{Connection, ErrorCode};
 use tracing::{info, warn};
 
 use super::{DATABASE, MIGRATIONS};
-use crate::sqlite;
+use crate::sqlite::{self, NotOurs};
 
 #[derive(Debug)]
 pub enum OpenError {
-    Newer {
-        found: usize,
-        known: usize,
-    },
+    NotOurs(NotOurs),
     Backup {
         version: usize,
         err: Box<dyn std::error::Error + Send + Sync>,
     },
-    Foreign(i64),
     Damaged(String),
     Sqlite(rusqlite::Error),
     File(std::io::Error),
@@ -27,20 +23,11 @@ pub enum OpenError {
 impl std::fmt::Display for OpenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            OpenError::Newer { found, known } => write!(
-                f,
-                "{DATABASE} has schema version {found}, but this Hybridge knows only up to \
-                 {known}, so start the newer Hybridge that wrote it"
-            ),
+            OpenError::NotOurs(why) => f.write_str(&why.text(DATABASE)),
             OpenError::Backup { version, err } => write!(
                 f,
                 "cannot copy {DATABASE} to {DATABASE}.v{version}.bak before its schema changes, \
                  so Hybridge did not change it: {err}"
-            ),
-            OpenError::Foreign(found) => write!(
-                f,
-                "{DATABASE} belongs to another program, whose application ID is {found}. Move it \
-                 away, and Hybridge makes a new one"
             ),
             OpenError::Damaged(found) => write!(
                 f,
@@ -60,20 +47,17 @@ impl From<rusqlite::Error> for OpenError {
     }
 }
 
+impl From<NotOurs> for OpenError {
+    fn from(why: NotOurs) -> Self {
+        OpenError::NotOurs(why)
+    }
+}
+
 // "HYBR" in ASCII, which the starting schema sets. A new file has 0.
 const APPLICATION_ID: i64 = 0x4859_4252;
 
 pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<(), OpenError> {
-    let (id, found) = sqlite::application_and_version(connection)?;
-    if id != 0 && id != APPLICATION_ID {
-        return Err(OpenError::Foreign(id));
-    }
-    if found > MIGRATIONS.len() {
-        return Err(OpenError::Newer {
-            found,
-            known: MIGRATIONS.len(),
-        });
-    }
+    let found = sqlite::version::<OpenError>(connection, APPLICATION_ID, MIGRATIONS)?;
     if found > 0 && found < MIGRATIONS.len() {
         back_up(connection, path, found)?;
     }

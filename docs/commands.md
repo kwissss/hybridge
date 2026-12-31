@@ -126,15 +126,7 @@ Hybridge also stores what it read about a player, for 7 days if the host sets no
 
 A `(+N)` after a number says how much it went up in the last 7 days: `PolarBlunk (Apple) killed 412 (+1) Stoneworms`. It counts from the oldest answer of those days that Hybridge stored about the same profile, or about the player for `!commissions`. So for a player whom nobody looked up in that time, no number shows a gain, and after one lookup 2 days ago the gain covers 2 days.
 
-These commands show such gains:
-
-- Skills and levels: `!level`, `!skills` with a skill, `!fishing`, and `!trees`
-- Mining: `!scatha`, `!nucleus`, `!corpses`, `!ores`, and `!commissions`
-- Dungeons and bosses: `!catacombs`, `!f1` to `!m7`, `!pb`, `!slayer` with a boss, `!kuudra`, and `!dragons`
-- Mobs: `!bestiary`, `!be` with a family, `!kills`, `!deaths`, and `!diana`
-- Collecting: `!collection`, `!minions`, `!museum`, `!trophyfish`, `!shards`, `!gifts`, and `!safari`
-- Other places: `!garden`, `!rift`, and `!chocolate`
-- Coins, which can also go down, such as `(-120M)`: `!purse` and [`!networth`](#networth)
+Most commands about a player's stats show such gains, also `!skills` with a skill, `!slayer` with a boss, `!be` with a family, and `!garden` with a crop. The coins of `!purse` and [`!networth`](#networth) can also go down, such as `(-120M)`.
 
 A shortened number has a shortened gain: `1.2M (+350)`. In `!kills` and `!deaths`, only the total has a gain, and in `!museum` only the number of items. When the line gets too long for the game, only a bridge channel shows the gains. For `!trophyfish`, `!be` with a family without deaths, and `!collection` before the last tier, the game never shows the gain.
 
@@ -190,7 +182,7 @@ Above level 50, the game counts on, and each level of the Catacombs or of a clas
 
 `!pb Steve m7` and `!pb m7 Steve` give the same answer as `!m7 Steve`. Without a floor, `!pb` takes the highest one that the player completed: first from M7 down to M1, then from F7 down to F1.
 
-`!pb m7` is about your own runs of M7. So for a player who is named M7, type the floor too, such as `!pb M7 f7`.
+`!pb m7` is about your own runs of M7. So for a player who is named M7, type the floor too, such as `!pb M7 f7`. After a floor, the name of a profile counts as the profile: `!pb m7 Mango` is about your own Mango profile. For a player who is named Mango, type the name first, as in `!pb Mango m7`.
 
 ## Last run
 

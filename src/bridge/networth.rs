@@ -6,13 +6,13 @@ use super::answer_style::shortened;
 use super::asking::Asking;
 use super::cached::{Cached, State};
 use super::commands::networth::{NETWORTH, networth_answer};
-use super::commands::purse::coins;
+use super::commands::purse::Coins;
 use super::commands::skyblock::api_off;
 use super::data_ages::{DataAge, DataTime, or_old};
 use super::directory::Player;
 use super::fetches::unavailable;
-use super::gains::{Count, NumbersNow, Records};
-use super::lookup_answers::{asked_profile, failure, line_with_gains, needed};
+use super::gains::{NumbersNow, Records};
+use super::lookup_answers::{asked_profile, failure, needed};
 use super::player_api::{ActiveProfiles, Profile, Profiles, profiles_of};
 use super::questions::{PlayerRead, Question};
 use super::{
@@ -77,8 +77,7 @@ struct Pending {
     asked_by: Vec<AskedBy>,
     profile: String,
     profile_id: Option<ProfileId>,
-    // The purse, the bank, and the personal bank.
-    coins: [Option<u64>; 3],
+    coins: Coins,
     // The time of the profile.
     read_at: DataTime,
     // None without an answer about the museum.
@@ -181,7 +180,7 @@ impl Core {
             asked_by: vec![ask.asked_by],
             profile: found.name.clone(),
             profile_id: found.id,
-            coins: coins(&found.member, found.bank),
+            coins: Coins::of(&found.member, found.bank),
             read_at,
             museum_at: None,
             member: found.member.clone(),
@@ -288,7 +287,7 @@ impl Core {
                     question: Box::new(NetworthQuestion {
                         member: one.member.take(),
                         museum,
-                        bank: one.coins[1].unwrap_or(0),
+                        bank: one.coins.bank.unwrap_or(0),
                     }),
                 })
             })
@@ -310,7 +309,7 @@ impl Core {
         let Some(Pending {
             asked_by,
             profile_id,
-            coins: coins_now,
+            coins,
             museum,
             read_at,
             museum_at,
@@ -330,7 +329,7 @@ impl Core {
             Ok(calculated) => calculated,
             Err(failed) => return self.networth_unknown(asked_by, profile, failed, age),
         };
-        let bank = coins_now[1].is_some();
+        let bank = coins.bank.is_some();
         let with_museum = matches!(museum, Some(Museum::Shown(_)));
         let mut actions = Vec::new();
         if let (Some(profile), Some(at)) = (profile_id, time.new_read()) {
@@ -345,7 +344,7 @@ impl Core {
                 },
             )));
         }
-        let mut numbers = coins_now.to_vec();
+        let mut numbers = coins.numbers().to_vec();
         numbers.push(Some(total.round() as u64));
         let shown = NumbersNow {
             player,
@@ -364,7 +363,7 @@ impl Core {
                 return None;
             };
             let found = found.selected_or_first();
-            Some(coins(&found.member, found.bank).into())
+            Some(Coins::of(&found.member, found.bank).numbers().into())
         };
         let profile = profile.to_string();
         let detail = without_cosmetics
@@ -373,21 +372,17 @@ impl Core {
             self.with_earlier(shown, earlier, now, move |core, counts, _| {
                 (asked_by.into_iter())
                     .flat_map(|(requester, name)| {
-                        let line = |counts: &[Count]| {
+                        let line = |counts| {
                             Ok(networth_answer(
                                 &name,
                                 &profile,
-                                coins_now,
+                                coins,
                                 museum.as_ref(),
                                 counts,
                             ))
                         };
-                        let mut answer = line_with_gains(counts, age, &core.settings, line)
-                            .unwrap_or_else(|text| failure(&NETWORTH, text));
-                        if let Some(detail) = &detail {
-                            answer = answer.with_detail(detail);
-                        }
-                        core.answer(requester, answer.read_at(age))
+                        let detail = detail.as_deref();
+                        core.answer_line_with_gains(requester, &NETWORTH, age, counts, detail, line)
                     })
                     .collect()
             }),

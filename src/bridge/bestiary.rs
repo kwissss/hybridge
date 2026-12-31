@@ -36,7 +36,7 @@ pub(super) struct Bestiary {
     // The categories and the subcategories, where those with one name are one area.
     areas: Vec<(Words, Area)>,
     // Each family once, also one that is in two areas.
-    pub(super) all: Arc<[Family]>,
+    pub(super) unique_families: Arc<[Family]>,
 }
 
 impl List for Bestiary {
@@ -47,7 +47,7 @@ impl List for Bestiary {
         let rows: Vec<FamilyRow> = serde_json::from_str(body).ok()?;
         let mut families: Vec<(Words, Vec<Family>)> = Vec::new();
         let mut areas: Vec<(Words, Area)> = Vec::new();
-        let mut all: Vec<Family> = Vec::new();
+        let mut unique_families: Vec<Family> = Vec::new();
         for (name, area_names, mut mobs, tiers) in rows {
             mobs.sort_unstable();
             let mut area_names: Vec<String> = (area_names.iter())
@@ -65,8 +65,11 @@ impl List for Bestiary {
                 mobs,
                 tiers,
             };
-            if all.iter().all(|other| other.mobs != family.mobs) {
-                all.push(family.clone());
+            if unique_families
+                .iter()
+                .all(|other| other.mobs != family.mobs)
+            {
+                unique_families.push(family.clone());
             }
             for name in area_names {
                 match areas.iter_mut().find(|(_, area)| area.name == name) {
@@ -85,7 +88,7 @@ impl List for Bestiary {
         (!families.is_empty()).then_some(Self {
             families,
             areas,
-            all: all.into(),
+            unique_families: unique_families.into(),
         })
     }
 
