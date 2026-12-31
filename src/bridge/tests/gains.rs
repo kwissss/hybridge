@@ -87,12 +87,12 @@ impl World {
 
     // Somebody asked about the player so many seconds before the start.
     pub(super) fn read_before(&mut self, seconds: u64, profiles: &[Value]) {
+        self.answered_before(seconds, PROFILES, answer_with(profiles));
+    }
+
+    pub(super) fn answered_before(&mut self, seconds: u64, fetch: Fetch, body: String) {
         let at = wall(3) - Duration::from_secs(seconds);
-        let entry = PlayerHistoryEntry::Answer {
-            fetch: PROFILES,
-            body: answer_with(profiles),
-            at,
-        };
+        let entry = PlayerHistoryEntry::Answer { fetch, body, at };
         self.history.write(&entry, at).expect("a record").unwrap();
     }
 
@@ -200,7 +200,7 @@ fn kills(kills: &Value) -> Value {
 }
 
 // The line after these reads before the question, each so many seconds earlier.
-fn line_after(before: &[(u64, Value)], command: &str, now: &Value) -> String {
+pub(super) fn line_after(before: &[(u64, Value)], command: &str, now: &Value) -> String {
     let mut world = World::new();
     for (seconds, profile) in before {
         world.read_before(*seconds, std::slice::from_ref(profile));

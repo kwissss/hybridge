@@ -4,12 +4,15 @@
 use std::cmp::Reverse;
 use std::ops::Range;
 
+use serde_json::Value;
+
 use super::bestiary::BESTIARY;
 use super::skyblock::{experience, level_of};
 use crate::bridge::answer_style::{plural, thousands};
 use crate::bridge::bestiary::{Area, Family};
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::gains::{Count, Numbers, line_and_text};
 use crate::bridge::lookup_answers::MemberProfile;
 use crate::bridge::{CommandAnswer, Settings, answer_pages};
 
@@ -19,28 +22,28 @@ struct Score<'a> {
     deaths: u64,
 }
 
+fn kdr(kills: u64, deaths: u64) -> Option<String> {
+    (deaths > 0).then(|| format!("{:.2}", kills as f64 / deaths as f64))
+}
+
 impl Score<'_> {
-    fn count(&self) -> String {
-        bold(format!("{}/{}", self.kills, self.deaths))
-    }
-
-    fn kdr(&self) -> Option<String> {
-        (self.deaths > 0).then(|| format!("{:.2}", self.kills as f64 / self.deaths as f64))
-    }
-
     // As one of the families of an area.
     fn entry(&self) -> String {
-        let kdr = self.kdr().map(|kdr| format!(" ({kdr})"));
-        self.count() + &kdr.unwrap_or_default()
+        let Score { kills, deaths, .. } = self;
+        let kdr = kdr(*kills, *deaths).map(|kdr| format!(" ({kdr})"));
+        bold(format!("{kills}/{deaths}")) + &kdr.unwrap_or_default()
     }
 }
 
+// The kills or the deaths by the mobs of the family. Hypixel leaves out a mob with none.
+fn sum(member: &Value, counts: &str, family: &Family) -> Option<u64> {
+    let counts = member["bestiary"][counts].as_object()?;
+    let of_mob = |mob| counts.get(mob).map_or(0, experience);
+    Some(family.mobs.iter().map(of_mob).sum())
+}
+
 fn scores<'a>(profile: &MemberProfile, families: &'a [Family]) -> Vec<Score<'a>> {
-    let bestiary = &profile.member["bestiary"];
-    let sum = |counts: &str, family: &Family| -> u64 {
-        let of_mob = |mob| experience(&bestiary[counts][mob]);
-        family.mobs.iter().map(of_mob).sum()
-    };
+    let sum = |counts, family| sum(&profile.member, counts, family).unwrap_or(0);
     (families.iter())
         .map(|family| Score {
             family,
@@ -58,31 +61,55 @@ fn nothing(profile: &MemberProfile, name: &str) -> CommandAnswer {
     ))
 }
 
+// The kills and the deaths of each family.
+pub fn family_numbers(member: &Value, families: &[Family]) -> Numbers {
+    (families.iter())
+        .flat_map(|family| ["kills", "deaths"].map(|counts| sum(member, counts, family)))
+        .collect()
+}
+
 // The families are those with the name that the member asked for. The one with the most kills counts.
-pub fn family_answer(profile: &MemberProfile, families: &[Family]) -> CommandAnswer {
-    let scores = scores(profile, families);
-    let Some(score) = scores
-        .iter()
-        .max_by_key(|score| (score.kills, score.deaths))
-    else {
-        return nothing(profile, &families[0].name);
+pub fn family_answer(
+    profile: &MemberProfile,
+    families: &[Family],
+    counts: &[Count],
+    settings: &Settings,
+) -> Result<CommandAnswer, String> {
+    let shown = (families.iter().zip(counts.chunks(2)))
+        .max_by_key(|(_, counts)| (counts[0].number, counts[1].number))
+        .filter(|(_, counts)| counts.iter().any(|count| count.number > 0));
+    let Some((family, counts)) = shown else {
+        return Ok(nothing(profile, &families[0].name));
     };
-    let mut name = score.family.name.clone();
+    let mut name = family.name.clone();
     if families.len() > 1 {
-        name.push_str(&format!(" ({})", score.family.area));
+        name.push_str(&format!(" ({})", family.area));
     }
-    let mut line = format!(
-        "{name} data for {} ({}) k/d (kdr): {}",
-        bold(&profile.player),
-        profile.profile,
-        score.count()
-    );
-    if let Some(kdr) = score.kdr().filter(|_| score.kills > 0) {
-        line.push_str(&format!(" ({})", bold(kdr)));
+    let (kills, deaths) = (counts[0].number, counts[1].number);
+    // Pridge reads the kills of a family without deaths as a number, so they have no gain.
+    let game_shows = |line: &str| deaths > 0 && profile.line_fits(line, settings);
+    let (line, text) = line_and_text(counts, game_shows, |counts| {
+        let mut line = format!(
+            "{name} data for {} ({}) k/d (kdr): {}",
+            bold(&profile.player),
+            profile.profile,
+            kills_and_deaths(counts)
+        );
+        if let Some(kdr) = kdr(kills, deaths).filter(|_| kills > 0) {
+            line.push_str(&format!(" ({})", bold(kdr)));
+        }
+        Ok(line)
+    })?;
+    let post = format!("{text}\n-# {}", tier(kills, &family.tiers));
+    Ok(CommandAnswer::in_game(line).posted_as(post))
+}
+
+fn kills_and_deaths(counts: &[Count]) -> String {
+    if counts.iter().all(|count| count.gain().is_empty()) {
+        return bold(format!("{}/{}", counts[0].number, counts[1].number));
     }
-    let tier = tier(score.kills, &score.family.tiers);
-    let post = format!("{}\n-# {tier}", on_discord(&line));
-    CommandAnswer::in_game(line).posted_as(post)
+    let [kills, deaths] = [counts[0], counts[1]].map(|count| bold(count.number) + &count.gain());
+    format!("{kills}/{deaths}")
 }
 
 // "Tier 7 of 15, 39 kills to tier 8"

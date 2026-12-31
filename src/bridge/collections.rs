@@ -1,4 +1,4 @@
-use super::commands::collection::{COLLECTION, collection_answer};
+use super::commands::collection::{COLLECTION, collection_answer, own_amount};
 use super::item_names;
 use super::item_search::{Match, Words, best};
 use super::list_lookups::{List, ListLookups};
@@ -40,9 +40,14 @@ impl List for Collections {
             .find_map(|how| best(&typed, self.0.iter().map(|(words, _)| words), how))
             .map(|at| {
                 let collection = self.0[at].1.clone();
-                Lookup::new(&COLLECTION, move |profile, _, _| {
-                    collection_answer(profile, &collection)
-                })
+                let counted = collection.clone();
+                Lookup::with_counts(
+                    &COLLECTION,
+                    move |data| vec![own_amount(data.member, &counted)],
+                    move |profile, counts, settings, _| {
+                        collection_answer(profile, &collection, counts, settings)
+                    },
+                )
             })
     }
 

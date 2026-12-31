@@ -7,15 +7,15 @@ use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, api_off, experience};
 use super::{Definition, Invocation};
-use crate::bridge::answer_style::{noun, shortened, thousands};
+use crate::bridge::answer_style::{noun, shortened};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::lookup_answers::failure;
-use crate::bridge::player_api::ActiveProfiles;
+use crate::bridge::gains::{Count, NumbersNow, Records};
+use crate::bridge::player_api::{ActiveProfiles, museums_of};
 use crate::bridge::questions::{PlayerRead, Question};
-use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester};
+use crate::bridge::{Action, Cause, Core, PlayerUuid, ProfileId, Requester};
 
 pub const MUSEUM: Definition = lookup(
     "museum",
@@ -36,10 +36,14 @@ fn museum(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     core.start_player_command(&MUSEUM, invocation, command, true, now)
 }
 
-fn museum_answer(player: &str, profile: &str, museum: Option<&Value>) -> Answer {
-    let museum = museum.ok_or_else(|| api_off("Museum", player, profile))?;
-    let items = museum["items"].as_object().map_or(0, |items| items.len()) as u64;
-    if items == 0 {
+fn donated_items(museum: &Value) -> Option<u64> {
+    (museum["items"].as_object()).map(|items| items.len() as u64)
+}
+
+// The value is None for a hidden museum.
+fn museum_answer(player: &str, profile: &str, value: Option<u64>, items: Count) -> Answer {
+    let value = value.ok_or_else(|| api_off("Museum", player, profile))?;
+    if items.number == 0 {
         return Ok(format!(
             "{player} ({profile}) has donated no items to the museum."
         ));
@@ -47,9 +51,9 @@ fn museum_answer(player: &str, profile: &str, museum: Option<&Value>) -> Answer 
     Ok(format!(
         "{} ({profile}) donated {} {} to the museum, worth {}.",
         bold(player),
-        bold(thousands(items)),
-        noun(items, "item", "items"),
-        bold(shortened(experience(&museum["value"]))),
+        items.bold(),
+        noun(items.number, "item", "items"),
+        bold(shortened(value)),
     ))
 }
 
@@ -99,13 +103,32 @@ impl Core {
         let mut actions = Vec::new();
         let asks = (self.museums.museum_asks).collect_if(uuid, |ask| ask.id == profile);
         for ask in asks {
-            let answer = match or_old(read) {
-                Ok((found, time)) => museum_answer(&ask.player, &ask.profile, found.as_ref())
-                    .map_or_else(|text| failure(&MUSEUM, text), CommandAnswer::in_game)
-                    .read_at(self.data_age(ask.read_at.older(time), now)),
-                Err(text) => failure(&MUSEUM, text.into()),
+            let (found, time) = match or_old(read) {
+                Ok(read) => read,
+                Err(text) => {
+                    actions.extend(self.lookup_failure(&MUSEUM, ask.requester, text.into()));
+                    continue;
+                }
             };
-            actions.extend(self.answer(ask.requester, answer));
+            let age = self.data_age(ask.read_at.older(time), now);
+            let shown = NumbersNow {
+                player: uuid,
+                numbers: vec![found.as_ref().and_then(donated_items)],
+                records: Some(Records::Museum(profile)),
+                read_at: time.at,
+            };
+            let earlier = move |record: &str| {
+                let museums = museums_of(record)?;
+                Some(vec![donated_items(museums.get(uuid.as_str())?)])
+            };
+            let value = (found.as_ref()).map(|museum| experience(&museum["value"]));
+            actions.extend(
+                self.with_earlier(shown, earlier, now, move |core, counts, _| {
+                    core.answer_line_with_gains(ask.requester, &MUSEUM, age, counts, |counts| {
+                        museum_answer(&ask.player, &ask.profile, value, counts[0])
+                    })
+                }),
+            );
         }
         actions
     }

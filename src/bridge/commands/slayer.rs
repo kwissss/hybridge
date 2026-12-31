@@ -1,10 +1,11 @@
 use std::time::Instant;
 
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, Levels, choice, experience, level_of, names, pick};
+use super::skyblock::{Answer, Levels, amount, choice, experience, level_of, names, pick};
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
@@ -60,31 +61,35 @@ const SLAYERS: [Slayer; 6] = [
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let slayer = pick(&invocation, &SLAYERS, |s| s.name);
-    let lookup = Lookup::line(&SLAYER, move |profile| slayer_answer(profile, slayer));
+    let lookup = Lookup::with_gains(
+        &SLAYER,
+        move |member| [slayer.and_then(|slayer| slayer_xp(member, slayer))],
+        move |profile, [xp]| slayer_answer(profile, slayer, xp),
+    );
     core.start_lookup(lookup, invocation, now)
 }
 
-fn slayer_xp(member: &serde_json::Value, slayer: &Slayer) -> u64 {
-    experience(&member["slayer"]["slayer_bosses"][slayer.name.to_lowercase()]["xp"])
+fn slayer_xp(member: &serde_json::Value, slayer: &Slayer) -> Option<u64> {
+    amount(&member["slayer"]["slayer_bosses"][slayer.name.to_lowercase()]["xp"])
 }
 
 pub(super) fn slayer_levels(member: &serde_json::Value) -> Levels {
     SLAYERS
         .iter()
         .map(|slayer| {
-            let level = level_of(slayer_xp(member, slayer), slayer.levels);
+            let level = level_of(slayer_xp(member, slayer).unwrap_or(0), slayer.levels);
             (slayer.name, level)
         })
         .collect()
 }
 
-fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
+fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>, xp: Count) -> Answer {
     let Some(slayer) = slayer else {
         let listed: Vec<String> = SLAYERS
             .iter()
             .zip(slayer_levels(&profile.member))
             .map(|(slayer, (name, level))| {
-                let xp = slayer_xp(&profile.member, slayer);
+                let xp = slayer_xp(&profile.member, slayer).unwrap_or(0);
                 format!("{name} {} ({} XP)", bold(level), shortened(xp))
             })
             .collect();
@@ -95,7 +100,6 @@ fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
             listed.join(", "),
         ));
     };
-    let xp = slayer_xp(&profile.member, slayer);
     let boss = &profile.member["slayer"]["slayer_bosses"][slayer.name.to_lowercase()];
     let kills: Vec<String> = (0..5)
         .map(|tier| thousands(experience(&boss[format!("boss_kills_tier_{tier}")])))
@@ -106,7 +110,7 @@ fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
         slayer.name,
         bold(&profile.player),
         profile.profile,
-        bold(thousands(xp)),
+        xp.bold(),
         kills.join(" | ")
     ))
 }

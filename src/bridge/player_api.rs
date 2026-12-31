@@ -116,7 +116,8 @@ pub(super) fn discord_name_of(body: &str) -> Result<Option<String>, ()> {
 // What Hypixel counts for a player over all their profiles.
 #[derive(Clone, Copy)]
 pub(super) struct Achievements {
-    pub commissions: u64,
+    // None without a count.
+    pub commissions: Option<u64>,
     pub divan_treasures: u64,
 }
 
@@ -127,10 +128,10 @@ pub(super) fn achievements_of(body: &str) -> Result<Achievements, ()> {
     if json["success"] != Value::Bool(true) {
         return Err(());
     }
-    let count = |key: &str| player["achievements"][key].as_u64().unwrap_or(0);
+    let count = |key: &str| player["achievements"][key].as_u64();
     Ok(Achievements {
         commissions: count("skyblock_hard_working_miner"),
-        divan_treasures: count("skyblock_divans_treasures"),
+        divan_treasures: count("skyblock_divans_treasures").unwrap_or(0),
     })
 }
 
@@ -147,9 +148,11 @@ pub(super) fn museums_of(body: &str) -> Option<Map<String, Value>> {
 }
 
 // The Garden of a profile, which its members share.
+#[derive(Clone)]
 pub(super) struct Garden {
     pub experience: u64,
-    pub visitors: u64,
+    // None without a number.
+    pub visitors: Option<u64>,
     pub unique_visitors: u64,
     // By the ID of the crop.
     pub harvested: Value,
@@ -170,12 +173,12 @@ pub(super) fn garden_of(body: &str) -> Result<Option<Garden>, ()> {
         return Err(());
     }
     // A new Garden can come without a number.
-    let number = |value: &Value| value.as_f64().unwrap_or(0.0) as u64;
+    let number = |value: &Value| value.as_f64().map(|number| number as u64);
     let visitors = &garden["commission_data"];
     Ok(Some(Garden {
-        experience: number(&garden["garden_experience"]),
+        experience: number(&garden["garden_experience"]).unwrap_or(0),
         visitors: number(&visitors["total_completed"]),
-        unique_visitors: number(&visitors["unique_npcs_served"]),
+        unique_visitors: number(&visitors["unique_npcs_served"]).unwrap_or(0),
         harvested: garden["resources_collected"].clone(),
         crop_upgrades: garden["crop_upgrade_levels"].clone(),
     }))

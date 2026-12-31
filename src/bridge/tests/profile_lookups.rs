@@ -6,7 +6,7 @@ use super::skyblock_lookups::{
 use super::*;
 
 // The pattern from formats_default.json of shrimple-guild/pridge at commit 480d447.
-const PRIDGE_TROPHY_FISH: &str = r"^Trophy fish for (.+) \((.+)\): Total: (\d+) \| Bronze: (\d+)\/18 \| Silver: (\d+)\/18 \| Gold: (\d+)\/18 \| Diamond: (\d+)\/18$";
+pub(super) const PRIDGE_TROPHY_FISH: &str = r"^Trophy fish for (.+) \((.+)\): Total: (\d+) \| Bronze: (\d+)\/18 \| Silver: (\d+)\/18 \| Gold: (\d+)\/18 \| Diamond: (\d+)\/18$";
 
 #[test]
 fn bestiary_shows_the_last_claimed_milestone() {

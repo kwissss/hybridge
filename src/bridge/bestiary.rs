@@ -1,6 +1,6 @@
 use super::answer_pages::page_number;
 use super::commands::bestiary::BESTIARY;
-use super::commands::bestiary_kills::{area_answer, family_answer};
+use super::commands::bestiary_kills::{area_answer, family_answer, family_numbers};
 use super::commands::run::without_signs;
 use super::item_names;
 use super::item_search::{Match, Words, best};
@@ -100,9 +100,14 @@ impl Bestiary {
                 best(&typed, families, how)
                     .map(|at| {
                         let families = self.families[at].1.clone();
-                        Lookup::new(&BESTIARY, move |profile, _, _| {
-                            Ok(family_answer(profile, &families))
-                        })
+                        let counted = families.clone();
+                        Lookup::with_counts(
+                            &BESTIARY,
+                            move |data| family_numbers(data.member, &counted),
+                            move |profile, counts, settings, _| {
+                                family_answer(profile, &families, counts, settings)
+                            },
+                        )
                     })
                     .or_else(|| {
                         best(&typed, areas, how).map(|at| {

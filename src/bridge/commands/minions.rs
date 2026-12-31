@@ -4,10 +4,11 @@ use serde_json::Value;
 
 use super::Definition;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, level_of};
+use super::skyblock::level_of;
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
-use crate::bridge::lookup_answers::{Lookup, MemberProfile};
+use crate::bridge::gains::Count;
+use crate::bridge::lookup_answers::{Lookup, MemberProfile, ProfileData, line_with_gains};
 
 pub const MINIONS: Definition = lookup(
     "minions",
@@ -15,7 +16,13 @@ pub const MINIONS: Definition = lookup(
     "Minions",
     "Show the unique minions of a player's co-op",
     |core, invocation, now| {
-        core.start_lookup(Lookup::line(&MINIONS, minions_answer), invocation, now)
+        let numbers = |data: ProfileData| vec![unique_minions(data)];
+        let lookup = Lookup::with_counts(&MINIONS, numbers, |profile, counts, settings, _| {
+            line_with_gains(counts, profile.age, settings, |counts| {
+                Ok(minions_line(profile, counts[0]))
+            })
+        });
+        core.start_lookup(lookup, invocation, now)
     },
 );
 
@@ -26,24 +33,29 @@ const SLOT_CRAFTS: [u64; 22] = [
     650, 700,
 ];
 
-fn minions_answer(profile: &MemberProfile) -> Answer {
-    let (player, name) = (&profile.player, &profile.profile);
-    let own = &profile.member["player_data"]["crafted_generators"];
-    let crafted: HashSet<&str> = std::iter::once(own)
-        .chain(profile.others.iter().map(|other| &other.crafted_minions))
+// None when no member of the co-op has a list of them.
+fn unique_minions(ProfileData { member, others }: ProfileData) -> Option<u64> {
+    let own = &member["player_data"]["crafted_generators"];
+    let mut lists = std::iter::once(own)
+        .chain(others.iter().map(|other| &other.crafted_minions))
         .filter_map(Value::as_array)
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect();
-    let count = crafted.len() as u64;
+        .peekable();
+    lists.peek()?;
+    let crafted: HashSet<&str> = lists.flatten().filter_map(Value::as_str).collect();
+    Some(crafted.len() as u64)
+}
+
+fn minions_line(profile: &MemberProfile, crafted: Count) -> String {
+    let (player, name) = (&profile.player, &profile.profile);
+    let count = crafted.number;
     if count == 0 {
-        return Ok(format!("No minions found for {player} ({name})."));
+        return format!("No minions found for {player} ({name}).");
     }
     let minions = noun(count, "minion", "minions");
     let mut line = format!(
         "{} ({name}) {} unique {minions}",
         bold(player),
-        bold(thousands(count))
+        crafted.bold()
     );
     let bought = profile.bought_minion_slots;
     let slots = FIRST_SLOTS + level_of(count, &SLOT_CRAFTS) as u64 + bought;
@@ -54,5 +66,5 @@ fn minions_answer(profile: &MemberProfile) -> Answer {
     if let Some(next) = SLOT_CRAFTS.iter().find(|crafts| **crafts > count) {
         line.push_str(&format!(", next slot at {next}"));
     }
-    Ok(line)
+    line
 }

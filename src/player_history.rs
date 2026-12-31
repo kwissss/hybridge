@@ -163,12 +163,13 @@ impl PlayerHistory {
         let read = || {
             let mut statement = self.connection.prepare(
                 "SELECT data FROM player_reads
-                 WHERE kind = 'profile' AND profile = ?1 AND player = ?2 AND last_at >= ?3
+                 WHERE kind = ?1 AND player IS ?2 AND profile IS ?3 AND last_at >= ?4
                  ORDER BY last_at, id",
             )?;
-            let profile = question.profile.to_string();
+            let (kind, player, profile) = question.records.key();
+            let profile = profile.map(|id| id.to_string());
             let records = statement.query_map(
-                params![profile, question.player, unix(question.since)],
+                params![kind, player, profile, unix(question.since)],
                 |row| Ok(decompressed(&row.get::<_, Vec<u8>>(0)?)),
             )?;
             question.earlier(records)

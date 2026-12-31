@@ -1,13 +1,15 @@
 use std::time::Instant;
 
+use serde_json::Value;
+
 use super::profile_lookups::lookup;
 use super::skyblock::{
-    Answer, Levels, average_level, choice, experience, level_answer, level_list, level_of, pick,
-    pridge_level,
+    Answer, Levels, amount, average_level, choice, experience, level_answer, level_list, level_of,
+    pick, pridge_level,
 };
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
-use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
@@ -49,18 +51,20 @@ const XP_ABOVE: u64 = 200_000_000;
 const CLASSES: [&str; 5] = ["Healer", "Mage", "Berserk", "Archer", "Tank"];
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let class = pick(&invocation, &CLASSES, |c| *c);
-    let lookup = Lookup::line(&CATACOMBS, move |profile| {
-        catacombs_answer(profile, class.copied())
-    });
+    let class = pick(&invocation, &CLASSES, |c| *c).copied();
+    let lookup = Lookup::with_gains(
+        &CATACOMBS,
+        move |member| [shown_total(member, class)],
+        move |profile, [total]| catacombs_answer(profile, class, total),
+    );
     core.start_lookup(lookup, invocation, now)
 }
 
-pub(super) fn catacombs_level(member: &serde_json::Value) -> usize {
+pub(super) fn catacombs_level(member: &Value) -> usize {
     level_of(catacombs_xp(member), &DUNGEON_XP)
 }
 
-fn catacombs_xp(member: &serde_json::Value) -> u64 {
+fn catacombs_xp(member: &Value) -> u64 {
     experience(&member["dungeons"]["dungeon_types"]["catacombs"]["experience"])
 }
 
@@ -70,7 +74,7 @@ fn level_with_overflow(experience: u64) -> usize {
 }
 
 // Hypixel's own total can be far below the sum of the floors.
-fn completed_runs(dungeons: &serde_json::Value) -> u64 {
+fn completed_runs(dungeons: &Value) -> u64 {
     (["catacombs", "master_catacombs"].iter())
         .filter_map(|kind| dungeons["dungeon_types"][kind]["tier_completions"].as_object())
         .flatten()
@@ -79,15 +83,23 @@ fn completed_runs(dungeons: &serde_json::Value) -> u64 {
         .sum()
 }
 
-fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
+fn class_xp<'a>(dungeons: &'a Value, class: &str) -> &'a Value {
+    &dungeons["player_classes"][class.to_lowercase()]["experience"]
+}
+
+// The experience of the class, or the secrets without one.
+fn shown_total(member: &Value, class: Option<&str>) -> Option<u64> {
+    let dungeons = &member["dungeons"];
+    amount(class.map_or(&dungeons["secrets"], |class| class_xp(dungeons, class)))
+}
+
+fn catacombs_answer(profile: &MemberProfile, class: Option<&str>, total: Count) -> Answer {
     let dungeons = &profile.member["dungeons"];
-    let class_xp =
-        |class: &str| experience(&dungeons["player_classes"][class.to_lowercase()]["experience"]);
     if let Some(class) = class {
-        let xp = class_xp(class);
-        let level = level_with_overflow(xp);
+        let xp = total;
+        let level = level_with_overflow(xp.number);
         if level > DUNGEON_XP.len() {
-            let overflow = xp - DUNGEON_XP[DUNGEON_XP.len() - 1];
+            let overflow = xp.number - DUNGEON_XP[DUNGEON_XP.len() - 1];
             let label = "Overflow XP".into();
             return pridge_level(class, profile, level.to_string(), xp, label, overflow);
         }
@@ -96,12 +108,15 @@ fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
     let catacombs = level_with_overflow(catacombs_xp(&profile.member));
     let levels: Levels = CLASSES
         .iter()
-        .map(|class| (*class, level_with_overflow(class_xp(class))))
+        .map(|class| {
+            let xp = experience(class_xp(dungeons, class));
+            (*class, level_with_overflow(xp))
+        })
         .collect();
     let average = average_level(&levels);
     let mut found = String::new();
     if dungeons["secrets"].is_number() {
-        let secrets = experience(&dungeons["secrets"]);
+        let secrets = total.number;
         let noun = if secrets == 1 { "secret" } else { "secrets" };
         let runs = completed_runs(dungeons);
         let rate = if runs > 0 {
@@ -109,7 +124,7 @@ fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
         } else {
             String::new()
         };
-        found = format!("{} {noun}{rate}, ", thousands(secrets));
+        found = format!("{total} {noun}{rate}, ");
     }
     let above = (levels.iter().map(|(_, level)| *level)).any(|level| level > DUNGEON_XP.len());
     let overflow = if above || catacombs > DUNGEON_XP.len() {

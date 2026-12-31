@@ -5,13 +5,10 @@ use std::iter::{Sum, repeat};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-use serde_json::Value;
-
-use super::answer_style::thousands;
-use super::bold::bold;
-use super::lookup_answers::{Lookup, MemberProfile};
-use super::player_api::{Profiles, profiles_of};
-use super::{Action, Core, PlayerUuid, ProfileId, Requester};
+use super::answer_style::{shortened, thousands};
+use super::bold::{bold, on_discord};
+use super::commands::skyblock::Answer;
+use super::{Action, Core, PlayerUuid, ProfileId};
 
 const WEEK: Duration = Duration::from_secs(7 * 86_400);
 
@@ -21,32 +18,43 @@ const WAIT: Duration = Duration::from_secs(1);
 // In the order of the command. None for a field that is missing.
 pub type Numbers = Vec<Option<u64>>;
 
-// Reads the numbers of a command that show a gain out of a member's object in Hypixel's profile.
-// One reader takes them from the answer and from the records, so both count alike.
+type ReadRecord = dyn Fn(&str) -> Option<Numbers> + Send + Sync;
+
+// Reads the numbers of an answer out of a record, or None out of one without that data.
 #[derive(Clone)]
-pub(super) struct NumberReader(Arc<dyn Fn(&Value) -> Numbers + Send + Sync>);
+struct RecordReader(Arc<ReadRecord>);
 
-impl NumberReader {
-    pub fn new<const N: usize>(
-        read: impl Fn(&Value) -> [Option<u64>; N] + Send + Sync + 'static,
-    ) -> Self {
-        Self(Arc::new(move |member| read(member).into()))
-    }
-
-    pub fn read(&self, member: &Value) -> Numbers {
-        (self.0)(member)
-    }
-}
-
-impl fmt::Debug for NumberReader {
+impl fmt::Debug for RecordReader {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("NumberReader")
+        f.write_str("RecordReader")
     }
 }
 
-impl PartialEq for NumberReader {
+impl PartialEq for RecordReader {
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+// The records that hold the earlier numbers of an answer.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Records {
+    Profile(PlayerUuid, ProfileId),
+    Player(PlayerUuid),
+    // Of all the members of the profile.
+    Museum(ProfileId),
+    Garden(ProfileId),
+}
+
+impl Records {
+    // The kind, the player, and the profile, as `player_records` gives them.
+    pub fn key(self) -> (&'static str, Option<PlayerUuid>, Option<ProfileId>) {
+        match self {
+            Self::Profile(player, profile) => ("profile", Some(player), Some(profile)),
+            Self::Player(player) => ("player", Some(player), None),
+            Self::Museum(profile) => ("museum", None, Some(profile)),
+            Self::Garden(profile) => ("garden", None, Some(profile)),
+        }
     }
 }
 
@@ -69,11 +77,21 @@ impl Count {
         bold(thousands(self.number)) + &self.gain()
     }
 
-    fn gain(self) -> String {
+    // The same with both shortened, each on its own.
+    pub fn bold_short(self) -> String {
+        bold(shortened(self.number)) + &self.gain_as(shortened)
+    }
+
+    // With the space before it. Empty without a gain.
+    pub fn gain(self) -> String {
+        self.gain_as(thousands)
+    }
+
+    fn gain_as(self, text: fn(u64) -> String) -> String {
         (self.before)
             .and_then(|before| self.number.checked_sub(before))
             .filter(|gain| *gain > 0)
-            .map_or_else(String::new, |gain| format!(" (+{})", thousands(gain)))
+            .map_or_else(String::new, |gain| format!(" (+{})", text(gain)))
     }
 }
 
@@ -97,16 +115,35 @@ impl Sum for Count {
     }
 }
 
+// The line for the game, and the text for a bridge channel, which has all the gains. When the game
+// cannot show the line with them, it gets the line without any, because one number without its gain
+// would look unchanged.
+pub(super) fn line_and_text(
+    counts: &[Count],
+    game_shows: impl FnOnce(&str) -> bool,
+    line: impl Fn(&[Count]) -> Answer,
+) -> Result<(String, String), String> {
+    let whole = line(counts)?;
+    let text = on_discord(&whole);
+    if game_shows(&whole) {
+        return Ok((whole, text));
+    }
+    let without: Vec<Count> = (counts.iter())
+        .map(|count| Count::without_gain(count.number))
+        .collect();
+    Ok((line(&without)?, text))
+}
+
 // What the player history has to find for an answer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GainQuestion {
     // Two questions about one player can wait at the same time.
     pub id: u64,
     pub player: PlayerUuid,
-    pub profile: ProfileId,
+    pub records: Records,
     // A record counts when Hypixel still gave it then or later.
     pub since: SystemTime,
-    reader: NumberReader,
+    reader: RecordReader,
     // Those of the answer.
     numbers: Numbers,
 }
@@ -126,10 +163,9 @@ impl GainQuestion {
         while misses(&found)
             && let Some(record) = records.next().transpose()?
         {
-            let Profiles::Found(profiles) = profiles_of(&record, self.player) else {
+            let Some(numbers) = (self.reader.0)(&record) else {
                 continue;
             };
-            let numbers = self.reader.read(&profiles.selected_or_first().member);
             for (found, number) in found.iter_mut().zip(numbers) {
                 *found = found.or(number);
             }
@@ -138,14 +174,24 @@ impl GainQuestion {
     }
 }
 
+// The numbers of an answer that show a gain, and where the player history has the earlier ones.
+pub(super) struct NumbersNow {
+    pub player: PlayerUuid,
+    pub numbers: Numbers,
+    // None when there can be none.
+    pub records: Option<Records>,
+    // When Hypixel gave the numbers.
+    pub read_at: Instant,
+}
+
+type AnswerWithCounts = dyn FnOnce(&mut Core, &[Count], Instant) -> Vec<Action> + Send;
+
 // An answer that waits for the player history.
 struct WaitingAnswer {
     question: u64,
     since: Instant,
-    requester: Requester,
-    lookup: Lookup,
-    profile: MemberProfile,
     numbers: Numbers,
+    answer: Box<AnswerWithCounts>,
 }
 
 #[derive(Default)]
@@ -155,41 +201,41 @@ pub(super) struct GainWaits {
 }
 
 impl Core {
-    // The answer goes out at once when none of its numbers can have a gain.
-    pub(super) fn answer_with_gains(
+    // Reads the earlier numbers with `read`, and then answers. That is at once when no number can
+    // have a gain.
+    pub(super) fn with_earlier(
         &mut self,
-        requester: Requester,
-        lookup: Lookup,
-        profile: MemberProfile,
+        now_shown: NumbersNow,
+        read: impl Fn(&str) -> Option<Numbers> + Send + Sync + 'static,
         now: Instant,
+        answer: impl FnOnce(&mut Core, &[Count], Instant) -> Vec<Action> + Send + 'static,
     ) -> Vec<Action> {
-        let reader = lookup.gains.clone();
-        let numbers =
-            (reader.as_ref()).map_or_else(Vec::new, |reader| reader.read(&profile.member));
+        let NumbersNow {
+            player,
+            numbers,
+            records,
+            read_at,
+        } = now_shown;
         let any = numbers.iter().flatten().any(|number| *number > 0);
         let waits = &mut self.lookup_commands.gain_waits;
         let question = waits.last_question + 1;
         let waiting = WaitingAnswer {
             question,
             since: now,
-            requester,
-            lookup,
-            profile,
-            numbers,
+            numbers: numbers.clone(),
+            answer: Box::new(answer),
         };
-        let (Some(reader), Some(id), true) = (reader, waiting.profile.id, any) else {
+        let Some(records) = records.filter(|_| any) else {
             return self.answer_after_wait(waiting, vec![], now);
         };
         waits.last_question = question;
-        let (player, read_at) = (waiting.profile.uuid, waiting.profile.read_at);
-        let numbers = waiting.numbers.clone();
         waits.answers.push(waiting);
         vec![Action::ReadPlayerHistory(GainQuestion {
             id: question,
             player,
-            profile: id,
+            records,
             since: self.wall_time(read_at) - WEEK,
-            reader,
+            reader: RecordReader(Arc::new(read)),
             numbers,
         })]
     }
@@ -232,8 +278,6 @@ impl Core {
                 before,
             })
             .collect();
-        let wall = self.wall_time(now);
-        let answer = (waiting.lookup).answer(&waiting.profile, &counts, &self.settings, wall);
-        self.answer(waiting.requester, answer)
+        (waiting.answer)(self, &counts, now)
     }
 }

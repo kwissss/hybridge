@@ -13,6 +13,8 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 ## Rules
 
 1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `!level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge. One exception is `!collection` at the last tier: the shape needs the tier, which says nothing more there, so the answer is `PolarBlunk (Apple) has 6,075,164 Mithril.` The other one is the age of old data in rule 10.
+   - A gain of rule 11 follows its number, inside the part that Pridge takes the number from: `Total XP: 53,923 (+204)`.
+   - Pridge reads the total of `!trophyfish`, the kills of `!be` with a family without deaths, and the amount of `!collection` with a next tier as plain numbers. So the game never shows their gains, and only a bridge channel does.
 2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.` The age of old data is an exception here too.
 3. One answer is one line. A sentence ends with a period, and a line that is not a sentence has none. A line that ends with a version has none, so that the period does not read as a part of the version: `Hypixel connected, Discord connected, up 20s, version 0.1.4`.
 4. A number over 999 has a comma as the thousands separator: `12,345`. A very large value can use `K`, `M`, or from a billion on `B`, with at most one decimal: `1.2M`.
@@ -24,7 +26,7 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 10. After a failed read of the Hypixel API, a stat command shows the last good data about the player, and the line ends with its age: `Steve (Apple) killed 412 Stoneworms and 98 Scathas (19%). (5h old)`. The age is in whole hours, rounded down, from `1h` to `23h`.
     - A line in a shape of rule 1 ends with it too, although Pridge then takes the age as a part of a value. `!trophyfish` matches no shape then, so its line shows as a Discord message.
     - `CommandAnswer::read_at` adds the age, and no command does it itself. A command that fills the line up asks `MemberProfile::line_fits`, which leaves room for it.
-11. Some counts of a stat command show their gain of up to 7 days in parentheses after the number: `killed 380 (+1) Stoneworms`. `Lookup::with_gains` finds the gain. When the line is too long with its gains, the game shows none of them, because one number without its gain would look unchanged.
+11. Some counts of a stat command show their gain of up to 7 days in parentheses after the number: `killed 380 (+1) Stoneworms`. A shortened number has a gain that is shortened on its own: `1.2M (+350)`. `Lookup::with_gains` finds the gains of a member profile, and `Core::with_earlier` those of other data. When the line is too long with its gains, the game shows none of them, because one number without its gain would look unchanged.
 
 ## The text in a bridge channel
 

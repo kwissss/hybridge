@@ -4,6 +4,7 @@ use super::slayer::slayer_levels;
 use super::{Argument, Invocation, Kind};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::MemberProfile;
 
 pub(super) const fn choice(
@@ -58,15 +59,15 @@ pub(super) fn level_list(levels: &[(&str, usize)]) -> String {
 pub(super) fn level_answer(
     name: &str,
     profile: &MemberProfile,
-    experience: u64,
+    xp: Count,
     totals: &[u64],
 ) -> Answer {
-    let level = level_of(experience, totals);
+    let level = level_of(xp.number, totals);
     let (label, rest) = match totals.get(level) {
-        Some(next) => (format!("XP for level {}", level + 1), next - experience),
-        None => ("Overflow XP".into(), experience - totals[totals.len() - 1]),
+        Some(next) => (format!("XP for level {}", level + 1), next - xp.number),
+        None => ("Overflow XP".into(), xp.number - totals[totals.len() - 1]),
     };
-    pridge_level(name, profile, level.to_string(), experience, label, rest)
+    pridge_level(name, profile, level.to_string(), xp, label, rest)
 }
 
 // Pridge redraws a line in the exact shape of one of its two level rules as a block.
@@ -74,16 +75,15 @@ pub(super) fn pridge_level(
     name: &str,
     profile: &MemberProfile,
     level: String,
-    experience: u64,
+    xp: Count,
     label: String,
     rest: u64,
 ) -> Answer {
     Ok(format!(
-        "{name} level for {} ({}): {} | Total XP: {} | {label}: {}",
+        "{name} level for {} ({}): {} | Total XP: {xp} | {label}: {}",
         bold(&profile.player),
         profile.profile,
         bold(level),
-        thousands(experience),
         thousands(rest)
     ))
 }

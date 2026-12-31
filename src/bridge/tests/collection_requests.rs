@@ -87,11 +87,12 @@ fn members_who_ask_before_the_list_comes_share_one_read() {
     assert_eq!(asked(&actions), 0);
     actions.extend(core.handle(fetched(uuid("polarblunk"), MOJANG_POLARBLUNK), now));
     actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), &lotuses()), now));
+    // An answer without a number that can have a gain does not wait for the player history.
     assert_eq!(
         answers(&mut core, actions, now),
         [
-            gc(LOTUS),
             gc("Mithril data for PolarBlunk (Apple): 0/9 (0/50)"),
+            gc(LOTUS),
         ]
     );
 }
