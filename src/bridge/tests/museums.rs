@@ -6,7 +6,7 @@ use super::fun::steve_types;
 use super::guild_keys::APPLICATION;
 use super::live_answers::told;
 use super::lookups::{answers, prefix_from, uuid};
-use super::networth::{World, museums, profile_id};
+use super::networth::{World, museums, only_total, profile_id};
 use super::networth_profiles::{self as named, APPLE_ID, PEAR_ID};
 use super::request_causes::{lines, player};
 use super::worst_name_profiles::asks;
@@ -218,11 +218,13 @@ fn a_failed_museum_changes_nothing_in_a_networth_that_has_its_museum() {
     assert!(actions.iter().any(calculates), "{actions:?}");
     world.museum.0 = 503;
     let later = world.at(3600);
-    world.run(prefix_from(9, "!museum PolarBlunk"), later);
+    let (answer, _) = world.run(prefix_from(9, "!museum PolarBlunk"), later);
+    shown_over_time(&mut world.core, answer, later);
+    let later = world.at(3610);
     let total = Event::NetworthCalculated {
         player: POLARBLUNK,
         profile: "Apple".into(),
-        total: Ok(1_000_000.0),
+        total: Ok(only_total(1_000_000.0)),
     };
     let calculated = world.core.handle(total, later);
     let (line, _) = told(shown_over_time(&mut world.core, calculated, later));

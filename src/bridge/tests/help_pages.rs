@@ -23,10 +23,10 @@ fn long_lists() -> Settings {
 }
 
 // The first page and its ending against a repeat fit after "gc ", and another name makes both too long.
-const FIRST: &str = "SkyBlock commands [censored] !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !lastrun, [censored] !trophyfish. For more, use !help skyblock 2.";
-const SECOND: &str = "SkyBlock commands [censored] !essence, !purse, !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !dragons, !gifts, !chocolate, !pet, [censored] !dojo. For more, use !help skyblock 3.";
-const THIRD: &str = "SkyBlock commands [censored] !faction, !rift, !fishing, !minions, !garden, !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, [censored] !commissions. For more, use !help skyblock 4.";
-const LAST: &str = "SkyBlock commands [censored] !ores, !fossils, !hotf, !trees, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, !bz, [censored] !ah.";
+const FIRST: &str = "SkyBlock commands [censored] !level, !sb, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !pb, !kuudra, [censored] !lastrun. For more, use !help skyblock 2.";
+const SECOND: &str = "SkyBlock commands [censored] !trophyfish, !essence, !purse, !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !dragons, !gifts, [censored] !chocolate. For more, use !help skyblock 3.";
+const THIRD: &str = "SkyBlock commands [censored] !pet, !dojo, !faction, !rift, !fishing, !minions, !garden, !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, [censored] !corpses. For more, use !help skyblock 4.";
+const LAST: &str = "SkyBlock commands [censored] !commissions, !ores, !fossils, !hotf, !trees, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, !bz, [censored] !ah.";
 
 #[test]
 fn a_long_list_of_help_goes_on_at_the_next_page() {

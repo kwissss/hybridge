@@ -1,10 +1,13 @@
 use std::cmp::Reverse;
 
+use serde_json::Value;
+
 use super::Definition;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, experience};
-use crate::bridge::answer_style::{noun, thousands};
+use super::skyblock::{Answer, amount, kinds};
+use crate::bridge::answer_style::noun;
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const SAFARI: Definition = Definition {
@@ -15,7 +18,8 @@ pub const SAFARI: Definition = Definition {
         "Critter Safari",
         "Show the critters that a player caught",
         |core, invocation, now| {
-            core.start_lookup(Lookup::line(&SAFARI, safari_answer), invocation, now)
+            let lookup = Lookup::with_gains(&SAFARI, safari_numbers, safari_answer);
+            core.start_lookup(lookup, invocation, now)
         },
     )
 };
@@ -25,30 +29,40 @@ const CRITTERDEX: usize = 37;
 
 const BIOMES: [&str; 4] = ["Cavern", "Forest", "Icy", "Haunted"];
 
-fn safari_answer(profile: &MemberProfile) -> Answer {
+// The sparkling critters come last.
+fn safari_numbers(member: &Value) -> [Option<u64>; 5] {
+    let safari = &member["safari"];
+    let biomes = BIOMES.map(str::to_lowercase);
+    let [cavern, forest, icy, haunted] = kinds(&safari["biome_captures"], biomes);
+    let sparkling = amount(&safari["total_captured_sparkling_critters"]);
+    [cavern, forest, icy, haunted, sparkling]
+}
+
+fn safari_answer(profile: &MemberProfile, counts: [Count; 5]) -> Answer {
+    let [captures @ .., sparkling] = counts;
     let (player, name) = (&profile.player, &profile.profile);
     let safari = &profile.member["safari"];
-    let captures = &safari["biome_captures"];
-    let mut biomes = BIOMES.map(|biome| (biome, experience(&captures[biome.to_lowercase()])));
-    let total: u64 = biomes.iter().map(|(_, count)| count).sum();
-    if total == 0 {
+    let total: Count = captures.into_iter().sum();
+    if total.number == 0 {
         return Ok(format!("No critters found for {player} ({name})."));
     }
-    biomes.sort_by_key(|(_, count)| Reverse(*count));
-    let critters = noun(total, "critter", "critters");
-    let biomes = biomes.map(|(biome, count)| format!("{biome} {}", thousands(count)));
+    let mut biomes: Vec<(&str, Count)> = BIOMES.into_iter().zip(captures).collect();
+    biomes.sort_by_key(|(_, count)| Reverse(count.number));
+    let critters = noun(total.number, "critter", "critters");
+    let biomes: Vec<String> = (biomes.iter())
+        .map(|(biome, count)| format!("{biome} {count}"))
+        .collect();
     let critterdex = (safari["discovered_critters"].as_array())
         .map(|found| format!(", Critterdex {} of {CRITTERDEX}", found.len()))
         .unwrap_or_default();
     let mut line = format!(
         "{} ({name}) {} {critters}{critterdex}, {}",
         bold(player),
-        bold(thousands(total)),
+        total.bold(),
         biomes.join(", ")
     );
-    let sparkling = experience(&safari["total_captured_sparkling_critters"]);
-    if sparkling > 0 {
-        line.push_str(&format!(", {} sparkling", bold(thousands(sparkling))));
+    if sparkling.number > 0 {
+        line.push_str(&format!(", {} sparkling", sparkling.bold()));
     }
     Ok(line)
 }

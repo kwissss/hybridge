@@ -13,9 +13,8 @@ use super::{ByKey, Cause, HypixelKey};
 
 // Hypixel's API policy recommends to cache the data about a player for at least a few hours, and
 // data in general for a reasonable time that depends on its nature. The bridge never reads a player
-// on a schedule, so it keeps the data for an hour, and a new level or another profile still shows
-// soon.
-pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3600);
+// on a schedule, so an answer counts for an hour, and a new level or another profile still shows soon.
+pub const PLAYER_TTL: Duration = Duration::from_secs(3600);
 
 // Hypixel's API policy asks for one read of the guild for each sync of the roles, and names no time.
 // Within an hour, all questions about the guild share one read, however often members ask, and a new
@@ -32,6 +31,8 @@ pub(super) enum Outcome {
     // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
     Fetch(KeyedFetch),
     Answer(Box<Answer>),
+    // A new answer about a player that somebody asked for, with its body.
+    PlayerRead(Fetch, String),
     Alert(String),
     // Hypixel refused the fetch with the Guild key for this reason, but not the key itself.
     Refused(Fetch, String),
@@ -242,6 +243,8 @@ impl Lookups {
         };
         match response.status {
             _ if response.answers(&fetch) => {
+                let asked_by = waiting.and_then(|waiting| waiting.cause.asked_by());
+                let read = (asked_by.is_some() && fetch.reads_player_data()).then(|| fetch.clone());
                 *self.keys.of_mut(key) = KeyState::Working;
                 if self.guild_key_elsewhere
                     && key == HypixelKey::Guild
@@ -255,7 +258,7 @@ impl Lookups {
                 let ttl = (questions.iter()).find_map(|asked| asked.counts_for(&response.body));
                 let text = unavailable(&fetch);
                 // Before the new body replaces the old one.
-                let outcomes = (questions.iter())
+                let mut outcomes: Vec<Outcome> = (questions.iter())
                     .map(|asked| {
                         let kept = (ttl.is_none()).then(|| self.kept(asked, now)).flatten();
                         let new = Some((response.body.as_str(), now));
@@ -266,6 +269,10 @@ impl Lookups {
                 match ttl {
                     Some(ttl) => self.cache.keep(fetch, &response.body, now, ttl),
                     None => self.pause(fetch, &questions, now),
+                }
+                // Ahead of the answers, so the history gets the read before anything that they cause.
+                if let Some(fetch) = read {
+                    outcomes.insert(0, Outcome::PlayerRead(fetch, response.body));
                 }
                 outcomes
             }

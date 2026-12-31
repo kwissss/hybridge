@@ -246,8 +246,9 @@ impl Core {
         };
         let player = self.shown_name(&uuid);
         match self.membership(uuid) {
-            Membership::In => {}
-            Membership::Outside | Membership::MaybeRenamed => {
+            // The role sync leaves the guild roles of a renamed member as they are.
+            Membership::In | Membership::MaybeRenamed => {}
+            Membership::Outside => {
                 if let Some(review) = self.review_mut(panel) {
                     review.skipped += 1;
                 }

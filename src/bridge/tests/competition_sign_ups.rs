@@ -175,6 +175,10 @@ fn a_member_behind_an_old_name_can_sign_off_on_discord_and_not_sign_up() {
         world.presses(&leave, 8),
         title("Steve is no longer signed up for Winter Rush.")
     );
-    let outside = title("Only guild members can sign up.");
-    assert_eq!(world.presses(&join, 8), outside);
+    let cannot_tell = title(
+        "Hybridge can't tell yet whether you are in the guild. Log in to Hypixel, then try again \
+         in a few minutes.",
+    );
+    assert_eq!(world.presses(&join, 8), cannot_tell);
+    assert_eq!(signed_up(&world, STEVE), Vec::<String>::new());
 }

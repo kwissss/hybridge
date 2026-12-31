@@ -54,7 +54,7 @@ pub(super) mod tests {
         posts: mpsc::Receiver<PostJob>,
         _edits: mpsc::Receiver<PostJob>,
         slash_commands: mpsc::Receiver<PostJob>,
-        priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
+        pub(in crate::effects) priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
     }
 
     // No test here runs a job that sends a request.
@@ -88,6 +88,7 @@ pub(super) mod tests {
             member_finder: Arc::new(MemberFinder::new(client.clone())),
             role_jobs: role_sync::spawn(client, linked().0).0,
             store_jobs: mpsc::channel(1).0,
+            player_history: mpsc::channel(1).0,
             logout: mpsc::channel(1).0,
             start_minecraft: mpsc::channel(1).0,
             try_now: Arc::default(),

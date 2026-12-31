@@ -43,6 +43,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("chips.daily", "off"),
         ("relay.link_encoder", "none"),
         ("relay.reactions", "false"),
+        ("relay.minecraft_names", "true"),
         ("relay.filtered_words", "bad,very bad"),
         ("guild_notifications.logins", "off"),
         ("joining.auto_accept", "true"),
@@ -243,6 +244,34 @@ fn the_backup_count_is_seven_by_default_and_comes_from_its_variable() {
             expected: "a whole number, 0 or more",
         }]
     );
+}
+
+#[test]
+fn the_player_history_keeps_seven_days_by_default_and_takes_days_or_forever() {
+    let variable = "HYBRIDGE__PLAYER_HISTORY__KEEP";
+    let shown = |env: &[(&str, &str)]| {
+        let rows = run(env, &[]).unwrap().rows();
+        rows.into_iter().find(|row| row.0 == "player_history.keep")
+    };
+    let row = |value: &str, source: &str| {
+        Some(("player_history.keep".into(), value.into(), source.into()))
+    };
+    assert_eq!(shown(&[TOKEN]), row("7d", "default"));
+    for value in ["7d", "365d", "forever"] {
+        assert_eq!(shown(&[TOKEN, (variable, value)]), row(value, variable));
+    }
+    for value in [
+        "", "6d", "0d", "7", "d", "7 d", "7h", "+7d", "-7d", "7.5d", "Forever",
+    ] {
+        assert_eq!(
+            run(&[TOKEN, (variable, value)], &[]).unwrap_err(),
+            [ConfigError::Invalid {
+                source: env_source(variable),
+                expected: "a number of days, 7 or more, such as 30d, or forever",
+            }],
+            "{value:?}"
+        );
+    }
 }
 
 #[test]

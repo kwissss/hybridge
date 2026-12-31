@@ -169,11 +169,12 @@ fn lookups_of_one_player_share_one_fetch() {
     assert_eq!(fetches(&named), [&profiles(POLARBLUNK)]);
     actions.extend(named);
     actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
+    // An answer without a number that can have a gain does not wait for the player history.
     assert_eq!(
         answers(&mut core, actions, now),
         [
-            gc(POLARBLUNK_LEVEL),
             gc("PolarBlunk turned off the Skills API on Apple."),
+            gc(POLARBLUNK_LEVEL),
         ]
     );
 }

@@ -148,8 +148,9 @@ fn nucleus_and_commissions_share_one_read() {
     actions.extend(core.handle(fetched(PLAYER, &found(950)), now));
     assert!(actions.contains(&Action::Fetch(PROFILES)), "{actions:?}");
     actions.extend(core.handle(fetched(PROFILES, &polarblunk_profiles(placed(58))), now));
+    // The profile has no ID, so its answer does not wait for the player history.
     assert_eq!(
         answers(&mut core, actions, now),
-        [gc("PolarBlunk has done 7 mining commissions."), gc(BOTH)]
+        [gc(BOTH), gc("PolarBlunk has done 7 mining commissions.")]
     );
 }

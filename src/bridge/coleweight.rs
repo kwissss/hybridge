@@ -71,6 +71,15 @@ impl Reading {
         }
     }
 
+    // None when the player's SkyBlock API is hidden.
+    pub(super) fn found(&self) -> Result<Option<Coleweight>, String> {
+        match self {
+            Reading::Good(read) => Ok(Some(read.clone())),
+            Reading::Hidden => Ok(None),
+            Reading::Failed => Err(no_answer()),
+        }
+    }
+
     fn of(body: &str) -> Self {
         Self::read(body).unwrap_or(Reading::Failed)
     }

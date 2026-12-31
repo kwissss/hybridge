@@ -5,8 +5,7 @@ use super::chat_line::ClassifiedLine;
 use super::chat_look::{LineAuthor, NameColors};
 use super::commands::{officer_prefix, works_in_game};
 use super::{
-    Action, Chat, ChatLine, Core, Mark, NO_RANK_COLOR, Rejection, RelayLine,
-    commands::moderation::Credit,
+    Action, Chat, ChatLine, Core, Mark, NO_RANK_COLOR, RelayLine, commands::moderation::Credit,
 };
 
 impl Core {
@@ -42,8 +41,7 @@ impl Core {
             // The next chat line waits for this answer, so a rejection belongs to the last send.
             Some(ChatLine::Rejected(rejection)) => {
                 let error = self.mark_reaction(Mark::Error);
-                let rejected =
-                    (self.send_queue).rejected(rejection == Rejection::Repeat, error, now);
+                let rejected = self.send_queue.rejected(rejection, error, now);
                 let mut actions = rejected.actions;
                 actions.extend(self.after_lines(now));
                 actions.extend(self.account_rejected(rejection, &line, now));
