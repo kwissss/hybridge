@@ -19,6 +19,8 @@ use crate::telemetry::{self, Linked, Traced, start_action_span};
 
 mod apply;
 mod edits;
+#[cfg(test)]
+mod full_sync_tests;
 mod game_lines;
 mod key_requests;
 mod networth;

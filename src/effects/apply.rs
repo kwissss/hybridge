@@ -20,7 +20,6 @@ pub(super) mod tests {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-    use opentelemetry::KeyValue;
     use opentelemetry::trace::{SpanContext, SpanId, Status};
     use opentelemetry_sdk::trace::{InMemorySpanExporter, SpanData};
     use tokio::sync::mpsc;
@@ -51,7 +50,7 @@ pub(super) mod tests {
 
     // The other ends of the queues, which each hold one job.
     pub(in crate::effects) struct Queues {
-        to_minecraft: mpsc::Receiver<ToMinecraft>,
+        pub(in crate::effects) to_minecraft: mpsc::Receiver<ToMinecraft>,
         posts: mpsc::Receiver<PostJob>,
         _edits: mpsc::Receiver<PostJob>,
         slash_commands: mpsc::Receiver<PostJob>,
@@ -106,7 +105,7 @@ pub(super) mod tests {
     }
 
     // Handles an event with these actions the way the core loop does.
-    async fn handle(
+    pub(in crate::effects) async fn handle(
         effects: &Effects,
         traces: &mut Traces,
         note: &TraceNote,
@@ -126,13 +125,13 @@ pub(super) mod tests {
         .await;
     }
 
-    async fn handle_one(effects: &Effects, action: Action) {
+    pub(in crate::effects) async fn handle_one(effects: &Effects, action: Action) {
         let (mut traces, note) = (Traces::default(), TraceNote::default());
         handle(effects, &mut traces, &note, Instant::now(), vec![action]).await;
     }
 
     // A sync without a change needs no request.
-    fn empty_sync() -> Action {
+    pub(in crate::effects) fn empty_sync() -> Action {
         Action::SyncRoles(MemberSync {
             server: None,
             member: NonZeroU64::MIN,
@@ -162,7 +161,10 @@ pub(super) mod tests {
     }
 
     // Each job closes its span, and then its event's span has nothing open under it.
-    async fn spans_of_jobs(exporter: &InMemorySpanExporter, spans: usize) -> Vec<SpanData> {
+    pub(in crate::effects) async fn spans_of_jobs(
+        exporter: &InMemorySpanExporter,
+        spans: usize,
+    ) -> Vec<SpanData> {
         tokio::time::timeout(Duration::from_secs(5), async {
             while finished(exporter).len() < spans {
                 tokio::task::yield_now().await;
@@ -290,80 +292,6 @@ pub(super) mod tests {
         };
         assert_eq!(answer, failed);
         assert!(queues.priority.try_recv().is_err(), "one answer");
-    }
-
-    // The event that completes a member list, with two role syncs and a line to the game. The core
-    // names no server here, so the read of the members sends no request.
-    async fn start_full_sync(effects: &Effects) {
-        let note = TraceNote {
-            full_sync: true,
-            ..TraceNote::default()
-        };
-        let read = Action::ReadLinkedMembers {
-            server: None,
-            members: vec![NonZeroU64::MIN],
-        };
-        let line = Action::SendInGame("/g online".into());
-        let actions = vec![read, empty_sync(), line, empty_sync()];
-        let mut traces = Traces::default();
-        handle(effects, &mut traces, &note, Instant::now(), actions).await;
-    }
-
-    #[tokio::test]
-    async fn a_full_sync_has_a_trace_of_its_own_that_links_to_its_event() {
-        let (exporter, _guard) = exporting();
-        let (effects, mut queues) = effects();
-        start_full_sync(&effects).await;
-        // The role worker has no turn before the line ends.
-        let Ok(ToMinecraft::Send(line)) = queues.to_minecraft.try_recv() else {
-            panic!("the line is in the queue");
-        };
-        drop(line.start(Queue::ToMinecraft));
-        let ended = finished(&exporter);
-        let [line, event] = &ended[..] else {
-            panic!("the event waits for the role jobs: {ended:?}");
-        };
-        assert_eq!(event.name, "tick");
-        assert_eq!(line.parent_span_id, event.span_context.span_id());
-
-        let spans = spans_of_jobs(&exporter, 6).await;
-        let [_, _, jobs @ .., root] = &spans[..] else {
-            panic!("{spans:?}");
-        };
-        assert_eq!(root.name, "sync_all_links");
-        assert_eq!(root.parent_span_id, SpanId::INVALID);
-        assert_ne!(root.span_context.trace_id(), event.span_context.trace_id());
-        assert_eq!(root.links.len(), 1);
-        assert_eq!(root.links[0].span_context, event.span_context);
-        assert!(
-            (root.attributes).contains(&KeyValue::new("hybridge.actions", 3)),
-            "{root:?}"
-        );
-        let names: Vec<_> = jobs.iter().map(|job| job.name.as_ref()).collect();
-        assert_eq!(names, ["read_linked_members", "sync_roles", "sync_roles"]);
-        for job in jobs {
-            assert_eq!(job.parent_span_id, root.span_context.span_id());
-            assert!(root.end_time >= job.end_time, "{root:?} {job:?}");
-        }
-    }
-
-    #[tokio::test]
-    async fn a_job_of_a_full_sync_that_the_full_queue_loses_marks_the_full_sync() {
-        let (exporter, _guard) = exporting();
-        let (effects, queues) = effects();
-        // The worker of the role jobs gets no turn before its queue is full.
-        for _ in 0..ROLE_QUEUE {
-            handle_one(&effects, empty_sync()).await;
-        }
-        exporter.reset();
-        start_full_sync(&effects).await;
-        let failed = Status::error("the role sync queue is full");
-        assert_eq!(statuses(&exporter), [("sync_all_links".into(), failed)]);
-        drop(queues);
-        assert_eq!(
-            statuses(&exporter).last(),
-            Some(&("tick".into(), Status::Unset))
-        );
     }
 
     #[tokio::test]
