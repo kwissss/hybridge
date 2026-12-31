@@ -91,6 +91,7 @@ pub(super) mod tests {
             player_history: mpsc::channel(1).0,
             logout: mpsc::channel(1).0,
             start_minecraft: mpsc::channel(1).0,
+            try_now: Arc::default(),
             stop: mpsc::channel(1).0,
             instruments: Instruments::new(),
             stopping: false,

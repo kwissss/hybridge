@@ -33,6 +33,8 @@ pub(super) struct Connections {
     // The alert's text for Hypixel's stop reason, after which only /reconnect or /logout starts a
     // session.
     stopped: Option<&'static str>,
+    // The adapter waits before its next try. Otherwise a try runs, also at the start of the bridge.
+    waiting: bool,
     // Set by /reconnect and /logout, so members see a planned reconnect instead of an outage.
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
@@ -70,6 +72,16 @@ impl Connections {
             self.reconnecting = true;
         }
         self.minecraft
+    }
+
+    pub(super) fn wait_started(&mut self) {
+        self.waiting = true;
+    }
+
+    // Whether the bridge waited until now. /reconnect and /logout end a wait before the adapter
+    // says that the try started.
+    pub(super) fn try_started(&mut self) -> bool {
+        std::mem::take(&mut self.waiting)
     }
 
     pub(super) fn stop_reconnecting(&mut self, why: &'static str) {

@@ -20,6 +20,12 @@ pub enum Event {
     ChatLine(ChatText),
     Connected(Side),
     Disconnected(Side),
+    // The bridge waits before its next try to get into the game. It comes after the event of the
+    // failure or the disconnect.
+    WaitStarted,
+    // A try to get into the game starts: a login, with the connection after it, or a connection
+    // with the held login. It can come without a wait before it.
+    TryStarted,
     // Hypixel closed the connection, with the reason it gave.
     Closed(String),
     // The bridge account logged in, with its name and its UUID.

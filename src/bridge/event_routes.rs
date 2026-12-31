@@ -116,6 +116,14 @@ impl Core {
             } => self.joined_server(server, member, &username, bot),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey => self.check_keys(now),
+            Event::WaitStarted => {
+                self.connections.wait_started();
+                vec![]
+            }
+            Event::TryStarted => {
+                self.connections.try_started();
+                vec![]
+            }
             Event::Closed(reason) => self.closed(&reason),
             Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
             Event::LoginFailed {

@@ -134,6 +134,7 @@ impl Effects {
             Action::StartMinecraft => {
                 let _ = start_action_span().in_scope(|| self.start_minecraft.try_send(()));
             }
+            Action::TryNow => start_action_span().in_scope(|| self.try_now.notify_waiters()),
             Action::ReconnectMinecraft => start_action_span()
                 .in_scope(|| self.to_game(ToMinecraft::Reconnect(Instant::now()))),
             // A full queue holds a stop already.
