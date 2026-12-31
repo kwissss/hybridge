@@ -31,7 +31,7 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 2. Start Hybridge with [Docker Compose](../README.md#docker-compose) or on [Kubernetes](../README.md#kubernetes).
 3. Run `/config` on your Discord server. The first page shows a checklist until the setup is done. If the bot is offline there, see [The bot stays offline](#the-bot-stays-offline).
 4. Press Log in. Only you can see the reply with the Microsoft login link, but the log has the link too.
-5. Open the link in a private browser window, and log in with the bridge account, not your own. The link works for 15 minutes, and then Hybridge posts a new one in the log channel. Without a log channel, press Log in again. If you logged in with the wrong account, run `/logout` to get a new link.
+5. Open the link in a private browser window, and log in with the bridge account, not your own. The link works for 15 minutes, and then Hybridge posts a new one in the log channel. Without a log channel, press Log in again. If you logged in with the wrong account, pick an admin role that you have under Access in `/config`, and run `/logout` to get a new link.
 6. Invite the account to your guild. Hybridge accepts its first invitation by itself. If the account was in a guild before, set a log channel in `/config` before you invite it, and then press Accept there.
 7. On the first page of `/config`, pick the guild channel. Guild chat shows there, and messages there go to the game.
 8. Give the account a guild rank, as the next section describes.
