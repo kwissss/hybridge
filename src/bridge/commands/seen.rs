@@ -97,14 +97,17 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        if let Some((at, status)) = self.seen_commands.answers.get(&uuid)
+        if let Some((at, status)) = self.lookup_commands.seen.answers.get(&uuid)
             && counts(*at, status, now)
         {
             let kept = (*at, status.clone());
             return self.show_online_status(requester, uuid, &name, &kept, now);
         }
-        let on_its_way = self.seen_commands.asking.has(uuid);
-        self.seen_commands.asking.push(uuid, (requester, name));
+        let on_its_way = self.lookup_commands.seen.asking.has(uuid);
+        self.lookup_commands
+            .seen
+            .asking
+            .push(uuid, (requester, name));
         if on_its_way {
             return vec![];
         }
@@ -113,7 +116,7 @@ impl Core {
             logout: None,
             cause: cause.clone(),
         };
-        self.seen_commands.reading.insert(uuid, reading);
+        self.lookup_commands.seen.reading.insert(uuid, reading);
         self.ask_hypixel(Question::Session(uuid), cause, now)
     }
 
@@ -132,7 +135,7 @@ impl Core {
                 self.online_status_found(uuid, Ok(OnlineStatus::OnlineInGuild), now)
             }
             Ok(Session::Offline) => {
-                let Some(reading) = self.seen_commands.reading.get(&uuid) else {
+                let Some(reading) = self.lookup_commands.seen.reading.get(&uuid) else {
                     return vec![];
                 };
                 let cause = reading.cause.clone();
@@ -152,7 +155,7 @@ impl Core {
     }
 
     pub(in crate::bridge) fn login_seen(&mut self, uuid: PlayerUuid) {
-        if let Some(reading) = self.seen_commands.reading.get_mut(&uuid) {
+        if let Some(reading) = self.lookup_commands.seen.reading.get_mut(&uuid) {
             reading.logout = None;
         }
     }
@@ -162,12 +165,12 @@ impl Core {
     // hides their online status stays. The bridge can learn late whose logout a line shows, so an
     // older one changes nothing.
     pub(in crate::bridge) fn logout_seen(&mut self, uuid: PlayerUuid, logout: SystemTime) {
-        if let Some(reading) = self.seen_commands.reading.get_mut(&uuid)
+        if let Some(reading) = self.lookup_commands.seen.reading.get_mut(&uuid)
             && logout >= reading.since
         {
             reading.logout = Some(logout);
         }
-        let Some((at, Ok(status))) = self.seen_commands.answers.get(&uuid) else {
+        let Some((at, Ok(status))) = self.lookup_commands.seen.answers.get(&uuid) else {
             return;
         };
         if logout < self.wall_time(*at) {
@@ -177,12 +180,12 @@ impl Core {
             OnlineStatus::Offline(LastLogout::Hidden | LastLogout::NeverPlayed) => {}
             // Only a new read can tell if the player hides the time of the logout.
             OnlineStatus::OnlineInGuild => {
-                self.seen_commands.answers.remove(&uuid);
+                self.lookup_commands.seen.answers.remove(&uuid);
             }
             OnlineStatus::Online(_) | OnlineStatus::Offline(_) => {
                 let status = OnlineStatus::Offline(LastLogout::At(logout));
                 let kept = (*at, Ok(status));
-                self.seen_commands.answers.insert(uuid, kept);
+                self.lookup_commands.seen.answers.insert(uuid, kept);
             }
         }
     }
@@ -193,7 +196,7 @@ impl Core {
         status: Result<OnlineStatus, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let reading = self.seen_commands.reading.remove(&uuid);
+        let reading = self.lookup_commands.seen.reading.remove(&uuid);
         let status = match (status, reading.and_then(|reading| reading.logout)) {
             // A later logout from Hypixel is one that the bridge missed.
             (Ok(OnlineStatus::Offline(LastLogout::At(at))), Some(logout)) if at > logout => {
@@ -209,12 +212,12 @@ impl Core {
             ) => Ok(OnlineStatus::Offline(LastLogout::At(logout))),
             (status, _) => status,
         };
-        let answers = &mut self.seen_commands.answers;
+        let answers = &mut self.lookup_commands.seen.answers;
         answers.retain(|_, (at, status)| counts(*at, status, now));
         let kept = (now, status);
         answers.insert(uuid, kept.clone());
         let mut actions = Vec::new();
-        for (requester, name) in self.seen_commands.asking.collect(uuid) {
+        for (requester, name) in self.lookup_commands.seen.asking.collect(uuid) {
             actions.extend(self.show_online_status(requester, uuid, &name, &kept, now));
         }
         actions
