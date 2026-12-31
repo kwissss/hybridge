@@ -240,3 +240,22 @@ fn an_officers_end_of_an_inactivity_notice_escapes_the_name() {
         "**Back**\n\\_Steve\\_K\\_ has no inactivity notice. Check the name, or see who is away on the Members page."
     );
 }
+
+#[test]
+fn an_officers_inactivity_notice_escapes_the_name() {
+    let (mut core, now) = ready_core_with(linked());
+    let set = officer_slash("inactivity", &["2 weeks", "", "_steve_k_"], "t1");
+    let actions = core.handle(set, now);
+    assert_eq!(
+        first_card(&actions),
+        "**Inactivity notice**\nSet the inactivity notice of \\_Steve\\_K\\_ for 14d, until <t:1701209602:f>."
+    );
+    let posted = actions.iter().find_map(|action| match action {
+        Action::PostCard { card, .. } => Some(card.sections[0].as_str()),
+        _ => None,
+    });
+    assert_eq!(
+        posted,
+        Some("**Alice set an inactivity notice for \\_Steve\\_K\\_**")
+    );
+}
