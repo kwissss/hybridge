@@ -67,13 +67,14 @@ pub(crate) async fn login(
     events: &mpsc::Sender<Event>,
     store: &Store,
     stop: &LoginStop,
+    refresh: &mut bool,
 ) -> Result<Account, LoginError> {
     // The span ends before the stop can go on.
     let _running = stop.running.lock().await;
     let mut stopping = stop.stopping.subscribe();
     async {
         let result = tokio::select! {
-            result = log_in(http, events, store) => result,
+            result = log_in(http, events, store, refresh) => result,
             _ = stopping.wait_for(|stopping| *stopping) => Err(LoginError::Stopped),
         };
         match &result {
@@ -92,11 +93,15 @@ async fn log_in(
     http: &reqwest::Client,
     events: &mpsc::Sender<Event>,
     store: &Store,
+    refresh: &mut bool,
 ) -> Result<Account, LoginError> {
-    let token = microsoft_token(http, events, store).await?;
+    let token = microsoft_token(http, events, store, *refresh).await?;
+    // Microsoft can take a token back before it expires, so the next try refreshes it unless this
+    // one gets the account.
+    *refresh = true;
     let step = "with_microsoft_access_token";
     // azalea sends these requests with a client of its own, which has no timeout.
-    tokio::time::timeout(
+    let account = tokio::time::timeout(
         LOGIN_TIMEOUT,
         azalea_call(step, Account::with_microsoft_access_token(token)),
     )
@@ -108,7 +113,9 @@ async fn log_in(
     .map_err(|err| LoginError::Failed {
         step,
         problem: format!("The Minecraft login failed: {}", login_problem(err)),
-    })
+    })?;
+    *refresh = false;
+    Ok(account)
 }
 
 // A login or a refresh of the cached token. The trace export drops azalea's spans, so each call
@@ -180,10 +187,14 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
                 Err(err) => {
                     telemetry::log_error!(warn, err, "cannot refresh the cached Microsoft token");
                     ended(Ended::Failed(step));
-                    let problem = format!(
-                        "Cannot refresh the cached Microsoft token, so the next start may need a new login: {}",
-                        login_problem(err)
-                    );
+                    let problem = if refresh_refused(&err) {
+                        "Microsoft no longer accepts the stored login, so the bridge asks for a new one when it next needs it. To log in now, use the login link in the log channel, or /logout if there is none.".into()
+                    } else {
+                        format!(
+                            "Cannot refresh the cached Microsoft token. The bridge tries again in an hour: {}",
+                            login_problem(err)
+                        )
+                    };
                     let _ = events.send(Event::Problem(problem)).await;
                 }
             }
@@ -199,23 +210,35 @@ async fn microsoft_token(
     http: &reqwest::Client,
     events: &mpsc::Sender<Event>,
     store: &Store,
+    refresh: bool,
 ) -> Result<ExpiringValue<AccessTokenResponse>, LoginError> {
     if let Some(cached) = read_token_cache(store).await? {
-        if !cached.is_expired() {
+        if !refresh && !cached.is_expired() {
             return Ok(cached);
         }
-        let refresh = auth::refresh_ms_auth_token(http, &cached.data.refresh_token, None, None);
-        match azalea_call("refresh_ms_auth_token", refresh).await {
+        let step = "refresh_ms_auth_token";
+        let fresh = auth::refresh_ms_auth_token(http, &cached.data.refresh_token, None, None);
+        match azalea_call(step, fresh).await {
             Ok(fresh) => {
                 write_token_cache(store, &fresh).await;
                 return Ok(fresh);
             }
-            Err(err) => {
+            Err(err) if refresh_refused(&err) => {
                 telemetry::log_error!(
                     warn,
                     err,
-                    "cannot refresh the Microsoft token, starting a new login"
+                    "Microsoft refused to refresh the token, starting a new login"
                 )
+            }
+            // The stored login can still be good, so nobody has to log in again.
+            Err(err) => {
+                return Err(LoginError::Failed {
+                    step,
+                    problem: format!(
+                        "Cannot refresh the Microsoft token. The bridge tries again soon: {}",
+                        login_problem(err)
+                    ),
+                });
             }
         }
     }
@@ -268,6 +291,11 @@ pub(crate) fn login_problem(err: impl Into<AuthError> + Display) -> String {
     } else {
         text
     }
+}
+
+// azalea hides the status of the answer, so a refusal is an answer in JSON without the token.
+pub(crate) fn refresh_refused(err: &RefreshMicrosoftAuthTokenError) -> bool {
+    matches!(err, RefreshMicrosoftAuthTokenError::Json(err) if err.is_data())
 }
 
 fn microsoft_failed(step: &'static str, err: GetMicrosoftAuthTokenError) -> LoginError {
@@ -329,11 +357,15 @@ fn token_json(token: &ExpiringValue<AccessTokenResponse>) -> String {
 #[cfg(test)]
 mod tests {
     use azalea::auth::{
-        CheckOwnershipError, GetMicrosoftAuthTokenError, GetProfileError, MinecraftAuthError,
-        MinecraftXstsAuthError, RefreshMicrosoftAuthTokenError, XboxLiveAuthError,
+        AccessTokenResponse, CheckOwnershipError, GetMicrosoftAuthTokenError, GetProfileError,
+        MinecraftAuthError, MinecraftXstsAuthError, RefreshMicrosoftAuthTokenError,
+        XboxLiveAuthError,
     };
 
-    use super::{LoginError, auth_token_failed, login_problem, token_read_failed};
+    use super::{
+        LoginError, auth_token_failed, login_client, login_problem, refresh_refused,
+        token_read_failed,
+    };
 
     #[test]
     fn a_timed_out_wait_for_the_login_means_the_code_expired() {
@@ -381,6 +413,24 @@ mod tests {
             login_problem(XboxLiveAuthError::InvalidExpiryDate("soon".into())),
             "Invalid expiry date: soon"
         );
+    }
+
+    #[test]
+    fn only_an_answer_in_json_without_a_token_refuses_the_refresh() {
+        let answers = [
+            (
+                r#"{"error":"invalid_grant","error_description":"The user must sign in again."}"#,
+                true,
+            ),
+            ("<html><body>Service Unavailable</body></html>", false),
+            ("", false),
+        ];
+        for (answer, refused) in answers {
+            let err = serde_json::from_str::<AccessTokenResponse>(answer).expect_err("no token");
+            assert_eq!(refresh_refused(&err.into()), refused, "{answer}");
+        }
+        let unsent = login_client().get("no URL").build().expect_err("no URL");
+        assert!(!refresh_refused(&unsent.into()));
     }
 
     // The login loop tries again after its backoff, so the admin only acts on a read that keeps

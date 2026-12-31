@@ -140,6 +140,35 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     );
 }
 
+// The bridge asks for a new login by itself once Microsoft no longer accepts the stored one. A
+// logout then would throw the new login away.
+#[test]
+fn logout_after_a_login_prompt_that_came_by_itself_has_no_account_to_log_out() {
+    let (mut core, now) = ready_core();
+    core.handle(account_login("Bridgy"), now);
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let link = "https://www.microsoft.com/link?otc=ABCD1234";
+    core.handle(Event::LoginPrompt(link.into()), now);
+    let refused = core.handle(admin_slash("logout", "t1"), now);
+    assert_eq!(
+        refused[0],
+        Action::Respond {
+            interaction: super::moderation::slash_interaction("t1"),
+            response: Response::PrivateCard(answer(
+                "Log out",
+                "No bridge account is logged in. Press Log in on /config once it shows.",
+                RED
+            )),
+        }
+    );
+    core.handle(account_login("Bridgy"), now);
+    let asked = core.handle(admin_slash("logout", "t2"), now);
+    assert!(
+        format!("{asked:?}").contains("Log out **Bridgy**?"),
+        "{asked:?}"
+    );
+}
+
 #[test]
 fn the_logout_names_the_log_channel_only_while_the_link_goes_there() {
     use super::feature_permissions::channels;

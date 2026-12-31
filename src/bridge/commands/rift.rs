@@ -7,13 +7,18 @@ use crate::bridge::answer_style::shortened;
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
-pub const RIFT: Definition = lookup(
-    "rift",
-    &[],
-    "Rift",
-    "Show a player's Timecharms, Enigma Souls, and Motes",
-    |core, invocation, now| core.start_lookup(Lookup::line(&RIFT, rift_answer), invocation, now),
-);
+pub const RIFT: Definition = Definition {
+    other_names: &["motes", "timecharms"],
+    ..lookup(
+        "rift",
+        &[],
+        "Rift",
+        "Show a player's Timecharms, Enigma Souls, and Motes",
+        |core, invocation, now| {
+            core.start_lookup(Lookup::line(&RIFT, rift_answer), invocation, now)
+        },
+    )
+};
 
 // From the wiki pages Timecharms and Enigma Soul.
 const TIMECHARMS: usize = 8;
