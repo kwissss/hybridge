@@ -54,7 +54,6 @@ pub(super) fn bold_count(chips: u64) -> String {
     format!("{} {}", bold(thousands(chips)), noun(chips))
 }
 
-
 // An answer whose card shows the same text as the line.
 pub(super) fn same_answer(title: &str, line: String) -> CommandAnswer {
     let shown = OutsideText::from(without_bold(&line)).to_string();
