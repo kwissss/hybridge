@@ -24,7 +24,7 @@ pub(super) const PAGE: u16 = 1000;
 // so a list of this many takes about 20 seconds.
 const MOST_LISTED: u64 = 10_000;
 
-// Finds Discord members by username and lists them, both for Link members.
+// Finds Discord members by name and lists them, both for Link members.
 pub struct MemberFinder {
     client: Arc<Client>,
 }
@@ -43,7 +43,6 @@ impl MemberFinder {
         }
     }
 
-    // The members whom Discord finds for this name, without the bots.
     pub async fn search(&self, server: Option<NonZeroU64>, name: &str) -> NameSearch {
         let members = async {
             let server = known_server(server)?;

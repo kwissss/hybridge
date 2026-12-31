@@ -143,7 +143,8 @@ pub enum Action {
         server: Option<NonZeroU64>,
         members: Vec<NonZeroU64>,
     },
-    // Reads every member of the bridge's Discord server. Event::ServerMembers answers.
+    // Reads every member of the bridge's Discord server, unless the server is too large.
+    // Event::ServerMembers answers.
     ReadServerMembers {
         server: Option<NonZeroU64>,
     },

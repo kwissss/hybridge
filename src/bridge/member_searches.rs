@@ -40,7 +40,6 @@ enum Search {
     Name(String),
 }
 
-// How far the searches for a player's names on a large server are.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum NamesSearched {
     All,
@@ -91,8 +90,7 @@ impl MemberSearches {
         self.found.iter().find(|found| found.name == name)
     }
 
-    // Each member whom an answer found, once, by Discord ID. Several searches can find the same
-    // member, and the newest answer has the current names.
+    // Several searches can find the same member, and the newest answer has the current names.
     pub(super) fn found_members(&self) -> Vec<ServerMember> {
         let members: BTreeMap<_, _> = (self.found.iter())
             .flat_map(|found| &found.members)
@@ -129,7 +127,6 @@ impl Core {
         }
     }
 
-    // How many searches of the page have an answer, while some still wait for one.
     pub(super) fn search_progress(&self, view: &LinkMembersView) -> Option<(usize, usize)> {
         let searches = &self.member_searches;
         let unlinked = self.unlinked_members();
@@ -152,7 +149,6 @@ impl Core {
         (done < all && searches.failed_at.is_none()).then_some((done, all))
     }
 
-    // Only the answers for these players stay.
     pub(super) fn keep_searches(&mut self, players: &[PlayerUuid]) {
         let names = self.searched_names(players);
         let searches = &mut self.member_searches;
