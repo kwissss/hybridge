@@ -40,7 +40,7 @@ fn jacob_answer(profile: &MemberProfile) -> Answer {
     let mut unit = " crops";
     for (medal, shows_crops) in MEDALS {
         let id = medal.to_lowercase();
-        // Not `medals_inv`, which holds only the medals that the player has not spent.
+        // Not `medals_inv`, which holds fewer medals than the player claimed.
         let medals = (contests.values()).filter(|contest| contest["claimed_medal"] == id.as_str());
         let count = medals.count() as u64;
         if count == 0 {
