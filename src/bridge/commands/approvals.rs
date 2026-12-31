@@ -82,7 +82,7 @@ impl Core {
     // Posts the request, and answers the officer who asked in place of the question or form.
     pub(in crate::bridge) fn ask_approval(
         &mut self,
-        mut request: OfficerAction,
+        request: OfficerAction,
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
@@ -134,10 +134,6 @@ impl Core {
             },
         };
         let (_, post) = self.posts.post(Owner::Approval(id), post);
-        // The bridge can learn the UUID while the officer confirms.
-        if let Lookup::NotNeeded(uuid @ None) = &mut request.lookup {
-            *uuid = self.uuid_of(&request.player);
-        }
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));

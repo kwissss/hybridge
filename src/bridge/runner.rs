@@ -199,7 +199,6 @@ impl Runner {
         Some(Taken { settled, used_up })
     }
 
-    // The names of the players whom the guild commands in flight are about.
     fn players(&self) -> Vec<String> {
         (self.entries.iter())
             .filter_map(|entry| match &entry.work {

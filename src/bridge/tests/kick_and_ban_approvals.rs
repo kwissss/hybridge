@@ -247,3 +247,38 @@ fn the_kick_after_a_ban_without_approval_needs_its_own() {
         waits(800, "Kick", "/kick Steve griefing")
     );
 }
+
+// The kept name of Steve is 15 days old, and Alex has it now.
+#[test]
+fn the_approved_kick_after_a_ban_keeps_the_banned_player() {
+    let mut kept = ranked_kept();
+    kept.player_names[0].at -= Duration::from_secs(15 * 86_400);
+    kept.last_seen = vec![Seen {
+        uuid: STEVE,
+        at: wall(0),
+    }];
+    let (mut core, now) = ready_core_with((settings().with_kick_approval(true), kept));
+    read_ranks(&mut core, now);
+    let renamed = format!(r#"{{"id":"{ALEX}","name":"Steve"}}"#);
+    core.handle(fetched(Fetch::NameOfUuid(ALEX), &renamed), now);
+    let banning = officer_slash("ban", &[STEVE.as_str(), "griefing"], "t1");
+    core.handle(banning, now);
+    core.handle(press("confirm:600", "b1"), now);
+    let submitted = core.handle(name_check(600, 800, "m1", "Steve"), now);
+    assert_eq!(
+        untagged(submitted)[1],
+        waits(800, "Kick", "/kick Steve griefing")
+    );
+    let now = guild_info_sent(&mut core, now);
+    let approved = press_by("approve:800", SECOND_OFFICER, OFFICER_ROLE, "b9");
+    assert_eq!(
+        sends(core.handle(approved, now)),
+        [Action::SendInGame(format!("g kick {STEVE} griefing"))]
+    );
+    // Hypixel answers with the new name of the banned player.
+    let reply = KICKED.replace("Steve", "OldSteve");
+    assert_eq!(
+        core.handle(line(&reply), now)[1],
+        approved_entry("Member kicked", &reply, Some(STEVE), "griefing", 4)
+    );
+}

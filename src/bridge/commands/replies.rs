@@ -77,7 +77,7 @@ pub(in crate::bridge) fn answer(
     line: &ReplyLine,
 ) -> Option<(String, bool)> {
     for part in line.line.parts().filter(|part| !part.contains(':')) {
-        // Hypixel repeats the player of a refused line as the line wrote them.
+        // A reply of Hypixel can hold the UUID of the line, which no answer shows.
         let part = &match uuid {
             Some(uuid) => {
                 (part.replace(uuid.as_str(), player)).replace(&uuid.with_dashes(), player)

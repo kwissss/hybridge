@@ -121,7 +121,6 @@ impl Core {
         self.start_passed_ban(command, Some(uuid), now)
     }
 
-    // The ban of a player whose UUID the officer typed, once Mojang gave the name.
     pub(super) fn ban_with_name(
         &mut self,
         mut command: PassedCommand,
