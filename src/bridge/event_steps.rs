@@ -50,6 +50,7 @@ impl Core {
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));
+        actions.extend(self.save_linked_mutes(now));
         if !stopping {
             actions.extend(self.ban_cards_tick());
         }
@@ -79,6 +80,7 @@ impl Core {
         actions.extend(self.close_idle_panels(now));
         self.member_list_tick(now);
         self.speak_check_tick(now);
+        actions.extend(self.message_privacy_tick(now));
         self.limbo_tick(now);
         actions.extend(self.send_next(now));
         actions.extend(self.redraw_changed_panels(now));

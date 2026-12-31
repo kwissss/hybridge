@@ -1,12 +1,12 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use super::{
     Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
     CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
     InactivityGrace, InactivityNotice, Invite, JoinDate, JoinLink, LimitUse, Link, MessageRef,
-    MotdSchedule, NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule,
-    Recommended, RolePermissions, Seen, WaitingRemovals, WaitlistState,
+    MotdSchedule, Mute, NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid,
+    RankRule, Recommended, RolePermissions, Seen, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -78,8 +78,7 @@ kept_state! {
     LinkNotices link_notices: Vec<Link>,
     // The link message with its buttons, while it is posted.
     LinkMessage link_message: Option<MessageRef>,
-    // Game mutes of guild members by UUID, with the time left.
-    Mutes mutes: Vec<(PlayerUuid, Duration)>,
+    Mutes mutes: Vec<Mute>,
     // The table has a row for each guild member, so a save holds only the changed rows.
     LastSeen last_seen: Vec<Seen> => RowChanges<Seen>,
     // The times when the bridge saw nobody, which last seen times do not cover.

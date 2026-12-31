@@ -220,7 +220,8 @@ impl Core {
             _ if key == HypixelKey::Guild && self.lookups.guild_key_elsewhere => {
                 "for another guild than the bridge account's"
             }
-            KeyState::Unknown => "set, checking it with Hypixel",
+            KeyState::Unknown if self.lookups.checks_key(key) => "set, checking it with Hypixel",
+            KeyState::Unknown => "set, but Hypixel didn't answer the check",
             KeyState::Working => "working",
         }
     }
