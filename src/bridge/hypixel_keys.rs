@@ -41,7 +41,7 @@ impl HypixelKey {
     // The answer to a lookup that fails because Hypixel rejected the key.
     pub(super) fn rejected_text(self) -> String {
         format!(
-            "Hypixel refuses the bridge's {}. Ask an admin to replace it.",
+            "Hypixel refuses the bridge's {}. The person who hosts the bridge can replace it.",
             self.label()
         )
     }
