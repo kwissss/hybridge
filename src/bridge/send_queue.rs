@@ -1,14 +1,15 @@
 use std::collections::VecDeque;
+use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::game_answers::AfterLine;
 use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
-use super::lost_messages::{LostReplies, Origin};
+use super::lost_messages::{LostReplies, Origin, refusal_reply};
 pub(super) use super::queued_line::LineId;
 use super::queued_line::{GUILD_CHAT_TOGGLE, Line, Sort};
 use super::repeat_endings::RepeatEndings;
-use super::{Action, Chat, Core, LostReason, Mark, ReactionEmoji, SentLine};
+use super::{Action, Chat, Core, LostReason, Mark, ReactionEmoji, Rejection, SentLine};
 
 // Hypixel publishes no rate limit. Measured live for a VIP+ account: commands go through 0.25 s
 // apart and are refused at about 8 in a second, and about 10 chat lines in 2.5 s are refused as
@@ -268,7 +269,7 @@ impl SendQueue {
     // repeated part of a message, which the parts after it follow.
     pub(super) fn rejected(
         &mut self,
-        repeat: bool,
+        rejection: Rejection,
         error: ReactionEmoji,
         now: Instant,
     ) -> Rejected {
@@ -277,6 +278,7 @@ impl SendQueue {
                 actions: Vec::new(),
             };
         };
+        let repeat = rejection == Rejection::Repeat;
         if repeat
             && line.goes_again
             && let Some(with_ending) = self.repeat_endings.with_ending(&line)
@@ -301,15 +303,26 @@ impl SendQueue {
             LostReason::Refused
         };
         Rejected {
-            actions: self.lose_line(line, reason, error, now),
+            actions: self.lose_line_with(line, reason, refusal_reply(rejection), error, now),
         }
     }
 
-    // The rest of a failed message never goes. A reaction line that is lost gets no error mark.
     fn lose_line(
         &mut self,
         line: Line,
         reason: LostReason,
+        error: ReactionEmoji,
+        now: Instant,
+    ) -> Vec<Action> {
+        self.lose_line_with(line, reason, reason.reply(), error, now)
+    }
+
+    // The rest of a failed message never goes. A reaction line that is lost gets no error mark.
+    fn lose_line_with(
+        &mut self,
+        line: Line,
+        reason: LostReason,
+        reply: Option<&'static str>,
         error: ReactionEmoji,
         now: Instant,
     ) -> Vec<Action> {
@@ -319,7 +332,7 @@ impl SendQueue {
             return reaction.into_iter().collect();
         };
         self.lines.retain(|line| line.origin != Some(origin));
-        self.lost_replies.lost(origin, reason, error, now)
+        self.lost_replies.lost(origin, reason, reply, error, now)
     }
 
     // Queued messages never reach the game, so their senders learn it. A message whose last line is
@@ -345,6 +358,20 @@ impl SendQueue {
         // Hypixel can still show or refuse the line on its way.
         if let Some(InFlight { line, .. }) = &mut self.in_flight
             && line.reaction.take().is_some()
+        {
+            line.goes_again = false;
+            line.retried = true;
+        }
+    }
+
+    // The queue forgets the Discord messages that were deleted, so no later answer marks one.
+    pub(super) fn drop_deleted(&mut self, messages: &[NonZeroU64]) {
+        let deleted = |origin: &Origin| messages.contains(&origin.message.message);
+        (self.lines).retain(|line| !line.origin.as_ref().is_some_and(deleted));
+        self.late_answers.forget_origins(deleted);
+        // Hypixel can still show or refuse the line on its way.
+        if let Some(InFlight { line, .. }) = &mut self.in_flight
+            && line.origin.take_if(|origin| deleted(origin)).is_some()
         {
             line.goes_again = false;
             line.retried = true;
@@ -384,7 +411,8 @@ impl SendQueue {
             sent.line.origin.take_if(|origin| origins.contains(origin));
         }
         for origin in origins {
-            actions.extend(self.lost_replies.lost(origin, reason, error, now));
+            let reply = reason.reply();
+            actions.extend(self.lost_replies.lost(origin, reason, reply, error, now));
         }
         actions
     }

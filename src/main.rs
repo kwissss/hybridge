@@ -12,11 +12,13 @@ mod liveness;
 mod microsoft_login;
 mod minecraft;
 mod networth;
+mod player_history;
 mod spans;
+mod sqlite;
 mod store;
 mod telemetry;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -180,6 +182,13 @@ async fn main() -> ExitCode {
     .with_admin_users(config.discord.admin_users.value.clone());
     let core = Core::new(settings, kept, Box::new(|below| fastrand::u32(..below)));
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
+    // The history is an extra, so the end of its worker does not stop the bridge.
+    let (player_history, player_history_worker) = player_history::spawn(
+        PathBuf::from(player_history::FILE),
+        config.player_history,
+        sqlite::free_space,
+        priority.clone(),
+    );
     let shutdown = events.clone();
     let instruments = Instruments::new();
     let ready = application.clone();
@@ -234,6 +243,7 @@ async fn main() -> ExitCode {
         member_finder,
         role_jobs,
         store_jobs,
+        player_history,
         logout,
         start_minecraft,
         try_now,
@@ -322,6 +332,7 @@ async fn main() -> ExitCode {
             [post_worker, edit_worker],
             role_worker,
             store_worker,
+            player_history_worker,
         )
         .await;
         login_stop.stop().await;
@@ -351,6 +362,7 @@ async fn stop(
     queues: [JoinHandle<()>; 2],
     role_worker: JoinHandle<()>,
     store_worker: JoinHandle<()>,
+    player_history_worker: player_history::Worker,
 ) {
     // The offline notice must not hold up the stop for long. The core posts it and the
     // stopping alert itself, and the queued posts and edits get what is left of the time.
@@ -368,14 +380,26 @@ async fn stop(
     .await;
     // A role change that is still in the queue would wait for the next start, so the
     // queue empties first.
-    // With the telemetry flush, a stop can take 32 seconds, so the grace period of the
+    // With the telemetry flush, a stop can take 35 seconds, so the grace period of the
     // container runtime must be longer.
     if !role_worker.is_finished() {
         let _ = tokio::time::timeout(Duration::from_secs(10), role_worker).await;
     }
-    if !store_worker.is_finished() {
-        let _ = tokio::time::timeout(Duration::from_secs(5), store_worker).await;
-    }
+    let rest = Duration::from_secs(5);
+    tokio::join!(
+        async {
+            if !store_worker.is_finished() {
+                let _ = tokio::time::timeout(rest, store_worker).await;
+            }
+        },
+        async {
+            if !player_history_worker.finish(rest).await {
+                warn!(
+                    "the player history did not finish its writes in time, so what was left is lost"
+                );
+            }
+        },
+    );
 }
 
 fn log_config(config: &Config) {

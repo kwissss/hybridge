@@ -2,12 +2,12 @@ use std::time::Instant;
 
 use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
-use super::purse::own_coins;
+use super::purse::Coins;
 use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::shortened;
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::networth::Museum;
-use crate::bridge::player_api::Profile;
 use crate::bridge::{Action, Core, Key, Settings};
 
 pub const NETWORTH: Definition = Definition {
@@ -29,42 +29,33 @@ fn networth(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action
     core.start_player_command(&NETWORTH, invocation, command, true, now)
 }
 
-pub(in crate::bridge) struct Coins {
-    pub purse: Option<u64>,
-    // None while the profile hides it.
-    pub bank: Option<u64>,
-    // None without coins in it.
-    pub personal_bank: Option<u64>,
-}
-
-impl Coins {
-    pub fn of(profile: &Profile) -> Self {
-        let (purse, personal_bank) = own_coins(&profile.member);
-        Self {
-            purse,
-            bank: profile.bank,
-            personal_bank,
-        }
-    }
-}
-
+// The counts are those of the coins and the total.
 pub(in crate::bridge) fn networth_answer(
     player: &str,
     profile: &str,
-    coins: &Coins,
+    coins: Coins,
     museum: Option<&Museum>,
-    total: f64,
+    [purse, bank, personal, total]: [Count; 4],
 ) -> String {
-    let shown = |coins: Option<u64>, unknown: &str| coins.map_or_else(|| unknown.into(), shortened);
+    let shown = |coins: Option<u64>, count: Count, unknown: &str| {
+        coins.map_or_else(
+            || unknown.into(),
+            |coins| shortened(coins) + &count.change(),
+        )
+    };
     let mut line = format!(
-        "{} ({profile}) networth {}, purse {}, bank {}",
+        "{} ({profile}) networth {}{}, purse {}, bank {}",
         bold(player),
-        bold(shortened(total.round() as u64)),
-        shown(coins.purse, "unknown"),
-        shown(coins.bank, "hidden"),
+        bold(shortened(total.number)),
+        total.change(),
+        shown(coins.purse, purse, "unknown"),
+        shown(coins.bank, bank, "hidden"),
     );
-    if let Some(personal) = coins.personal_bank {
-        line.push_str(&format!(", personal bank {}", shortened(personal)));
+    if coins.personal.is_some_and(|coins| coins > 0) {
+        line.push_str(&format!(
+            ", personal bank {}",
+            shown(coins.personal, personal, "")
+        ));
     }
     match museum {
         Some(Museum::Hidden) => line.push_str(", museum hidden"),

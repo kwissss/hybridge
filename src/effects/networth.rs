@@ -15,7 +15,7 @@ impl Effects {
             total,
         };
         self.reply(calculated(Err(NetworthFailure::Other)), async move {
-            calculated(networth.total(question).await)
+            calculated(networth.calculate(question).await)
         });
     }
 }

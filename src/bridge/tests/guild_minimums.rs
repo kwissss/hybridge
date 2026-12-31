@@ -146,7 +146,7 @@ fn a_removed_minimum_level_counts_for_a_sign_up_whose_link_moved() {
             Minimum::Level.removed(&mut core, now);
         }
         let level_199 = fetched(profiles(ALEX), &profile(ALEX, 19_999));
-        let found = core.handle(level_199, now);
+        let found = without_saves(core.handle(level_199, now));
         let expected = replaced("b1", text, color);
         assert_eq!(found[0], expected, "moved: {moved}, removed: {removed}");
     }

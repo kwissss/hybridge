@@ -3,15 +3,17 @@ use std::time::Instant;
 use super::Definition;
 use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
-use crate::bridge::answer_style::{noun, thousands};
+use crate::bridge::answer_style::noun;
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::player_api::Achievements;
+use crate::bridge::gains::{Count, Records};
+use crate::bridge::lookup_answers::OtherCount;
+use crate::bridge::player_api::{Achievements, achievements_of};
 use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::shown_name::ShownName;
-use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester};
+use crate::bridge::{Action, Cause, Core, PlayerUuid, Requester};
 
 pub const COMMISSIONS: Definition = Definition {
     // Hypixel counts the commissions of all the player's profiles together.
@@ -55,9 +57,17 @@ impl Core {
         for (requester, name) in self.lookup_commands.commissions.asking.collect(uuid) {
             actions.extend(match or_old(read) {
                 Ok((found, time)) => {
-                    let answer = CommandAnswer::in_game(commissions_line(&name, found.commissions));
                     let age = self.data_age(time, now);
-                    self.answer(requester, answer.read_at(age))
+                    let data = OtherCount {
+                        player: uuid,
+                        number: found.commissions,
+                        records: Records::Player(uuid),
+                        read_at: time.at,
+                        age,
+                    };
+                    let earlier = |record: &str| achievements_of(record).ok()?.commissions;
+                    let line = move |count| Ok(commissions_line(&name, count));
+                    self.answer_other_count(requester, &COMMISSIONS, data, earlier, now, line)
                 }
                 Err(text) => self.lookup_failure(&COMMISSIONS, requester, text.into()),
             });
@@ -66,15 +76,11 @@ impl Core {
     }
 }
 
-fn commissions_line(name: &ShownName, count: u64) -> String {
+fn commissions_line(name: &ShownName, count: Count) -> String {
     let player = name.plain();
-    if count == 0 {
+    if count.number == 0 {
         return format!("{player} has done no mining commissions.");
     }
-    let commissions = noun(count, "mining commission", "mining commissions");
-    format!(
-        "{} has done {} {commissions}.",
-        bold(player),
-        bold(thousands(count))
-    )
+    let commissions = noun(count.number, "mining commission", "mining commissions");
+    format!("{} has done {} {commissions}.", bold(player), count.bold())
 }

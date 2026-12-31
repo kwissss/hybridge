@@ -8,7 +8,7 @@ use super::help_cards::card_for;
 use super::join_requests::{NOT_BANNED, NOT_LINKED, polarblunk_request, request_card};
 use super::live_answers::{from_both, told};
 use super::lookups::prefix_from;
-use super::networth::{NO_PRICES, World};
+use super::networth::{NO_PRICES, World, only_total};
 use super::next_ranks::{answer_card, asked, member_start, start, with_guild_data};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
 use super::*;
@@ -195,7 +195,8 @@ fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
 fn the_small_line_of_an_answer_stands_apart_from_its_text() {
     let answer =
         "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M";
-    let time = "-# <t:1700000303:t>";
+    // The answer waits a second for the player history.
+    let time = "-# <t:1700000304:t>";
     for (timed, small) in [
         (false, "-# Updated <t:1700000003:R>.".to_string()),
         (true, format!("-# Updated <t:1700000003:R>.\n{time}")),
@@ -237,7 +238,7 @@ fn a_networth_counts_the_age_of_its_data_when_the_calculation_ends() {
                 _ => None,
             })
             .expect("a calculation");
-        let total = Ok(1.0);
+        let total = Ok(only_total(1.0));
         actions.extend((world.core).handle(
             Event::NetworthCalculated {
                 player,

@@ -20,7 +20,8 @@ const READING: &str = "Still reading the guild data from the Hypixel API.";
 const FAILED: &str = "The Hypixel API didn't answer, so the guild data is missing.";
 const NO_GUILD: &str =
     "Hypixel shows the bridge account in no guild, so the guild data is missing.";
-// Every member can run /top week and !nextrank, so they send no new read for this long after a failed one.
+// Every member can run /top week, !gexp, and !nextrank, so they send no new read for this long after
+// a failed one.
 const FAILED_PAUSE: Duration = Duration::from_secs(300);
 
 // How far the guild data is, for a page or a command that reads it.
@@ -44,6 +45,14 @@ impl GuildDataState {
             Self::Reading | Self::Unread => Some(READING),
             Self::Failed => Some(FAILED),
             Self::NoGuild => Some(NO_GUILD),
+        }
+    }
+
+    // The same with the text of a limit that held the read back, which names the wait.
+    pub(super) fn waiting_with(self, limit: Option<&str>) -> Option<&str> {
+        match self {
+            Self::Failed => limit.or(self.waiting()),
+            _ => self.waiting(),
         }
     }
 }

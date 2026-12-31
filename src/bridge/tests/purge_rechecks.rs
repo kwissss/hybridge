@@ -8,7 +8,7 @@ use super::purge_kicks::{ALEX_KICKED, reviewed};
 use super::purge_spare::kicks;
 use super::*;
 
-fn summary(core: &mut Core, now: Instant) -> String {
+pub(super) fn summary(core: &mut Core, now: Instant) -> String {
     let page = core.handle(panel_press("area:purge", &[], "b9"), now);
     let shown = text(panel_of(&page));
     let (_, summary) = shown.split_once("3 more days.\n").expect("a summary");

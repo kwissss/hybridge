@@ -105,6 +105,14 @@ impl CommandAnswer {
         }
     }
 
+    // One more line, in small text, of an answer that has its own text for the bridge channel.
+    pub(super) fn with_detail(mut self, detail: &str) -> Self {
+        if let Some(post) = &mut self.post {
+            post.push_str(&format!("\n-# {detail}"));
+        }
+        self
+    }
+
     // The bridge channel shows when Hypixel gave the data. The line in the game ends with the age of
     // data that stands in for a failed read, and has no room for more. None for an answer without
     // data from Hypixel, such as a failed read, or with fresh data.

@@ -23,10 +23,12 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | Command                                                                                                              | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `!level [player] [profile]`                                                                                          | shows a SkyBlock level                                                                                                                  |
+| `!sb [player] [profile]`                                                                                             | shows a player's main levels [in one line](#main-levels) (`!stats` works too)                                                           |
 | `!profiles [player]`                                                                                                 | lists a player's [profiles](#profiles) with their SkyBlock levels                                                                       |
 | `!skills <player> [skill] [profile]`, `!catacombs <player> [class] [profile]`, `!slayer <player> [slayer] [profile]` | shows skills, Catacombs, or slayer levels                                                                                               |
-| `!bestiary [player]`, `!bestiary <player> <family>`                                                                  | shows the last bestiary milestone whose reward the player claimed, or the kills and deaths of a [family or area](#bestiary)             |
+| `!bestiary [player]`, `!bestiary <player> <family>`                                                                  | shows a player's [bestiary milestone](#bestiary), or the kills and deaths of a family or area                                           |
 | `!f1 [player] [profile]` to `!f7 [player] [profile]`, `!m1 [player] [profile]` to `!m7 [player] [profile]`           | shows the completions and the fastest times of a dungeon floor                                                                          |
+| `!pb [player] [floor] [profile]`                                                                                     | shows the same for the highest floor that a player completed, or for one [floor](#best-times)                                           |
 | `!kuudra [player] [profile]`, `!trophyfish [player] [profile]`, `!essence [player] [profile]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `!lastrun [player] [profile]`                                                                                        | shows a player's [last](#last-run) dungeon or Kuudra run, who was with them, and when it ended                                          |
 | `!purse [player] [profile]`                                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
@@ -69,6 +71,7 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `!guildof <player>`                                                                                                  | shows which guild a player is in, with their rank there, the number of members, and when they joined                                    |
 | `!guild <name>`                                                                                                      | shows a guild by its name, with the number of members, the Guild Master, and when it was created                                        |
 | `/list`                                                                                                              | lists every guild member by rank                                                                                                        |
+| `!gexp [player]`                                                                                                     | shows how much guild experience a guild member earned in 7 days                                                                         |
 | `nextrank [player]`                                                                                                  | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, their perks, when voting opens or ends, and when Derpy or Jerry runs next                  |
@@ -118,9 +121,17 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
 
-Hybridge keeps what Hypixel says about a player for an hour, so a new level or another selected profile can show late. `!seen`, `!guildof`, `!guild`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
+What an answer says about a player can be an hour old, so a new level or another selected profile can show late. `!seen`, `!guildof`, `!guild`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
 
-While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. Hybridge has room for the last few players that somebody looked up, and forgets them when it restarts.
+Hybridge also stores what it read about a player, for 7 days if the host sets no other time. [Player history](operations.md#player-history) says what is in it.
+
+A `(+N)` after a number says how much it went up in the last 7 days: `PolarBlunk (Apple) killed 412 (+1) Stoneworms`. It counts from the oldest answer of those days that Hybridge stored about the same profile, or about the player for `!commissions`. So for a player whom nobody looked up in that time, no number shows a gain, and after one lookup 2 days ago the gain covers 2 days.
+
+Most commands about a player's stats show such gains. `!skills` needs a skill for that, and `!slayer` a boss. The coins of `!purse` and [`!networth`](#networth) can also go down, such as `(-120M)`.
+
+A shortened number has a shortened gain: `1.2M (+350)`. In `!kills` and `!deaths`, only the total has a gain, and in `!museum` only the number of items. When the line gets too long for the game, only a bridge channel shows the gains. For `!trophyfish`, `!be` with a family without deaths, and `!collection` before the last tier, the game never shows the gain.
+
+While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, and `/link <player>` don't do this. For this, Hybridge uses only the last few players that somebody looked up since it started, and not the player history.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat. `/link <player>` doesn't replace another member's link: a guild member gets a code that moves it, and for anyone else, an admin changes it with `/forcelink`.
 
@@ -131,6 +142,8 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 `!guildof` works for any player on Hypixel too, and an answer can be 15 minutes old. For a member of the bridge account's guild, Hybridge answers from what it knows. The answer leaves out a rank or a join date that Hybridge doesn't know yet.
 
 `!guild` finds any guild on Hypixel, in upper or lower case, and an answer can be 15 minutes old. It leaves out the Guild Master when their name doesn't come within 3 seconds.
+
+`!gexp` works for the members of the bridge account's guild and needs a Hypixel key. The guild data behind it can be an hour old, or up to a day old while Hypixel's API doesn't answer or an admin hasn't confirmed [another guild](setup.md#another-guild). Then the line in the game ends with the age, as for other stats.
 
 ## Pings from the game
 
@@ -146,7 +159,13 @@ An officer can set a notice for another player, by name or by tag, with the `pla
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
-A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, `!bingo`, and `coleweight` take no profile.
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. Except for a [floor before the player](#best-times), the first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, `!gexp`, `!bingo`, and `coleweight` take no profile.
+
+## Main levels
+
+`!sb [player] [profile]` answers with a line such as `Steve (Apple) SkyBlock level 312, skill average 48.2, slayers 9/8/7/7/6/5, Catacombs 42.6, class average 41.2, 1,204 Accessory Power`. Each value is the one that its own command shows. The slayers are in the order of `!slayer`: Zombie, Spider, Wolf, Enderman, Blaze, and Vampire.
+
+The line leaves out what the profile doesn't show, because the player turned off its API or never started it.
 
 ## Skills
 
@@ -156,7 +175,15 @@ Farming and Taming stay at the level that the player unlocked until every level 
 
 ## Catacombs
 
+`!catacombs` shows the Catacombs level with one decimal, which is rounded down. So 49.9 is a player shortly before level 50. The levels of the classes are whole.
+
 Above level 50, the game counts on, and each level of the Catacombs or of a class costs 200,000,000 XP. `!catacombs` shows these levels, and its line then ends with `(counting overflow)`. For one class, it ends with the overflow XP.
+
+## Best times
+
+`!pb Steve m7` and `!pb m7 Steve` give the same answer as `!m7 Steve`. Without a floor, `!pb` takes the highest one that the player completed: first from M7 down to M1, then from F7 down to F1.
+
+`!pb m7` is about your own runs of M7. So for a player who is named M7, type the floor too, such as `!pb M7 f7`. After a floor, the name of a profile counts as the profile: `!pb m7 Mango` is about your own Mango profile. For a player who is named Mango, type the name first, as in `!pb Mango m7`.
 
 ## Last run
 
@@ -167,6 +194,8 @@ Hypixel can add a kind of run or a Kuudra tier that Hybridge doesn't know. When 
 Hypixel removes runs from a profile at some point, so a player who played before can have no recent run.
 
 ## Bestiary
+
+`!bestiary [player]` answers with the milestone that the player reached: one for each 10 tiers over all families. When the player didn't claim every reward yet, the last claimed milestone follows, for example `PolarBlunk (Apple) bestiary milestone 214, 210 claimed`. When Hybridge has no list of the mobs, or its list is too old, the answer shows only the last claimed milestone and ends with `counting claimed rewards`.
 
 `!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one.
 
@@ -212,7 +241,7 @@ The game stops at level 15. Hybridge counts on, and each level above 15 costs 10
 
 ## Huntraps
 
-`!traps [player] [profile]` answers with the Huntraps that a player has out, the ready ones first: `Steve (Apple) 3 Huntraps out, Thyst ready, Thyst in 1h 20m, Silentdepth in 3h`. The line in the game holds as many as fit. A bridge channel shows all of them, with a live time for each one that is not ready. Hybridge keeps the data of a player for an hour, or up to 24 hours while Hypixel doesn't answer, so a trap that was emptied or placed since then shows late.
+`!traps [player] [profile]` answers with the Huntraps that a player has out, the ready ones first: `Steve (Apple) 3 Huntraps out, Thyst ready, Thyst in 1h 20m, Silentdepth in 3h`. The line in the game holds as many as fit. A bridge channel shows all of them, with a live time for each one that is not ready. The data can be an hour old, or up to 24 hours while Hypixel doesn't answer, so a trap that was emptied or placed since then shows late.
 
 ## Mining
 
@@ -224,7 +253,7 @@ The game stops at level 15. Hybridge counts on, and each level above 15 costs 10
 
 `!commissions` (or `!commission`, `!comms`, `!comm`) shows Hypixel's count for the player, which covers all their profiles. When Hypixel gives no count, the answer says that the player has done no mining commissions.
 
-In `!ores`, today starts at midnight UTC. The count of today is followed by its ores by type: Gemstone, Mithril, and Glacite. Hybridge keeps the data of a player for an hour, or up to 24 hours while Hypixel doesn't answer, so after midnight the count of today can be missing.
+In `!ores`, today starts at midnight UTC. The count of today is followed by its ores by type: Gemstone, Mithril, and Glacite. The data can be an hour old, or up to 24 hours while Hypixel doesn't answer, so after midnight the count of today can be missing.
 
 `!forge` starts with the items that are ready. When not all of them fit in the line of the game, it ends with how many are left, and a bridge channel shows them all. Quick Forge counts, and so does Molten Forge, the perk of Cole, for each item that started while the mayor or the minister had it.
 
@@ -263,6 +292,10 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 ## Networth
 
 `!networth [player] [profile]` (or `!nw`) answers with what everything on the player's selected profile, or on the named one, is worth, for example `PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B`. The total counts the items, the pets, the sacks, the essence, the museum, the purse, the bank, and the personal bank. Soulbound items and cosmetics count too. An item without a price counts as 0.
+
+A bridge channel also shows the networth without cosmetics, such as skins, dyes, and runes. The line in the game has no room for it.
+
+The line also shows how the numbers changed in the last 7 days, for example `PolarBlunk (Apple) networth 12.4B (+310M), purse 3.9B (-120M), bank 1B`. The networth moves with the item prices, so it can change while the player does nothing. It is only compared with an older one that counted the bank and the museum in the same way. Coins that are hidden now, or were hidden then, show no change.
 
 A player can hide parts of the profile in the game, and the line says what is missing:
 

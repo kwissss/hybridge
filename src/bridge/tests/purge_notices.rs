@@ -101,3 +101,26 @@ fn a_purge_whose_only_member_got_a_notice_ends_at_once() {
         Vec::<&Action>::new()
     );
 }
+
+// Alex's kick is confirmed, and Bob's kick waits in the send queue.
+#[test]
+fn a_member_who_gets_a_notice_or_a_grace_loses_their_waiting_kick() {
+    let changes: [(&str, Change); 2] = [("notice", sets_a_notice), ("grace", comes_back)];
+    for (label, change) in changes {
+        let (mut core, now) = reviewed();
+        core.handle(panel_press("purge:kick_count", &["2"], "b2"), now);
+        core.handle(line(ALEX_KICKED), now);
+        change(&mut core, now);
+        let sent = sends_over_time(&mut core, vec![], now);
+        assert_eq!(kicks(&sent), Vec::<&Action>::new(), "{label}");
+        let later = now + Duration::from_secs(6);
+        let page = core.handle(panel_press("area:purge", &[], "b3"), later);
+        let page = text(panel_of(&page));
+        assert!(
+            page.ends_with(
+                "Kicked 1 of 2 members.\n-# Spared because of an inactivity notice: Bob."
+            ),
+            "{label}: {page}"
+        );
+    }
+}
