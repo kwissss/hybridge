@@ -2,6 +2,24 @@
 
 Hybridge needs a Minecraft account and a Discord bot. The keys for the Hypixel API are optional.
 
+## Discord bot
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), click New Application. Type a name, accept the terms, and click Create.
+2. Make the application private, so that only you can add the bot to a server. Otherwise, someone else could run `/config` first and make their server the bridge's server.
+   1. On the Installation page, turn off User Install.
+   2. On the same page, set Install Link to None. Discord does not let an application with an install link become private.
+   3. On the Bot page, turn off Public Bot.
+3. On the Bot page, under Privileged Gateway Intents, turn on the Message Content intent. The Server Members intent is optional: with it, a linked member who rejoins the server gets their roles and nickname back at once, [auto-link](configuration.md#settings) links a player who joins the server later at once instead of within an hour, and the Link members page also suggests server members who have the same name as the player. On a server with more than 10,000 members, that page finds only members whose username or nickname starts with the player's Minecraft name, or with the Discord name on a Hypixel profile that it read. If Hybridge runs already, restart it.
+4. On the Bot page, click Reset Token, and copy the token. Discord shows it only once, so keep it for the start of Hybridge, which the next section describes.
+5. On the OAuth2 page, under OAuth2 URL Generator, tick the scope `bot`. Then tick these bot permissions: View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Attach Files, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939641920&integration_type=0&scope=bot`.
+6. Open the generated URL, and add the bot to your server.
+7. If a bridge channel is private, add the bot's role to the channel, and allow View Channel.
+8. If you want role sync, move the bot's role above the roles that it gives.
+
+The bot also runs with fewer permissions. Without Manage Webhooks, it cannot post chat lines as the player, so it posts them as cards and sends an alert. Without Attach Files, cards have no large head. Without Embed Links, a link in a chat line that is posted as the player has no preview.
+
+`/config` shows each feature that is disabled because the bot lacks a permission or a channel.
+
 ## Bridge account
 
 The bridge account is the Minecraft account that Hybridge logs in with.
@@ -10,11 +28,13 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 > Do not use your own account. Hypixel can ban a bridge account.
 
 1. In the game, set the language of the account to English, and keep its guild join and leave notifications on.
-2. Start Hybridge, and run `/config` on Discord. The first page shows a checklist until the setup is done.
-3. Press Log in. Only you can see the reply with the Microsoft login link, but the log has the link too.
-4. Open the link, and log in with the bridge account. The link works for 15 minutes. After that, Hybridge posts a new one in the log channel. Without a log channel, press Log in again.
-5. Invite the account to your guild. Hybridge accepts its first invitation by itself. If the account was in a guild before, an admin must press Accept in the log channel.
-6. Give the account a guild rank, as the next section describes.
+2. Start Hybridge with [Docker Compose](../README.md#docker-compose) or on [Kubernetes](../README.md#kubernetes).
+3. Run `/config` on your Discord server. The first page shows a checklist until the setup is done. If the bot is offline there, see [The bot stays offline](#the-bot-stays-offline).
+4. Press Log in. Only you can see the reply with the Microsoft login link, but the log has the link too.
+5. Open the link in a private browser window, and log in with the bridge account, not your own. The link works for 15 minutes. After that, Hybridge posts a new one in the log channel. Without a log channel, press Log in again.
+6. Invite the account to your guild. Hybridge accepts its first invitation by itself. If the account was in a guild before, set a log channel in `/config` before you invite it, and then press Accept there.
+7. On the first page of `/config`, pick the guild channel. Guild chat shows there, and messages there go to the game.
+8. Give the account a guild rank, as the next section describes.
 
 To keep Hypixel from muting the account, Hybridge cuts a Discord message to four lines in the game, and breaks up numbers that look like an IP address.
 
@@ -34,23 +54,21 @@ Hypixel lets a rank kick, mute, promote, and demote members only up to its own r
 
 Start with only Officer Chat. When the relay works, add the permissions for the features that you want. Until then, `/config` shows those features as disabled and names the missing permission.
 
-## Discord bot
+## The bot stays offline
 
-1. In the [Discord Developer Portal](https://discord.com/developers/applications), click New Application. Type a name, accept the terms, and click Create.
-2. Make the application private, so that only you can add the bot to a server. Otherwise, someone else could run `/config` first and make their server the bridge's server.
-   1. On the Installation page, turn off User Install.
-   2. On the same page, set Install Link to None. Discord does not let an application with an install link become private.
-   3. On the Bot page, turn off Public Bot.
-3. On the Bot page, under Privileged Gateway Intents, turn on the Message Content intent. The Server Members intent is optional: with it, a linked member who rejoins the server gets their roles and nickname back at once, [auto-link](configuration.md#settings) links a player who joins the server later at once instead of within an hour, and the Link members page also suggests server members who have the same name as the player. On a server with more than 10,000 members, that page finds only members whose username or nickname starts with the player's Minecraft name, or with the Discord name on a Hypixel profile that it read. Restart Hybridge after you turn it on.
-4. On the Bot page, click Reset Token, and copy the token. Discord shows it only once. Hybridge reads it from `HYBRIDGE__DISCORD__TOKEN`.
-5. On the OAuth2 page, under OAuth2 URL Generator, tick the scope `bot`. Then tick these bot permissions: View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Attach Files, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939641920&integration_type=0&scope=bot`.
-6. Open the generated URL, and add the bot to your server.
-7. If a bridge channel is private, add the bot's role to the channel, and allow View Channel.
-8. If you want role sync, move the bot's role above the roles that it gives.
+When Discord refuses the bot, Hybridge keeps running, so `docker compose ps` shows no problem. The log names the cause. Show it with one of these commands, where `<fullname>` is the name of the Deployment, such as `hybridge`. With `controller.type: statefulset`, use `statefulset/<fullname>`:
 
-The bot also runs with fewer permissions. Without Manage Webhooks, it cannot post chat lines as the player, so it posts them as cards and sends an alert. Without Attach Files, cards have no large head. Without Embed Links, a link in a chat line that is posted as the player has no preview.
+```sh
+docker compose logs hybridge
+kubectl logs deployment/<fullname>
+```
 
-`/config` shows each feature that is disabled because the bot lacks a permission or a channel.
+The two usual causes are:
+
+- `Discord refused the bot token`: the token is wrong or no longer works. On the Bot page, click Reset Token, and put the new token into the file `discord-token` or the Secret. The file belongs to the container user, so change it with `sudo`.
+- `Discord refused the bot's intents`: the Message Content intent is off. Turn it on, as step 3 of [Discord bot](#discord-bot) describes.
+
+Hybridge does not try again by itself. So restart it with `docker compose restart` or `kubectl rollout restart deployment/<fullname>`.
 
 ## Hypixel keys
 
