@@ -77,7 +77,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                 response: Response::UpdateCard(answer("Kick", "Kicking **Steve**…", YELLOW)),
             },
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 3)])),
-            Action::SendInGame("g kick Steve spam".into()),
+            Action::SendInGame(format!("g kick {STEVE} spam")),
         ]
     );
     assert_eq!(
@@ -150,7 +150,9 @@ fn a_kick_reason_passes_the_filtered_words() {
     core.handle(press("confirm:600", "b1"), now);
     assert_eq!(
         sends(core.handle(submit("Steve"), now)),
-        [Action::SendInGame("g kick Steve [censored] spam".into())]
+        [Action::SendInGame(format!(
+            "g kick {STEVE} [censored] spam"
+        ))]
     );
 }
 
@@ -255,7 +257,7 @@ fn a_queued_kick_fails_after_15_seconds_in_an_outage() {
     }
     let back = core.handle(Event::Connected(Side::Minecraft), at(16));
     let sent = sends_over_time(&mut core, back, at(16));
-    let kick = Action::SendInGame("g kick Steve spam".into());
+    let kick = Action::SendInGame(format!("g kick {STEVE} spam"));
     assert!(!sent.contains(&kick), "{sent:?}");
 }
 
@@ -281,7 +283,7 @@ fn a_queued_kick_that_waits_15_seconds_while_connected_fails() {
         assert!(actions.contains(&expected), "{actions:?}");
     }
     let sent = sends_over_time(&mut core, actions, at(15));
-    let kick = Action::SendInGame("g kick Steve spam".into());
+    let kick = Action::SendInGame(format!("g kick {STEVE} spam"));
     assert!(!sent.contains(&kick), "{sent:?}");
 }
 
@@ -294,7 +296,7 @@ fn a_queued_kick_goes_out_after_a_quick_reconnect() {
     for second in 6..=20 {
         sent.extend(sends(core.handle(Event::Tick, at(second))));
     }
-    let kick = Action::SendInGame("g kick Steve spam".into());
+    let kick = Action::SendInGame(format!("g kick {STEVE} spam"));
     assert!(sent.contains(&kick), "{sent:?}");
     let later = core.handle(Event::Tick, at(120));
     let [answer, _] = failed_kick(NOT_CONNECTED, 123);

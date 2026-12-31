@@ -70,7 +70,7 @@ fn first_run(
     let answer = |uuid| fetched(coleweight(uuid), &at_place(place(uuid)));
     let (end, _, ran) = answer_reads(&mut core, listed, later, answer);
     all.extend(sends_over_time(&mut core, ran, end));
-    promotions(&all).into_iter().map(String::from).collect()
+    promotions(&all)
 }
 
 // No member has a link, so nothing but a timer could ask about them.

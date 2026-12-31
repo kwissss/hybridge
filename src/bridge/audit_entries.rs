@@ -44,6 +44,10 @@ impl EntryCommand for OwnAudited {
         &self.player
     }
 
+    fn uuid(&self) -> Option<PlayerUuid> {
+        self.uuid
+    }
+
     fn answered(self: Box<Self>, _: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
         let (failed, done) = self.titles;
         let title = match outcome {

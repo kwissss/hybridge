@@ -262,7 +262,7 @@ impl Core {
         if !self.bans.kicking.insert(ban.uuid) {
             return vec![];
         }
-        let line = self.cut_kick_line(player, &ban.reason);
+        let line = self.cut_kick_line(player, ban.uuid, &ban.reason);
         let kick = OwnAudited {
             definition: &KICK,
             titles: (KICK.title, "Member kicked"),
@@ -340,7 +340,7 @@ impl Core {
         reason: String,
         now: Instant,
     ) -> Vec<Action> {
-        let line = self.guild_line(&ACCEPT, player, "");
+        let line = self.guild_line(&ACCEPT, player, Some(uuid), "");
         let accept = OwnAudited {
             definition: &ACCEPT,
             titles: ("Auto-accept", "Join request accepted"),
@@ -386,6 +386,10 @@ impl EntryCommand for BannedKick {
 
     fn player(&self) -> &str {
         &self.0.player
+    }
+
+    fn uuid(&self) -> Option<PlayerUuid> {
+        self.0.uuid
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {

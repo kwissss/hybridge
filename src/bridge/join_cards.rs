@@ -380,6 +380,7 @@ impl Core {
         let invite = ModerationCommand {
             definition: &invite::INVITE,
             arguments: vec![player],
+            player: None,
             asker: Asker::command(press.user, press.name, press.roles),
             reply: Reply::New(press.interaction),
             names: None,
