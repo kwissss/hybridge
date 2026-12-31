@@ -28,6 +28,7 @@ fn a_deleted_message_that_waits_never_goes_out() {
         id: id(3),
         reply_to: Some(Reply {
             author: user("Alice"),
+            user: id(7),
             bridge_post: None,
             message: id(2),
         }),

@@ -42,8 +42,13 @@ enum Origin {
     Game(Chat),
     // A player in the game while the switch for commands in the game is off, who gets no answer.
     Unanswered,
-    // A member with the prefix in a bridge channel, whose message a card replies to.
-    Prefix(Chat, MessageRef),
+    // A member with the prefix in a bridge channel, whose message a card replies to. The game gets
+    // no line of the answer when it did not get the message.
+    Prefix {
+        chat: Chat,
+        message: MessageRef,
+        in_game: bool,
+    },
     // A slash command, with the paired chat of a bridge channel, or a press. One that has its
     // first response, deferred or not, gets the answer as an edit of it.
     Slash {
@@ -168,8 +173,12 @@ impl Requester {
         Self(Origin::Unanswered)
     }
 
-    pub(super) fn prefix(chat: Chat, message: MessageRef) -> Self {
-        Self(Origin::Prefix(chat, message))
+    pub(super) fn prefix(chat: Chat, message: MessageRef, in_game: bool) -> Self {
+        Self(Origin::Prefix {
+            chat,
+            message,
+            in_game,
+        })
     }
 
     pub(super) fn slash(interaction: Interaction, chat: Option<Chat>) -> Self {
@@ -199,7 +208,7 @@ impl Requester {
     pub(super) fn card(&self) -> Option<NonZeroU64> {
         match &self.0 {
             Origin::Slash { interaction, .. } => Some(interaction.id),
-            Origin::Game(_) | Origin::Unanswered | Origin::Prefix(..) => None,
+            Origin::Game(_) | Origin::Unanswered | Origin::Prefix { .. } => None,
         }
     }
 
@@ -261,12 +270,16 @@ impl Core {
                 let card = posted
                     .zip(card)
                     .map(|(channel, card)| Action::PostCard { channel, card });
-                self.answer_line(chat, line, post, outside, card)
+                self.answer_line(chat, line, post, outside, card, true)
             }
             Origin::Unanswered => vec![],
-            Origin::Prefix(chat, message) => {
+            Origin::Prefix {
+                chat,
+                message,
+                in_game,
+            } => {
                 let card = unlisted.and(card).map(|card| message.reply(card));
-                self.answer_line(chat, line, post, outside, card)
+                self.answer_line(chat, line, post, outside, card, in_game)
             }
             Origin::Slash {
                 interaction,
@@ -323,7 +336,7 @@ impl Core {
                 let token = interaction.token.clone();
                 with_secret(self, &token, requester)
             }
-            Origin::Game(_) | Origin::Unanswered | Origin::Prefix(..) => {
+            Origin::Game(_) | Origin::Unanswered | Origin::Prefix { .. } => {
                 self.answer(requester, CommandAnswer::in_game(line))
             }
         }
@@ -337,11 +350,12 @@ impl Core {
         post: Option<String>,
         outside: bool,
         card: Option<Action>,
+        in_game: bool,
     ) -> Vec<Action> {
         let Some(line) = line else {
             return card.into_iter().collect();
         };
-        self.reply_in_game(chat, &line, post, outside, card);
+        self.reply_in_game(chat, &line, post, outside, card, in_game);
         vec![]
     }
 }
