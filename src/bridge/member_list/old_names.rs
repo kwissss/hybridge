@@ -68,8 +68,9 @@ impl Core {
             && !(newer && self.guild_data.member(uuid).is_some())
     }
 
-    // For the choice of the Hypixel key, and before a join date goes. `membership` gives Outside for a player whom the directory
-    // named since the list, also while the list shows a name that can be their old one.
+    // For the choice of the Hypixel key, and before a join date goes. `membership` can turn the
+    // list's Unknown into Outside, and without guild data that names the player, the list can
+    // still show their old name.
     pub(in crate::bridge) fn may_be_member(&self, uuid: PlayerUuid) -> bool {
         self.membership(uuid) != Membership::Outside
             || self.member_list.membership(uuid) == Membership::Unknown
