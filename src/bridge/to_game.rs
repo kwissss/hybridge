@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::commands::{Invocation, officer_prefix, works_in_game};
@@ -5,7 +6,8 @@ use super::discord_text::OutsideText;
 use super::lost_messages::Origin;
 use super::shown_name::ShownName;
 use super::{
-    Action, Caller, Card, Core, DiscordMessage, Mark, MessageRef, ReactionEmoji, Requester, in_game,
+    Action, Caller, Card, Chat, Core, DiscordMessage, Mark, MessageRef, ReactionEmoji, Requester,
+    in_game,
 };
 
 // The game got only the start of a long message.
@@ -34,7 +36,7 @@ impl Core {
                 let display = OutsideText::from(&message.author.display_name);
                 // A ban also stops officer commands with the prefix, so it goes before them.
                 if let Some(refusal) = self.banned_reply(message.user, &display, now) {
-                    return self.keep_out(&message, origin, refusal, now);
+                    return self.keep_out(&message, origin, Some(refusal), now);
                 }
                 // Like its slash command, an officer command never shows in the game.
                 let officer_command = self.prefix_command(typed, officer_prefix);
@@ -44,49 +46,32 @@ impl Core {
                 // A mute in guild chat holds for the player's Discord account too.
                 if let Some((name, left)) = self.muted_for(message.user, now) {
                     let refusal = Self::muted_reply(&name, &display, left);
-                    return self.keep_out(&message, origin, refusal, now);
+                    return self.keep_out(&message, origin, Some(refusal), now);
                 }
                 let command = self.prefix_command(typed, works_in_game);
                 let message = self.with_minecraft_names(message);
-                let relayed = (message.reply_to.as_ref())
-                    .and_then(|reply| self.chat_posts.player_of(reply.message))
-                    .map(|uuid| self.shown_name(uuid));
-                let rendered = in_game::render(
-                    chat,
-                    &message,
-                    self.settings.link_encoder(),
-                    self.settings.filtered_words(),
-                    relayed.as_ref().map(ShownName::plain),
-                );
-                let queued = Origin {
-                    message: origin,
-                    member: message.user,
-                    chat,
+                let in_game = !self.lacks_link(message.user);
+                let link_hint = (command.as_ref()).is_some_and(|(command, ..)| command.link_hint);
+                let mut actions = if in_game {
+                    self.relay_to_game(&message, chat, origin, now)
+                } else {
+                    let first = format!(
+                        "{display}, link your Minecraft account first. This message didn't reach \
+                         the game.\n"
+                    );
+                    // The hint of the command says how to link already.
+                    let refusal = (!link_hint).then(|| self.how_to_link(&first));
+                    self.keep_out(&message, origin, refusal, now)
                 };
-                if !rendered.lines.is_empty() {
-                    self.reactions.count_line(chat);
-                }
-                self.send_queue.push_message(queued, rendered.lines);
-                let mut actions = Vec::new();
-                if rendered.censored {
-                    let pick = message.id.get() % CENSORED.len() as u64;
-                    actions.push(origin.react(ReactionEmoji::Unicode(CENSORED[pick as usize])));
-                }
-                if rendered.cut {
-                    actions.push(origin.react(ReactionEmoji::Unicode(CUT)));
-                }
-                actions.extend(self.link_notice(message.user, message.server, origin, now));
                 // The command runs after the relayed message, as if it came from the game.
                 // Only a line from the game proves who owns the account, so a link or
                 // unlink attempt on Discord gets a hint, whose buttons do it instead.
-                if let Some((definition, ..)) = &command
-                    && definition.link_hint
-                {
+                if link_hint {
                     actions.push(origin.reply(self.link_hint(message.user)));
                 } else if let Some((definition, arguments, profile)) = command {
                     let caller = Caller::Discord(message.user);
                     let invocation = Invocation {
-                        requester: Requester::prefix(chat, origin),
+                        requester: Requester::prefix(chat, origin, in_game),
                         username: message.author.username.clone(),
                         display_name: message.author.display_name.clone(),
                         names: message.names,
@@ -101,16 +86,63 @@ impl Core {
         }
     }
 
-    // The answer to a message that a ban or a mute of its author keeps out of the game.
+    // Whether the member has to link before anything of theirs goes into the game. The guild
+    // membership does not count.
+    pub(super) fn lacks_link(&self, member: NonZeroU64) -> bool {
+        self.settings.only_linked() && self.links.of_discord(member).is_none()
+    }
+
+    fn relay_to_game(
+        &mut self,
+        message: &DiscordMessage,
+        chat: Chat,
+        origin: MessageRef,
+        now: Instant,
+    ) -> Vec<Action> {
+        let relayed = (message.reply_to.as_ref())
+            .and_then(|reply| self.chat_posts.player_of(reply.message))
+            .map(|uuid| self.shown_name(uuid));
+        let rendered = in_game::render(
+            chat,
+            message,
+            self.settings.link_encoder(),
+            self.settings.filtered_words(),
+            relayed.as_ref().map(ShownName::plain),
+        );
+        let queued = Origin {
+            message: origin,
+            member: message.user,
+            chat,
+        };
+        if !rendered.lines.is_empty() {
+            self.reactions.count_line(chat);
+        }
+        self.send_queue.push_message(queued, rendered.lines);
+        let mut actions = Vec::new();
+        if rendered.censored {
+            let pick = message.id.get() % CENSORED.len() as u64;
+            actions.push(origin.react(ReactionEmoji::Unicode(CENSORED[pick as usize])));
+        }
+        if rendered.cut {
+            actions.push(origin.react(ReactionEmoji::Unicode(CUT)));
+        }
+        actions.extend(self.link_notice(message.user, message.server, origin, now));
+        actions
+    }
+
+    // The answer to a message that a ban, a mute, or the missing link of its author keeps out of the
+    // game. None while the answer to its command says why already.
     fn keep_out(
         &mut self,
         message: &DiscordMessage,
         origin: MessageRef,
-        refusal: Card,
+        refusal: Option<Card>,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = vec![origin.react(self.mark_reaction(Mark::Error))];
-        if self.mute_reply_due(message.user, now) {
+        if let Some(refusal) = refusal
+            && self.mute_reply_due(message.user, now)
+        {
             actions.push(origin.reply(refusal));
         }
         // The ban or mute can belong to a link that the member has not heard about.

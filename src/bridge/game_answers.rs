@@ -61,7 +61,7 @@ impl Core {
     // The echo of the reply never reaches Discord, so the core posts it there itself, when the
     // send queue is done with the line. A reply can repeat a member's words, so it passes the
     // filtered words too. The card of the answer goes with the line. While the account cannot speak,
-    // only the bridge channel gets the answer.
+    // or without `in_game`, only the bridge channel gets the answer.
     pub(super) fn reply_in_game(
         &mut self,
         chat: Chat,
@@ -69,6 +69,7 @@ impl Core {
         post: Option<String>,
         outside: bool,
         card: Option<Action>,
+        in_game: bool,
     ) {
         let text = without_bold(answer);
         // The bridge channel shows the answer as the game got it, but a link stays a link there.
@@ -89,7 +90,7 @@ impl Core {
             card,
         };
         let after = AfterLine::Answer(Box::new(post));
-        if self.bridge_account.can_speak() {
+        if in_game && self.bridge_account.can_speak() {
             self.send_queue.push_reply(chat, line, Some(after));
         } else {
             self.send_queue.skip_line(after);
