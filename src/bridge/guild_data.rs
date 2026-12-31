@@ -91,7 +91,8 @@ impl GuildData {
         }
     }
 
-    // The state after a failed read, for people who do not wait for a read that a limit holds back.
+    // For the people who get their answer while a limit holds the read back: the state of a failed
+    // read.
     pub(super) fn state_without_read(&self) -> GuildDataState {
         match &self.last {
             Some(GuildRead { guild: Some(_), at }) => GuildDataState::Old(*at),

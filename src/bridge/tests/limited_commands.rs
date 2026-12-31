@@ -171,12 +171,12 @@ fn a_join_request_that_waits_for_the_same_read_does_not_get_the_failure() {
     let (mut core, now) = guild_from_level_200(true, false);
     core.handle(line(REQUEST), now);
     core.handle(prefix_from(1, "!level Steve"), now);
-    let paused = core.handle(throttled(profiles(STEVE), 240), now);
-    assert!(
-        !format!("{paused:?}").contains("Join request"),
-        "{paused:?}"
-    );
-    assert_eq!(answers(&mut core, paused, now), [limited("4m")]);
+    let mut paused = core.handle(throttled(profiles(STEVE), 240), now);
+    let shown = now + Duration::from_secs(3);
+    paused.extend(core.handle(Event::Tick, shown));
+    let late = "the SkyBlock level didn't come in time";
+    assert!(format!("{paused:?}").contains(late), "{paused:?}");
+    assert_eq!(answers(&mut core, paused, shown), [limited("4m")]);
 
     let reset = now + Duration::from_secs(240);
     let again = core.handle(Event::Tick, reset);

@@ -51,7 +51,7 @@ impl Core {
         actions
     }
 
-    // Whether a person waits for the UUID of the name.
+    // `announce_to_people` answers each entry here, or `answer_during_limits` would not end.
     pub(super) fn a_person_waits_for(&self, name: &str) -> bool {
         self.bans.finding.has(name, |_| true)
             || self.moderation.finding.has(name, |_| true)
@@ -61,7 +61,6 @@ impl Core {
             || self.checks_name(name)
     }
 
-    // Whether a chat line, a notification, or a join waits for the UUID of the name.
     pub(super) fn a_line_waits_for(&self, name: &str) -> bool {
         self.chat_authors.finding.has(name, |_| true)
             || self.notifications.finding.has(name, |_| true)

@@ -304,7 +304,6 @@ impl Lookups {
             .is_some_and(|waiting| waiting.asked.iter().any(|(asked, _)| asked == question))
     }
 
-    // Whether a person waits for the answer to the fetch.
     pub fn a_person_waits(&self, fetch: &Fetch) -> bool {
         (self.waiting.get(fetch)).is_some_and(|waiting| {
             waiting
@@ -339,7 +338,7 @@ impl Lookups {
             .collect()
     }
 
-    // Whether somebody other than the background waits for the answer to the fetch.
+    // The role sync asks in the background, so its read alone goes back behind the others.
     pub fn waited_for(&self, fetch: &Fetch) -> bool {
         (self.waiting.get(fetch)).is_some_and(|waiting| {
             waiting

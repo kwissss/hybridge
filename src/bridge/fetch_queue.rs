@@ -312,7 +312,6 @@ impl FetchQueue {
         held
     }
 
-    // The rest of the pause of the key while it is long.
     pub fn long_pause(&self, key: HypixelKey, now: Instant) -> Option<Duration> {
         long_rest(self.hypixel.of(key).paused_until, now)
     }

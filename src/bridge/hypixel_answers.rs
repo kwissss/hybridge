@@ -14,7 +14,6 @@ pub(super) enum Asked {
     InBackground,
 }
 
-// Who gets an answer.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Told {
     Everybody,

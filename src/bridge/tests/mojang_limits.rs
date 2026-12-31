@@ -181,9 +181,10 @@ fn a_guild_shows_without_its_master_at_once_during_a_mojang_limit() {
     let now = start + Duration::from_secs(6);
     let found = core.handle(fetched(stone_masons(), &led_by(BOB)), now);
     assert_eq!(fetches(&found), [&names_bob()]);
-    let paused = core.handle(limit(names_bob(), 240), now);
+    // Without the limit, a failed name is asked again after a minute.
+    let paused = core.handle(limit(names_bob(), 15), now);
     assert_eq!(sends(paused), [gc(LED_BY_NOBODY)]);
-    let reset = now + Duration::from_secs(240);
+    let reset = now + Duration::from_secs(15);
     let after = core.handle(Event::Tick, reset);
     assert_eq!(fetches(&after), Vec::<&Fetch>::new());
     let asked = core.handle(asks(8), reset);
