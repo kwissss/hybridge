@@ -48,12 +48,9 @@ impl Core {
         if list.left.contains(&uuid) {
             return false;
         }
-        if list.has_unknown() {
-            // `membership` asks this only about a player who logged in under a new name since the
-            // list.
-            return self.guild_data.member(uuid).is_some();
-        }
-        list.has_old_names() && self.settings.lookups() && !self.guild_data_lacks(uuid)
+        (list.has_unknown() || list.has_old_names())
+            && self.settings.lookups()
+            && !self.guild_data_lacks(uuid)
     }
 
     // For the join date, which no later list brings back. Without a key, `membership` gives
@@ -69,8 +66,7 @@ impl Core {
     }
 
     // For the choice of the Hypixel key, and before a join date goes. `membership` can turn the
-    // list's Unknown into Outside, and without guild data that names the player, the list can
-    // still show their old name.
+    // list's Unknown into Outside, and without a key, the list can still show their old name.
     pub(in crate::bridge) fn may_be_member(&self, uuid: PlayerUuid) -> bool {
         self.membership(uuid) != Membership::Outside
             || self.member_list.membership(uuid) == Membership::Unknown
