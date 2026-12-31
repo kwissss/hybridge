@@ -224,9 +224,62 @@ pub(super) const ROWS: &[Row] = &[
             "Top coleweight (30d), #1 {player} +130,003.25 (29d), #2 {12} +120,003 (29d), #3 {11} +110,002.75 (29d), #4 {10} +100,002.5 (29d), #5 {9} +90,002.25 (29d)",
         ],
     ),
-    // #549: four more kinds of answer lose their end: before the start, while nobody has signed up
-    // or gained coleweight, and after a member leaves once the sign-ups are closed. Their rows come
-    // with the fix.
+    // The longest name of a competition does not fit in the next five, so they show its start.
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp", |_, one, _| {
+                one.first += DAY * 30;
+                one.last += DAY * 30;
+                one.stage = Stage::Planned;
+                one.sign_up_until = Some(one.last);
+            })
+        },
+        &[
+            "🎄… starts in 29d 1h. 13 members have signed up. Sign up with !comp join by the end of 2024-01-12 UTC.",
+        ],
+    ),
+    (
+        "competition",
+        |player| competes(player, "!comp", |_, one, _| one.sign_ups.clear()),
+        &[
+            "Nobody has signed up for 🎄",
+            "🎄… yet. It ends in 29d 1h. Sign up with !comp join.",
+        ],
+    ),
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp", |_, one, _| {
+                one.sign_ups.clear();
+                one.sign_up_until = Some(one.last);
+            })
+        },
+        &[
+            "Nobody has signed up for 🎄",
+            "🎄… yet. It ends in 29d 1h. Sign up with !comp join by the end of 2023-12-13 UTC.",
+        ],
+    ),
+    (
+        "competition",
+        |player| competes(player, "!comp", |_, _, _| {}),
+        &[
+            "Nobody who signed up for 🎄",
+            "🎄… has gained coleweight yet. It ends in 29d 1h.",
+        ],
+    ),
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp leave", |_, one, _| {
+                one.sign_up_until = Some(one.first - DAY)
+            })
+        },
+        &[
+            "{player} is no longer signed up for 🎄",
+            "🎄…, and can't sign up again, because sign-ups are closed.",
+        ],
+    ),
     (
         "competition",
         |player| {

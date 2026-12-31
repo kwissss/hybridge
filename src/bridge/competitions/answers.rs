@@ -173,10 +173,17 @@ impl Core {
                 let (line, live) = next_change(competition, wall).told(&signed, ".");
                 told(Ok(line)).posted_as(live)
             }
-            (SignUp::Leave, true) if !competition.takes_sign_ups(wall) => told(Ok(format!(
-                "{player} is no longer signed up for {name}, and can't sign up again, because \
-                 sign-ups are closed."
-            ))),
+            (SignUp::Leave, true) if !competition.takes_sign_ups(wall) => {
+                let left = |name: &str| {
+                    format!(
+                        "{player} is no longer signed up for {name}, and can't sign up again, \
+                         because sign-ups are closed."
+                    )
+                };
+                let line = left(&self.name_that_fits(&name, left));
+                let card = OutsideText::from(left(&name)).to_string();
+                CommandAnswer::new(line, Card::titled(TITLE, &card, GREEN))
+            }
             (SignUp::Leave, true) => {
                 told(Ok(format!("{player} is no longer signed up for {name}.")))
             }
@@ -251,8 +258,10 @@ impl Core {
             };
             let signed_up = signed_up(next.players().count());
             let hint = self.sign_up_hint(next, wall);
-            let (line, post) =
-                change.told(&bold(next.name_in_game()), &format!(". {signed_up} {hint}"));
+            let after = format!(". {signed_up} {hint}");
+            let told = |name: &str| change.told(&bold(name), &after);
+            let name = self.name_that_fits(&next.name_in_game(), |name| told(name).0);
+            let (line, post) = told(&name);
             return CommandAnswer::new(line, self.open_card(next, wall)).posted_as(post);
         }
         let last = (all.iter())
@@ -280,11 +289,18 @@ impl Core {
         let change = next_change(competition, wall);
         let (line, post) = if board.is_empty() {
             let hint = self.sign_up_hint(competition, wall);
-            let nobody = format!("Nobody has signed up for {name} yet. It");
-            change.told(&nobody, &format!(". {hint}"))
+            let after = format!(". {hint}");
+            let told = |name: &str| {
+                change.told(&format!("Nobody has signed up for {name} yet. It"), &after)
+            };
+            told(&self.name_that_fits(&name, |name| told(name).0))
         } else if first.is_empty() {
-            let nobody = format!("Nobody who signed up for {name} has gained coleweight yet. It");
-            change.told(&nobody, ".")
+            let told = |name: &str| {
+                let nobody =
+                    format!("Nobody who signed up for {name} has gained coleweight yet. It");
+                change.told(&nobody, ".")
+            };
+            told(&self.name_that_fits(&name, |name| told(name).0))
         } else {
             // The end of the line says how long the competition goes on, so with a long name fewer
             // players show.
@@ -313,6 +329,18 @@ impl Core {
         ];
         sections.extend(self.daily_read());
         CommandAnswer::new(line, Card::new(GREEN, None, sections, buttons)).posted_as(post)
+    }
+
+    // The name of a competition, cut until the game shows the whole line with it. The rest of the
+    // line says how to sign up, or until when.
+    fn name_that_fits(&self, name: &str, line: impl Fn(&str) -> String) -> String {
+        let words = self.settings.filtered_words();
+        let cuts =
+            (name.char_indices().rev()).map(|(end, _)| format!("{}…", name[..end].trim_end()));
+        std::iter::once(name.to_string())
+            .chain(cuts)
+            .find(|name| GameLine::fits_twice(&without_bold(&line(name)), words))
+            .unwrap_or_else(|| "…".into())
     }
 }
 
