@@ -306,7 +306,6 @@ fn prefix_note(prefix: &str) -> String {
     format!("-# Commands with `{prefix}` work in the bridge channels.\n")
 }
 
-// The page of the commands, or the last one for a page after it.
 fn category_card(category: Category, page: usize, settings: &Settings) -> Card {
     let rows = rows(category.commands(), settings);
     let note = if category.commands().all(has_slash) {

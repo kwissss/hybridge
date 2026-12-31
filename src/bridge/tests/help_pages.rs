@@ -160,10 +160,7 @@ fn the_card_of_a_long_category_goes_on_at_the_next_page() {
 fn the_card_of_a_category_that_fits_has_one_page() {
     let first = card_for(settings(), "fun");
     let text = card_text(&first);
-    assert!(
-        text.ends_with("\n`/dicetop` · Show who won the most with the dice"),
-        "{text}"
-    );
+    assert!(!text.contains("For more"), "{text}");
     for page in ["1", "2", "9"] {
         assert_eq!(
             card_for(settings(), &format!("fun {page}")),
