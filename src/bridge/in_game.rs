@@ -180,10 +180,11 @@ pub fn render(
     if let Some(voice) = &message.voice_message {
         content.push_str(&format!(" {}", voice_label(voice)));
     }
-    let (mut text, mut links) = links::extract(&emoji_names(&content), &message.attachments);
+    let (mut text, mut links) =
+        links::extract_from_message(&emoji_names(&content), &message.attachments);
     if let Some(question) = &message.poll {
         // On its own, so that a link at the end of the question does not take the bracket.
-        let (question, in_question) = links::extract(&emoji_names(question), &[]);
+        let (question, in_question) = links::extract_from_message(&emoji_names(question), &[]);
         if !text.is_empty() {
             text.push(' ');
         }

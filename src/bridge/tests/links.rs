@@ -220,6 +220,90 @@ fn links_keep_the_parentheses_of_their_path() {
 }
 
 #[test]
+fn links_without_a_scheme_in_lowercase_never_go_out_raw() {
+    let links = [
+        "HTTPS://example.com/a",
+        "Http://example.com",
+        "www.example.com",
+        "WWW.example.com/a?b=1",
+        "discord.gg/abc",
+        "Discord.gg/abc",
+        "discord.com/invite/abc",
+    ];
+    for link in links {
+        let cases = [
+            (format!("join {link} now"), "Alice: join now [link]"),
+            (format!("<{link}> nice"), "Alice: nice [link]"),
+            (
+                format!("see [my site]({link})"),
+                "Alice: see [my site] [link]",
+            ),
+            (format!("||{link}||"), "Alice: [link]"),
+            (format!("site:{link}"), "Alice: site: [link]"),
+            (format!("https://a.com/?to={link}"), "Alice: [link]"),
+            (format!("https://a.com|{link}"), "Alice: [link] [link]"),
+        ];
+        for (content, expected) in cases {
+            let (mut core, now) =
+                connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
+            assert_eq!(
+                core.handle(discord("Alice", &content), now),
+                [gc(expected)],
+                "{content}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_link_without_a_scheme_gets_one_before_it_is_encoded() {
+    let (_, token) = PRIDGE_VECTORS[2];
+    let bare = "www.youtube.com/watch?v=dQw4w9WgXcQ";
+    let cases = [
+        ("bare", bare.to_string(), format!("Alice: [LINK]({token})")),
+        (
+            "in square brackets",
+            format!("[{bare}]"),
+            format!("Alice: [] [LINK]({token})"),
+        ),
+        (
+            "as the text of a masked link",
+            format!("[{bare}]({})", PRIDGE_VECTORS[0].0),
+            format!("Alice: [] [LINK]({token}) [LINK]({})", PRIDGE_VECTORS[0].1),
+        ),
+    ];
+    for (name, content, expected) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(discord("Alice", &content), now),
+            [gc(&expected)],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_name_with_a_period_that_is_no_link_stays() {
+    let texts = [
+        "lol.ok",
+        "play.example.com",
+        "awww.cute",
+        "www. that is funny",
+        "mydiscord.gg/abc",
+        "discord.com/channels/1/2",
+        "http is a protocol",
+    ];
+    for text in texts {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(discord("Alice", text), now),
+            [gc(&format!("Alice: {text}"))],
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn the_pages_of_gif_sites_are_images() {
     let hosts = [
         "tenor.com",

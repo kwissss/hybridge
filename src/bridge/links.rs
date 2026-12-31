@@ -11,25 +11,66 @@ pub struct Link {
     pub image: bool,
 }
 
+const SCHEMES: [&str; 2] = ["https://", "http://"];
+// What a link without a scheme starts with in a message from Discord. Any other name with a period
+// can be a word, such as "lol.ok".
+const BARE_STARTS: [&str; 3] = ["www.", "discord.gg/", "discord.com/invite/"];
+
+// The links in the text of an answer. One without a scheme stays, because a guild can write an
+// invite link in an answer of its own.
+pub fn extract(text: &str, attachments: &[Attachment]) -> (String, Vec<Link>) {
+    extracted(text, attachments, scheme_start)
+}
+
+pub fn extract_from_message(text: &str, attachments: &[Attachment]) -> (String, Vec<Link>) {
+    extracted(text, attachments, |word| {
+        let word = word.to_ascii_lowercase();
+        scheme_start(&word)
+            .into_iter()
+            .chain(bare_start(&word))
+            .min()
+    })
+}
+
+fn scheme_start(word: &str) -> Option<usize> {
+    SCHEMES.iter().filter_map(|scheme| word.find(scheme)).min()
+}
+
+fn bare_start(word: &str) -> Option<usize> {
+    let starts = BARE_STARTS
+        .iter()
+        .flat_map(|start| word.match_indices(start));
+    starts
+        .filter(|&(at, start)| {
+            let named =
+                start != "www." || word[at + start.len()..].starts_with(char::is_alphanumeric);
+            named && !word[..at].ends_with(char::is_alphanumeric)
+        })
+        .map(|(at, _)| at)
+        .min()
+}
+
 // Hypixel treats a URL in chat as advertising, so links leave the text, also
 // from Discord markup such as <url>, [text](url), and ||url||.
-pub fn extract(text: &str, attachments: &[Attachment]) -> (String, Vec<Link>) {
+fn extracted(
+    text: &str,
+    attachments: &[Attachment],
+    first_link: impl Fn(&str) -> Option<usize>,
+) -> (String, Vec<Link>) {
     let mut words = Vec::new();
     let mut links = Vec::new();
     for word in text.split_whitespace() {
         let mut kept = String::new();
         let mut rest = word;
-        while let Some(start) = ["https://", "http://"]
-            .iter()
-            .filter_map(|scheme| rest.find(scheme))
-            .min()
-        {
+        while let Some(start) = first_link(rest) {
             kept.push_str(rest[..start].trim_end_matches(['<', '(', '|']));
-            let end = url_end(&rest[start..]).map_or(rest.len(), |length| start + length);
-            let url = &rest[start..end];
+            let bare = scheme_start(&rest[start..].to_ascii_lowercase()) != Some(0);
+            let end = url_end(&rest[start..], bare).map_or(rest.len(), |length| start + length);
+            let scheme = if bare { "https://" } else { "" };
+            let url = format!("{scheme}{}", &rest[start..end]);
             links.push(Link {
-                url: without_tracking(url),
-                image: is_image(url),
+                url: without_tracking(&url),
+                image: is_image(&url),
             });
             rest = rest[end..].trim_start_matches(['>', ')', '|']);
         }
@@ -51,15 +92,20 @@ pub fn extract(text: &str, attachments: &[Attachment]) -> (String, Vec<Link>) {
 }
 
 // A path can hold parentheses, as Wikipedia titles do, so only a `)` without
-// its `(` ends the URL.
-fn url_end(text: &str) -> Option<usize> {
+// its `(` ends the URL. A bare link can be the text of a masked link, so there
+// a `]` does the same.
+fn url_end(text: &str, bare: bool) -> Option<usize> {
     let mut open = 0;
+    let mut open_square = 0;
     for (i, c) in text.char_indices() {
         match c {
             '<' | '>' | '|' => return Some(i),
             '(' => open += 1,
             ')' if open == 0 => return Some(i),
             ')' => open -= 1,
+            '[' => open_square += 1,
+            ']' if open_square > 0 => open_square -= 1,
+            ']' if bare => return Some(i),
             _ => {}
         }
     }
