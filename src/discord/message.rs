@@ -43,9 +43,12 @@ pub(super) fn discord_message(
             .member
             .as_ref()
             .and_then(|member| member.nick.clone());
+        // A mention has no display name, so it comes from the cache.
+        let display_name = || cache.user(mention.id)?.global_name.clone();
+        let name = nick.or_else(display_name);
         (
             mention.id.get(),
-            nick.unwrap_or_else(|| mention.name.clone()),
+            name.unwrap_or_else(|| mention.name.clone()),
         )
     });
     let roles = message.mention_roles.iter().filter_map(|&id| {
