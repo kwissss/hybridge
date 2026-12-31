@@ -3,6 +3,7 @@ use super::fun::{alex_types, steve_types};
 use super::live_answers::told;
 use super::lookups::{answers, prefix_from, uuid};
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
+use super::name_changes::{members_with_dots, mojang_fails};
 use super::old_name_bridge::guild_named;
 use super::other_guild::{World, moved};
 use super::other_guild_commands::MUST_CONFIRM;
@@ -14,6 +15,7 @@ use super::*;
 
 const MINUTE: Duration = Duration::from_secs(60);
 const MISSING: &str = "The Hypixel API didn't answer, so the guild data is missing.";
+const NO_BOB: &str = "Hypixel's guild data doesn't have Bob.";
 const STEVE_EARNED: &str = "gc Steve earned 45,678 guild experience in 7 days.";
 
 // The player directory knows the players, and member 7 is linked to Steve. The core has no guild
@@ -113,7 +115,7 @@ fn a_member_who_joined_after_the_read_is_not_told_to_be_outside() {
     let later = now + 2 * MINUTE;
     let actions = core.handle(steve_types("!gexp Bob"), later);
     let (_, post) = told(shown_over_time(&mut core, actions, later));
-    assert_eq!(post, "Hypixel's guild data doesn't have Bob yet.");
+    assert_eq!(post, NO_BOB);
 }
 
 #[test]
@@ -166,10 +168,39 @@ fn before_the_first_member_list_nobody_is_told_to_be_outside() {
     assert!(reads_guild(&actions), "{actions:?}");
     actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], now));
     let (_, post) = told(shown_over_time(&mut core, actions, now));
-    assert_eq!(
-        post,
-        "The bridge has not read the member list yet. Try again in a minute."
-    );
+    assert_eq!(post, NO_BOB);
+}
+
+// The member list has him until the next one, so the bridge can't tell a kick from a late join.
+#[test]
+fn a_listed_member_whom_new_guild_data_lacks_gets_no_number() {
+    let (mut core, now) = gexp_core();
+    core.handle(line("[VIP] Bob joined the guild!"), now);
+    let mut actions = core.handle(prefix_from(7, "!gexp Bob"), now);
+    actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], now));
+    let (_, post) = told(shown_over_time(&mut core, actions, now));
+    assert_eq!(post, NO_BOB);
+}
+
+// Any of these names can be a new one of Bob.
+#[test]
+fn a_listed_name_without_a_known_player_leaves_open_who_is_in_the_guild() {
+    for (listed, outcome) in [
+        ("Zed", mojang_fails("zed")),
+        ("OldBob", no_player("oldbob")),
+    ] {
+        let (mut core, now) = gexp_core();
+        let later = now + 6 * 60 * MINUTE;
+        core.handle(Event::Tick, later);
+        for event in members_with_dots(&["TIDEWATERRRRRRRR", "Steve", listed], false) {
+            core.handle(event, later);
+        }
+        core.handle(outcome, later);
+        let mut actions = core.handle(prefix_from(7, "!gexp Bob"), later);
+        actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], later));
+        let (_, post) = told(shown_over_time(&mut core, actions, later));
+        assert_eq!(post, NO_BOB, "{listed}");
+    }
 }
 
 #[test]

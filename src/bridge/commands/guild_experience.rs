@@ -1,7 +1,5 @@
 use std::time::{Duration, Instant};
 
-use super::guild::cannot_tell;
-use super::list::NOT_READ;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::thousands;
@@ -104,14 +102,13 @@ impl Core {
                 bold(thousands(member.experience))
             ))
             .read_at(self.guild_data_age(state, now)),
-            // The guild data can be from before the member joined.
-            (None, Membership::In) => {
-                answer(format!("Hypixel's guild data doesn't have {name} yet."))
+            (None, Membership::Outside) => answer(format!("{name} isn't in the guild.")),
+            // A member who joined after the read, one whose kick the bridge missed, or a player
+            // whom the member list can show by an old name.
+            (None, Membership::In | Membership::Unknown | Membership::MaybeRenamed) => {
+                answer(format!("Hypixel's guild data doesn't have {name}."))
                     .read_at(self.guild_data_age(state, now))
             }
-            (None, Membership::Outside) => answer(format!("{name} isn't in the guild.")),
-            (None, Membership::Unknown) => answer(NOT_READ.into()),
-            (None, Membership::MaybeRenamed) => answer(cannot_tell(name)),
         };
         self.answer(requester, answer)
     }
