@@ -378,20 +378,21 @@ fn a_whole_name_comes_before_a_part_of_a_name_with_a_higher_level() {
 
 #[test]
 fn the_whole_name_of_a_pet_finds_no_other_pet() {
-    for (owned, typed) in [
-        ("SKELETON", "skeleton horse"),
-        ("SKELETON", "skeleton horse x7f"),
-        ("SKELETON_HORSE", "skeleton"),
-        ("WITHER_SKELETON", "skeleton x7f"),
-        ("SKELETON_HORSE", "horse"),
-        ("PIGMAN", "pig"),
-        ("GRANDMA_WOLF", "wolf"),
-        ("ENDERMAN", "ender dragon"),
-        ("GOLDEN_DRAGON", "gold golem"),
-        ("TIGER", "t rex"),
+    for (owned, typed, expected) in [
+        ("SKELETON", "skeleton x7f", "a level 1 Epic Skeleton"),
+        ("SKELETON", "skeleton horse", NONE),
+        ("SKELETON", "skeleton horse x7f", NONE),
+        ("SKELETON_HORSE", "skeleton", NONE),
+        ("WITHER_SKELETON", "skeleton x7f", NONE),
+        ("SKELETON_HORSE", "horse", NONE),
+        ("PIGMAN", "pig", NONE),
+        ("GRANDMA_WOLF", "wolf", NONE),
+        ("ENDERMAN", "ender dragon", NONE),
+        ("GOLDEN_DRAGON", "gold golem", NONE),
+        ("TIGER", "t rex", NONE),
     ] {
         let pets = json!([away(owned, "EPIC", 0.0)]);
-        assert_finds(pets, &[(typed, NONE)]);
+        assert_finds(pets, &[(typed, expected)]);
     }
 }
 
