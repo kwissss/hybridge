@@ -8,10 +8,16 @@ use tracing::info;
 
 use crate::bridge::Event;
 
-// A wait that the running client asks for before it connects again.
-pub(super) struct Wait {
+pub(super) enum NextTry {
+    After(Duration),
+    // Hypixel gave a stop reason.
+    Never,
+}
+
+// A connection of the running client that ended.
+pub(super) struct Ended {
     pub(super) client: Client,
-    pub(super) delay: Duration,
+    pub(super) next_try: NextTry,
 }
 
 // The wait before the next try, which /reconnect ends early.
@@ -25,24 +31,35 @@ pub(super) async fn wait(events: &mpsc::Sender<Event>, try_now: &Notify, delay: 
     }
 }
 
-// Connects the running client again after each of its waits, and ends once the client is gone.
+// Connects the running client again after each of its waits, and ends at a stop reason or once the
+// client is gone. Only a new client connects after a stop reason.
 pub(super) async fn reconnects(
     events: &mpsc::Sender<Event>,
     try_now: &Notify,
-    mut waits: mpsc::Receiver<Wait>,
+    mut waits: mpsc::Receiver<Ended>,
 ) -> Option<Infallible> {
-    let mut next = waits.recv().await?;
     loop {
-        next = tokio::select! {
-            // One disconnect that comes as two must not connect twice.
-            newer = waits.recv() => newer?,
-            () = wait(events, try_now, next.delay) => {
-                // The core gets it before the events of the try itself.
-                let _ = events.send(Event::TryStarted).await;
-                connect_again(&next.client);
-                waits.recv().await?
-            }
+        let Ended { client, next_try } = waits.recv().await?;
+        let NextTry::After(delay) = next_try else {
+            return None;
         };
+        let waited = wait(events, try_now, delay);
+        tokio::pin!(waited);
+        // The end of one connection can come as two disconnects. The second one does not change the
+        // wait or connect again, but its stop reason counts.
+        loop {
+            tokio::select! {
+                newer = waits.recv() => {
+                    if matches!(newer?.next_try, NextTry::Never) {
+                        return None;
+                    }
+                }
+                () = &mut waited => break,
+            }
+        }
+        // The core gets it before the events of the try itself.
+        let _ = events.send(Event::TryStarted).await;
+        connect_again(&client);
     }
 }
 
