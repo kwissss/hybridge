@@ -259,6 +259,9 @@ impl Core {
         let uuid = player.map(|player| player.uuid);
         if kind == Notification::JoinedGuild {
             self.member_list.new_members.joined(&key, uuid, at);
+            if let Some(uuid) = uuid {
+                self.lookups.outside_refusals.joined(uuid, at);
+            }
         } else {
             self.member_list.new_members.settled(&key, uuid);
         }

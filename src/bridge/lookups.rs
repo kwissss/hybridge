@@ -8,6 +8,7 @@ use super::fetches::{Fetch, Fetched, unavailable};
 use super::guild_api::guild_of;
 use super::hypixel_keys::KeyState;
 use super::kept_answers::KeptAnswers;
+use super::outside_refusals::OutsideRefusals;
 use super::questions::{Answer, Question};
 use super::{ByKey, Cause, HypixelKey};
 
@@ -62,6 +63,7 @@ pub struct Lookups {
     cache: KeptAnswers,
     // Only the reads for a question that pauses.
     failed_reads: FailedReads,
+    pub(super) outside_refusals: OutsideRefusals,
     // The fetches that wait for their answer.
     waiting: HashMap<Fetch, OpenFetch>,
 }
@@ -101,7 +103,9 @@ impl Lookups {
         now: Instant,
     ) -> Vec<Outcome> {
         let fetch = question.fetch();
-        if question.pauses()
+        // Without a key, a later try fails too, so the answer names the missing key.
+        if key.is_some()
+            && question.pauses()
             && !self.waiting.contains_key(&fetch)
             && self.failed_reads.counts(&fetch, now)
         {
@@ -283,6 +287,9 @@ impl Lookups {
                     if reason == OUTSIDE_GUILD
                         && !matches!(fetch, Fetch::Guild(_) | Fetch::GuildKeyCheck)
                     {
+                        for player in questions.iter().filter_map(Question::player) {
+                            self.outside_refusals.insert(player, now);
+                        }
                         return (waiting.into_iter())
                             .flat_map(|waiting| waiting.asked)
                             .map(|(asked, cause)| Outcome::Outside(asked, cause))

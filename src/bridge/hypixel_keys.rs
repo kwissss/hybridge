@@ -140,6 +140,23 @@ impl Core {
         }
     }
 
+    // For a question that can wait. None also while Hypixel's refusal of the player counts and no
+    // other key works, because a request would only bring the same refusal.
+    pub(super) fn key_after_refusal(
+        &self,
+        question: &Question,
+        now: Instant,
+    ) -> Option<HypixelKey> {
+        let refused =
+            (question.player()).is_some_and(|uuid| self.lookups.outside_refusals.counts(uuid, now));
+        let other_works =
+            (self.outside_key()).is_some_and(|key| !self.lookups.keys.of(key).paused(now));
+        if refused && !other_works {
+            return None;
+        }
+        self.key_for(question)
+    }
+
     fn outside_key(&self) -> Option<HypixelKey> {
         (self.settings.reads_outside_guild()).then_some(HypixelKey::Application)
     }

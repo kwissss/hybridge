@@ -156,6 +156,7 @@ mod officer_replies;
 mod online_status;
 mod open_panels;
 mod outbox;
+mod outside_refusals;
 mod page_view;
 mod panel;
 mod panel_pages;
