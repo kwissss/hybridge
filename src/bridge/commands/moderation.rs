@@ -16,7 +16,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::GuildInfoRead;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::mentions::{
-    NamedCommand, UNKNOWN_NAME, mentioned_in, unlinked, unlinked_by_name,
+    NamedCommand, UNKNOWN_NAME, mention, mentioned_in, unlinked, unlinked_by_name,
 };
 use crate::bridge::officer_actions::{Asker, Lookup, Officer, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
@@ -147,14 +147,14 @@ impl Core {
         text: &str,
     ) -> Vec<Action> {
         let title = command.definition.title;
-        let mut arguments: Vec<String> = (command.arguments.iter())
-            .map(|argument| OutsideText::from(argument).to_string())
-            .collect();
+        let escaped = |text: &str| OutsideText::from(text).to_string();
+        let mut written = escaped(&commands::written(command.definition, &command.arguments));
         // Discord shows an escaped mention as an ID, not as the name of the member.
-        if let Some(member) = mentioned_in(command.definition, &command.arguments) {
-            arguments[0] = format!("<@{member}>");
+        if let Some(first) = command.arguments.first()
+            && let Some(member) = mention(first)
+        {
+            written = written.replacen(&escaped(first), &format!("<@{member}>"), 1);
         }
-        let written = commands::written(command.definition, &arguments);
         let audit = audit_entry(title, command.officer.asker.id, &written, text, RED);
         let answer = self.answer_officer(command.reply, commands::failure_card(title, text));
         answer.into_iter().chain([Action::audit(audit)]).collect()

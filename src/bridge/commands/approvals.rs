@@ -45,7 +45,6 @@ pub struct PendingApproval {
     pub officer: NonZeroU64,
     // As the officer wrote it.
     pub command: String,
-    // If the player directory knew the player's name at the request.
     pub player_uuid: Option<PlayerUuid>,
 }
 

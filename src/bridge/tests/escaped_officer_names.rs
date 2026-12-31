@@ -95,6 +95,20 @@ fn the_audit_entry_of_a_refused_command_shows_its_text_as_typed() {
             "/kick bad-name \\*text\\*",
         ),
         (
+            "kick",
+            ["[a", "](https://example.com)"],
+            "Kick",
+            invalid,
+            "/kick \\[a ](https://example.com)",
+        ),
+        (
+            "kick",
+            ["<@8>", "*text*"],
+            "Kick",
+            invalid,
+            "/kick <@8> \\*text\\*",
+        ),
+        (
             "invite",
             ["<@8>", "*text*"],
             "Invite",
