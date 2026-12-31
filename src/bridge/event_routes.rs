@@ -211,6 +211,10 @@ impl Core {
                 self.posted(tag, outcome, now)
             }
             Event::PostedWithoutId(tag) => self.posted(tag, PostOutcome::WithoutId, now),
+            Event::AlertLost => {
+                self.connections.outage.alert_lost();
+                vec![]
+            }
             Event::CommandsFailed { server, shown } => {
                 self.commands_failed(server, shown);
                 vec![]

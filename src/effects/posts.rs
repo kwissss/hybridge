@@ -42,24 +42,39 @@ impl Effects {
     }
 
     pub(super) async fn post_card(&self, channel: NonZeroU64, card: Card) {
-        self.post(|poster| self.card_job(poster, channel, card))
-            .await;
+        self.post(|poster| {
+            let post = self.card_job(poster, channel, card);
+            async move {
+                post.await;
+            }
+        })
+        .await;
     }
 
-    // A card that also goes into the log, and only there without a channel.
+    // A card that also goes into the log, and only there without a channel. The core gets `lost`
+    // when the post fails.
     pub(super) async fn logged_card(
         &self,
         channel: Option<NonZeroU64>,
         card: Card,
+        lost: Option<Event>,
         log: impl FnOnce(&str),
     ) {
         let text = card.sections.join("\n");
         let Some(channel) = channel else {
             return start_action_span().in_scope(|| log(&text));
         };
+        let owed = lost.map(|lost| Owed::new(self.priority.clone(), lost));
         self.post(|poster| {
             log(&text);
-            self.card_job(poster, channel, card)
+            let post = self.card_job(poster, channel, card);
+            async move {
+                if post.await != PostOutcome::Failed
+                    && let Some(owed) = owed
+                {
+                    owed.pay(None);
+                }
+            }
         })
         .await;
     }
@@ -69,11 +84,9 @@ impl Effects {
         poster: Arc<Poster>,
         channel: NonZeroU64,
         card: Card,
-    ) -> impl Future<Output = ()> + Send + use<> {
+    ) -> impl Future<Output = PostOutcome> + Send + use<> {
         let head = self.head(Some(&card));
-        async move {
-            poster.post_card(channel, &card, head.await).await;
-        }
+        async move { poster.post_card(channel, &card, head.await).await }
     }
 
     // The owner of a lost post acts as on a failed one.

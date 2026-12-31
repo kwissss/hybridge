@@ -145,7 +145,6 @@ impl Connections {
                 true
             }
             (Side::Discord, true) => {
-                self.outage.discord_back();
                 self.discord_down_since.take().is_some()
                     && !std::mem::take(&mut self.discord_down_alerted)
             }
