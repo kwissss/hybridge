@@ -5,6 +5,7 @@ use super::Press;
 use super::commands::Level;
 use super::components::{List, Parts};
 use super::disabled::notice;
+use super::guild_minimums::{Check, NoLevel};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
@@ -54,16 +55,16 @@ impl Core {
         }
         let warning = self.mark(Mark::Warning);
         let mut lines = Vec::new();
-        if self.settings.min_level() > 0 && !self.settings.reads_outside_guild() {
-            let why = if self.settings.lookups() {
-                "because the Guild key reads only guild members and the API key is missing."
-            } else {
-                "until Hybridge has a Hypixel API key."
-            };
-            let what = "The waitlist doesn't check SkyBlock levels";
-            lines.push(notice(&warning, what, why));
-        }
-        if self.settings.max_coleweight_place().is_some() && !self.settings.coleweight() {
+        let why = match self.settings.level_check() {
+            Check::CannotRun(NoLevel::NoKey) => Some("until Hybridge has a Hypixel API key."),
+            Check::CannotRun(NoLevel::GuildKeyAlone) => {
+                Some("because the Guild key reads only guild members and the API key is missing.")
+            }
+            Check::NotNeeded | Check::Runs => None,
+        };
+        let what = "The waitlist doesn't check SkyBlock levels";
+        lines.extend(why.map(|why| notice(&warning, what, why)));
+        if self.settings.place_check() == Check::CannotRun(()) {
             lines.push(notice(
                 &warning,
                 "The waitlist doesn't check coleweight places",
