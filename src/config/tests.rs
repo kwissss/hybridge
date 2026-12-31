@@ -8,6 +8,7 @@ use std::os::unix::ffi::OsStringExt;
 mod eight_ball_answers;
 mod errors;
 mod otel;
+mod secrets;
 mod settings;
 mod start_log;
 
