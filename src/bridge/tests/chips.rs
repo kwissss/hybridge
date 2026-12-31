@@ -40,18 +40,22 @@ pub(super) fn chips_core(
         ..Kept::default()
     };
     let (mut core, now) = ready_core_with((settings, kept, numbers(script)));
-    let names: String = members.iter().map(|name| format!("{name} ●  ")).collect();
-    let online: Vec<bool> = members.iter().map(|name| *name == "Steve").collect();
-    let list = list_of(vec![
-        line("                             -- Guild Master --"),
-        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
-        line("                             -- Member --"),
-        listed(&names, &online),
-    ]);
-    feed(&mut core, list, now);
+    feed(&mut core, members_with(members, "Steve"), now);
     all_permissions(&mut core, now);
     let settled = guild_info_answered(&mut core, now);
     (core, settled)
+}
+
+// The member list, where only this member and the bridge account have an online dot.
+pub(super) fn members_with(members: &[&str], online: &str) -> Vec<Event> {
+    let names: String = members.iter().map(|name| format!("{name} ●  ")).collect();
+    let dots: Vec<bool> = members.iter().map(|name| *name == online).collect();
+    list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line("                             -- Member --"),
+        listed(&names, &dots),
+    ])
 }
 
 pub(super) const MEMBERS: [&str; 3] = ["Steve", "Alex", "Bob"];

@@ -70,6 +70,55 @@ fn a_payment_that_waits_for_a_name_cannot_spend_chips_twice() {
     assert!(sent.contains(&refusal), "{sent:?}");
 }
 
+// Mojang can take a minute to answer, and the game shows nothing until then.
+#[test]
+fn a_payer_whose_payment_waits_for_a_name_cannot_pay_again() {
+    for again in ["!pay Zoe 200", "!pay zoe 100", "!pay Alex 200"] {
+        let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
+        let after = |seconds: u64| now + Duration::from_secs(seconds);
+        core.handle(steve_types("!pay Zoe 200"), now);
+        let refused = core.handle(steve_types(again), after(4));
+        assert!(saves(&refused).is_empty(), "{again}: {refused:?}");
+        let sent = sends_over_time(&mut core, refused, after(4));
+        let line = "Steve, your last payment is still on its way. Try again in a minute.";
+        assert!(sent.contains(&gc(line)), "{again}: {sent:?}");
+        let found = core.handle(mojang("Zoe"), after(10));
+        let paid = [account("Steve", 300), account("Zoe", 700)];
+        assert_eq!(saves(&found), [paid], "{again}");
+        let next = core.handle(steve_types("!pay Zoe 100"), after(20));
+        let paid = [account("Steve", 200), account("Zoe", 800)];
+        assert_eq!(saves(&next), [paid], "{again}");
+    }
+}
+
+#[test]
+fn payments_of_two_players_can_wait_for_one_name() {
+    let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
+    core.handle(steve_types("!pay Zoe 200"), now);
+    let alex = line("Guild > [VIP] Alex [Member]: !pay Zoe 100");
+    let later = now + Duration::from_secs(4);
+    core.handle(alex, later);
+    let found = core.handle(mojang("Zoe"), later);
+    let paid = [
+        [account("Steve", 300), account("Zoe", 700)],
+        [account("Alex", 400), account("Zoe", 800)],
+    ];
+    assert_eq!(saves(&found), paid);
+}
+
+#[test]
+fn a_payment_whose_name_was_not_found_holds_up_no_other() {
+    for status in [404, 500] {
+        let (mut core, now) = chips_core(on(), &MEMBERS, vec![], &[]);
+        core.handle(steve_types("!pay Zoe 200"), now);
+        let zoe = Fetch::UuidOfName("zoe".into());
+        core.handle(fetched_with_limit(zoe, status, "", None), now);
+        let next = core.handle(steve_types("!pay Alex 200"), now + Duration::from_secs(4));
+        let paid = [account("Steve", 300), account("Alex", 700)];
+        assert_eq!(saves(&next), [paid], "{status}");
+    }
+}
+
 #[test]
 fn a_payment_that_waits_for_a_name_stops_when_chips_turn_off() {
     for turned_off in [false, true] {
