@@ -490,7 +490,6 @@ fn a_pick_links_a_member_whom_the_list_can_show_by_an_old_name_and_leaves_the_gu
     );
 }
 
-// The roles that the member with ID 105 gets and loses.
 fn role_changes(actions: &[Action]) -> Vec<(Vec<NonZeroU64>, Vec<NonZeroU64>)> {
     (actions.iter())
         .filter_map(|action| match action {
