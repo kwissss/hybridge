@@ -1,5 +1,6 @@
 // player-history.db. It has one record for each state of a player that a request found, with the
 // first and the last time that Hypixel gave it, and the networths that the bridge calculated.
+use std::iter::from_fn;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -7,8 +8,8 @@ use rusqlite::{Connection, ErrorCode, InterruptHandle, OptionalExtension, Transa
 use serde_json::Value;
 
 use crate::bridge::{
-    NetworthTotal, PLAYER_TTL, PlayerHistoryEntry, PlayerHistoryNews, PlayerRecord, PlayerUuid,
-    player_records,
+    GainQuestion, NetworthTotal, Numbers, PLAYER_TTL, PlayerHistoryEntry, PlayerHistoryNews,
+    PlayerRecord, PlayerUuid, player_records,
 };
 use crate::config::{PlayerHistoryKeep, Setting, Source};
 use crate::sqlite::{self, NotOurs, unix};
@@ -20,7 +21,7 @@ mod worker;
 
 use room::Room;
 use schema::MIGRATIONS;
-pub use worker::{Worker, spawn};
+pub use worker::{Job, Worker, spawn};
 
 pub const FILE: &str = "/config/player-history.db";
 
@@ -169,6 +170,33 @@ impl PlayerHistory {
             PlayerHistoryEntry::Networth(total) => self.change(now, free, |transaction, _| {
                 write_networth(transaction, total)
             }),
+        })
+    }
+
+    // What the numbers of an answer were. It reads no more records once the answer does not wait. A
+    // failed read logs a warning.
+    pub fn earlier(
+        &self,
+        question: &GainQuestion,
+        waits: impl Fn() -> bool,
+    ) -> rusqlite::Result<Numbers> {
+        let read = || {
+            let mut statement = self.connection.prepare(
+                "SELECT data FROM player_reads
+                 WHERE kind = 'profile' AND profile = ?1 AND player = ?2 AND last_at >= ?3
+                 ORDER BY last_at, id",
+            )?;
+            let profile = question.profile.to_string();
+            let mut records = statement.query_map(
+                params![profile, question.player, unix(question.since)],
+                |row| Ok(decompressed(&row.get::<_, Vec<u8>>(0)?)),
+            )?;
+            question.earlier(from_fn(|| waits().then(|| records.next()).flatten()))
+        };
+        read().inspect_err(|err| {
+            if !interrupted(err) {
+                telemetry::warn_failed!(err, "cannot read the player history");
+            }
         })
     }
 
@@ -323,6 +351,13 @@ fn same_json(kept: &[u8], new: &str) -> bool {
 
 fn compressed(data: &str) -> Vec<u8> {
     zstd::encode_all(data.as_bytes(), ZSTD_LEVEL).expect("writing to a Vec does not fail")
+}
+
+// Empty for a record that cannot be read, which then has no number.
+fn decompressed(data: &[u8]) -> String {
+    (zstd::decode_all(data).ok())
+        .and_then(|data| String::from_utf8(data).ok())
+        .unwrap_or_default()
 }
 
 // It takes about 200 bytes, so it needs no room of its own on a nearly full volume.

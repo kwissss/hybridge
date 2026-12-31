@@ -118,6 +118,8 @@ mod fossils;
 mod full_syncs;
 mod fun;
 mod fun_text;
+mod gain_lines;
+pub mod gains;
 mod game_commands;
 mod game_lines;
 mod garden;

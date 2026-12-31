@@ -95,6 +95,24 @@ pub(super) fn experience(value: &serde_json::Value) -> u64 {
     value.as_f64().unwrap_or(0.0) as u64
 }
 
+// The same, or None for a missing field.
+pub(super) fn amount(value: &serde_json::Value) -> Option<u64> {
+    value.as_f64().map(|amount| amount as u64)
+}
+
+// Hypixel gives such an object no key for a kind that the player has none of. So a missing kind is
+// 0 when the object is there.
+pub(super) fn kinds<const N: usize>(
+    object: &serde_json::Value,
+    kinds: [impl AsRef<str>; N],
+) -> [Option<u64>; N] {
+    kinds.map(|kind| {
+        object
+            .as_object()
+            .map(|_| experience(&object[kind.as_ref()]))
+    })
+}
+
 pub(super) type Levels = Vec<(&'static str, usize)>;
 
 pub(super) fn average_level(levels: &Levels) -> f64 {

@@ -68,6 +68,7 @@ mod fetch_answers;
 mod fetch_queue;
 mod fetches;
 mod full_standings;
+mod gains;
 mod game_answers;
 mod game_permissions;
 mod game_text;
@@ -295,6 +296,7 @@ use fetch_queue::FetchQueue;
 #[cfg(test)]
 pub use fetches::Source;
 pub use fetches::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use gains::{GainQuestion, Numbers};
 use game_permissions::GameRefusals;
 use global_places::GlobalPlaces;
 use grouped_notices::GroupedNotices;

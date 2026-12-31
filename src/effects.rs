@@ -6,7 +6,7 @@ use tokio::sync::mpsc::error::TrySendError;
 use tracing::Instrument;
 
 use crate::api::Api;
-use crate::bridge::{Event, Fetch, Fetched, HypixelKey, PlayerHistoryEntry, StopReason};
+use crate::bridge::{Event, Fetch, Fetched, HypixelKey, StopReason};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
@@ -14,6 +14,7 @@ use crate::discord::role_sync::QueuedJob;
 use crate::instruments::{Instruments, Queue};
 use crate::minecraft::ToMinecraft;
 use crate::networth::Networth;
+use crate::player_history::Job;
 use crate::store::StoreJob;
 use crate::telemetry::{self, Linked, Traced, start_action_span};
 
@@ -24,6 +25,7 @@ mod full_sync_tests;
 mod game_lines;
 mod key_requests;
 mod networth;
+mod player_history;
 mod player_log;
 mod posts;
 mod queue;
@@ -51,7 +53,7 @@ pub struct Effects {
     pub role_jobs: mpsc::Sender<Traced<QueuedJob>>,
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     // Closed when the file of the history cannot be used.
-    pub player_history: mpsc::Sender<Traced<PlayerHistoryEntry>>,
+    pub player_history: mpsc::Sender<Traced<Job>>,
     pub logout: mpsc::Sender<()>,
     pub start_minecraft: mpsc::Sender<()>,
     pub stop: mpsc::Sender<StopReason>,
@@ -105,20 +107,6 @@ impl Effects {
                     self.priority.send(failed);
                 }
                 self.priority.send(Event::RoleJobDone);
-            });
-        }
-    }
-
-    // The history is an extra, so the core does not wait for it.
-    fn keep_player_history(&self, entry: PlayerHistoryEntry) {
-        let queued = self.player_history.try_send(Traced::current(entry));
-        if let Err(TrySendError::Full(lost)) = queued {
-            lost.root().in_scope(|| {
-                telemetry::warn_failed!(
-                    "the queue of the player history is full",
-                    "a record is lost"
-                );
-                self.instruments.dropped(Queue::PlayerHistory);
             });
         }
     }

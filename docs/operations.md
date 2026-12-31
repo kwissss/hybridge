@@ -20,7 +20,7 @@ One lookup can add about 100 to 150 KB, so 30 lookups a day can take 1 to 2 GB i
 
 While the volume has less than 64 MiB free, the player history leaves that space to `hybridge.db`, and Hybridge posts one alert in the log channel after each start. With a number of days, new data then replaces the oldest, so the player history can cover less time than you set. With `forever`, or with a long player history and no variable, Hybridge deletes nothing and stores no new data.
 
-If Hybridge cannot use the file, for example because it is damaged, it works without the player history until the next start and posts an alert in the log channel. An older version of Hybridge does not use a file that a newer one updated.
+If Hybridge cannot use the file, for example because it is damaged, it works without the player history until the next start and posts an alert in the log channel. Until then, answers show no gains. An older version of Hybridge does not use a file that a newer one updated.
 
 ## Upgrades
 

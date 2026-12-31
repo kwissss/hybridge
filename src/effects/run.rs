@@ -67,6 +67,7 @@ impl Effects {
                     .await;
             }
             Action::KeepPlayerHistory(entry) => self.keep_player_history(entry),
+            Action::ReadPlayerHistory(question) => self.read_player_history(question),
             Action::PostChat(post) => {
                 let instruments = self.instruments.clone();
                 self.post(|poster| {
