@@ -323,20 +323,23 @@ fn a_leaving_role_waits_while_the_list_can_show_the_old_name_of_the_linked_membe
     assert!(!bridge.loses_the_roles(STEVE_ON_DISCORD));
 }
 
+// The first list syncs every link at once when no listed name waits for Mojang.
 #[test]
 fn a_renamed_member_keeps_a_join_role_while_the_list_has_the_old_name() {
-    let start = Kept {
-        given_join_roles: vec![(STEVE, role(EVENTS))],
-        ..kept(&[TOO_OLD], &[])
-    };
-    let settings = settings().with_join_roles(vec![role(EVENTS)]);
-    let mut bridge = Bridge::new((settings, start));
-    bridge
-        .list_with_old_names(&["OldSteve"])
-        .handle(guild_of(&[BRIDGE_ACCOUNT, STEVE]));
-    assert!(!removed(&bridge.actions, EVENTS));
-    bridge.list(&[]);
-    assert!(removed(&bridge.actions, EVENTS));
+    for (name, listed) in [(TOO_OLD, "OldSteve"), (NEW_NAME, "a-b")] {
+        let start = Kept {
+            given_join_roles: vec![(STEVE, role(EVENTS))],
+            ..kept(&[name], &[])
+        };
+        let settings = settings().with_join_roles(vec![role(EVENTS)]);
+        let mut bridge = Bridge::new((settings, start));
+        bridge
+            .list_with_old_names(&[listed])
+            .handle(guild_of(&[BRIDGE_ACCOUNT, STEVE]));
+        assert!(!removed(&bridge.actions, EVENTS), "{listed}");
+        bridge.list(&[]);
+        assert!(removed(&bridge.actions, EVENTS), "{listed}");
+    }
 }
 
 // A player outside the guild keeps the verified role, so there it is no join role that has to go.
