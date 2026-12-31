@@ -1,9 +1,13 @@
 // What the player history does while its volume is nearly full.
+use serde_json::json;
+
 use super::keep_tests::{restarts, set};
-use super::tests::{at, commissions, file, large, networths, rows, total, write};
+use super::tests::{
+    APPLE, PEAR, answer, at, commissions, file, large, networths, noise, rows, total, write,
+};
 use super::*;
-use crate::bridge::PlayerUuid;
 use crate::bridge::tests::{ALEX, STEVE};
+use crate::bridge::{Fetch, PlayerUuid};
 use crate::store::tests::Folder;
 
 const LEAST: u64 = 64 << 20;
@@ -106,6 +110,21 @@ fn a_record_that_is_larger_than_the_whole_history_is_stored_beside_it() {
     let news = write_with(&mut history, large(ALEX, 9, at(9)), 9, 0);
     assert_eq!(news, None);
     assert_eq!(kept(&folder), [(STEVE, 0), (ALEX, 9)]);
+}
+
+#[test]
+fn an_answer_with_two_profiles_does_not_replace_its_own_first_record() {
+    let folder = Folder::new("history-room-profiles");
+    let mut history = restarts(&folder, &set(WEEK), 0);
+    write(&mut history, commissions(ALEX, 1, at(0)), at(0));
+    let profiles = [(APPLE, 1), (PEAR, 2)].map(|(id, seed)| {
+        let member = json!({"leveling": {"experience": seed}, "numbers": noise(seed)});
+        json!({"profile_id": id, "members": {STEVE.as_str(): member}})
+    });
+    let body = json!({"success": true, "profiles": profiles}).to_string();
+    let read = answer(Fetch::Profiles(STEVE), &body, at(9));
+    assert_eq!(write_with(&mut history, read, 9, 0), None);
+    assert_eq!(kept(&folder), [(ALEX, 0), (STEVE, 9), (STEVE, 9)]);
 }
 
 // Records that share a page.
