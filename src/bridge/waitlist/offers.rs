@@ -11,7 +11,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::editable_post::EditablePost;
 use crate::bridge::guild_commands::{EntryCommand, Outcome};
 use crate::bridge::guild_info::GuildInfoRead;
-use crate::bridge::member_list::{ListWanted, Membership};
+use crate::bridge::member_list::ListWanted;
 use crate::bridge::posts::Owner;
 use crate::bridge::send_queue::LineId;
 use crate::bridge::{
@@ -190,7 +190,7 @@ impl Core {
             .and_then(|member| self.links.of_discord(*member))
             .map(|link| link.uuid);
         if self.waitlist.waits_for_list
-            && first.is_none_or(|uuid| self.membership(uuid) != Membership::Unknown)
+            && first.is_none_or(|uuid| !self.membership(uuid).wait_for_list())
         {
             self.waitlist.waits_for_list = false;
             self.check_slots(now);

@@ -8,6 +8,8 @@ mod bazaar;
 pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 pub(super) mod boop;
+mod calc;
+mod calc_sum;
 pub(super) mod catacombs;
 mod chocolate;
 mod coinflip;
@@ -33,7 +35,6 @@ mod eight_ball;
 pub(super) mod essence;
 mod events;
 mod faction;
-mod failed_reads;
 mod fetchur;
 pub(super) mod fire_sale;
 mod fishing;
@@ -206,6 +207,7 @@ const COMMANDS: &[Definition] = &[
     pick::PICK,
     dice_stats::DICE_STATS,
     dice_top::DICE_TOP,
+    calc::CALC,
     status::STATUS,
     help::HELP,
     reconnect::RECONNECT,

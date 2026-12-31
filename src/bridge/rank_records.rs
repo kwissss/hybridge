@@ -3,7 +3,6 @@ use std::time::Instant;
 
 use super::chat_line::Notification;
 use super::guild_commands::Outcome;
-use super::member_list::Membership;
 use super::send_queue::LineId;
 use super::{Action, Core, Part, PlayerUuid, Rank, RowChanges};
 
@@ -134,7 +133,7 @@ impl Core {
         actions.extend(self.demotions_listed(now));
         let changed = |uuid: &PlayerUuid, rank: &Rank| match self.listed_rank(*uuid) {
             Some(listed) => listed != rank,
-            None => self.sure_membership(*uuid) == Membership::Outside,
+            None => self.membership(*uuid).may_take_away(),
         };
         let records = &self.rank_records;
         let mut taken = sorted(&records.given);

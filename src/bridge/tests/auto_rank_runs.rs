@@ -188,21 +188,22 @@ fn the_run_skips_the_day_while_a_rank_above_the_start_has_no_condition() {
 }
 
 #[test]
-fn the_run_waits_for_the_uuid_of_each_member_and_skips_without_one() {
+fn the_run_waits_for_the_uuid_of_each_member_and_skips_after_a_failed_lookup() {
     let rules = vec![
         rule("Member", None, None, None),
         rule("Elite", None, Some(200), None),
     ];
     let dave = Fetch::UuidOfName("dave".into());
     let found = fetched(dave.clone(), MOJANG_DAVE);
-    let no_player = fetched_with_limit(dave, 404, "", None);
+    let no_player = fetched_with_limit(dave.clone(), 404, "", None);
+    let failed = fetched_with_limit(dave, 500, "", None);
     let skipped = alert(
         AlertKind::AutoRanksSkipped,
         "Automatic ranks skipped this run. Hybridge couldn't look up every member. It tries again \
          in an hour.",
         YELLOW,
     );
-    for (answer, promoted) in [(found, true), (no_player, false)] {
+    for (answer, promoted) in [(found, true), (no_player, true), (failed, false)] {
         let (mut core, now, started) = logged_in(only_alex_has_the_days(rules.clone()));
         let (later, listed) = read_list(&mut core, started, now, list_with_dave());
         assert_eq!(sends_over_time(&mut core, listed, later), []);

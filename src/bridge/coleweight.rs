@@ -141,21 +141,18 @@ impl Core {
             let reading = reading.clone();
             return self.coleweight_answered(uuid, &reading, now);
         }
-        let fetch = Fetch::Coleweight(uuid);
-        // A failure here would also reach everyone who waits for the answer on its way.
-        if self.fetches.coleweight_throttled(now).is_some() && !self.fetches.already_asked(&fetch) {
-            return self.coleweight_answered(uuid, &Reading::Failed, now);
-        }
-        self.fetch(fetch, now)
+        self.fetch_unless_paused(Fetch::Coleweight(uuid), now)
+            .unwrap_or_else(|| self.coleweight_answered(uuid, &Reading::Failed, now))
     }
 
     // The read of the leaderboard that must come first. None when it is there, and while it can't
     // be read.
     pub(super) fn ask_leaderboard(&mut self, now: Instant) -> Option<Vec<Action>> {
         let reads = self.settings.coleweight()
-            && self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing
-            && self.fetches.coleweight_throttled(now).is_none();
-        reads.then(|| self.fetch(Fetch::ColeweightLeaderboard, now))
+            && self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing;
+        reads
+            .then(|| self.fetch_unless_paused(Fetch::ColeweightLeaderboard, now))
+            .flatten()
     }
 
     // The coleweight that a player with this weight still needs for the place.
