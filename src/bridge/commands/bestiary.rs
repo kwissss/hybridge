@@ -1,11 +1,17 @@
+use std::cmp::Ordering;
+use std::sync::Arc;
 use std::time::Instant;
 
+use serde_json::Value;
+
+use super::bestiary_kills::milestone;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, experience};
+use super::skyblock::{Answer, amount};
 use super::{Argument, Definition, Invocation, Kind, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::thousands;
-use crate::bridge::bestiary::Bestiary;
+use crate::bridge::bestiary::{Bestiary, Family};
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
@@ -33,21 +39,49 @@ pub const BESTIARY: Definition = Definition {
 fn bestiary(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Action> {
     match invocation.arguments.get_mut(1).map(std::mem::take) {
         Some(typed) => core.ask_list::<Bestiary>(&typed, invocation, now),
-        None => core.start_lookup(Lookup::line(&BESTIARY, bestiary_answer), invocation, now),
+        None => {
+            let lookup = |table: Option<&Bestiary>| {
+                let families = table.map(|table| Arc::clone(&table.unique_families));
+                Lookup::with_gains(
+                    &BESTIARY,
+                    move |member| milestones(member, families.as_deref()),
+                    bestiary_answer,
+                )
+            };
+            core.look_up_with_list(lookup, invocation, now)
+        }
     }
 }
 
-fn bestiary_answer(profile: &MemberProfile) -> Answer {
+// The reached one and the claimed one. The profile has only the claimed one, which is lower until the
+// player takes the reward, so the reached one needs the table of the families.
+fn milestones(member: &Value, families: Option<&[Family]>) -> [Option<u64>; 2] {
+    let claimed = &member["bestiary"]["milestone"]["last_claimed_milestone"];
+    [
+        families.and_then(|families| milestone(member, families)),
+        amount(claimed),
+    ]
+}
+
+fn bestiary_answer(profile: &MemberProfile, [reached, claimed]: [Count; 2]) -> Answer {
     let (player, name) = (&profile.player, &profile.profile);
-    let milestone = &profile.member["bestiary"]["milestone"]["last_claimed_milestone"];
-    // The profile has no field for the milestone itself, which can be higher until the player
-    // claims its reward.
-    Ok(match experience(milestone) {
-        0 => format!("{player} ({name}) has claimed no bestiary milestone."),
-        claimed => format!(
-            "{} ({name}) bestiary milestone {}, counting claimed rewards",
-            bold(player),
-            bold(thousands(claimed))
-        ),
-    })
+    if reached.number == 0 && claimed.number == 0 {
+        return Ok(format!(
+            "{player} ({name}) has claimed no bestiary milestone."
+        ));
+    }
+    let (milestone, ending) = match reached.number.cmp(&claimed.number) {
+        // The table is missing or too old.
+        Ordering::Less => (claimed, ", counting claimed rewards".into()),
+        Ordering::Equal => (reached, String::new()),
+        Ordering::Greater => {
+            let claimed = thousands(claimed.number);
+            (reached, format!(", {claimed} claimed"))
+        }
+    };
+    Ok(format!(
+        "{} ({name}) bestiary milestone {}{ending}",
+        bold(player),
+        milestone.bold()
+    ))
 }

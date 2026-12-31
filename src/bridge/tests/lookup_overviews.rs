@@ -12,7 +12,7 @@ fn catacombs_leave_out_the_secrets_of_a_profile_without_them() {
     });
     assert_eq!(
         game_answer("!catacombs PolarBlunk", &without),
-        "PolarBlunk (Apple) Catacombs 40, class average 34.2, Healer 32, Mage 33, Berserk 35, \
+        "PolarBlunk (Apple) Catacombs 40.3, class average 34.2, Healer 32, Mage 33, Berserk 35, \
          Archer 34, Tank 37"
     );
 }
@@ -22,7 +22,7 @@ fn catacombs_count_one_secret() {
     let one = apple_with(|member| member["dungeons"]["secrets"] = 1.into());
     let answer = game_answer("!catacombs PolarBlunk", &one);
     assert!(
-        answer.contains(" 40, 1 secret (0.0 per run), class"),
+        answer.contains(" 40.3, 1 secret (0.0 per run), class"),
         "{answer}"
     );
 }
@@ -47,17 +47,17 @@ fn catacombs_count_on_above_level_50_and_say_so() {
         (
             769_809_639,
             769_809_639,
-            format!("Catacombs 50, class average 50.0, {four}, Tank 50"),
+            format!("Catacombs 50.9, class average 50.0, {four}, Tank 50"),
         ),
         (
             769_809_640,
             569_809_640,
-            format!("Catacombs 51, class average 50.0, {four}, Tank 50 (counting overflow)"),
+            format!("Catacombs 51.0, class average 50.0, {four}, Tank 50 (counting overflow)"),
         ),
         (
             569_809_640,
             1_569_809_640,
-            format!("Catacombs 50, class average 51.0, {four}, Tank 55 (counting overflow)"),
+            format!("Catacombs 50.0, class average 51.0, {four}, Tank 55 (counting overflow)"),
         ),
     ] {
         let line = answer("!catacombs PolarBlunk", catacombs, tank);
@@ -69,11 +69,34 @@ fn catacombs_count_on_above_level_50_and_say_so() {
     );
 }
 
+// The wiki page Dungeoneering has the XP of each level, such as 85,559,640 for level 42 and 24,000,000
+// more for level 43.
+#[test]
+fn the_catacombs_level_has_one_decimal_that_is_rounded_down() {
+    for (xp, level) in [
+        (0, "0.0"),
+        (49, "0.9"),
+        (50, "1.0"),
+        (102_359_639, "42.6"),
+        (102_359_640, "42.7"),
+        (569_809_639, "49.9"),
+        (569_809_640, "50.0"),
+        (1_099_809_640, "52.6"),
+    ] {
+        let profiles = apple_with(|member| {
+            member["dungeons"]["dungeon_types"]["catacombs"]["experience"] = xp.into();
+        });
+        let line = game_answer("!catacombs PolarBlunk", &profiles);
+        let start = format!("PolarBlunk (Apple) Catacombs {level}, 8,322 secrets");
+        assert!(line.starts_with(&start), "{xp}: {line}");
+    }
+}
+
 #[test]
 fn a_player_who_never_played_dungeons_gets_zeros() {
     assert_eq!(
         game_answer("!catacombs PolarBlunk", HYPIXEL_EMPTY_PROFILE),
-        "PolarBlunk (Cucumber) Catacombs 0, class average 0.0, Healer 0, Mage 0, Berserk 0, Archer \
+        "PolarBlunk (Cucumber) Catacombs 0.0, class average 0.0, Healer 0, Mage 0, Berserk 0, Archer \
          0, Tank 0"
     );
 }
@@ -150,7 +173,7 @@ fn both_overviews_fit_one_message_with_the_longest_name_and_high_numbers() {
     let cases = [
         (
             "!catacombs WWWWWWWWWWWWWWWW",
-            "WWWWWWWWWWWWWWWW (Pomegranate) Catacombs 52, 1,234,567 secrets (189.4 per run), class average 52.0, \
+            "WWWWWWWWWWWWWWWW (Pomegranate) Catacombs 52.1, 1,234,567 secrets (189.4 per run), class average 52.0, \
              Healer 52, Mage 52, Berserk 52, Archer 52, Tank 52 (counting overflow)",
         ),
         (

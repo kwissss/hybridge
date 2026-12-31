@@ -38,12 +38,16 @@ fn json_of(text: &str) -> Value {
 
 // What the unchanged library gives on Node.js, by scripts/networth-totals.cjs, in whole coins.
 fn expected(name: &str) -> Result<f64, NetworthFailure> {
-    let total = json_of(fixture!("totals.json"))[name].as_f64();
-    Ok(total.expect("the fixture has the total").round())
+    Ok(recorded(name, "total"))
+}
+
+fn recorded(name: &str, number: &str) -> f64 {
+    let number = json_of(fixture!("totals.json"))[name][number].as_f64();
+    number.expect("the fixture has the number").round()
 }
 
 async fn coins(networth: &Networth, question: NetworthQuestion) -> Result<f64, NetworthFailure> {
-    networth.total(question).await.map(f64::round)
+    (networth.calculate(question).await).map(|networth| networth.total.round())
 }
 
 fn case(name: &str) -> NetworthQuestion {
@@ -91,7 +95,7 @@ fn packed(nbt: &[u8]) -> String {
 }
 
 #[tokio::test]
-async fn a_total_is_the_one_of_the_library_on_node() {
+async fn both_numbers_are_the_ones_of_the_library_on_node() {
     let networth = loaded(PATIENT).await;
     let without_museum = NetworthQuestion {
         museum: None,
@@ -104,7 +108,10 @@ async fn a_total_is_the_one_of_the_library_on_node() {
         ("toolkit", case("toolkit")),
         ("pet item", case("pet item")),
     ] {
-        assert_eq!(coins(&networth, question).await, expected(name), "{name}");
+        let calculated = networth.calculate(question).await.expect(name);
+        assert_eq!(Ok(calculated.total.round()), expected(name), "{name}");
+        let without = calculated.without_cosmetics.map(f64::round);
+        assert_eq!(without, Some(recorded(name, "withoutCosmetics")), "{name}");
     }
 }
 

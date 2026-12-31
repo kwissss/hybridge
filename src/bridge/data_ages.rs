@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant, SystemTime};
 
 use super::Core;
+use super::guild_data::GuildDataState;
 use super::questions::{Failed, PlayerRead};
 
 // An answer shows the time of its data from this age on.
@@ -11,11 +12,16 @@ pub(super) const OLD_READ: Duration = Duration::from_secs(5 * 60);
 // When Hypixel gave the data of an answer.
 #[derive(Clone, Copy)]
 pub(super) struct DataTime {
-    at: Instant,
+    pub at: Instant,
     stands_in: bool,
 }
 
 impl DataTime {
+    // None for data that stands in for a failed read.
+    pub fn new_read(self) -> Option<Instant> {
+        (!self.stands_in).then_some(self.at)
+    }
+
     // Of an answer with the data of both.
     pub fn older(self, other: Self) -> Self {
         Self {
@@ -71,6 +77,17 @@ impl Core {
             read_at: self.wall_time(at),
             // A networth can end a moment after its data is a day old.
             old_hours: stands_in.then(|| (age.as_secs() / 3600).min(23)),
+        })
+    }
+
+    // The age of the kept guild data. It has no limit of its own.
+    pub(super) fn guild_data_age(&self, state: GuildDataState, now: Instant) -> Option<DataAge> {
+        let read = self.guild_data.last()?;
+        let hours = (now - read.at).as_secs() / 3600;
+        let stands_in = matches!(state, GuildDataState::Old(_));
+        Some(DataAge {
+            old_hours: (stands_in && hours > 0).then_some(hours),
+            ..self.data_age(read.at, now)?
         })
     }
 }

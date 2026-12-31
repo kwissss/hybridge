@@ -126,13 +126,13 @@ fn a_guild_can_ask_for_a_level_and_a_place() {
     let level = |experience| fetched(profiles(STEVE), &profile(STEVE, experience));
     let (mut core, now) = both();
     core.handle(pressed(8, "b1"), now);
-    let after_level = core.handle(level(20_000), now);
+    let after_level = without_player_history(core.handle(level(20_000), now));
     assert_eq!(after_level, [Action::Fetch(coleweight(STEVE))]);
     assert_eq!(core.handle(steve_at(12), now), steve_joins("b1").as_slice());
     // A player below the level is not looked up, so the service does not list them.
     let (mut core, now) = both();
     core.handle(pressed(8, "b1"), now);
-    let low = core.handle(level(19_900), now);
+    let low = without_player_history(core.handle(level(19_900), now));
     assert_eq!(asked(&low), []);
     assert_eq!(low.len(), 1);
 }

@@ -33,6 +33,8 @@ impl Core {
         actions.extend(self.fetch_tick(now));
         // A refusal from a day ago goes before the event, such as a panel, can show it.
         actions.extend(self.game_refusals_tick(now));
+        // A result of the player history that comes after the end of its wait must do nothing.
+        actions.extend(self.gains_tick(now));
         // Before the event can change the link or the name.
         self.trace.player = self.linked_player(&event);
         actions.extend(self.apply(event, now));
@@ -85,6 +87,7 @@ impl Core {
         self.speak_check_tick(now);
         actions.extend(self.message_privacy_tick(now));
         self.limbo_tick(now);
+        actions.extend(self.recheck_waiting_kick(now));
         actions.extend(self.send_next(now));
         actions.extend(self.redraw_changed_panels(now));
         // The names that the event looks up in the background wait until now, so they go out

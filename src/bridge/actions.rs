@@ -2,9 +2,10 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, Interaction, KeyRequest, Link,
-    LostMessage, Mark, MemberSync, MessageRef, NetworthQuestion, Panel, Part, PlayerLog,
-    PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome, SeenReaction, StopReason,
+    AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, GainQuestion, Interaction, KeyRequest,
+    Link, LostMessage, Mark, MemberSync, MessageRef, NetworthQuestion, Panel, Part,
+    PlayerHistoryEntry, PlayerLog, PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome,
+    SeenReaction, StopReason,
 };
 
 // What a /logout is for.
@@ -263,6 +264,10 @@ pub enum Action {
         day: String,
         keep: u32,
     },
+    // For the file of the player history. Event::PlayerHistory answers when that fails.
+    KeepPlayerHistory(PlayerHistoryEntry),
+    // Event::PlayerHistoryRead answers.
+    ReadPlayerHistory(GainQuestion),
     // One left click. Event::GameMenuNotOpen answers when that menu is not open, or its item is
     // another one than in Event::GameMenuOpened.
     ClickInGameMenu {
