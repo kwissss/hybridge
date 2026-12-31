@@ -87,7 +87,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!bz <item>`, `!ah <item>`                                                                                           | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                                                       | links a member without proof, for admins                                                                                                |
 
-In `!nextmayor`, the leader shows all perks, and the second candidate shows the one perk that they would bring as minister. Derpy, Jerry, and Scorpius can't be minister, and have no minister when they win. When not everything fits in the line of the game, a bridge channel shows it all.
+In `!nextmayor`, the leader shows all perks, and the second candidate shows the one perk that they would bring as minister. Derpy and Jerry can't be minister, and have no minister when they win. When not everything fits in the line of the game, a bridge channel shows it all.
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
 
