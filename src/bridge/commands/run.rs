@@ -312,6 +312,8 @@ impl Core {
             return run(self, invocation, now);
         }
         let caller = Caller::Discord(user);
+        let author = self.as_in_game(user, author);
+        let names = self.mention_names(&arguments.join(" "), MentionNames::default());
         let (username, display_name) = (author.username.clone(), author.display_name.clone());
         // A ban or a mute that holds for the member keeps the command and its answer out of the
         // game, as it keeps their messages out.
@@ -356,7 +358,7 @@ impl Core {
                 attachments: Vec::new(),
                 voice_message: None,
                 poll: None,
-                names: MentionNames::default(),
+                names: names.clone(),
                 server: None,
             };
             let rendered = in_game::render(
@@ -378,7 +380,7 @@ impl Core {
             level,
             username,
             display_name,
-            names: MentionNames::default(),
+            names,
             profile: None,
             mentioned: None,
         };

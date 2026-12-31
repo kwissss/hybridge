@@ -343,6 +343,8 @@ pub struct DiscordUser {
 #[derive(Debug, PartialEq)]
 pub struct Reply {
     pub author: DiscordUser,
+    // For a post of a webhook, the ID of the webhook.
+    pub user: NonZeroU64,
     // The text of the first section of a post of the bridge itself, empty when it is no card.
     pub bridge_post: Option<String>,
     pub message: NonZeroU64,

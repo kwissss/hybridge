@@ -43,6 +43,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("chips.daily", "off"),
         ("relay.link_encoder", "none"),
         ("relay.reactions", "false"),
+        ("relay.minecraft_names", "true"),
         ("relay.filtered_words", "bad,very bad"),
         ("guild_notifications.logins", "off"),
         ("joining.auto_accept", "true"),

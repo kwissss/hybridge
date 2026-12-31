@@ -46,6 +46,8 @@ impl Core {
                     let refusal = Self::muted_reply(&name, &display, left);
                     return self.keep_out(&message, origin, refusal, now);
                 }
+                let command = self.prefix_command(typed, works_in_game);
+                let message = self.with_minecraft_names(message);
                 let relayed = (message.reply_to.as_ref())
                     .and_then(|reply| self.chat_posts.player_of(reply.message))
                     .map(|uuid| self.shown_name(uuid));
@@ -75,7 +77,6 @@ impl Core {
                 }
                 actions.extend(self.link_notice(message.user, message.server, origin, now));
                 // The command runs after the relayed message, as if it came from the game.
-                let command = self.prefix_command(typed, works_in_game);
                 // Only a line from the game proves who owns the account, so a link or
                 // unlink attempt on Discord gets a hint, whose buttons do it instead.
                 if let Some((definition, ..)) = &command
