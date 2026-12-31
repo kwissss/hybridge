@@ -109,9 +109,12 @@ impl BridgeAccount {
         self.uuid = None;
         self.login_link = None;
         // The next account can be another one. The gauges get its state once Hypixel shows it.
-        self.in_guild = None;
         self.mute = None;
-        self.next_speak_check = None;
+        // Outside a guild, the old guild's name is still stored and must not show again.
+        if !self.outside_guild() {
+            self.in_guild = None;
+            self.next_speak_check = None;
+        }
     }
 
     pub(super) fn prompted(&mut self, link: String) {

@@ -303,3 +303,20 @@ fn a_logout_takes_the_mute_off_the_overview() {
         "{next}"
     );
 }
+
+// The bridge keeps the old guild's name for /leave, but the next account is not in that guild.
+#[test]
+fn a_logout_outside_a_guild_does_not_bring_the_old_guild_back() {
+    let (mut core, now) = working_core();
+    core.handle(line(LEFT), now);
+    core.handle(admin_slash("logout", "t1"), now);
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(submit("TIDEWATERRRRRRRR"), now);
+    let logged_out = top(&open(&mut core, now));
+    core.handle(account_login("Bridgy"), now);
+    core.handle(Event::Connected(Side::Minecraft), now);
+    let next = top(&open(&mut core, now));
+    for shown in [logged_out, next] {
+        assert!(!shown.contains("Quiet Harbor Lanterns"), "{shown}");
+    }
+}
