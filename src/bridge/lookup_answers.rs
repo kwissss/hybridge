@@ -131,14 +131,15 @@ pub(super) fn failure(definition: &Definition, text: String) -> CommandAnswer {
 }
 
 impl Core {
-    // Without a name, the player is the caller. Err for a member without a link.
+    // Without a name, or with the word me, the player is the caller. No Minecraft name of today is
+    // that short. Err for a member without a link.
     pub(super) fn asked_player(
         &self,
         definition: &Definition,
         argument: Option<String>,
         caller: Caller,
     ) -> Result<AskedPlayer, String> {
-        if let Some(name) = argument {
+        if let Some(name) = argument.filter(|name| !name.eq_ignore_ascii_case("me")) {
             return Ok(AskedPlayer::Named(name));
         }
         match caller {
@@ -152,8 +153,14 @@ impl Core {
                     })
                 })
                 .ok_or_else(|| {
+                    let mut arguments = definition.arguments.iter();
+                    let item = if arguments.any(|argument| argument.name == "item") {
+                        " Mithril"
+                    } else {
+                        ""
+                    };
                     format!(
-                        "Name a player, for example {} PolarBlunk, or link your Minecraft account with /link.",
+                        "Name a player, for example {} PolarBlunk{item}, or link your Minecraft account with /link.",
                         commands::example(definition, self.settings.command_prefix())
                     )
                 }),
