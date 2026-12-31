@@ -1,7 +1,7 @@
 use super::guild::{
     Credited, Guild, GuildInput, LineError, Reply, names_player, officer, plain, player,
 };
-use super::{Definition, PLAYER};
+use super::{Definition, PLAYER_OR_MENTION};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 
@@ -10,7 +10,7 @@ pub const ACCEPT: Definition = officer(
     "accept",
     "Accept",
     "Accept a player's request to join the guild",
-    &[PLAYER],
+    &[PLAYER_OR_MENTION],
     Guild {
         explain: accept_explained,
         credit: Credited::Nobody,

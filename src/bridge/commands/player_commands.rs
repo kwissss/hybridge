@@ -51,10 +51,10 @@ impl Core {
         needs_key: bool,
         now: Instant,
     ) -> Vec<Action> {
-        let argument = invocation.argument();
+        let asked = self.asked_player(definition, &invocation);
         let requester = invocation.requester;
         let cause = Cause::command(definition, &invocation.caller);
-        let asked = match self.asked_player(definition, argument, invocation.caller) {
+        let asked = match asked {
             Ok(asked) => asked,
             Err(text) => return self.lookup_failure(definition, requester, text),
         };
