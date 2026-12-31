@@ -408,7 +408,7 @@ impl Core {
         let mut actions = Vec::new();
         for invitation in invitations {
             let Invitation { inviter, guild, .. } = invitation;
-            let line = self.guild_line(&ACCEPT, &invitation.accept_as, "");
+            let line = self.guild_line(&ACCEPT, &invitation.accept_as, None, "");
             let Ok(line) = line else {
                 continue;
             };

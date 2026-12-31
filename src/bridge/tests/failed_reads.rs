@@ -16,7 +16,7 @@ use super::waitlist_level::pressed;
 use super::*;
 
 const APPLE_ID: &str = "11111111-1111-1111-1111-111111111111";
-const UNAVAILABLE: &str = "The Hypixel API is not available. Try again later.";
+pub(super) const UNAVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 
 fn polarblunk_has_apple() -> String {
     json!({"success": true, "profiles": [{
@@ -28,14 +28,14 @@ fn polarblunk_has_apple() -> String {
     .to_string()
 }
 
-fn no_answer(fetch: &Fetch) -> Event {
+pub(super) fn no_answer(fetch: &Fetch) -> Event {
     Event::Fetched(Fetched {
         fetch: fetch.clone(),
         result: Err("the request timed out".into()),
     })
 }
 
-fn unusable(fetch: &Fetch) -> Event {
+pub(super) fn unusable(fetch: &Fetch) -> Event {
     fetched(fetch.clone(), r#"{"success":false}"#)
 }
 
@@ -121,7 +121,7 @@ fn every_command_shares_the_minute_after_a_failed_read_of_the_profiles() {
 
 // Steve is linked, and the guild asks for level 200. No member list came yet, so the bridge asks
 // about him with the Guild key when it has one.
-fn guild_from_level_200(application: bool, guild_key: bool) -> (Core, Instant) {
+pub(super) fn guild_from_level_200(application: bool, guild_key: bool) -> (Core, Instant) {
     let (settings, kept) = open_waitlist();
     let settings = settings
         .with_auto_accept(true)
@@ -146,7 +146,7 @@ fn a_join_request_asks_within_the_minute_after_a_failed_read() {
     assert_eq!(sent(&outside), [(profiles(STEVE), APPLICATION)]);
     level.extend(core.handle(fetched(profiles(STEVE), &profile(STEVE, 20_000)), later));
     let shown = "SkyBlock level for Steve (Apple): 200 | Total XP: 20,000 | XP for level 201: 100";
-    let accept = Action::SendInGame("g accept Steve".into());
+    let accept = Action::SendInGame(format!("g accept {STEVE}"));
     assert_eq!(answers(&mut core, level, later), [gc(shown), accept]);
     // The good answer ends the minute.
     let end = now + Duration::from_secs(20);

@@ -6,7 +6,8 @@ use super::cards::{GREEN, unix};
 use super::commands;
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
-use super::lookups::{ONLY_MEMBERS, Question, Read};
+use super::lookups::ONLY_MEMBERS;
+use super::questions::{Question, Read};
 use super::{Action, Caller, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
 // A player who sets the Discord name on Hypixel after a failed /link can try again this long after

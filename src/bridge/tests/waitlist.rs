@@ -368,7 +368,7 @@ fn join_requests_show_the_place_on_the_waitlist() {
         (
             "empty queue",
             queued(vec![], true),
-            Action::SendInGame("g accept Steve".into()),
+            Action::SendInGame(format!("g accept {STEVE}")),
         ),
     ];
     for (label, settings, expected) in cases {

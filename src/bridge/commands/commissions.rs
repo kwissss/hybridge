@@ -6,9 +6,10 @@ use super::profile_lookups::lookup;
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
+use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
-use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::Achievements;
+use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
@@ -47,19 +48,18 @@ impl Core {
     pub(in crate::bridge) fn commissions_read(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Achievements>, String>,
+        read: &PlayerRead<Achievements>,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for (requester, name) in self.commissions_commands.asking.collect(uuid) {
-            actions.extend(match read {
-                Ok(read) => {
-                    let answer =
-                        CommandAnswer::in_game(commissions_line(&name, read.found.commissions));
-                    let at = self.old_read(read.at, now);
-                    self.answer(requester, answer.read_at(at))
+            actions.extend(match or_old(read) {
+                Ok((found, time)) => {
+                    let answer = CommandAnswer::in_game(commissions_line(&name, found.commissions));
+                    let age = self.data_age(time, now);
+                    self.answer(requester, answer.read_at(age))
                 }
-                Err(text) => self.lookup_failure(&COMMISSIONS, requester, text.clone()),
+                Err(text) => self.lookup_failure(&COMMISSIONS, requester, text.into()),
             });
         }
         actions

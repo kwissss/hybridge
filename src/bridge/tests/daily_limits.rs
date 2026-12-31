@@ -21,7 +21,7 @@ fn a_mute_over_the_limit_is_refused_with_an_alert() {
         [
             deferred_privately("t1"),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Mute, 3)])),
-            Action::SendInGame("g mute Steve 1h".into()),
+            Action::SendInGame(format!("g mute {STEVE} 1h")),
         ]
     );
     core.handle(officer_slash("mute", &["Steve", "2h"], "t1"), now);
@@ -143,7 +143,7 @@ fn the_kick_after_a_ban_is_outside_the_kick_limit() {
     let actions = core.handle(submit("Steve"), now);
     assert_eq!(
         actions[1..],
-        [Action::SendInGame("g kick Steve griefing".into())]
+        [Action::SendInGame(format!("g kick {STEVE} griefing"))]
     );
 }
 

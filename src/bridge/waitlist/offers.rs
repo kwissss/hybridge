@@ -276,13 +276,13 @@ impl Core {
         held.dm = Some(EditablePost::new(tag));
         self.waitlist.offers.push(held);
         // After the offer, because a failed invite names its slot.
-        let mut actions = self.invite_on_own(player.plain(), member);
+        let mut actions = self.invite_on_own(player.plain(), uuid, member);
         actions.extend([dm, Action::audit(Card::titled("Waitlist", &audit, GREEN))]);
         actions
     }
 
-    fn invite_on_own(&mut self, player: &str, member: NonZeroU64) -> Vec<Action> {
-        let line = match self.guild_line(&INVITE, player, "") {
+    fn invite_on_own(&mut self, player: &str, uuid: PlayerUuid, member: NonZeroU64) -> Vec<Action> {
+        let line = match self.guild_line(&INVITE, player, Some(uuid), "") {
             Ok(line) => line,
             Err(error) => {
                 let failed = Outcome::Failed(error.text().into());
@@ -291,6 +291,7 @@ impl Core {
         };
         let invite = OfferInvite {
             player: player.into(),
+            uuid,
             member,
         };
         let queued = self.run_in_game(line, invite);
@@ -396,7 +397,7 @@ impl Core {
         };
         match action {
             "invite" => {
-                let failed = self.invite_on_own(player.plain(), member);
+                let failed = self.invite_on_own(player.plain(), uuid, member);
                 let text = format!(
                     "Hybridge invited {player} again. Accept it in the game within 5 minutes of logging in."
                 );
@@ -494,6 +495,7 @@ impl Core {
 // The invite of a waitlist offer.
 struct OfferInvite {
     player: String,
+    uuid: PlayerUuid,
     member: NonZeroU64,
 }
 
@@ -504,6 +506,10 @@ impl EntryCommand for OfferInvite {
 
     fn player(&self) -> &str {
         &self.player
+    }
+
+    fn uuid(&self) -> Option<PlayerUuid> {
+        Some(self.uuid)
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {

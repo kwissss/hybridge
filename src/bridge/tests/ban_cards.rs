@@ -168,7 +168,7 @@ fn the_kick_button_of_a_ban_card_asks_as_slash_kick_does_and_the_kick_ends_the_c
     let kicking = core.handle(name_check(700, 800, "m1", "Steve"), now);
     assert_eq!(
         sends(kicking),
-        [Action::SendInGame("g kick Steve griefing".into())]
+        [Action::SendInGame(format!("g kick {STEVE} griefing"))]
     );
     let answered = core.handle(line(KICKED), now);
     assert!(
@@ -325,7 +325,7 @@ fn a_confirmed_kick_that_does_not_go_through_posts_one_ban_card() {
         let mut sent = core.handle(submit("Steve"), now);
         sent.extend(core.handle(Event::Tick, now));
         assert!(
-            sent.contains(&Action::SendInGame("g kick Steve griefing".into())),
+            sent.contains(&Action::SendInGame(format!("g kick {STEVE} griefing"))),
             "{label}"
         );
         assert_eq!(posts(sent), [], "{label}");
@@ -350,7 +350,7 @@ fn a_confirmed_kick_that_never_goes_out_posts_one_ban_card() {
     for second in 1..=120 {
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
     }
-    assert!(!actions.contains(&Action::SendInGame("g kick Steve griefing".into())));
+    assert!(!actions.contains(&Action::SendInGame(format!("g kick {STEVE} griefing"))));
     let cards = posts(actions);
     let cards = cards.iter().filter(|post| **post == ban_card());
     assert_eq!(cards.count(), 1);
@@ -364,7 +364,7 @@ fn a_kick_that_hypixel_refuses_twice_for_speed_posts_one_ban_card() {
     core.handle(submit("Steve"), now);
     let mut once = core.handle(line(TOO_FAST), at(1));
     once.extend(core.handle(Event::Tick, at(2)));
-    assert!(once.contains(&Action::SendInGame("g kick Steve griefing".into())));
+    assert!(once.contains(&Action::SendInGame(format!("g kick {STEVE} griefing"))));
     assert_eq!(posts(once), []);
     let twice = posts(core.handle(line(TOO_FAST), at(3)));
     assert!(twice.contains(&ban_card()), "{twice:?}");
@@ -377,7 +377,7 @@ fn a_failed_kick_from_a_ban_card_posts_no_second_ban_card() {
     core.handle(press("confirm:700", "b2"), now);
     let mut actions = core.handle(name_check(700, 800, "m1", "Steve"), now);
     actions.extend(core.handle(Event::Tick, now));
-    assert!(actions.contains(&Action::SendInGame("g kick Steve griefing".into())));
+    assert!(actions.contains(&Action::SendInGame(format!("g kick {STEVE} griefing"))));
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(60)));
     assert!(!posts(actions).contains(&ban_card()));
 }
@@ -412,7 +412,7 @@ fn a_ban_whose_kick_is_confirmed_or_cancelled_posts_no_ban_card() {
     let mut actions = core.handle(submit("Steve"), now);
     actions.extend(core.handle(line(KICKED), now));
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(60)));
-    assert!(actions.contains(&Action::SendInGame("g kick Steve griefing".into())));
+    assert!(actions.contains(&Action::SendInGame(format!("g kick {STEVE} griefing"))));
     assert_eq!(posts(actions), []);
     let (mut core, now) = steve_banned(ranked_kept());
     let mut actions = core.handle(press("cancel:600", "b1"), now);

@@ -45,7 +45,7 @@ fn kicks(actions: &[Action]) -> Vec<&Action> {
     actions.iter().filter(kick).collect()
 }
 
-const ALEX_KICK: &str = "g kick Alex Did not meet the stay conditions";
+const ALEX_KICK: &str = "g kick a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0 Did not meet the stay conditions";
 
 type Change = fn(&mut Core, Instant);
 

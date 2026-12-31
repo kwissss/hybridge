@@ -50,7 +50,7 @@ pub(super) mod guild;
 pub(super) mod guild_by_name;
 mod guild_info;
 pub(super) mod guild_of;
-mod help;
+pub(super) mod help;
 mod history;
 mod hotf;
 mod hotm;
@@ -135,8 +135,8 @@ pub use definition::{
     Run, Switch,
 };
 use definition::{
-    GUILD_MEMBER, OPTIONAL_PLAYER, OPTIONAL_PLAYER_OR_MENTION, PLAYER, PLAYER_OR_EVERYONE,
-    PLAYER_OR_MENTION,
+    GUILD_MEMBER, MEMBER_OR_UUID, OPTIONAL_PLAYER, OPTIONAL_PLAYER_OR_MENTION, PLAYER,
+    PLAYER_OR_EVERYONE, PLAYER_OR_MENTION,
 };
 
 // Every command but /raw, in the order in which help shows them.

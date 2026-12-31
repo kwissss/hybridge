@@ -37,15 +37,15 @@ pub(super) enum ListWanted {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Membership {
     In,
-    // The player left, or no listed name can be theirs. A member whom the list shows by an old
-    // name is Outside too without a Hypixel API key, and while Mojang has not told whose each
-    // listed name is and no guild data names the member.
+    // The player left, or no listed name can be theirs. Without a Hypixel API key, a member whom
+    // the list shows by an old name can be Outside too.
     Outside,
     // No list since the start, or a listed name whose lookup has not answered or failed, which
     // can be this player's.
     Unknown,
     // The list does not have the player, but it can show them by an old name. Only a list after
-    // their next login to Hypixel, or the guild data, tells more.
+    // their next login to Hypixel, the guild data, or the answer for a listed name whose lookup
+    // is open or failed tells more.
     MaybeRenamed,
 }
 

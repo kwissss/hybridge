@@ -79,7 +79,7 @@ fn steve_falls(rules: Vec<RankRule>, known: NamedRanks, read: Read) -> Vec<Strin
     let reads = [(STEVE, read), (CARL, Place(17_745))];
     assert_eq!(graces(&guild.run(0, &reads)).len(), 1);
     let ran = guild.run(7, &reads);
-    promotions(&ran).into_iter().map(String::from).collect()
+    promotions(&ran)
 }
 
 fn ladder() -> Vec<RankRule> {

@@ -140,9 +140,21 @@ pub fn free_slots(lines: &[&str]) -> Option<usize> {
     })
 }
 
-enum Subject {
+// Where Hypixel names the player in a line with a marker.
+pub(super) enum Subject {
     First,
     AfterMarker,
+}
+
+impl Subject {
+    // The name without the rank in brackets.
+    pub(super) fn name<'a>(&self, line: &'a str, marker: &str) -> Option<&'a str> {
+        let named = match self {
+            Subject::First => line,
+            Subject::AfterMarker => &line[line.find(marker)? + marker.len()..],
+        };
+        skip_bracketed(named).split(' ').next()
+    }
 }
 
 // Guild chat mutes come before player mutes, because both contain "has muted".
@@ -246,12 +258,7 @@ fn parse_notification(line: &str) -> Option<ChatLine> {
     let (marker, kind, tone, subject) = NOTIFICATIONS
         .iter()
         .find(|(marker, ..)| line.contains(marker))?;
-    let named = match subject {
-        Subject::First => line,
-        Subject::AfterMarker => &line[line.find(marker)? + marker.len()..],
-    };
-    let player = skip_bracketed(named).split(' ').next()?;
-    event(*kind, line, player, *tone)
+    event(*kind, line, subject.name(line, marker)?, *tone)
 }
 
 // Hypixel frames guild news, sometimes in the same chat packet.
