@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant, SystemTime};
 
 use super::Core;
+use super::guild_data::GuildDataState;
 use super::questions::{Failed, PlayerRead};
 
 // An answer shows the time of its data from this age on.
@@ -76,6 +77,17 @@ impl Core {
             read_at: self.wall_time(at),
             // A networth can end a moment after its data is a day old.
             old_hours: stands_in.then(|| (age.as_secs() / 3600).min(23)),
+        })
+    }
+
+    // The age of the kept guild data, which has no limit.
+    pub(super) fn guild_data_age(&self, now: Instant) -> Option<DataAge> {
+        let read = self.guild_data.last()?;
+        let hours = (now - read.at).as_secs() / 3600;
+        let stands_in = matches!(self.guild_data.state(), GuildDataState::Old(_));
+        Some(DataAge {
+            old_hours: (stands_in && hours > 0).then_some(hours),
+            ..self.data_age(read.at, now)?
         })
     }
 }

@@ -144,6 +144,7 @@ impl Core {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);
                 actions.extend(self.answer_top_week());
+                actions.extend(self.answer_guild_experience(now));
                 actions.extend(self.next_rank_guild(good, now));
                 actions
             }

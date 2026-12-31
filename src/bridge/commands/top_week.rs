@@ -22,16 +22,7 @@ impl Core {
         caller: &Caller,
         now: Instant,
     ) -> Vec<Action> {
-        let missing = if !self.settings.lookups() {
-            Some(NO_KEY)
-        } else if self.bridge_account.uuid().is_none() {
-            Some(NOT_CONNECTED)
-        } else if self.bridge_account.outside_guild() {
-            Some(NOT_IN_GUILD)
-        } else {
-            None
-        };
-        if let Some(text) = missing {
+        if let Some(text) = self.no_guild_experience() {
             let answer = CommandAnswer::on_discord(failure_card(TOP.title, text)).private();
             return self.answer(requester, answer);
         }
@@ -45,6 +36,19 @@ impl Core {
         let mut actions: Vec<Action> = wait.into_iter().collect();
         actions.extend(self.ask_guild_data(Asked::BySomebody, Cause::TopWeek(caller.into()), now));
         actions
+    }
+
+    // Why no read can give the guild experience.
+    pub(super) fn no_guild_experience(&self) -> Option<&'static str> {
+        if !self.settings.lookups() {
+            Some(NO_KEY)
+        } else if self.bridge_account.uuid().is_none() {
+            Some(NOT_CONNECTED)
+        } else if self.bridge_account.outside_guild() {
+            Some(NOT_IN_GUILD)
+        } else {
+            None
+        }
     }
 
     // The read of the guild data ended, also when it failed.

@@ -16,6 +16,7 @@ pub(in crate::bridge) enum PlayerCommand {
     DiceStats,
     Seen,
     GuildOf,
+    GuildExperience,
     Commissions,
     // As for the networth.
     Nucleus(Option<&'static str>),
@@ -39,6 +40,8 @@ pub(in crate::bridge) struct PlayerCommands {
     // One list for all these commands, so those that wait for one name go on in the order of the
     // questions.
     pub(in crate::bridge) finding: Waiting<PendingCommand>,
+    // The questions of !gexp that wait for the guild data.
+    pub(super) experience_asked: Vec<(Requester, Player)>,
 }
 
 impl Core {
@@ -127,6 +130,9 @@ impl Core {
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
             PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
             PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
+            PlayerCommand::GuildExperience => {
+                self.guild_experience_of(requester, player, cause, now)
+            }
             PlayerCommand::Commissions => self.commissions_of(requester, player, cause, now),
             PlayerCommand::Nucleus(profile) => {
                 self.nucleus_of(requester, player, profile, cause, now)

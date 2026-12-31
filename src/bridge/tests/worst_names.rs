@@ -5,12 +5,15 @@ use std::collections::BTreeSet;
 
 use super::board_lines::longest_name;
 use super::fire_sale::FIRE_SALE_ROWS;
+use super::guild_experience::GUILD_EXPERIENCE_ROWS;
 use super::jacob::JACOB_ROWS;
 use super::museums::MUSEUM_ROWS;
 use super::next_rank_promotions::failed;
 use super::old_answers::{HOUR, is_read};
+use super::personal_bests::PERSONAL_BEST_ROWS;
 use super::profile_facts::FACT_ROWS;
 use super::profile_finds::FIND_ROWS;
+use super::profile_line::PROFILE_LINE_ROWS;
 use super::repeat_endings::tries_of;
 use super::worst_name_profiles::PROFILE_ROWS;
 use super::worst_name_rows::ROWS;
@@ -93,6 +96,9 @@ pub(super) fn rows() -> impl Iterator<Item = &'static Row> {
         .chain(FACT_ROWS)
         .chain(FIND_ROWS)
         .chain(MUSEUM_ROWS)
+        .chain(PROFILE_LINE_ROWS)
+        .chain(PERSONAL_BEST_ROWS)
+        .chain(GUILD_EXPERIENCE_ROWS)
         .chain(FIRE_SALE_ROWS)
         .chain(JACOB_ROWS)
         .chain(ROWS)

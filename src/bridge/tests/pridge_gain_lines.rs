@@ -96,7 +96,7 @@ fn a_gain_in_the_game_shows_in_the_part_of_its_number_in_the_block_of_pridge() {
         &'static str,
         &'static [(usize, &'static str)],
     );
-    let rows: [Row; 10] = [
+    let rows: [Row; 11] = [
         (
             "!level PolarBlunk",
             level(53_900),
@@ -161,6 +161,15 @@ fn a_gain_in_the_game_shows_in_the_part_of_its_number_in_the_block_of_pridge() {
             "M2 data for **PolarBlunk** (Apple): Completions: **1** (+1) | Fastest time: none | Fastest time (S): none | Fastest time (S+): none",
             PRIDGE_FLOOR,
             &[(3, "1 (+1)")],
+        ),
+        // The highest floor of the last days was M1.
+        (
+            "!pb PolarBlunk",
+            floors("master_catacombs", json!({"1": 9})),
+            floors("master_catacombs", json!({"1": 9, "2": 2})),
+            "M2 data for **PolarBlunk** (Apple): Completions: **2** (+2) | Fastest time: none | Fastest time (S): none | Fastest time (S+): none",
+            PRIDGE_FLOOR,
+            &[(3, "2 (+2)")],
         ),
         (
             "!be PolarBlunk wiki tiki",

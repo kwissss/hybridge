@@ -11,7 +11,7 @@ use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
-const FLOORS: [&str; 14] = [
+pub(super) const FLOORS: [&str; 14] = [
     "F1", "F2", "F3", "F4", "F5", "F6", "F7", "M1", "M2", "M3", "M4", "M5", "M6", "M7",
 ];
 
@@ -53,7 +53,7 @@ fn floor(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Actio
     core.start_lookup(lookup, invocation, now)
 }
 
-fn floor_runs<'a, 'b>(member: &'a Value, floor: &'b str) -> (&'a Value, &'b str) {
+pub(super) fn floor_runs<'a, 'b>(member: &'a Value, floor: &'b str) -> (&'a Value, &'b str) {
     let (kind, number) = match floor.strip_prefix('M') {
         Some(number) => ("master_catacombs", number),
         None => ("catacombs", floor.trim_start_matches('F')),
@@ -61,7 +61,7 @@ fn floor_runs<'a, 'b>(member: &'a Value, floor: &'b str) -> (&'a Value, &'b str)
     (&member["dungeons"]["dungeon_types"][kind], number)
 }
 
-fn floor_answer(profile: &MemberProfile, floor: &str, completions: Count) -> Answer {
+pub(super) fn floor_answer(profile: &MemberProfile, floor: &str, completions: Count) -> Answer {
     let (runs, number) = floor_runs(&profile.member, floor);
     let (player, name) = (&profile.player, &profile.profile);
     if completions.number == 0 {

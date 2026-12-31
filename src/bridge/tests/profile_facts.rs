@@ -10,7 +10,7 @@ use super::worst_names::{Asked, Row};
 use super::*;
 
 // The answer has the same line in the game and in a bridge channel, whoever asks.
-fn assert_answers(command: &str, member: &Value, expected: &str) {
+pub(super) fn assert_answers(command: &str, member: &Value, expected: &str) {
     let typed = format!("!{command} PolarBlunk");
     for asks in [steve_types(&typed), discord("Alice", &typed)] {
         let (mut core, now) = ready_core_with(knows_steve());

@@ -65,7 +65,16 @@ pub(super) fn catacombs_level(member: &Value) -> usize {
 }
 
 fn catacombs_xp(member: &Value) -> u64 {
-    experience(&member["dungeons"]["dungeon_types"]["catacombs"]["experience"])
+    found_xp(member).unwrap_or(0)
+}
+
+fn found_xp(member: &Value) -> Option<u64> {
+    amount(&member["dungeons"]["dungeon_types"]["catacombs"]["experience"])
+}
+
+// The level that !catacombs shows. None for a profile without Catacombs experience.
+pub(super) fn shown_catacombs_level(member: &Value) -> Option<String> {
+    found_xp(member).map(exact_level)
 }
 
 fn level_with_overflow(experience: u64) -> usize {
@@ -105,6 +114,16 @@ fn shown_total(member: &Value, class: Option<&str>) -> Option<u64> {
     amount(class.map_or(&dungeons["secrets"], |class| class_xp(dungeons, class)))
 }
 
+pub(super) fn class_levels(member: &Value) -> Levels {
+    CLASSES
+        .iter()
+        .map(|class| {
+            let xp = experience(class_xp(&member["dungeons"], class));
+            (*class, level_with_overflow(xp))
+        })
+        .collect()
+}
+
 fn catacombs_answer(profile: &MemberProfile, class: Option<&str>, total: Count) -> Answer {
     let dungeons = &profile.member["dungeons"];
     if let Some(class) = class {
@@ -119,13 +138,7 @@ fn catacombs_answer(profile: &MemberProfile, class: Option<&str>, total: Count) 
     }
     let catacombs_xp = catacombs_xp(&profile.member);
     let catacombs = level_with_overflow(catacombs_xp);
-    let levels: Levels = CLASSES
-        .iter()
-        .map(|class| {
-            let xp = experience(class_xp(dungeons, class));
-            (*class, level_with_overflow(xp))
-        })
-        .collect();
+    let levels = class_levels(&profile.member);
     let average = average_level(&levels);
     let mut found = String::new();
     if dungeons["secrets"].is_number() {

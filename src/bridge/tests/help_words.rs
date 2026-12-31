@@ -33,12 +33,11 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
     line.strip_prefix("gc ").expect(line).into()
 }
 
-const SKYBLOCK: &str = "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !lastrun, !trophyfish, !essence, !purse, !networth, and !museum. For more, use !help skyblock 2.";
-const SKYBLOCK_2: &str = "SkyBlock commands are !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !dragons, !gifts, !chocolate, !pet, !dojo, !faction, !rift, !fishing, !minions, and !garden. For more, use !help skyblock 3.";
-const SKYBLOCK_3: &str = "SkyBlock commands are !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, !forge, !fetchur, and !mayor. For more, use !help skyblock 4.";
-const SKYBLOCK_4: &str =
-    "SkyBlock commands are !nextmayor, !events, !firesale, !weather, !bz, and !ah.";
-const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
+const SKYBLOCK: &str = "SkyBlock commands are !level, !sb, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !pb, !kuudra, !lastrun, !trophyfish, !essence, and !purse. For more, use !help skyblock 2.";
+const SKYBLOCK_2: &str = "SkyBlock commands are !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !dragons, !gifts, !chocolate, !pet, !dojo, !faction, !rift, and !fishing. For more, use !help skyblock 3.";
+const SKYBLOCK_3: &str = "SkyBlock commands are !minions, !garden, !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, and !forge. For more, use !help skyblock 4.";
+const SKYBLOCK_4: &str = "SkyBlock commands are !fetchur, !mayor, !nextmayor, !events, !firesale, !weather, !bz, and !ah.";
+const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !gexp, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str =
     "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, and !calc.";
 const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata, !dungeons, !dungeon, !catacomb, !ca, !classaverage, and !secrets.";
@@ -163,13 +162,16 @@ fn help_in_the_game_says_what_is_off() {
         ("!help nw", NETWORTH_OFF),
         (
             "!help skyblock",
-            "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !lastrun, !trophyfish, !essence, !purse, and !museum. For more, use !help skyblock 2.",
+            "SkyBlock commands are !level, !sb, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !pb, !kuudra, !lastrun, !trophyfish, !essence, !purse, and !museum. For more, use !help skyblock 2.",
         ),
         (
             "!help skyblock 2",
             "SkyBlock commands are !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !dragons, !gifts, !chocolate, !pet, !dojo, !faction, !rift, !fishing, !minions, and !garden. For more, use !help skyblock 3.",
         ),
-        ("!help skyblock 3", SKYBLOCK_3),
+        (
+            "!help skyblock 3",
+            "SkyBlock commands are !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, !forge, !fetchur, and !mayor. For more, use !help skyblock 4.",
+        ),
         (
             "!help skyblock 4",
             "SkyBlock commands are !nextmayor, !events, !firesale, !weather, and !bz.",
@@ -259,8 +261,8 @@ fn the_longest_list_of_help_fits_in_the_game() {
     let all_on = settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true);
-    let third = "SkyBlock commands are !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, !forge, and !fetchur. For more, use !help skyblock 4.";
-    let last = "SkyBlock commands are !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !firesale, !weather, !bz, and !ah.";
+    let third = "SkyBlock commands are !minions, !garden, !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, and !forge. For more, use !help skyblock 4.";
+    let last = "SkyBlock commands are !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !firesale, !weather, !bz, and !ah.";
     for (typed, expected) in [
         ("!help skyblock", SKYBLOCK),
         ("!help skyblock 2", SKYBLOCK_2),

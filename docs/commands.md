@@ -21,10 +21,12 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | Command                                                                                                              | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `!level [player] [profile]`                                                                                          | shows a SkyBlock level                                                                                                                  |
+| `!sb [player] [profile]`                                                                                             | shows a player's main levels [in one line](#main-levels) (`!stats` works too)                                                           |
 | `!profiles [player]`                                                                                                 | lists a player's [profiles](#profiles) with their SkyBlock levels                                                                       |
 | `!skills <player> [skill] [profile]`, `!catacombs <player> [class] [profile]`, `!slayer <player> [slayer] [profile]` | shows skills, Catacombs, or slayer levels                                                                                               |
 | `!bestiary [player]`, `!bestiary <player> <family>`                                                                  | shows a player's [bestiary milestone](#bestiary), or the kills and deaths of a family or area                                           |
 | `!f1 [player] [profile]` to `!f7 [player] [profile]`, `!m1 [player] [profile]` to `!m7 [player] [profile]`           | shows the completions and the fastest times of a dungeon floor                                                                          |
+| `!pb [player] [floor] [profile]`                                                                                     | shows the same for the highest floor that a player completed, or for one [floor](#best-times)                                           |
 | `!kuudra [player] [profile]`, `!trophyfish [player] [profile]`, `!essence [player] [profile]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `!lastrun [player] [profile]`                                                                                        | shows a player's [last](#last-run) dungeon or Kuudra run, who was with them, and when it ended                                          |
 | `!purse [player] [profile]`                                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
@@ -67,6 +69,7 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `!guildof <player>`                                                                                                  | shows which guild a player is in, with their rank there, the number of members, and when they joined                                    |
 | `!guild <name>`                                                                                                      | shows a guild by its name, with the number of members, the Guild Master, and when it was created                                        |
 | `/list`                                                                                                              | lists every guild member by rank                                                                                                        |
+| `!gexp [player]`                                                                                                     | shows how much guild experience a guild member earned in 7 days                                                                         |
 | `nextrank [player]`                                                                                                  | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, their perks, when voting opens or ends, and when Derpy or Jerry runs next                  |
@@ -117,7 +120,7 @@ These commands show such gains:
 
 - Skills and levels: `!level`, `!skills` with a skill, `!fishing`, and `!trees`
 - Mining: `!scatha`, `!nucleus`, `!corpses`, `!ores`, and `!commissions`
-- Dungeons and bosses: `!catacombs`, `!f1` to `!m7`, `!slayer` with a boss, `!kuudra`, and `!dragons`
+- Dungeons and bosses: `!catacombs`, `!f1` to `!m7`, `!pb`, `!slayer` with a boss, `!kuudra`, and `!dragons`
 - Mobs: `!bestiary`, `!be` with a family, `!kills`, `!deaths`, and `!diana`
 - Collecting: `!collection`, `!minions`, `!museum`, `!trophyfish`, `!shards`, `!gifts`, and `!safari`
 - Other places: `!garden`, `!rift`, and `!chocolate`
@@ -137,6 +140,8 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!guild` finds any guild on Hypixel, in upper or lower case, and an answer can be 15 minutes old. It leaves out the Guild Master when their name doesn't come within 3 seconds.
 
+`!gexp` works for the members of the bridge account's guild and needs a Hypixel key. The guild data behind it can be an hour old, or older while Hypixel's API doesn't answer. Then the line in the game ends with the age, as for other stats.
+
 ## Pings from the game
 
 `@` and a player's full name in guild chat or officer chat, such as `@Steve are you there?`, pings that player on Discord. It works for guild members with a linked account. `@everyone`, `@here`, and roles ping nobody, and neither does a name inside a link or inside code.
@@ -149,7 +154,13 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
-A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, and `coleweight` take no profile.
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. Except for a floor after [`!pb`](#best-times), the first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, `!gexp`, and `coleweight` take no profile.
+
+## Main levels
+
+`!sb [player] [profile]` answers with a line such as `Steve (Apple) SkyBlock level 312, skill average 48.2, Catacombs 42.6, class average 41.2, slayers 9/8/7/7/6/5, 1,204 Accessory Power, HotM 9`. Each value is the one that its own command shows. The slayers are in the order of `!slayer`: Zombie, Spider, Wolf, Enderman, Blaze, and Vampire.
+
+The line leaves out what the profile doesn't show, because the player turned off its API or never started it.
 
 ## Skills
 
@@ -162,6 +173,12 @@ Farming and Taming stay at the level that the player unlocked until every level 
 `!catacombs` shows the Catacombs level with one decimal, which is rounded down. So 49.9 is a player shortly before level 50. The levels of the classes are whole.
 
 Above level 50, the game counts on, and each level of the Catacombs or of a class costs 200,000,000 XP. `!catacombs` shows these levels, and its line then ends with `(counting overflow)`. For one class, it ends with the overflow XP.
+
+## Best times
+
+`!pb Steve m7` gives the same answer as `!m7 Steve`. Without a floor, `!pb` takes the highest one that the player completed: first from M7 down to M1, then from F7 down to F1.
+
+`!pb m7` is about your own runs of M7. So for a player who is named M7, type the floor too, such as `!pb M7 f7`.
 
 ## Last run
 
