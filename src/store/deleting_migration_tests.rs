@@ -106,14 +106,15 @@ fn a_database_of_version_15_loses_the_refused_links_and_the_setting_also_from_th
 
 // Each unlink of an auto-link added a refusal, and a new link took the refusal of its member away,
 // as release 0.1.10 saved them. It replaced all rows each time, so SQLite moved them between pages
-// and left copies in the pages that it freed.
+// and left copies in the pages that it freed. There are enough of them that the new tables of later
+// entries do not write over all copies.
 fn refusals_saved_often(connection: &Connection) {
     let refusal = |i: u64| {
         let scattered = u128::from(i + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15_f39c_c060_5ced_c835);
         (format!("{scattered:032x}"), format!("harbor.moth.{i:04}"))
     };
-    let grown = (1..=100).map(|count| 0..count);
-    let shrunk = (1..=50).map(|gone| gone..100);
+    let grown = (1..=300).map(|count| 0..count);
+    let shrunk = (1..=250).map(|gone| gone..300);
     for rows in grown.chain(shrunk) {
         connection
             .execute_batch("BEGIN; DELETE FROM link_refusals")
@@ -166,11 +167,7 @@ fn a_start_after_a_stop_during_the_migration_still_cleans_the_file() {
     let folder = Folder::new("migrate-stopped");
     let connection = database_at(&folder, 13);
     refusals_saved_often(&connection);
-    // A later entry with a new table can write over the freed pages before the start does.
-    let last = (MIGRATIONS.iter())
-        .rposition(|migration| migration.contains("file_rewrite_due"))
-        .expect("an entry that deletes stored rows");
-    for (applied, migration) in MIGRATIONS.iter().enumerate().take(last + 1).skip(13) {
+    for (applied, migration) in MIGRATIONS.iter().enumerate().skip(13) {
         connection.execute_batch(migration).unwrap();
         let version = i64::try_from(applied + 1).unwrap();
         connection
