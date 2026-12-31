@@ -56,6 +56,7 @@ const EXCEPTIONS: &[(&str, &str)] = &[
     ("events", NO_NAME),
     ("weather", NO_NAME),
     ("fetchur", NO_NAME),
+    ("calc", NO_NAME),
     ("status", NO_NAME),
     ("help", NO_NAME),
     ("inactivity", NO_NAME),

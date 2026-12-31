@@ -36,6 +36,7 @@ mod bold_lines;
 mod boop;
 mod boop_refusals;
 mod bot_reach;
+mod calc;
 mod chat_authors;
 mod chat_look_replies;
 mod chat_looks;
