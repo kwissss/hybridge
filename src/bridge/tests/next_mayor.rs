@@ -23,7 +23,12 @@ pub(super) fn core_at(settings: Settings, time: u64) -> (Core, Instant) {
 }
 
 // The line in the game and the text in the bridge channel.
-fn asked(settings: Settings, time: u64, election: &str, asks: Event) -> (String, String) {
+pub(super) fn asked(
+    settings: Settings,
+    time: u64,
+    election: &str,
+    asks: Event,
+) -> (String, String) {
     let (mut core, now) = core_at(settings, time);
     let mut actions = core.handle(asks, now);
     assert_eq!(fetches(&actions), [&Fetch::Election]);
@@ -113,15 +118,21 @@ fn each_member_waits_10_seconds_between_two_answers_of_nextmayor() {
 }
 
 // The captured election with these candidates.
-fn candidates(votes: &[(&str, serde_json::Value)]) -> String {
+pub(super) fn with_candidates(candidates: serde_json::Value) -> String {
     let mut json: serde_json::Value = serde_json::from_str(OPEN_ELECTION).unwrap();
-    json["current"]["candidates"] = (votes.iter())
-        .map(|(name, votes)| serde_json::json!({"name": name, "perks": [], "votes": votes}))
-        .collect();
+    json["current"]["candidates"] = candidates;
     json.to_string()
 }
 
-const LEADER: &str = "Cole leads with 67%, Diaz 16%, Aatrox 13%, Diana 2%, Marina 2%";
+fn candidates(votes: &[(&str, serde_json::Value)]) -> String {
+    let candidates = (votes.iter())
+        .map(|(name, votes)| serde_json::json!({"name": name, "perks": [], "votes": votes}));
+    with_candidates(candidates.collect())
+}
+
+// The captured election. Beside the sentence on Derpy, the last candidate does not fit.
+const LEADER: &str = "Cole leads with 67% (Prospection, Mining XP Buff, Mining Fiesta, and Molten \
+                      Forge), Diaz 16% (minister with Stock Exchange), Aatrox 13%, Diana 2%";
 
 #[test]
 fn the_candidates_show_in_the_order_of_their_votes_with_the_end_of_the_vote() {
@@ -189,7 +200,7 @@ fn the_answer_of_hypixel_decides_if_voting_is_open() {
         "{line}"
     );
     let line = line_at(YEAR_534_ENDS, OPEN_ELECTION);
-    assert!(line.starts_with(&format!("{LEADER}.")), "{line}");
+    assert!(line.starts_with(&format!("{LEADER}, Marina 2%.")), "{line}");
     let without_votes = candidates(&[("Aatrox", 0.into()), ("Paul", 0.into())]);
     let line = line_at(YEAR_534_ENDS, &without_votes);
     assert!(
@@ -200,7 +211,7 @@ fn the_answer_of_hypixel_decides_if_voting_is_open() {
 
 // Year 536 starts at 1799099700, year 544 at 1802670900, and year 560 at 1809813300.
 const YEAR_536_OPENS: u64 = 1_799_316_900;
-const YEAR_536_ENDS: u64 = 1_799_651_700;
+pub(super) const YEAR_536_ENDS: u64 = 1_799_651_700;
 const YEAR_544_OPENS: u64 = 1_802_888_100;
 const YEAR_552_OPENS: u64 = 1_806_459_300;
 const YEAR_560_OPENS: u64 = 1_810_030_500;
@@ -309,8 +320,9 @@ fn the_bridge_channel_shows_the_leader_in_bold_and_live_times() {
             ending,
             OPEN_ELECTION,
             format!("{LEADER}, voting ends in 3d 14h. Derpy is up for election in 10d 1h."),
-            "**Cole** leads with 67%, Diaz 16%, Aatrox 13%, Diana 2%, Marina 2%, voting ends \
-             <t:1798758900:R>.",
+            "**Cole** leads with 67%, with Prospection, Mining XP Buff, Mining Fiesta, and Molten \
+             Forge\nDiaz 16%, would be minister with Stock Exchange\nAatrox 13%, Diana 2%, Marina \
+             2%\nVoting ends <t:1798758900:R>",
         ),
         (
             ending,
