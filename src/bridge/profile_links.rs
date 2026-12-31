@@ -7,12 +7,15 @@ use super::commands;
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
 use super::lookups::ONLY_MEMBERS;
+use super::member_list::Membership;
 use super::questions::{Question, Read};
 use super::{Action, Caller, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
 // A player who sets the Discord name on Hypixel after a failed /link can try again this long after
 // the last request.
 const LINK_RETRY: Duration = Duration::from_secs(5 * 60);
+
+const CODE_FOR_MEMBERS: &str = " The code works only for guild members.";
 
 // A link through the Hypixel profile.
 pub(super) struct ProfileLink {
@@ -24,7 +27,8 @@ pub(super) struct ProfileLink {
 }
 
 // What the member gets when the profile cannot link them. A name without a player gives only the
-// reason in each case.
+// reason in each case. When the profile names the member but the player is linked to somebody else,
+// `profile_link_taken` decides instead.
 pub(super) enum Fallback {
     Reason,
     ReasonAndCode,
@@ -121,7 +125,13 @@ impl Core {
             };
             let text = match &read.found {
                 Some(named) if named.eq_ignore_ascii_case(username) => {
-                    actions.extend(self.linked_by_profile(*member, uuid, link.requester, &player));
+                    actions.extend(self.linked_by_profile(
+                        *member,
+                        uuid,
+                        link.requester,
+                        &player,
+                        now,
+                    ));
                     continue;
                 }
                 // This is the kept answer, and the new one decides.
@@ -178,7 +188,13 @@ impl Core {
         uuid: PlayerUuid,
         requester: Requester,
         player: &str,
+        now: Instant,
     ) -> Vec<Action> {
+        // The username in the profile can belong to somebody else by now, so only a code or an
+        // admin takes the player from another member.
+        if (self.link_of_uuid(uuid)).is_some_and(|link| link.discord != member) {
+            return self.profile_link_taken(member, uuid, requester, player, now);
+        }
         let link = Link {
             discord: member,
             uuid,
@@ -194,6 +210,29 @@ impl Core {
         actions
     }
 
+    fn profile_link_taken(
+        &mut self,
+        member: NonZeroU64,
+        uuid: PlayerUuid,
+        requester: Requester,
+        player: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        let taken = format!(
+            "{} is already linked to another Discord account.",
+            OutsideText::from(player)
+        );
+        let after = match self.membership(uuid) {
+            Membership::In => "",
+            Membership::Unknown | Membership::MaybeRenamed => CODE_FOR_MEMBERS,
+            Membership::Outside => {
+                let text = format!("{taken} Ask an admin to change it.");
+                return self.profile_link_failed(requester, &text);
+            }
+        };
+        self.link_code_after(member, &taken, after, requester, now)
+    }
+
     // Hypixel or Mojang gave no answer, or no key reads the player.
     fn profile_link_unread(&mut self, link: ProfileLink, text: &str, now: Instant) -> Vec<Action> {
         if matches!(link.fallback, Fallback::Reason) {
@@ -201,7 +240,7 @@ impl Core {
         }
         // The member list can miss a member who joined a moment ago.
         let after = if text == ONLY_MEMBERS {
-            " The code works only for guild members."
+            CODE_FOR_MEMBERS
         } else {
             ""
         };

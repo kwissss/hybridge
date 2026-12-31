@@ -12,7 +12,7 @@ const FORM: &str = "link-message:name";
 const PLAYER: Fetch = Fetch::Player(POLARBLUNK);
 const NEXT_READ: &str = "Hybridge can read the profile again <t:1700000302:R>.";
 
-fn form(name: &str) -> Event {
+pub(super) fn form(name: &str) -> Event {
     Event::Press(Press {
         kind: PressKind::Form,
         values: vec![name.into()],
