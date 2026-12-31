@@ -3,6 +3,7 @@ use std::time::Instant;
 use super::chips::{AMOUNT, Outcome, chips_command, play};
 use super::fun::Random;
 use super::{Definition, Invocation};
+use crate::bridge::bold::bold;
 use crate::bridge::{Action, Core};
 
 pub const SLOTS: Definition = chips_command(
@@ -39,7 +40,12 @@ fn spin(random: &mut Random) -> Outcome {
         0
     };
     Outcome {
-        did: format!("spun {}, {}, {}", first.0, second.0, third.0),
+        did: format!(
+            "spun {}, {}, {}",
+            bold(first.0),
+            bold(second.0),
+            bold(third.0)
+        ),
         times,
     }
 }

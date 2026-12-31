@@ -225,6 +225,11 @@ fn a_chips_command_shows_the_players_and_the_number_in_bold() {
             "**Steve** flipped **tails** and lost **1** chip, and now has 499.",
         ),
         (
+            vec![(6, 2), (6, 0), (6, 2)],
+            "!slots 100",
+            "**Steve** spun **Gold**, **Coal**, **Gold** and got the bet back, and now has 500.",
+        ),
+        (
             vec![],
             "!pay Bob 200",
             "**Steve** paid **Bob** **200** chips, and now has 300.",
