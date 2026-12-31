@@ -235,7 +235,9 @@ impl Core {
     // The private reply to an admin's Log in, while the bridge account waits for a login.
     pub(super) fn login_reply(&self) -> Option<Card> {
         let link = self.bridge_account.login_link()?;
-        let mut text = format!("Open {link} and log in with the bridge account.");
+        let mut text = format!(
+            "Open {link} in a private browser window, and log in with the bridge account, not your own."
+        );
         if let Some((_, code)) = link.split_once("otc=") {
             text.push_str(&format!("\nCode: **{code}**"));
         }
