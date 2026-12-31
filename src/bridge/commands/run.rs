@@ -203,6 +203,7 @@ impl Core {
         let command = ModerationCommand {
             definition,
             arguments,
+            player: None,
             asker: Asker::command(message.user, name, message.roles.clone()),
             reply,
             names: Some(message.names.clone()),
@@ -279,6 +280,7 @@ impl Core {
             let command = ModerationCommand {
                 definition,
                 arguments,
+                player: None,
                 asker: Asker::command(user, author.display_name, roles),
                 reply: Reply::New(interaction),
                 names: None,

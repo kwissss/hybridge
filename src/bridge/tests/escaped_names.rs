@@ -248,7 +248,7 @@ fn a_waitlist_offer_escapes_the_name_in_its_dm_and_audit_entry() {
     assert_eq!(untagged(dm)[1], offers::audit(&text, GREEN));
     assert_eq!(
         invite_sent(&mut core, now),
-        [Action::SendInGame("g invite _Steve_K_".into())]
+        [Action::SendInGame(format!("g invite {STEVE}"))]
     );
 }
 

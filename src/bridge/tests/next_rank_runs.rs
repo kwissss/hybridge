@@ -14,7 +14,7 @@ fn next_run(core: &mut Core, now: Instant) -> Vec<Action> {
     let started = core.handle(Event::Tick, due);
     let (later, ended) = read_list(core, started, due, ranked_list());
     (sends_over_time(core, ended, later).into_iter())
-        .filter(|sent| matches!(sent, Action::SendInGame(line) if line.contains(" Alex ")))
+        .filter(|sent| matches!(sent, Action::SendInGame(line) if line.contains(ALEX.as_str())))
         .collect()
 }
 
@@ -53,7 +53,7 @@ fn the_next_daily_run_gives_the_rank_of_a_check_unless_it_asks_for_a_level() {
         let text = card_text(&card);
         let said = text.lines().find(|line| line.starts_with("They get "));
         assert_eq!(said, promise.as_deref(), "{name}");
-        let line = by_run.map(|rank| Action::SendInGame(format!("g setrank Alex {rank}")));
+        let line = by_run.map(|rank| Action::SendInGame(format!("g setrank {ALEX} {rank}")));
         let sent = next_run(&mut core, now);
         assert_eq!(sent, line.into_iter().collect::<Vec<_>>(), "{name}");
     }
