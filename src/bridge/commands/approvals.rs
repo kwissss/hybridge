@@ -134,7 +134,8 @@ impl Core {
             },
         };
         let (_, post) = self.posts.post(Owner::Approval(id), post);
-        if let Lookup::NotNeeded(uuid) = &mut request.lookup {
+        // The bridge can learn the UUID while the officer confirms.
+        if let Lookup::NotNeeded(uuid @ None) = &mut request.lookup {
             *uuid = self.uuid_of(&request.player);
         }
         self.moderation

@@ -9,7 +9,8 @@ use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::{
-    Action, Caller, Chat, Core, DiscordUser, Interaction, Key, MentionNames, Requester, Settings,
+    Action, Caller, Chat, Core, DiscordUser, Interaction, Key, MentionNames, PlayerUuid, Requester,
+    Settings,
 };
 
 // How a command runs.
@@ -125,6 +126,8 @@ impl Invocation {
 pub struct ModerationCommand {
     pub(in crate::bridge) definition: &'static Definition,
     pub(in crate::bridge) arguments: Vec<String>,
+    // The UUID of the player in the first argument, from a button that is about that player.
+    pub(in crate::bridge) player: Option<PlayerUuid>,
     pub(in crate::bridge) asker: Asker,
     pub(in crate::bridge) reply: Reply,
     // The names of the mentions in a message with the prefix. None for another entry, whose private

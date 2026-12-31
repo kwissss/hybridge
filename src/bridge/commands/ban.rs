@@ -39,12 +39,13 @@ pub const BAN: Definition = Definition {
 fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action> {
     let ModerationCommand {
         arguments,
+        player,
         asker,
         reply,
         ..
     } = command;
     let refused = reply.clone();
-    let started = core.start_ban(&arguments, asker, reply, now);
+    let started = core.start_ban(&arguments, player, asker, reply, now);
     started.unwrap_or_else(|text| {
         let answer = core.answer_officer(refused, failure_card(BAN.title, &text));
         answer.into_iter().collect()

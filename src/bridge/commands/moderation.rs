@@ -73,6 +73,7 @@ impl Core {
         let ModerationCommand {
             definition,
             arguments,
+            player,
             asker,
             reply,
             names,
@@ -88,7 +89,7 @@ impl Core {
             reply,
         };
         let Some(member) = mentioned_in(definition, &command.arguments) else {
-            return self.run_moderation(command, None, now);
+            return self.run_moderation(command, player, now);
         };
         if let Err(text) = self.may_run(definition) {
             return self.refuse_moderation(command, text);

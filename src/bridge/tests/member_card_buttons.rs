@@ -498,3 +498,43 @@ fn every_button_is_grey_on_the_card_of_the_bridge_account() {
     let why = "-# This is the bridge account, so the grey buttons don't work on it.";
     assert_eq!(footnote, Some(why));
 }
+
+// Steve's name is 15 days old, and Alex took it since.
+#[test]
+fn the_buttons_of_the_card_act_on_its_member_when_another_player_has_the_old_name() {
+    let buttons: [(&str, &[&str], String); 7] = [
+        ("promote", &[], format!("g promote {STEVE}")),
+        ("demote", &[], format!("g demote {STEVE}")),
+        (
+            "setrank",
+            &["Officer"],
+            format!("g setrank {STEVE} Officer"),
+        ),
+        ("mute", &["1h"], format!("g mute {STEVE} 1h")),
+        ("unmute", &[], format!("g unmute {STEVE}")),
+        ("kick", &["spam"], format!("g kick {STEVE} spam")),
+        ("ban", &["spam", ""], format!("g kick {STEVE} spam")),
+    ];
+    for (button, values, game_line) in buttons {
+        let mut kept = ranked_kept();
+        kept.last_seen = vec![Seen {
+            uuid: STEVE,
+            at: wall(0),
+        }];
+        let fifteen_days = Duration::from_secs(15 * 86_400);
+        kept.player_names[0].at -= fifteen_days;
+        let (mut core, now) = ranked_core_with(kept);
+        let later = steve_picked(&mut core, now);
+        let renamed = r#"{"id":"a1e0a1e0a1e0a1e0a1e0a1e0a1e0a1e0","name":"Steve"}"#;
+        core.handle(fetched(Fetch::NameOfUuid(ALEX), renamed), later);
+        let mut actions = match values {
+            [] => officer_presses(&mut core, button, later),
+            _ => officer_submits(&mut core, button, values, later),
+        };
+        if values.contains(&"spam") {
+            core.handle(card_input("confirm:901", &[], &[OFFICER_ROLE]), later);
+            actions = core.handle(card_input("check:901", &["Steve"], &[OFFICER_ROLE]), later);
+        }
+        assert_eq!(sends(actions), [Action::SendInGame(game_line)], "{button}");
+    }
+}

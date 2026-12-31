@@ -159,7 +159,7 @@ impl Core {
             "save" => {
                 let asker = Asker::on_panel(press);
                 let reply = Reply::New(press.interaction.clone());
-                let started = self.start_ban(&press.values, asker, reply, now);
+                let started = self.start_ban(&press.values, None, asker, reply, now);
                 started.map_or_else(Answer::Refusal, Answer::Reply)
             }
             _ => Answer::Redraw(vec![]),

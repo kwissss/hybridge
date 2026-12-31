@@ -1,5 +1,6 @@
 // A guild command to Hypixel has the player's UUID, because Hypixel learns a new name only at the
 // player's next login. Its reply can then hold another name than the one that the bridge knows.
+use super::approvals::{name_check, press_by};
 use super::escaped_officer_names::admin_slash;
 use super::members_page::{feed, list_of, listed};
 use super::moderation::{
@@ -302,4 +303,33 @@ fn the_longest_reason_of_a_ban_fits_in_the_kick_after_it() {
             );
         }
     }
+}
+
+// The directory finds nobody by a name that is 15 days old.
+#[test]
+fn the_kick_button_of_a_ban_card_needs_no_lookup_of_the_name() {
+    let mut kept = ranked_kept();
+    kept.player_names[0].at -= Duration::from_secs(15 * 86_400);
+    kept.bans = vec![Ban {
+        left_to_officer: true,
+        ..super::bans::ban("griefing", None)
+    }];
+    kept.ban_cards = vec![BanCard {
+        uuid: STEVE,
+        post: MessageRef {
+            channel: OFFICER_CHANNEL,
+            message: NonZeroU64::new(5000).unwrap(),
+        },
+    }];
+    let (mut core, now) = ready_core_with(kept);
+    core.handle(
+        press_by(&format!("ban-kick:{STEVE}"), 7, ADMIN_ROLE, "b1"),
+        now,
+    );
+    core.handle(press("confirm:700", "b2"), now);
+    let kicking = core.handle(name_check(700, 800, "m1", "Steve"), now);
+    assert_eq!(
+        sends(kicking),
+        [Action::SendInGame(format!("g kick {STEVES_UUID} griefing"))]
+    );
 }

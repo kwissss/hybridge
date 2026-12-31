@@ -94,6 +94,7 @@ impl Core {
     pub(super) fn start_ban(
         &mut self,
         arguments: &[String],
+        uuid: Option<PlayerUuid>,
         asker: Asker,
         reply: Reply,
         now: Instant,
@@ -120,7 +121,7 @@ impl Core {
         }
         let action = OfficerAction {
             player: player.into(),
-            lookup: Lookup::NotLookedUp,
+            lookup: uuid.map_or(Lookup::NotLookedUp, Lookup::Found),
             reason: reason.into(),
             // Admins have no rank limit.
             rank: (officer.level < Level::Admin).then(|| RankAsked {
