@@ -5,7 +5,9 @@ use super::answer_style::duration;
 use super::cards::{GREEN, YELLOW, notification, unix};
 use super::commands::Level;
 use super::commands::inactivity::INACTIVITY;
+use super::directory::Player;
 use super::discord_text::OutsideText;
+use super::lookup_answers::AskedPlayer;
 use super::{Action, Card, Core, Link, Part, durations};
 
 const ENDED: &str = "Your inactivity notice ended. If you're still away, set a new one with the \
@@ -157,22 +159,24 @@ impl Core {
     pub(super) fn end_inactivity(
         &mut self,
         link: Option<Link>,
-        player: Option<String>,
+        player: Option<AskedPlayer>,
         level: Level,
         officer: &str,
         now: Instant,
     ) -> Result<NoticeChange, String> {
-        let own = |link: &Option<Link>, player: &str| {
-            link.as_ref()
-                .is_some_and(|link| self.uuid_of(player) == Some(link.uuid))
-        };
+        let player = player.map(|player| match player {
+            AskedPlayer::Named(name) => (self.link_of_player(&name).cloned(), name),
+            AskedPlayer::Known(Player { uuid, name }) => {
+                (self.link_of_uuid(uuid).cloned(), name.plain().into())
+            }
+        });
         let mut actions = Vec::new();
-        let (target, text, post) = match player.filter(|player| !own(&link, player)) {
-            Some(player) => {
+        let others = player.filter(|(target, _)| target.is_none() || *target != link);
+        let (target, text, post) = match others {
+            Some((target, player)) => {
                 if level < Level::Officer {
                     return Err("Only officers can end another player's notice.".into());
                 }
-                let target = self.link_of_player(&player).cloned();
                 let target = target
                     .filter(|target| self.inactivity_notice(target.discord).is_some())
                     .ok_or(format!(

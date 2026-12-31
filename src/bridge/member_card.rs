@@ -318,6 +318,7 @@ impl Core {
             arguments,
             asker,
             reply,
+            names: None,
         };
         Answer::Redraw(self.start_officer_action(command, now))
     }

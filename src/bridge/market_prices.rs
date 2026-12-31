@@ -88,7 +88,6 @@ struct Question {
     item: Words,
 }
 
-#[derive(Default)]
 pub(super) struct MarketPrices {
     bazaar: Cached<Rows>,
     auctions: Cached<Rows>,
@@ -98,6 +97,18 @@ pub(super) struct MarketPrices {
     bazaar_entries: Vec<(Entry, Price)>,
     auction_entries: Vec<(Entry, Price)>,
     waiting: Vec<Question>,
+}
+
+impl Default for MarketPrices {
+    fn default() -> Self {
+        Self {
+            bazaar: Cached::fresh_only(PRICES_COUNT),
+            auctions: Cached::fresh_only(PRICES_COUNT),
+            bazaar_entries: Vec::new(),
+            auction_entries: Vec::new(),
+            waiting: Vec::new(),
+        }
+    }
 }
 
 impl MarketPrices {
@@ -110,21 +121,23 @@ impl MarketPrices {
         auctions_on: bool,
         now: Instant,
     ) -> Result<Found, Vec<Fetch>> {
-        let items_state = items.state(now);
+        let items = items.state(now);
         let own = self.state(market, now);
-        let missing: Vec<Fetch> = [(&items_state, Fetch::ItemNames), (&own, market.fetch())]
-            .into_iter()
-            .filter(|(state, _)| matches!(state, State::Missing))
-            .map(|(_, fetch)| fetch)
-            .collect();
+        let missing: Vec<Fetch> = [
+            (items.is_missing(), Fetch::ItemNames),
+            (own.is_missing(), market.fetch()),
+        ]
+        .into_iter()
+        .filter(|(missing, _)| *missing)
+        .map(|(_, fetch)| fetch)
+        .collect();
         if !missing.is_empty() {
             return Err(missing);
         }
         if matches!(own, State::Failed) {
             return Ok(Found::Unavailable(unavailable(&market.fetch())));
         }
-        // The names change rarely, so the old ones still count while Hypixel gives no new ones.
-        let Some(items) = items.value() else {
+        let Some(items) = items.ready() else {
             return Ok(Found::Unavailable(unavailable(&Fetch::ItemNames)));
         };
         let in_items = |how| {
@@ -153,7 +166,7 @@ impl MarketPrices {
         let other = market.other();
         let other_on = other == Market::Bazaar || auctions_on;
         let other_state = self.state(other, now);
-        if other_on && matches!(other_state, State::Missing) {
+        if other_on && other_state.is_missing() {
             return Err(vec![other.fetch()]);
         }
         let no_match = if other_on && matches!(other_state, State::Failed) {
@@ -162,7 +175,7 @@ impl MarketPrices {
             Found::NoItem
         };
         let in_other = |how| {
-            (other_on && matches!(other_state, State::Ready))
+            (other_on && matches!(other_state, State::Ready(_)))
                 .then(|| self.price(other, item, how))
                 .flatten()
                 .map(|(entry, _)| Found::Elsewhere(entry.name.clone()))
@@ -181,10 +194,10 @@ impl MarketPrices {
             .unwrap_or(no_match))
     }
 
-    fn state(&self, market: Market, now: Instant) -> State {
+    fn state(&self, market: Market, now: Instant) -> State<&Rows> {
         match market {
-            Market::Bazaar => self.bazaar.state(PRICES_COUNT, now),
-            Market::Auctions => self.auctions.state(PRICES_COUNT, now),
+            Market::Bazaar => self.bazaar.state(now),
+            Market::Auctions => self.auctions.state(now),
         }
     }
 
@@ -197,6 +210,7 @@ impl MarketPrices {
         best(item, words, how).map(|at| &entries[at])
     }
 
+    // Names the rows of any age, because `find` checks the ages of the tables.
     fn name_rows(&mut self, items: Option<&ItemList>) {
         let names = items.map(|items| &*items.names_by_id);
         self.bazaar_entries = named(&self.bazaar, names);
@@ -207,7 +221,7 @@ impl MarketPrices {
 }
 
 fn named(rows: &Cached<Rows>, names: Option<&HashMap<String, String>>) -> Vec<(Entry, Price)> {
-    (rows.value().into_iter().flatten())
+    (rows.at_any_age().into_iter().flatten())
         .filter_map(|(id, price)| {
             let name = names.and_then(|names| names.get(id)).cloned();
             let name = name.or_else(|| item_names::from_id(id))?;
@@ -304,7 +318,7 @@ impl Core {
     }
 
     pub(super) fn prices_stored(&mut self, now: Instant) -> Vec<Action> {
-        self.market_prices.name_rows(self.item_list.value());
+        self.market_prices.name_rows(self.item_list.at_any_age());
         let waiting = std::mem::take(&mut self.market_prices.waiting);
         (waiting.into_iter())
             .flat_map(|question| self.price_step(question, now))

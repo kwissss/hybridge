@@ -445,3 +445,60 @@ fn the_prices_need_no_api_key() {
     let (answer, _) = game_answer_with(settings().with_lookups(false), "!ah hyperion", recorded);
     assert_eq!(answer, "Lowest BIN for Hyperion is 499M");
 }
+
+#[test]
+fn old_prices_do_not_count_after_a_failed_read_but_old_names_do() {
+    for (command, broken, age, first, after) in [
+        (
+            "!bz booster cookie",
+            Fetch::Bazaar,
+            63,
+            "Bazaar data for Booster Cookie: insta-buy: 13.3M, insta-sell: 13M",
+            HYPIXEL_DOWN,
+        ),
+        (
+            "!ah hyperion",
+            Fetch::LowestBins,
+            63,
+            "Lowest BIN for Hyperion is 499M",
+            AUCTIONS_DOWN,
+        ),
+        (
+            "!bz golden dragon pet",
+            Fetch::LowestBins,
+            63,
+            "Legendary Golden Dragon Pet is not on the bazaar. Try !ah Legendary Golden Dragon Pet.",
+            ONLY_NOT_ON_BAZAAR,
+        ),
+        (
+            "!ah hyperion",
+            Fetch::ItemNames,
+            90_000,
+            "Lowest BIN for Hyperion is 499M",
+            "Lowest BIN for Hyperion is 499M",
+        ),
+    ] {
+        let (mut core, start) = prices_core(settings());
+        let answer = |fetch: &Fetch| match *fetch == broken {
+            true => down(fetch),
+            false => recorded(fetch),
+        };
+        let (actions, _) = answered_by(&mut core, steve_types(command), start, recorded);
+        assert_eq!(
+            sends_over_time(&mut core, actions, start),
+            [gc(first)],
+            "{command}"
+        );
+        core.handle(Event::Tick, start + Duration::from_secs(age));
+        for (seconds, reads) in [(age, true), (age + 50, false)] {
+            let now = start + Duration::from_secs(seconds);
+            let (actions, requests) = answered_by(&mut core, steve_types(command), now, answer);
+            assert_eq!(requests.contains(&broken), reads, "{command} at {seconds}");
+            let sent = sends_over_time(&mut core, actions, now);
+            assert!(
+                sent.contains(&gc(after)),
+                "{command} at {seconds}: {sent:?}"
+            );
+        }
+    }
+}
