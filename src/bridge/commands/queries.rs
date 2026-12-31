@@ -98,7 +98,7 @@ impl GuildRead for MemberQuery {
     }
 
     fn by_officer(&self) -> bool {
-        self.definition.level != Level::Everyone
+        private(self.definition)
     }
 
     fn failed(self: Box<Self>, core: &mut Core, reason: &str, _: Instant) -> Vec<Action> {

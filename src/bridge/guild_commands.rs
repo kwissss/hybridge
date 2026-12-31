@@ -38,7 +38,7 @@ pub(super) trait GuildCommand: Send + 'static {
         None
     }
 
-    // Whether an officer ran it and waits for its outcome, so its line goes ahead of waiting chat.
+    // Whether it carries out an officer's command, so its line goes ahead of waiting chat.
     fn by_officer(&self) -> bool {
         false
     }

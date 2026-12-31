@@ -1,4 +1,7 @@
 use super::boop::slash_boop;
+use super::invite_ranks::{linked_officer, listed_core};
+use super::invites::INVITED;
+use super::join_requests::JOINED;
 use super::moderation::{modal_interaction, officer_slash, press, result, submit};
 use super::panel::panel_press;
 use super::purge_kicks::reviewed;
@@ -91,6 +94,29 @@ fn each_command_for_officers_goes_ahead_of_waiting_chat_in_the_order_they_came()
             game("g party"),
             game("g info"),
             game("g unmute everyone"),
+            gc("Alice: chat 2"),
+        ]
+    );
+}
+
+// An officer's /setrank that came later must not go out first, or the rank of the invite would
+// replace it.
+#[test]
+fn the_rank_of_an_invite_keeps_its_place_ahead_of_a_later_officers_command() {
+    let (mut core, now) = listed_core(linked_officer());
+    core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
+    sends_over_time(&mut core, vec![], now);
+    core.handle(line(INVITED), now + Duration::from_secs(6));
+    let joined = now + Duration::from_secs(60);
+    chat(&mut core, 1..=2, joined);
+    core.handle(line(JOINED), joined);
+    let later = slash_as("mute", &["everyone", "1h"], &[ADMIN_ROLE]);
+    core.handle(later, joined);
+    assert_eq!(
+        sent_until(&mut core, joined, 6),
+        [
+            game(&format!("g setrank {STEVE} Veteran")),
+            game("g mute everyone 1h"),
             gc("Alice: chat 2"),
         ]
     );
