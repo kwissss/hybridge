@@ -9,8 +9,8 @@ Hybridge needs a Minecraft account and a Discord bot. The keys for the Hypixel A
    1. On the Installation page, turn off User Install.
    2. On the same page, set Install Link to None. Discord does not let an application with an install link become private.
    3. On the Bot page, turn off Public Bot.
-3. On the Bot page, under Privileged Gateway Intents, turn on the Message Content intent. The Server Members intent is optional: with it, a linked member who rejoins the server gets their roles and nickname back at once, [auto-link](configuration.md#settings) links a player who joins the server later at once instead of within an hour, and the Link members page also suggests server members who have the same name as the player. Restart Hybridge after you turn it on.
-4. On the Bot page, click Reset Token, and copy the token. Discord shows it only once. Hybridge reads it from `HYBRIDGE__DISCORD__TOKEN`.
+3. On the Bot page, under Privileged Gateway Intents, turn on the Message Content intent. The Server Members intent is optional: with it, a linked member who rejoins the server gets their roles and nickname back at once, [auto-link](configuration.md#settings) links a player who joins the server later at once instead of within an hour, and the Link members page also suggests server members who have the same name as the player. If Hybridge runs already, restart it.
+4. On the Bot page, click Reset Token, and copy the token. Discord shows it only once, so keep it for the start of Hybridge, which the next section describes.
 5. On the OAuth2 page, under OAuth2 URL Generator, tick the scope `bot`. Then tick these bot permissions: View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Attach Files, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939641920&integration_type=0&scope=bot`.
 6. Open the generated URL, and add the bot to your server.
 7. If a bridge channel is private, add the bot's role to the channel, and allow View Channel.
@@ -32,7 +32,7 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 3. Run `/config` on your Discord server. The first page shows a checklist until the setup is done. If the bot is offline there, see [The bot stays offline](#the-bot-stays-offline).
 4. Press Log in. Only you can see the reply with the Microsoft login link, but the log has the link too.
 5. Open the link in a private browser window, and log in with the bridge account, not your own. The link works for 15 minutes. After that, Hybridge posts a new one in the log channel. Without a log channel, press Log in again.
-6. Invite the account to your guild. Hybridge accepts its first invitation by itself. If the account was in a guild before, an admin must press Accept in the log channel.
+6. Invite the account to your guild. Hybridge accepts its first invitation by itself. If the account was in a guild before, set a log channel in `/config`, and then press Accept there.
 7. On the first page of `/config`, pick the guild channel. Guild chat shows there, and messages there go to the game.
 8. Give the account a guild rank, as the next section describes.
 
@@ -56,7 +56,7 @@ Start with only Officer Chat. When the relay works, add the permissions for the 
 
 ## The bot stays offline
 
-When Discord refuses the bot, Hybridge keeps running, so `docker compose ps` shows no problem. The log names the cause. Show it with one of these commands, where `<fullname>` is the name of the Deployment, such as `hybridge`:
+When Discord refuses the bot, Hybridge keeps running, so `docker compose ps` shows no problem. The log names the cause. Show it with one of these commands, where `<fullname>` is the name of the Deployment, such as `hybridge`. With `controller.type: statefulset`, use `statefulset/<fullname>`:
 
 ```sh
 docker compose logs hybridge

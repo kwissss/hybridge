@@ -324,7 +324,7 @@ fn replies_name_the_target() {
         ),
         (
             "reply to a card of the bridge whose title is no player name",
-            bridge_card("**Microsoft login**\nLog in the bridge account here."),
+            bridge_card("**Microsoft login**\nOpen the link in a private browser window."),
             "Alice: hi",
         ),
         (

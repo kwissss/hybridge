@@ -136,7 +136,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     };
     assert_eq!(
         card_text(card),
-        "No bridge account is logged in. Press Log in on /config."
+        "No bridge account is logged in. Press Log in on /config once it shows."
     );
 }
 

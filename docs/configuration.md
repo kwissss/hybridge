@@ -90,7 +90,7 @@ The setting `guild_notifications.logins` decides how Discord shows logins and lo
 - `on` posts each one and keeps them all.
 - `off` posts none.
 
-Each year, on the date when a member joined the guild, Hybridge posts the anniversary in the guild channel and in guild chat, and no setting turns this off.
+Each year, on the date when a member joined the guild, Hybridge posts the anniversary in the guild channel and in guild chat, and no setting turns this off. Without a [Hypixel key](setup.md#hypixel-keys), it knows only the dates of members who joined while it ran.
 
 With `discord.auto_link`, Hybridge links a player who joins the guild and whose Hypixel profile names their Discord account. It needs a [Hypixel key](setup.md#hypixel-keys), and it reads the profile once, when the player joins, so it reads nobody who is already in the guild. An old name with a tag, such as `name#1234`, links nobody. After their next message in a bridge channel, the linked member gets a note with the buttons Keep link and Unlink.
 
