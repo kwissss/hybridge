@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::chips::{NO_LINK, bold_count, chips, owner};
+use super::chips::{NO_LINK, bold_count, chips};
 use super::fun::{answered, refused};
 use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::{duration, thousands};
@@ -24,7 +24,7 @@ pub const DAILY: Definition = Definition {
 fn daily(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     // The switch keeps the command off without an amount.
     let base = core.settings.daily_chips().unwrap_or_default();
-    let Some(player) = owner(core, &invocation) else {
+    let Some(player) = core.player_of_caller(&invocation.caller) else {
         return refused(core, invocation, |_| NO_LINK.into());
     };
     let daily = match core.claim_daily(player.uuid, base, now) {

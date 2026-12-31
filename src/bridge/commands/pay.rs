@@ -38,13 +38,13 @@ fn pay(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
             ", your last payment is still on its way. Try again in a minute.".into()
         });
     }
-    // The amount comes after the name, so the name is there.
-    let name = invocation.argument().unwrap_or_default();
+    // The amount comes after the player, so the player is there.
+    let to = (invocation.named_player()).unwrap_or_else(|| AskedPlayer::Named(String::new()));
     let cause = Cause::command(&PAY, &invocation.caller);
     core.run_player_command(
         &PAY,
         invocation.requester,
-        AskedPlayer::Named(name),
+        to,
         PlayerCommand::Pay { from, chips },
         cause,
         now,

@@ -9,7 +9,6 @@ use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::GREEN;
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
-use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Key, Settings};
 
 pub(super) const AMOUNT: Argument = Argument {
@@ -55,13 +54,6 @@ pub(super) fn bold_count(chips: u64) -> String {
     format!("{} {}", bold(thousands(chips)), noun(chips))
 }
 
-// The player whose chips the command uses, or None for a member without a link.
-pub(super) fn owner(core: &Core, invocation: &Invocation) -> Option<Player> {
-    match core.asked_player(invocation.definition, None, invocation.caller.clone()) {
-        Ok(AskedPlayer::Known(player)) => Some(player),
-        _ => None,
-    }
-}
 
 // An answer whose card shows the same text as the line.
 pub(super) fn same_answer(title: &str, line: String) -> CommandAnswer {
@@ -106,13 +98,13 @@ fn typed_amount(text: &str) -> Option<u64> {
     number.filter(|chips| grouped && *chips > 0)
 }
 
-// The player and the chips that the argument at this place names.
+// The player who asks, and the chips that the argument at this place names.
 pub(super) fn stake(
     core: &Core,
     invocation: &Invocation,
     place: usize,
 ) -> Result<(Player, u64), NoStake> {
-    let player = owner(core, invocation).ok_or(NoStake::NoLink)?;
+    let player = (core.player_of_caller(&invocation.caller)).ok_or(NoStake::NoLink)?;
     let balance = core.chips.balance(player.uuid);
     let text = (invocation.arguments.get(place)).map_or("", |text| text.trim());
     let chips = if text.eq_ignore_ascii_case("all") {

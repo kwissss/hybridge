@@ -22,9 +22,8 @@ pub const BALANCE: Definition = Definition {
 };
 
 fn balance(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let caller = invocation.caller.clone();
-    let cause = Cause::command(&BALANCE, &caller);
-    let asked = match core.asked_player(&BALANCE, invocation.argument(), caller) {
+    let cause = Cause::command(&BALANCE, &invocation.caller);
+    let asked = match core.asked_player(&BALANCE, &invocation) {
         Ok(AskedPlayer::Known(player)) => return core.balance_of(invocation.requester, &player),
         Ok(asked) => asked,
         Err(_) => return refused(core, invocation, |_| NO_LINK.into()),
