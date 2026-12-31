@@ -60,15 +60,13 @@ fn all_after(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
 }
 
 // Neither the kick nor an audit entry about it. A save of the departures holds Alex's kick.
-fn assert_no_bob(actions: &[Action], label: &str) {
+fn assert_no_bob(actions: Vec<Action>, label: &str) {
     let of_bobs_kick = |action: &&Action| {
-        if matches!(action, Action::Save(_)) {
-            return false;
-        }
         let text = format!("{action:?}");
         text.contains("Did not meet the stay conditions")
             && (text.contains("Bob") || text.contains(BOB.as_str()))
     };
+    let actions = without_saves(actions);
     assert_eq!(actions.iter().find(of_bobs_kick), None, "{label}");
 }
 
@@ -104,7 +102,6 @@ fn a_member_who_would_not_be_listed_now_loses_their_waiting_kick() {
         ] {
             let (mut core, now) = bob_waits(carl_too);
             let actions = all_after(&mut core, events, now);
-            assert_no_bob(&actions, label);
             let mut end = after(now, 6);
             if carl_too {
                 assert_eq!(kicks(&actions), [CARL_KICK], "{label}");
@@ -116,6 +113,7 @@ fn a_member_who_would_not_be_listed_now_loses_their_waiting_kick() {
             } else {
                 assert_eq!(kicks(&actions), Vec::<&str>::new(), "{label}");
             }
+            assert_no_bob(actions, label);
             let count = if carl_too { "2 of 3" } else { "1 of 2" };
             assert_eq!(
                 summary(&mut core, end),
@@ -156,7 +154,7 @@ fn a_kick_refused_for_speed_is_taken_back_before_its_second_try() {
         let sent = after(now, 1);
         assert_eq!(kicks(&core.handle(Event::Tick, sent)), [BOB_KICK]);
         let actions = all_after(&mut core, events, sent);
-        assert_no_bob(&actions, label);
+        assert_no_bob(actions, label);
         assert_eq!(summary(&mut core, after(now, 7)), end, "{label}");
     }
     let (mut core, now) = bob_waits(false);
@@ -183,8 +181,8 @@ fn a_disconnect_while_a_kick_waits_stops_the_run() {
             );
             let list = after(back, 3);
             actions.extend(all_after(&mut core, member_list(bob_online), list));
-            assert_no_bob(&actions, &label);
             assert_eq!(kicks(&actions), Vec::<&str>::new(), "{label}");
+            assert_no_bob(actions, &label);
             let count = if carl_too { 3 } else { 2 };
             assert_eq!(
                 summary(&mut core, after(list, 6)),
@@ -206,8 +204,8 @@ fn a_waiting_kick_stops_the_run_when_the_bridge_can_not_judge_its_member() {
         ] {
             let (mut core, now) = bob_waits(carl_too);
             let actions = all_after(&mut core, vec![event], now);
-            assert_no_bob(&actions, label);
             assert_eq!(kicks(&actions), Vec::<&str>::new(), "{label}");
+            assert_no_bob(actions, label);
             let count = if carl_too { 3 } else { 2 };
             assert_eq!(
                 summary(&mut core, after(now, 6)),
@@ -233,8 +231,8 @@ fn stop_takes_back_the_kick_that_waits() {
             [("Back", "cfg:900:purge:done", Style::Secondary)]
         );
         let actions = all_after(&mut core, vec![], now);
-        assert_no_bob(&actions, "stop");
         assert_eq!(kicks(&actions), Vec::<&str>::new());
+        assert_no_bob(actions, "stop");
     }
 }
 
