@@ -41,7 +41,6 @@ fn asked(core: &mut Core, now: Instant) -> String {
     card_text(card)
 }
 
-// An admin's /logout after a login with a saved token failed, and its press on Confirm.
 fn replaced(token: &str, text: &str, color: u32) -> Action {
     Action::Respond {
         interaction: button_interaction(token),
