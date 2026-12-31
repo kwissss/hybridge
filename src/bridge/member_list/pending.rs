@@ -36,9 +36,7 @@ impl Core {
     ) -> Vec<Action> {
         let key = player.name.plain().to_ascii_lowercase();
         self.member_list.failed.remove(&key);
-        if self.member_list.new_members.named(&key, player.uuid) {
-            self.lookups.outside_refusals.forget(player.uuid);
-        }
+        self.member_list.new_members.named(&key, player.uuid);
         let Some((_, rank)) = self.member_list.pending.remove(&key) else {
             return vec![];
         };

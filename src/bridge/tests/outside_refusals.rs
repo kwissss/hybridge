@@ -5,7 +5,9 @@ use super::failed_reads::{guild_from_level_200, level_fails};
 use super::guild_key_refusals::{INVALID, OUTSIDE, refused};
 use super::guild_keys::{APPLICATION, GUILD, ONLY_MEMBERS, keys, sent, steve_in_the_guild};
 use super::join_requests::{JOINED, REQUEST};
+use super::link_members::guild_list;
 use super::lookups::{answers, prefix_from, profiles, uuid};
+use super::members_page::feed;
 use super::next_rank_promotions::failed;
 use super::player_links::{MOJANG_STEVE, directory_knows, link};
 use super::rejected_keys::API_KEY_REFUSED;
@@ -44,6 +46,19 @@ fn asks(
         actions.extend(core.handle(outside(fetch), now));
     }
     (requests, answers(core, actions, now))
+}
+
+// The bridge loses Hypixel at this second and reads the list again within 10 seconds of its return.
+fn returns_to_a_list(core: &mut Core, start: Instant, second: u64, players: &[&str]) {
+    core.handle(Event::Disconnected(Side::Minecraft), after(start, second));
+    core.handle(Event::Connected(Side::Minecraft), after(start, second));
+    core.handle(account_login("TIDEWATERRRRRRRR"), after(start, second));
+    let asked = (1..=10).map(|wait| after(start, second + wait)).find(|at| {
+        let ticked = core.handle(Event::Tick, *at);
+        sends(ticked).contains(&Action::SendInGame("g members".into()))
+    });
+    let asked = asked.expect("control: the bridge reads the list");
+    feed(core, guild_list(players), asked);
 }
 
 #[test]
@@ -131,6 +146,43 @@ fn a_player_who_joins_before_mojang_names_them_is_asked_about_again() {
     core.handle(prefix_from(8, "!level Steve"), after(now, 100));
     let named = core.handle(fetched(uuid("steve"), MOJANG_STEVE), after(now, 100));
     assert_eq!(sent(&named), [(profiles(STEVE), GUILD)]);
+}
+
+#[test]
+fn a_player_whose_join_the_bridge_missed_is_asked_about_again() {
+    type Shows = fn(&mut Core, Instant);
+    let shows: [(&str, Shows); 2] = [
+        ("list", |core, now| {
+            returns_to_a_list(core, now, 2, &["PolarBlunk", "Steve"]);
+        }),
+        ("rank change", |core, now| {
+            let promoted = line("[VIP] Steve was promoted from Member to Officer");
+            core.handle(promoted, after(now, 2));
+        }),
+    ];
+    for (label, shows) in shows {
+        let (mut core, now) = before_the_first_list(false);
+        asks(&mut core, now, 0, "!level Steve");
+        feed(&mut core, guild_list(&["PolarBlunk"]), after(now, 1));
+        shows(&mut core, now);
+        let (requests, _) = asks(&mut core, now, 12, "!level Steve");
+        assert_eq!(requests, [(profiles(STEVE), GUILD)], "{label}");
+    }
+}
+
+// The Guild key is of another guild, so Hypixel refuses every member.
+#[test]
+fn a_new_list_does_not_end_the_refusal_of_a_member_whom_the_last_one_showed() {
+    let (mut core, now) = before_the_first_list(false);
+    feed(&mut core, guild_list(&["Steve"]), now);
+    // Without their answers, these reads of the login would take the lines of the next list.
+    all_permissions(&mut core, now);
+    guild_info_answered(&mut core, now);
+    let (requests, _) = asks(&mut core, now, 100, "!level Steve");
+    assert_eq!(requests, [(profiles(STEVE), GUILD)]);
+    returns_to_a_list(&mut core, now, 101, &["Steve"]);
+    let (requests, _) = asks(&mut core, now, 111, "!level Steve");
+    assert_eq!(requests, []);
 }
 
 #[test]
