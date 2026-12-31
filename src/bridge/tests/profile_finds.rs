@@ -6,8 +6,9 @@ use super::answer_ages::polarblunk_profiles;
 use super::garden::garden_of;
 use super::live_answers::from_both;
 use super::skyblock_lookups::told_lookup;
-use super::worst_name_profiles::{PROFILE_ID, asks, profiles};
+use super::worst_name_profiles::asks;
 use super::worst_names::{Asked, Row};
+use super::worst_profile::{PROFILE_ID, profiles};
 use super::*;
 
 // The answer has the same line in the game and in a bridge channel, whoever asks.
