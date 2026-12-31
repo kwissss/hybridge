@@ -360,13 +360,14 @@ fn a_networth_of_a_trillion_has_its_own_unit() {
 
 #[test]
 fn a_museum_counts_for_an_hour_and_a_failed_read_for_a_minute() {
+    let old = format!("{LINE} (1h old)");
     let mut world = World::new();
     for (seconds, status, expected, read) in [
         (0, 500, NO_MUSEUM, true),
         (50, 200, NO_MUSEUM, false),
         (60, 200, LINE, true),
         (HOUR, 500, LINE, false),
-        (HOUR + 60, 500, NO_MUSEUM, true),
+        (HOUR + 60, 500, &old, true),
     ] {
         world.museum.0 = status;
         let (line, requests) = world.asks(seconds);

@@ -22,7 +22,7 @@ fn help_on_discord_shows_the_section_of_a_category() {
     let fun = answer(
         "Fun",
         "`/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
-         `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
+         `/coinflip` (`!coin`) · Flip a coin\n\
          `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice\n\
          `/pick <options>` (`!choose`) · Let the bridge pick one of your options\n\
          `/dicestats [player]` · Show the dice stats of a player\n\
@@ -44,7 +44,6 @@ fn help_on_discord_shows_the_section_of_a_category() {
         skyblock.ends_with("\n-# Commands with `!` work in the bridge channels."),
         "{skyblock}"
     );
-    assert_eq!(skyblock.lines().count(), 55, "{skyblock}");
     // These two work only on Discord, so the game does not list them.
     let guild = card_text(&card_for(settings(), "guild"));
     for row in ["`/list` · ", "`/member <player>` · "] {

@@ -126,6 +126,7 @@ fn help_explains_the_command_of_a_short_name() {
         ("firesales", "!firesale."),
         ("fs", "!firesale."),
         ("choc", "!chocolate [player] [profile]."),
+        ("cf", "!chocolate [player] [profile]."),
         ("dragon", "!dragons [player] [profile]."),
         ("shard", "!shards [player] [profile]."),
         ("attributes", "!shards [player] [profile]."),

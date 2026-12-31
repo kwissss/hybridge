@@ -7,10 +7,11 @@ use super::skyblock::{Answer, experience};
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
+use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
-use crate::bridge::lookups::{Question, Read};
 use crate::bridge::player_api::Achievements;
+use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::{Action, Cause, Core, PlayerUuid, Requester};
 
 pub const NUCLEUS: Definition = lookup(
@@ -62,12 +63,12 @@ impl Core {
     pub(in crate::bridge) fn nucleus_read(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Achievements>, String>,
+        read: &PlayerRead<Achievements>,
         now: Instant,
     ) -> Vec<Action> {
-        let read = read.as_ref().ok();
-        let treasures = read.map_or(0, |read| read.found.divan_treasures);
-        let read_at = (treasures > 0).then(|| read.map(|read| read.at)).flatten();
+        let read = or_old(read).ok();
+        let treasures = read.map_or(0, |(found, _)| found.divan_treasures);
+        let read_at = read.map(|(_, time)| time).filter(|_| treasures > 0);
         let mut actions = Vec::new();
         for ask in self.nucleus_commands.asking.collect(uuid) {
             let lookup = Lookup::line(&NUCLEUS, move |profile| nucleus_answer(profile, treasures))

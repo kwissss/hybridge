@@ -8,9 +8,8 @@ use super::bestiary::BESTIARY;
 use super::skyblock::{experience, level_of};
 use crate::bridge::answer_style::{plural, thousands};
 use crate::bridge::bestiary::{Area, Family};
-use crate::bridge::bold::{bold, on_discord, without_bold};
+use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::discord_text::OutsideText;
-use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::MemberProfile;
 use crate::bridge::{CommandAnswer, Settings, answer_pages};
 
@@ -127,7 +126,7 @@ pub fn area_answer(
         })
     };
     let pages = answer_pages::cut(scores.len(), |shown| {
-        GameLine::fits_twice(&without_bold(&line(shown)), settings.filtered_words())
+        profile.line_fits(&line(shown), settings)
     });
     let Some(shown) = pages.get(page - 1).cloned() else {
         return CommandAnswer::in_game(format!(

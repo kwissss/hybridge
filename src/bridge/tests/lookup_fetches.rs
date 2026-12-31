@@ -48,7 +48,7 @@ pub(super) fn random_text(megabytes: usize) -> String {
         .collect()
 }
 
-fn no_profiles(padding: &str) -> String {
+pub(super) fn no_profiles(padding: &str) -> String {
     format!(r#"{{"success":true,"profiles":null,"padding":"{padding}"}}"#)
 }
 
