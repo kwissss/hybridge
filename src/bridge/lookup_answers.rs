@@ -265,26 +265,22 @@ pub(super) fn failure(definition: &Definition, text: String) -> CommandAnswer {
 
 impl Core {
     // Without a name, or with the word me, the player is the caller. No Minecraft name of today is
-    // that short. Err for a member without a link.
+    // that short. Err for a caller without a link.
     pub(super) fn asked_player(
         &self,
         definition: &Definition,
-        argument: Option<String>,
-        caller: Caller,
+        invocation: &Invocation,
     ) -> Result<AskedPlayer, String> {
-        if let Some(name) = argument.filter(|name| !name.eq_ignore_ascii_case("me")) {
-            return Ok(AskedPlayer::Named(name));
+        match invocation.named_player() {
+            Some(AskedPlayer::Named(name)) if name.eq_ignore_ascii_case("me") => {}
+            Some(asked) => return Ok(asked),
+            None => {}
         }
-        match caller {
+        match &invocation.caller {
             // In the game, the author's lookup already found the author.
-            Caller::Game(author) => Ok(AskedPlayer::Known(author)),
-            Caller::Discord(member) => (self.links.of_discord(member))
-                .map(|link| {
-                    AskedPlayer::Known(Player {
-                        uuid: link.uuid,
-                        name: self.link_name(link),
-                    })
-                })
+            Caller::Game(author) => Ok(AskedPlayer::Known(author.clone())),
+            Caller::Discord(member) => (self.links.of_discord(*member))
+                .map(|link| AskedPlayer::Known(self.player_of_link(link)))
                 .ok_or_else(|| {
                     let mut arguments = definition.arguments.iter();
                     let item = if arguments.any(|argument| argument.name == "item") {

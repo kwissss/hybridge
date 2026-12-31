@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::profile_lookups::take_profile;
 use super::{Invocation, ModerationCommand, Run};
+use crate::bridge::mentions::mention;
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::setting_fields::set_on_host;
@@ -24,9 +25,13 @@ impl Core {
             return refusal;
         }
         match &definition.run {
-            Run::Answer(run) | Run::Chat(run) | Run::Private(run) | Run::Discord(run) => {
-                run(self, invocation, now)
+            Run::Answer(run) | Run::Chat(run) | Run::Discord(run) => {
+                match self.with_mentioned(invocation) {
+                    Ok(invocation) => run(self, invocation, now),
+                    Err(refusal) => refusal,
+                }
             }
+            Run::Private(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
             Run::Query(_) => {
                 let argument = invocation.arguments.into_iter().next();
@@ -120,6 +125,13 @@ impl Core {
         let mut arguments: Vec<String> = named.into_iter().map(String::from).collect();
         for argument in &definition.arguments[arguments.len()..] {
             let word = match argument.kind {
+                commands::Kind::Player => words
+                    .next()
+                    .map(|word| match mention(word) {
+                        Some(member) => format!("<@{member}>"),
+                        None => without_signs(word).to_string(),
+                    })
+                    .filter(|word| !word.is_empty()),
                 commands::Kind::Text | commands::Kind::Choice(_) => words
                     .next()
                     .map(|word| without_signs(word).to_string())
@@ -193,6 +205,7 @@ impl Core {
             arguments,
             asker: Asker::command(message.user, name, message.roles.clone()),
             reply,
+            names: Some(message.names.clone()),
         };
         self.start_moderation(command, now)
     }
@@ -268,6 +281,7 @@ impl Core {
                 arguments,
                 asker: Asker::command(user, author.display_name, roles),
                 reply: Reply::New(interaction),
+                names: None,
             };
             return self.start_officer_action(command, now);
         }
@@ -307,6 +321,7 @@ impl Core {
                             matches!(
                                 argument.kind,
                                 commands::Kind::Text
+                                    | commands::Kind::Player
                                     | commands::Kind::Choice(_)
                                     | commands::Kind::Rest
                                     | commands::Kind::RankFilter
@@ -352,6 +367,7 @@ impl Core {
             display_name,
             names: MentionNames::default(),
             profile: None,
+            mentioned: None,
         };
         self.run_command(invocation, now)
     }
