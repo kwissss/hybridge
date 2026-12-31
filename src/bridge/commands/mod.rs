@@ -57,6 +57,7 @@ mod hotm;
 pub(super) mod inactivity;
 pub(super) mod invitation;
 pub(super) mod invite;
+mod jacob;
 mod join;
 pub(super) mod kick;
 mod kills;
@@ -171,6 +172,7 @@ const COMMANDS: &[Definition] = &[
     fishing::FISHING,
     minions::MINIONS,
     garden::GARDEN,
+    jacob::JACOB,
     safari::SAFARI,
     shards::SHARDS,
     traps::TRAPS,
