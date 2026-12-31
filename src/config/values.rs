@@ -80,18 +80,15 @@ pub(crate) trait Value: Sized {
     fn parse(text: &str) -> Option<Self>;
 }
 
-impl Value for String {
-    const EXPECTED: &'static str = "a string that is not empty";
-    fn parse(text: &str) -> Option<Self> {
-        (!text.is_empty()).then(|| text.to_string())
-    }
-}
-
 impl Value for Secret {
-    const EXPECTED: &'static str = String::EXPECTED;
+    const EXPECTED: &'static str =
+        "a string that is not empty and has no line break or other control character";
     const SECRET: bool = true;
+    // A Kubernetes Secret made from a text file often ends with a line break, and an HTTP header
+    // can't hold one.
     fn parse(text: &str) -> Option<Self> {
-        String::parse(text).map(Secret)
+        let text = text.trim();
+        (!text.is_empty() && !text.contains(char::is_control)).then(|| Secret(text.into()))
     }
 }
 
