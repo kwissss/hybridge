@@ -192,8 +192,9 @@ fn each_answer_from_old_data_is_whole_with_the_worst_names_also_on_the_second_tr
     let mut covered = BTreeSet::new();
     let mut shorter = BTreeSet::new();
     let mut wrong = Vec::new();
-    // `!seen` acts on a time of the player data, and shows no old one.
-    for (command, asks, _) in rows().filter(|(command, ..)| *command != "seen") {
+    // These act on the data of the player, and show no old one.
+    let without_old = ["seen", "nextrank"];
+    for (command, asks, _) in rows().filter(|(command, ..)| !without_old.contains(command)) {
         for member in [longest_name, DIGITS] {
             let player = member(13);
             let Some(old) = tries_from_old_data(|| asks(&player)) else {
