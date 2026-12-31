@@ -75,6 +75,26 @@ impl Cause {
         }
     }
 
+    // Whether a person waits for an answer. A panel reads too, but its page shows without the data,
+    // and a player who joins hears nothing of the read.
+    pub(super) fn answers_a_person(&self) -> bool {
+        match self {
+            Cause::Command(..) | Cause::TopWeek(_) | Cause::Waitlist(_) => true,
+            Cause::JoinRequest(_)
+            | Cause::GuildJoin(_)
+            | Cause::MemberCard(_)
+            | Cause::LinkMembers(_)
+            | Cause::Purge(_)
+            | Cause::AutomaticRanks(_)
+            | Cause::RankRoles(_)
+            | Cause::CommandPermissions(_)
+            | Cause::RoleSync
+            | Cause::KeyCheckAtStart
+            | Cause::KeyCheck(_)
+            | Cause::Missing(_) => false,
+        }
+    }
+
     // None when no person asked.
     pub fn asked_by(&self) -> Option<Person> {
         match self {

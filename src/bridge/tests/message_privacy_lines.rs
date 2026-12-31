@@ -84,9 +84,11 @@ fn guild_commands_wait_for_the_arrival_in_limbo() {
     run.wait(500);
     assert!(run.menu(1, "None").contains(&"limbo".into()));
     assert_eq!(run.wait(1000), NOTHING);
-    assert_eq!(run.event(Event::InLimbo(true)), ["g online"]);
-    assert_eq!(run.wait(500), [format!("g mute {STEVE} 1h")]);
+    // The commands of officers and admins go first.
+    let mute = format!("g mute {STEVE} 1h");
+    assert_eq!(run.event(Event::InLimbo(true)), [mute]);
     assert_eq!(run.wait(500), ["g motd"]);
+    assert_eq!(run.wait(500), ["g online"]);
 }
 
 #[test]

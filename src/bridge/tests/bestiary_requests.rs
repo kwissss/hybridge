@@ -181,7 +181,9 @@ fn without_an_api_key_no_request_goes_out() {
     assert_eq!(requests, []);
     assert_eq!(
         answers(&mut core, actions, now),
-        [gc("Lookups need a Hypixel key. Ask an admin to set one.")]
+        [gc(
+            "Lookups need a Hypixel key. The person who hosts the bridge can set one."
+        )]
     );
 }
 

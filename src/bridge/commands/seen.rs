@@ -99,6 +99,7 @@ impl Core {
     ) -> Vec<Action> {
         if let Some((at, status)) = self.lookup_commands.seen.answers.get(&uuid)
             && counts(*at, status, now)
+            && (status.is_ok() || !self.is_limited(&Question::Session(uuid), now))
         {
             let kept = (*at, status.clone());
             return self.show_online_status(requester, uuid, &name, &kept, now);
@@ -152,6 +153,17 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         self.online_status_found(uuid, logout.map(OnlineStatus::Offline), now)
+    }
+
+    // A limit holds the read back, so its text is not kept.
+    pub(in crate::bridge) fn seen_limited(
+        &mut self,
+        uuid: PlayerUuid,
+        text: String,
+        now: Instant,
+    ) -> Vec<Action> {
+        self.lookup_commands.seen.reading.remove(&uuid);
+        self.online_status_answered(uuid, &(now, Err(text)), now)
     }
 
     pub(in crate::bridge) fn login_seen(&mut self, uuid: PlayerUuid) {
@@ -216,9 +228,18 @@ impl Core {
         answers.retain(|_, (at, status)| counts(*at, status, now));
         let kept = (now, status);
         answers.insert(uuid, kept.clone());
+        self.online_status_answered(uuid, &kept, now)
+    }
+
+    fn online_status_answered(
+        &mut self,
+        uuid: PlayerUuid,
+        kept: &(Instant, Result<OnlineStatus, String>),
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
         for (requester, name) in self.lookup_commands.seen.asking.collect(uuid) {
-            actions.extend(self.show_online_status(requester, uuid, &name, &kept, now));
+            actions.extend(self.show_online_status(requester, uuid, &name, kept, now));
         }
         actions
     }

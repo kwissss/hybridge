@@ -2,6 +2,7 @@
 use super::auto_ranks::rule;
 use super::coleweight_ranks::{placed, promotions};
 use super::daily_run_requests::level_and_place;
+use super::guild_keys::top_week;
 use super::kept_guild_ranks::{all_three, guild_with_ranks, with_ranks};
 use super::members_page::fetches;
 use super::next_rank_promotions::{answered, check, failed};
@@ -9,6 +10,7 @@ use super::next_ranks::{asked, member_start};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::rank_graces::Read::{self, Place};
 use super::rank_graces::{Guild, demoting};
+use super::request_limits::throttled;
 use super::*;
 
 const NOBODY: [&str; 0] = [];
@@ -150,6 +152,14 @@ fn staff_get_one_alert_while_a_promotion_waits_for_the_ranks() {
     let (page, _) = open_page(&mut guild);
     assert!(!page.contains("Promotions wait"), "{page}");
     guild.core.handle(failed(&GUILD), guild.now);
+    let page = page_now(&mut guild);
+    assert!(page.contains(line), "{page}");
+    // A limit of Hypixel drops the read when only a person waited for it, so nothing reads the ranks
+    // now.
+    guild.now += Duration::from_secs(300);
+    let asked = guild.core.handle(top_week(), guild.now);
+    assert!(fetches(&asked).contains(&&GUILD), "{asked:?}");
+    guild.core.handle(throttled(GUILD, 240), guild.now);
     let page = page_now(&mut guild);
     assert!(page.contains(line), "{page}");
     let removed = panel_press("auto_ranks:choose:Elite", &[], "b2");

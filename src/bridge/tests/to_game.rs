@@ -324,7 +324,7 @@ fn replies_name_the_target() {
         ),
         (
             "reply to a card of the bridge whose title is no player name",
-            bridge_card("**Microsoft login**\nLog in the bridge account here."),
+            bridge_card("**Microsoft login**\nOpen the link in a private browser window."),
             "Alice: hi",
         ),
         (
@@ -467,6 +467,57 @@ fn author_names_lose_separators() {
         assert_eq!(
             core.handle(discord(author, "hi"), now),
             [gc(&format!("{expected}: hi"))],
+            "{name}"
+        );
+    }
+}
+
+// Hypixel drops an emoji from chat, so a name of only emoji would leave the line without one.
+#[test]
+fn author_and_reply_names_lose_the_emoji_that_the_game_does_not_show() {
+    let cases = [
+        ("only emoji", "🔥🔥", "alex_99"),
+        ("emoji with spaces and separators", "[🔥] 👨‍👩‍👧 ✨", "alex_99"),
+        (
+            "joined emoji without a name of their own",
+            "🐱\u{200d}👤",
+            "alex_99",
+        ),
+        (
+            "a joined emoji in its emoji form",
+            "🐱\u{fe0f}\u{200d}👤",
+            "alex_99",
+        ),
+        ("a skin tone on an emoji that takes none", "🐱🏽", "alex_99"),
+        (
+            "a flag of a region that is no emoji",
+            "🏴\u{e0075}\u{e0073}\u{e0074}\u{e0078}\u{e007f}",
+            "alex_99",
+        ),
+        ("emoji around a name", "🔥 Alex 🔥", "Alex"),
+        ("an emoji inside a name", "Sir 🔥 Alex", "Sir Alex"),
+        ("symbols that the game shows", "♥ Alex ⭐", "♥ Alex ⭐"),
+        ("only a symbol that the game shows", "♥", "♥"),
+    ];
+    for (name, display_name, expected) in cases {
+        let member = || DiscordUser {
+            username: "alex_99".into(),
+            ..user(display_name)
+        };
+        let reply = Reply {
+            author: member(),
+            bridge_post: None,
+            message: MESSAGE_ID,
+        };
+        let (mut core, now) = connected_core();
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            author: member(),
+            reply_to: Some(reply),
+            ..message("hi")
+        }));
+        assert_eq!(
+            core.handle(event, now),
+            [gc(&format!("{expected} [to] {expected}: hi"))],
             "{name}"
         );
     }
