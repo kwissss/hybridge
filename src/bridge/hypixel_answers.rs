@@ -14,6 +14,14 @@ pub(super) enum Asked {
     InBackground,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Told {
+    Everybody,
+    // Only the people who wait. A limit holds the request back, so the answer is a failure that
+    // changes no state, and what else needs the request waits on.
+    People,
+}
+
 impl Core {
     // A feature keeps its entry in its own state first, because a cached answer comes at once.
     pub(super) fn ask_hypixel(
@@ -33,7 +41,12 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let key = self.key_for(&question);
-        let outcomes = self.lookups.ask(question, key, cause, now);
+        // The text of a limit says when to try again, so it goes before the one of a failed read.
+        let outcomes = if self.is_limited(&question, now) {
+            (self.lookups).ask_despite_failure(question, key, cause, now)
+        } else {
+            self.lookups.ask(question, key, cause, now)
+        };
         let mut actions = Vec::new();
         let mut rest = Vec::new();
         for outcome in outcomes {
@@ -98,32 +111,54 @@ impl Core {
                 Outcome::Outside(question, cause) => {
                     actions.extend(self.ask_as_outside(question, cause, now));
                 }
-                Outcome::Answer(answer) => actions.extend(self.hypixel_answered(*answer, now)),
+                Outcome::Answer(answer) => {
+                    actions.extend(self.hypixel_answered(*answer, Told::Everybody, now));
+                }
             }
         }
         actions
     }
 
     // Each feature takes the entries that waited for the answer from its own state.
-    fn hypixel_answered(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
+    pub(super) fn hypixel_answered(
+        &mut self,
+        answer: Answer,
+        told: Told,
+        now: Instant,
+    ) -> Vec<Action> {
+        let everybody = told == Told::Everybody;
         match answer {
             Answer::Profile(uuid, read) => {
                 let mut actions = self.lookup_answered(uuid, &read, now);
                 actions.extend(self.networth_profile(uuid, &read, now));
                 actions.extend(self.museum_profile(uuid, &read, now));
                 actions.extend(self.garden_profile(uuid, &read, now));
-                actions.extend(self.join_level_found(uuid, &read, now));
-                for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
+                if everybody {
+                    actions.extend(self.join_level_found(uuid, &read, now));
+                }
+                let sign_ups = self.waitlist.level_checks.asking.collect(uuid);
+                if everybody && !sign_ups.is_empty() {
+                    self.waitlist.level_checks.read_ended(read.is_ok(), now);
+                }
+                for sign_up in sign_ups {
                     actions.extend(self.sign_up_level_found(sign_up, uuid, &read, now));
                 }
                 actions.extend(self.next_rank_profile(uuid, &read, now));
                 actions
+            }
+            Answer::DiscordName(uuid, read) if !everybody => {
+                self.profile_link_limited(uuid, &read, now)
             }
             Answer::DiscordName(uuid, read) => {
                 let mut actions = self.profile_link_answered(uuid, &read, now);
                 actions.extend(self.joined_profile_read(uuid, &read));
                 actions.extend(self.profile_name_read(uuid, &read, now));
                 actions
+            }
+            Answer::Session(uuid, Err(text)) | Answer::LastLogout(uuid, Err(text))
+                if !everybody =>
+            {
+                self.seen_limited(uuid, text, now)
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
@@ -132,7 +167,13 @@ impl Core {
                 actions.extend(self.nucleus_read(uuid, &read, now));
                 actions
             }
+            Answer::GuildOf(uuid, found @ Err(_)) if !everybody => {
+                self.guild_of_answered(uuid, &(now, found), now)
+            }
             Answer::GuildOf(uuid, guild) => self.guild_of_read(uuid, guild, now),
+            Answer::GuildByName(name, found @ Err(_)) if !everybody => {
+                self.guild_by_name_answered(&name, &(now, found), now)
+            }
             Answer::GuildByName(name, guild) => self.guild_by_name_read(&name, guild, now),
             Answer::Museum(uuid, profile, read) => {
                 let mut actions = self.museum_read(uuid, profile, &read, now);
@@ -140,12 +181,19 @@ impl Core {
                 actions
             }
             Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, &read, now),
+            Answer::Guild(_) if !everybody => {
+                let state = self.guild_data.state_without_read();
+                let mut actions = self.answer_top_week(state);
+                actions.extend(self.answer_guild_experience(state, now));
+                actions.extend(self.next_rank_guild(false, now));
+                actions
+            }
             Answer::Bingo(uuid, read) => self.bingo_read(uuid, &read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);
-                actions.extend(self.answer_top_week());
-                actions.extend(self.answer_guild_experience(now));
+                actions.extend(self.answer_top_week(self.guild_data.state()));
+                actions.extend(self.answer_guild_experience(self.guild_data.state(), now));
                 actions.extend(self.next_rank_guild(good, now));
                 actions
             }

@@ -5,6 +5,7 @@ use super::lookups::{answers, prefix_from, uuid};
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
 use super::player_directory::guild_with;
 use super::player_links::{directory_knows, link, uuid_for};
+use super::request_limits::throttled;
 use super::worst_names::{Row, types};
 use super::*;
 
@@ -224,6 +225,36 @@ fn a_failed_first_read_says_so_and_pauses_the_next_one() {
     assert_eq!(answers(&mut core, actions, soon), [gc(MISSING)]);
 }
 
+// Hypixel limits the bridge for 4 minutes at the read, and `!gexp` doesn't wait for them.
+#[test]
+fn during_a_limit_gexp_shows_what_it_shows_after_a_failed_read_and_starts_no_pause() {
+    let old = format!("{STEVE_EARNED} (2h old)");
+    for (read_before, text) in [(false, format!("gc {MISSING}")), (true, old)] {
+        let (mut core, mut now) = gexp_core();
+        if read_before {
+            let mut actions = core.handle(steve_types("!gexp"), now);
+            actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], now));
+            answers(&mut core, actions, now);
+            now += 120 * MINUTE;
+        }
+        let mut actions = core.handle(steve_types("!gexp"), now);
+        actions.extend(core.handle(throttled(Fetch::Guild(BRIDGE_ACCOUNT), 240), now));
+        let (line, _) = told(shown_over_time(&mut core, actions, now));
+        assert_eq!(line, text);
+
+        let during = now + MINUTE;
+        let actions = core.handle(alex_types("!gexp Steve"), during);
+        assert!(!reads_guild(&actions), "{actions:?}");
+        let (line, _) = told(shown_over_time(&mut core, actions, during));
+        assert_eq!(line, text);
+
+        let reset = now + 4 * MINUTE;
+        assert!(!reads_guild(&core.handle(Event::Tick, reset)));
+        let after = core.handle(steve_types("!gexp"), reset);
+        assert!(reads_guild(&after), "{after:?}");
+    }
+}
+
 fn bridge_answer(core: &mut Core, now: Instant) -> String {
     let actions = core.handle(prefix_from(7, "!gexp"), now);
     assert!(!reads_guild(&actions), "{actions:?}");
@@ -234,7 +265,7 @@ fn bridge_answer(core: &mut Core, now: Instant) -> String {
 // The same errors as those of /top week.
 #[test]
 fn gexp_says_what_it_needs_and_asks_no_api() {
-    let no_key = "Guild experience in 7 days needs a Hypixel key. Ask an admin to set one.";
+    let no_key = "Guild experience in 7 days needs a Hypixel key. The person who hosts the bridge can set one.";
     // Carl's name would need a lookup.
     for asks in ["!gexp", "!gexp Carl"] {
         let (mut core, now) = settled_core_with((settings().with_lookups(false), kept()));

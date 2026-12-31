@@ -45,18 +45,25 @@ impl Core {
             return self.lookup_failure(&GUILD_EXPERIENCE, requester, text.into());
         }
         if self.guild_data.failed_lately(now) {
-            return self.show_guild_experience(requester, &player, now);
+            let state = self.guild_data.state();
+            return self.show_guild_experience(requester, &player, state, now);
         }
         // Before the read, because a cached answer comes at once.
         (self.player_commands.experience_asked).push((requester, player));
         self.ask_guild_data(Asked::BySomebody, cause, now)
     }
 
-    // The read of the guild data ended, also when it failed.
-    pub(in crate::bridge) fn answer_guild_experience(&mut self, now: Instant) -> Vec<Action> {
+    // The read of the guild data ended, also when it failed or a limit holds it back.
+    pub(in crate::bridge) fn answer_guild_experience(
+        &mut self,
+        state: GuildDataState,
+        now: Instant,
+    ) -> Vec<Action> {
         std::mem::take(&mut self.player_commands.experience_asked)
             .into_iter()
-            .flat_map(|(requester, player)| self.show_guild_experience(requester, &player, now))
+            .flat_map(|(requester, player)| {
+                self.show_guild_experience(requester, &player, state, now)
+            })
             .collect()
     }
 
@@ -64,9 +71,10 @@ impl Core {
         &mut self,
         requester: Requester,
         player: &Player,
+        state: GuildDataState,
         now: Instant,
     ) -> Vec<Action> {
-        let state = match self.guild_data.state() {
+        let state = match state {
             GuildDataState::Old(at) if now - at >= OLDEST => GuildDataState::Failed,
             state => state,
         };
@@ -86,7 +94,7 @@ impl Core {
             }
             None => format!("{name} isn't in the guild."),
         };
-        let answer = CommandAnswer::in_game(line).read_at(self.guild_data_age(now));
+        let answer = CommandAnswer::in_game(line).read_at(self.guild_data_age(state, now));
         self.answer(requester, answer)
     }
 }

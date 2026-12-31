@@ -306,6 +306,8 @@ pub struct DiscordMessage {
     pub sticker_names: Vec<String>,
     pub attachments: Vec<Attachment>,
     pub voice_message: Option<VoiceMessage>,
+    // The question of the message's poll, empty when the poll has none.
+    pub poll: Option<String>,
     pub names: MentionNames,
     // The Discord server, for a link to the message.
     pub server: Option<NonZeroU64>,

@@ -86,7 +86,7 @@ fn museum_shows_the_donated_items_and_their_value() {
 }
 
 #[test]
-fn a_hidden_museum_has_no_items() {
+fn a_museum_that_is_hidden_or_was_never_used_is_not_found() {
     // Hypixel gives the museums of the others in the co-op.
     let others = museums(json!({ STEVE.as_str(): donated(5, json!(100)) }));
     for body in [others, museums(json!({}))] {
@@ -97,7 +97,8 @@ fn a_hidden_museum_has_no_items() {
             let mut world = World::new();
             world.museum.1 = body.clone();
             let (line, post, _) = asked(&mut world, asks, 0);
-            let expected = "PolarBlunk turned off the Museum API on Apple.";
+            let expected =
+                "No museum found for PolarBlunk (Apple). They never used it, or its API is off.";
             assert_eq!((line.as_str(), post.as_str()), (expected, expected));
         }
     }

@@ -81,10 +81,10 @@ impl Core {
     }
 
     // The age of the kept guild data. It has no limit of its own.
-    pub(super) fn guild_data_age(&self, now: Instant) -> Option<DataAge> {
+    pub(super) fn guild_data_age(&self, state: GuildDataState, now: Instant) -> Option<DataAge> {
         let read = self.guild_data.last()?;
         let hours = (now - read.at).as_secs() / 3600;
-        let stands_in = matches!(self.guild_data.state(), GuildDataState::Old(_));
+        let stands_in = matches!(state, GuildDataState::Old(_));
         Some(DataAge {
             old_hours: (stands_in && hours > 0).then_some(hours),
             ..self.data_age(read.at, now)?

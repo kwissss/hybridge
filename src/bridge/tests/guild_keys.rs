@@ -7,8 +7,7 @@ use super::*;
 
 pub(super) const APPLICATION: HypixelKey = HypixelKey::Application;
 pub(super) const GUILD: HypixelKey = HypixelKey::Guild;
-pub(super) const ONLY_MEMBERS: &str =
-    "The bridge's Guild key reads only guild members. Ask an admin to set an API key too.";
+pub(super) const ONLY_MEMBERS: &str = "The bridge's Guild key reads only guild members. The person who hosts the bridge can set an API key too.";
 
 pub(super) fn keys(application: bool, guild: bool) -> Settings {
     settings().with_lookups(application).with_guild_key(guild)
@@ -180,16 +179,16 @@ fn a_paused_key_does_not_hold_up_the_other_and_a_throttled_request_keeps_its_key
         assert_eq!(sent(&asked), [(profiles(uuid), key)]);
         let limit = RateLimit {
             remaining: 0,
-            reset: Duration::from_secs(20),
+            reset: Duration::from_secs(10),
         };
         let throttled = fetched_with_limit(profiles(uuid), 429, "{}", Some(limit));
         assert_eq!(sent(&core.handle(throttled, now)), [], "{player}");
         let (player, other_uuid, other_key) = other;
         let asked = core.handle(prefix_from(2, &format!("!level {player}")), now);
         assert_eq!(sent(&asked), [(profiles(other_uuid), other_key)]);
-        let early = core.handle(Event::Tick, now + Duration::from_secs(19));
+        let early = core.handle(Event::Tick, now + Duration::from_secs(9));
         assert_eq!(sent(&early), []);
-        let reset = core.handle(Event::Tick, now + Duration::from_secs(20));
+        let reset = core.handle(Event::Tick, now + Duration::from_secs(10));
         assert_eq!(sent(&reset), [(profiles(uuid), key)]);
     }
 }

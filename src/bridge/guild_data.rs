@@ -92,6 +92,21 @@ impl GuildData {
         }
     }
 
+    // For the people who get their answer while a limit holds the read back: the state of a failed
+    // read.
+    pub(super) fn state_without_read(&self) -> GuildDataState {
+        match &self.last {
+            Some(GuildRead { guild: Some(_), at }) => GuildDataState::Old(*at),
+            Some(GuildRead { guild: None, .. }) => GuildDataState::NoGuild,
+            None => GuildDataState::Failed,
+        }
+    }
+
+    // A limit held the read back, and nobody waits for it any more.
+    pub(super) fn read_dropped(&mut self) {
+        self.asking = false;
+    }
+
     // False while a new read is on its way, because its answer needs no other request.
     pub(super) fn failed_lately(&self, now: Instant) -> bool {
         !self.asking && self.failed_within(FAILED_PAUSE, now)

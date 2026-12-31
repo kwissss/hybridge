@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::player_commands::PlayerCommand;
 use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, api_off, experience};
+use super::skyblock::{Answer, experience};
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::{noun, shortened};
 use crate::bridge::asking::Asking;
@@ -40,9 +40,11 @@ fn donated_items(museum: &Value) -> Option<u64> {
     (museum["items"].as_object()).map(|items| items.len() as u64)
 }
 
-// The value is None for a hidden museum.
+// The value is None without a museum.
 fn museum_answer(player: &str, profile: &str, value: Option<u64>, items: Count) -> Answer {
-    let value = value.ok_or_else(|| api_off("Museum", player, profile))?;
+    let value = value.ok_or_else(|| {
+        format!("No museum found for {player} ({profile}). They never used it, or its API is off.")
+    })?;
     if items.number == 0 {
         return Ok(format!(
             "{player} ({profile}) has donated no items to the museum."

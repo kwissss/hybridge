@@ -348,6 +348,7 @@ impl Core {
                 sticker_names: Vec::new(),
                 attachments: Vec::new(),
                 voice_message: None,
+                poll: None,
                 names: MentionNames::default(),
                 server: None,
             };

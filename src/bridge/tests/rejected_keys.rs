@@ -11,9 +11,9 @@ use super::player_links::named;
 use super::*;
 
 pub(super) const API_KEY_REFUSED: &str =
-    "Hypixel refuses the bridge's API key. Ask an admin to replace it.";
+    "Hypixel refuses the bridge's API key. The person who hosts the bridge can replace it.";
 pub(super) const GUILD_KEY_REFUSED: &str =
-    "Hypixel refuses the bridge's Guild key. Ask an admin to replace it.";
+    "Hypixel refuses the bridge's Guild key. The person who hosts the bridge can replace it.";
 
 type Named = (&'static str, PlayerUuid);
 const MEMBERS: [Named; 2] = [("Steve", STEVE), ("TIDEWATERRRRRRRR", BRIDGE_ACCOUNT)];
