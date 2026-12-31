@@ -275,6 +275,7 @@ fn replies_name_the_target() {
             username: "hybridge".into(),
             bot: true,
         },
+        user: NonZeroU64::new(8).unwrap(),
         bridge_post: Some(text.into()),
         message: MESSAGE_ID,
     };
@@ -283,6 +284,7 @@ fn replies_name_the_target() {
             "reply to a Discord member",
             Reply {
                 author: user("Bob"),
+                user: NonZeroU64::new(8).unwrap(),
                 bridge_post: None,
                 message: MESSAGE_ID,
             },
@@ -292,6 +294,7 @@ fn replies_name_the_target() {
             "target name is cleaned",
             Reply {
                 author: user("[Bob]"),
+                user: NonZeroU64::new(8).unwrap(),
                 bridge_post: None,
                 message: MESSAGE_ID,
             },
@@ -335,6 +338,7 @@ fn replies_name_the_target() {
                     username: "hybridge".into(),
                     bot: true,
                 },
+                user: NonZeroU64::new(8).unwrap(),
                 bridge_post: None,
                 message: MESSAGE_ID,
             },
@@ -506,6 +510,7 @@ fn author_and_reply_names_lose_the_emoji_that_the_game_does_not_show() {
         };
         let reply = Reply {
             author: member(),
+            user: NonZeroU64::new(8).unwrap(),
             bridge_post: None,
             message: MESSAGE_ID,
         };
@@ -595,6 +600,7 @@ fn a_voice_message_shows_as_a_label_with_its_length() {
                 DiscordMessage {
                     reply_to: Some(Reply {
                         author: user("Bob"),
+                        user: NonZeroU64::new(8).unwrap(),
                         bridge_post: None,
                         message: MESSAGE_ID,
                     }),

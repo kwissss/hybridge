@@ -370,6 +370,7 @@ fn the_stored_words_stay_as_released() {
             "relay.chat_color",
             "relay.link_encoder",
             "relay.reactions",
+            "relay.minecraft_names",
             "guild_notifications.logins",
             "joining.auto_accept",
             "joining.min_level",

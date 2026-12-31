@@ -146,6 +146,7 @@ mod mute_sync;
 mod name_changes;
 mod name_pings;
 mod named_players;
+mod names_in_game;
 mod networth;
 mod new_members;
 mod nicknames_page;

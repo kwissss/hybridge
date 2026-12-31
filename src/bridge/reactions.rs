@@ -239,6 +239,10 @@ impl Core {
             others,
             since,
         } = wait;
+        let reaction = Reaction {
+            author: self.as_in_game(reaction.user, reaction.author),
+            ..reaction
+        };
         let message = reaction.message;
         let player = (self.chat_posts.player_of(message)).and_then(|uuid| self.name_of(*uuid));
         let Some(player) = player.map(String::from) else {

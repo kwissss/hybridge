@@ -56,6 +56,7 @@ fn reply_to(reply: Reply) -> Event {
 fn a_reply_to_a_relayed_line_names_the_player_in_each_look() {
     let card = |first: &str| Reply {
         author: bot(),
+        user: NonZeroU64::new(8).unwrap(),
         bridge_post: Some(first.into()),
         message: POST,
     };
@@ -69,6 +70,7 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_look() {
             ChatLook::AsPlayer,
             Reply {
                 author: webhook(),
+                user: NonZeroU64::new(8).unwrap(),
                 bridge_post: None,
                 message: POST,
             },
@@ -100,6 +102,7 @@ fn a_reply_to_a_post_from_before_a_restart_names_the_player() {
             ChatLook::Card,
             Reply {
                 author: bot(),
+                user: NonZeroU64::new(8).unwrap(),
                 bridge_post: Some("**[MVP+] Steve**".into()),
                 message: POST,
             },
@@ -108,6 +111,7 @@ fn a_reply_to_a_post_from_before_a_restart_names_the_player() {
             ChatLook::AsPlayer,
             Reply {
                 author: webhook(),
+                user: NonZeroU64::new(8).unwrap(),
                 bridge_post: None,
                 message: POST,
             },

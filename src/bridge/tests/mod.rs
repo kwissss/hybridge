@@ -231,6 +231,7 @@ mod mentions;
 mod message_privacy;
 mod message_privacy_lines;
 mod message_privacy_stops;
+mod minecraft_names;
 mod mining;
 mod moderation;
 mod moderation_replies;

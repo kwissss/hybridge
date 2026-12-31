@@ -110,6 +110,7 @@ fn a_reply_to_a_player_post_names_the_author_whom_the_line_looked_up() {
                     username: "Steve".into(),
                     bot: true,
                 },
+                user: NonZeroU64::new(8).unwrap(),
                 bridge_post: None,
                 message: POST,
             }),
