@@ -243,6 +243,7 @@ mod networth_reads;
 mod new_member_ranks;
 mod next_mayor;
 mod next_mayor_perks;
+mod next_rank_line_ends;
 mod next_rank_old_names;
 mod next_rank_promotions;
 mod next_rank_runs;

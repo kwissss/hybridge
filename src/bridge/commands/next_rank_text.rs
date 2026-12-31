@@ -16,7 +16,16 @@ struct Condition {
     text: String,
     // For a line of the game that is too long with the whole text.
     short: Option<String>,
+    // For a line of the game that is still too long without the conditions that the member meets.
+    shortest: String,
     met: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Length {
+    Whole,
+    Short,
+    Shortest,
 }
 
 // What a running grace period takes from the member.
@@ -28,32 +37,45 @@ struct Loss {
     discord: String,
 }
 
-// The number that a member has of the number that a rule asks for.
+// The number that a member has of the number that a rule asks for. Only the shortest text goes
+// without `span`, the words on the time that the number is about.
 fn condition(
     least: Option<u32>,
     value: Option<u64>,
     written: impl Fn(String) -> String,
+    span: &str,
 ) -> Option<Condition> {
     let least = u64::from(least?);
     let shown = value.map_or_else(|| "unknown".into(), |value| bold(thousands(value)));
+    let shortest = written(format!("{shown} of {}", thousands(least)));
     Some(Condition {
-        text: written(format!("{shown} of {}", thousands(least))),
+        text: format!("{shortest}{span}"),
         short: None,
+        shortest,
         met: value.is_some_and(|value| value >= least),
     })
 }
 
 fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Vec<Condition>)> {
     let rule = prospects.next()?;
-    let level = condition(rule.level, prospects.level, |count| {
-        format!("SkyBlock level {count}")
-    });
-    let days = condition(rule.days, prospects.days, |count| {
-        format!("{count} days in the guild")
-    });
-    let experience = condition(rule.experience, prospects.experience, |count| {
-        format!("{count} guild experience in 7 days")
-    });
+    let level = condition(
+        rule.level,
+        prospects.level,
+        |count| format!("SkyBlock level {count}"),
+        "",
+    );
+    let days = condition(
+        rule.days,
+        prospects.days,
+        |count| format!("{count} days"),
+        " in the guild",
+    );
+    let experience = condition(
+        rule.experience,
+        prospects.experience,
+        |count| format!("{count} guild experience"),
+        " in 7 days",
+    );
     let place = rule.global_place.map(|lowest| {
         let shown = (prospects.place)
             .map_or_else(|| "unknown".into(), |place| bold(thousands(place.into())));
@@ -64,6 +86,7 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
                 None => format!("{place})"),
             },
             short: Some(format!("{place})")),
+            shortest: format!("{place})"),
             met: meets_place(prospects.place, lowest),
         }
     });
@@ -75,12 +98,17 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
 }
 
 // The list after the rank, or nothing for a line that leaves out every condition.
-fn game_list(conditions: &[&Condition], short: bool) -> String {
+fn game_list(conditions: &[&Condition], length: Length) -> String {
     if conditions.is_empty() {
         return String::new();
     }
     let texts: Vec<&str> = (conditions.iter())
-        .map(|one| one.short.as_deref().filter(|_| short).unwrap_or(&one.text))
+        .map(|one| match length {
+            Length::Whole => &one.text,
+            Length::Short => one.short.as_ref().unwrap_or(&one.text),
+            Length::Shortest => &one.shortest,
+        })
+        .map(String::as_str)
         .collect();
     format!(", with {}", and_list(&texts))
 }
@@ -97,12 +125,18 @@ impl Core {
         now: Instant,
     ) -> (String, String) {
         let both = |text: &dyn Fn(&str) -> String| (text(name.plain()), text(&name.to_string()));
+        let fits =
+            |line: &str| GameLine::fits_twice(&without_bold(line), self.settings.filtered_words());
         let loss = self.rank_loss_forms(uuid, now);
         let with_loss = |(line, card): (String, String)| match &loss {
-            Some(loss) => (
-                format!("{line} {}", loss.game),
-                format!("{card}\n{}", loss.discord),
-            ),
+            Some(loss) => {
+                let whole = format!("{line} {}", loss.game);
+                let line = match fits(&whole) {
+                    true => whole,
+                    false => format!("{line} {}", loss.short),
+                };
+                (line, format!("{card}\n{}", loss.discord))
+            }
             None => (line, card),
         };
         let prospects = match self.checked_climb(uuid, read, now) {
@@ -138,12 +172,12 @@ impl Core {
             ));
         };
         let gets = |rank: &str| format!("They get {rank} now.");
-        let game_line = |(conditions, short, short_loss): (&[&Condition], bool, bool)| {
+        let game_line = |(conditions, length, short_loss): (&[&Condition], Length, bool)| {
             let mut line = format!(
                 "{}'s next rank is {}{}.",
                 bold(name.plain()),
                 bold(next.as_str()),
-                game_list(conditions, short)
+                game_list(conditions, length)
             );
             if let Some(rank) = &given {
                 line.push_str(&format!(" {}", gets(rank.as_str())));
@@ -153,17 +187,16 @@ impl Core {
             }
             line
         };
-        let fits =
-            |line: &str| GameLine::fits_twice(&without_bold(line), self.settings.filtered_words());
         let all: Vec<&Condition> = conditions.iter().collect();
         // A member asks what is missing, so what they already have is worth the least.
         let missing: Vec<&Condition> = conditions.iter().filter(|one| !one.met).collect();
         let forms = [
-            (all.as_slice(), false, false),
-            (&all, true, false),
-            (&all, true, true),
-            (&missing, false, true),
-            (&missing, true, true),
+            (all.as_slice(), Length::Whole, false),
+            (&all, Length::Short, false),
+            (&all, Length::Short, true),
+            (&missing, Length::Whole, true),
+            (&missing, Length::Short, true),
+            (&missing, Length::Shortest, true),
         ]
         .map(game_line);
         let [.., shortest] = &forms;
