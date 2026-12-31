@@ -44,8 +44,8 @@ pub(super) enum Membership {
     // can be this player's.
     Unknown,
     // The list does not have the player, but it can show them by an old name. Only a list after
-    // their next login to Hypixel, the guild data, or an answer that a listed name still waits
-    // for tells more.
+    // their next login to Hypixel, the guild data, or the answer for a listed name whose lookup
+    // is open or failed tells more.
     MaybeRenamed,
 }
 
