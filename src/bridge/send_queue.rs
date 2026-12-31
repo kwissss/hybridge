@@ -6,7 +6,7 @@ use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
 use super::lost_messages::{LostReplies, Origin};
 pub(super) use super::queued_line::LineId;
-use super::queued_line::{Line, Sort};
+use super::queued_line::{GUILD_CHAT_TOGGLE, Line, Sort};
 use super::repeat_endings::RepeatEndings;
 use super::{Action, Chat, Core, LostReason, Mark, ReactionEmoji, SentLine};
 
@@ -125,9 +125,11 @@ impl SendQueue {
         actions
     }
 
-    // Hypixel answers no line of a lost connection.
+    // Hypixel answers no line of a lost connection. The next login brings an online line of its own,
+    // which shows whether guild chat is still off, so no toggle goes out before it.
     pub(super) fn connection_lost(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
         self.late_answers.clear();
+        (self.lines).retain(|line| line.kind != GUILD_CHAT_TOGGLE && line.sort != Sort::Probe);
         let Some(InFlight { line, .. }) = self.in_flight.take_if(|sent| sent.answer_due.is_some())
         else {
             return Vec::new();
