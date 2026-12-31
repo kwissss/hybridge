@@ -29,6 +29,7 @@ mod bestiary;
 mod bestiary_areas;
 mod bestiary_pages;
 mod bestiary_requests;
+mod bingo;
 mod blank_marks;
 mod board_lines;
 mod bold_answers;

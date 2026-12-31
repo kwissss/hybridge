@@ -64,6 +64,8 @@ fn good(fetch: &Fetch) -> Event {
         }})
         .to_string(),
         Fetch::Garden(_) => super::garden::garden(30_120, 1_480, 84),
+        Fetch::Bingo(_) => super::bingo::played(60, 17),
+        Fetch::BingoEvent => super::bingo::event(),
         Fetch::NetworthPrices | Fetch::NetworthItems => String::new(),
         fetch => panic!("{fetch:?}"),
     };
@@ -86,7 +88,11 @@ fn rejected_key(fetch: &Fetch) -> Event {
 pub(super) fn is_read(fetch: &Fetch) -> bool {
     matches!(
         fetch,
-        Fetch::Profiles(_) | Fetch::Player(_) | Fetch::Museum(_) | Fetch::Garden(_)
+        Fetch::Profiles(_)
+            | Fetch::Player(_)
+            | Fetch::Museum(_)
+            | Fetch::Garden(_)
+            | Fetch::Bingo(_)
     )
 }
 
@@ -182,7 +188,7 @@ impl World {
 }
 
 // Each command, its answer, and the reads that it needs.
-fn covered() -> [(&'static str, &'static str, Vec<Fetch>); 7] {
+fn covered() -> [(&'static str, &'static str, Vec<Fetch>); 8] {
     let (museum, garden) = (Fetch::Museum(apple()), Fetch::Garden(apple()));
     [
         ("!level PolarBlunk", LEVEL, vec![PROFILES]),
@@ -205,6 +211,11 @@ fn covered() -> [(&'static str, &'static str, Vec<Fetch>); 7] {
             "!garden PolarBlunk",
             "PolarBlunk (Apple) Garden level 12, 1,480 visitors served, 84 unique visitors",
             vec![PROFILES, garden],
+        ),
+        (
+            "!bingo PolarBlunk",
+            "PolarBlunk has 310 Bingo points from 14 events, and 17 of 20 goals in the current one.",
+            vec![Fetch::Bingo(POLARBLUNK)],
         ),
         (
             "!museum PolarBlunk",

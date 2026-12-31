@@ -7,6 +7,7 @@ pub(super) mod ban;
 mod bazaar;
 pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
+pub(super) mod bingo;
 pub(super) mod boop;
 pub(super) mod catacombs;
 mod chocolate;
@@ -193,6 +194,7 @@ const COMMANDS: &[Definition] = &[
     mayor::MAYOR,
     next_mayor::NEXT_MAYOR,
     events::EVENTS,
+    bingo::BINGO,
     fire_sale::FIRE_SALE,
     weather::WEATHER,
     boop::BOOP,

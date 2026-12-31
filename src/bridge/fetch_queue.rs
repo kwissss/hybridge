@@ -345,6 +345,7 @@ impl Core {
             | Fetch::OnlineStatus(_)
             | Fetch::Museum(_)
             | Fetch::Garden(_)
+            | Fetch::Bingo(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
             | Fetch::Guild(_)
@@ -358,6 +359,7 @@ impl Core {
             Fetch::SkyBlockVersion => self.version_fetched(body, now),
             Fetch::Election => self.election_fetched(body, now),
             Fetch::FireSales => self.fire_sales_fetched(body, now),
+            Fetch::BingoEvent => self.bingo_event_fetched(body, now),
             Fetch::ItemNames => {
                 let mut actions = self.list_fetched::<ItemList>(body, now);
                 actions.extend(self.prices_stored(now));

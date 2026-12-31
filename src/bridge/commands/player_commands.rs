@@ -25,6 +25,7 @@ pub(in crate::bridge) enum PlayerCommand {
     Museum(Option<&'static str>),
     // With the name of the profile, and a crop.
     Garden(Option<&'static str>, Option<&'static Crop>),
+    Bingo,
 }
 
 pub(in crate::bridge) struct PendingCommand {
@@ -137,6 +138,7 @@ impl Core {
             PlayerCommand::Garden(profile, crop) => {
                 self.garden_of(requester, player, (profile, crop), cause, now)
             }
+            PlayerCommand::Bingo => self.bingo_of(requester, player, cause, now),
             PlayerCommand::Museum(profile) => {
                 self.museum_of(requester, player, profile, cause, now)
             }

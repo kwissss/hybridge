@@ -62,6 +62,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!mayor`                                                                                                             | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                                                         | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
 | `!events`                                                                                                            | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
+| `!bingo [player]`                                                                                                    | shows how many Bingo points a player has, and their goals in the current event or the last one                                          |
 | `!firesale`                                                                                                          | shows what the current Fire Sale sells and when it ends, or the next one                                                                |
 | `!weather [island]`                                                                                                  | shows when mild and extreme [weather](#weather) comes, or its bonuses on an island                                                      |
 | `boop <player>`                                                                                                      | boops a player on Hypixel                                                                                                               |
@@ -86,6 +87,8 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `/forcelink <member> <player>`                                                                                       | links a member without proof, for admins                                                                                                |
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
+
+`!bingo` adds up the points of all Bingo events that the player took part in: `Steve has 310 Bingo points from 14 events, and 17 of 20 goals in the current one.` The goals are the player's own, without those of the whole community. After an event, the answer shows the goals of the last one, if the player took part. While Hypixel gives no data about the event, the answer has only the points.
 
 In `!firesale`, the number of an item is its full stock, and the answer doesn't say how many are left. When not all items fit in the line of the game, a bridge channel shows them all.
 
@@ -121,7 +124,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
-A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, and `coleweight` take no profile.
+A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, `!sack`, `!commissions`, `!bingo`, and `coleweight` take no profile.
 
 ## Skills
 
