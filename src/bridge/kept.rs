@@ -1,12 +1,31 @@
 use std::num::NonZeroU64;
 use std::time::SystemTime;
 
+pub use super::accounts::Link;
+pub use super::anniversaries::JoinDate;
+pub use super::ban_cards::BanCard;
+pub use super::bans::Ban;
+pub use super::coleweight_gains::{
+    CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, HISTORY_KEPT, ProfileWeight,
+};
+pub use super::commands::approvals::PendingApproval;
+pub use super::competitions::{Competition, CompetitionChange, Stage};
+pub use super::departures::{Departure, Kick};
+pub use super::dice::{Dice, DiceCount};
+pub use super::directory::PlayerName;
+pub use super::inactivity::{InactivityGrace, InactivityNotice};
+pub use super::invites::Invite;
+pub use super::join_links::JoinLink;
+pub use super::last_seen::{Downtime, Seen};
+pub use super::limits::{DailyLimit, LimitUse};
+pub use super::motd_schedule::MotdSchedule;
+pub use super::mute_sync::Mute;
+pub use super::rank_records::{GivenRank, GracePeriod, PendingDemotion};
+pub use super::rank_rule::RankRule;
+pub use super::role_records::WaitingRemovals;
+pub use super::waitlist::{Offer, WaitlistState};
 use super::{
-    Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
-    CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
-    InactivityGrace, InactivityNotice, Invite, JoinDate, JoinLink, LimitUse, Link, MessageRef,
-    MotdSchedule, Mute, NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid,
-    RankRule, Recommended, RolePermissions, Seen, WaitingRemovals, WaitlistState,
+    Action, Art, Change, HeadArt, MessageRef, NamedRanks, PlayerUuid, Recommended, RolePermissions,
 };
 
 // The rows of a table keyed by player that changed since the last save.

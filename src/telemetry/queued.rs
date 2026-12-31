@@ -4,7 +4,10 @@ use std::time::{Duration, Instant};
 
 use opentelemetry::KeyValue;
 use opentelemetry::metrics::Histogram;
+use opentelemetry::trace::{SpanContext, TraceContextExt};
+use tokio::sync::mpsc;
 use tracing::{Instrument, Span};
+use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use super::meter;
 use crate::instruments::Queue;
@@ -97,4 +100,27 @@ impl<T: Future<Output = ()>> Traced<T> {
         let (job, span) = self.start(queue);
         job.instrument(span).await;
     }
+}
+
+// The priority queue carries the span context of each event's sender, such as the post whose
+// message ID comes back, so the event's span links to its cause while the core stays pure.
+pub struct Linked<T>(mpsc::UnboundedSender<(T, SpanContext)>);
+
+impl<T> Clone for Linked<T> {
+    fn clone(&self) -> Self {
+        Self(self.0.clone())
+    }
+}
+
+impl<T> Linked<T> {
+    // False once the receiver is gone.
+    pub fn send(&self, item: T) -> bool {
+        let cause = Span::current().context().span().span_context().clone();
+        self.0.send((item, cause)).is_ok()
+    }
+}
+
+pub fn linked<T>() -> (Linked<T>, mpsc::UnboundedReceiver<(T, SpanContext)>) {
+    let (sender, receiver) = mpsc::unbounded_channel();
+    (Linked(sender), receiver)
 }

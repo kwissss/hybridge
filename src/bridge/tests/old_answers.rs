@@ -20,7 +20,7 @@ const PLAYER: Fetch = Fetch::Player(POLARBLUNK);
 const LEVEL: &str =
     "SkyBlock level for PolarBlunk (Apple): 12 | Total XP: 1,234 | XP for level 13: 66";
 // When a World starts.
-const UPDATED: &str = "Updated <t:1700000003:R>.";
+pub(super) const UPDATED: &str = "Updated <t:1700000003:R>.";
 
 fn apple() -> ProfileId {
     ProfileId::parse("11111111-1111-1111-1111-111111111111").unwrap()
@@ -41,7 +41,7 @@ fn member() -> Value {
     })
 }
 
-fn achievements(treasures: u64) -> String {
+pub(super) fn achievements(treasures: u64) -> String {
     json!({"success": true, "player": {"achievements": {
         "skyblock_hard_working_miner": 2_340, "skyblock_divans_treasures": treasures,
     }}})
@@ -97,8 +97,8 @@ pub(super) fn is_read(fetch: &Fetch) -> bool {
 }
 
 pub(super) struct Shown {
-    line: String,
-    post: String,
+    pub(super) line: String,
+    pub(super) post: String,
     // Of what Hypixel says about a player.
     requests: Vec<Fetch>,
     alerts: usize,
@@ -187,7 +187,12 @@ impl World {
     }
 
     // The line in the game after a question whose reads all get this answer.
-    fn line(&mut self, second: u64, command: &str, answer: &dyn Fn(&Fetch) -> Event) -> String {
+    pub(super) fn line(
+        &mut self,
+        second: u64,
+        command: &str,
+        answer: &dyn Fn(&Fetch) -> Event,
+    ) -> String {
         self.asks(second, command, answer).line
     }
 }
@@ -374,103 +379,6 @@ fn a_new_read_of_one_player_keeps_the_old_answer_of_another_one_that_fits() {
         world.line(2 * HOUR, "!level PolarBlunk", &failed),
         "PolarBlunk has no SkyBlock profile. (2h old)"
     );
-}
-
-#[test]
-fn an_answer_from_two_reads_shows_the_age_of_the_older_one() {
-    let without_treasures = |fetch: &Fetch| match fetch {
-        Fetch::Player(_) => fetched(fetch.clone(), &achievements(0)),
-        _ => good(fetch),
-    };
-    let only_the_rest = |fetch: &Fetch| match fetch {
-        Fetch::Profiles(_) => failed(fetch),
-        _ => good(fetch),
-    };
-    let no_profile = |fetch: &Fetch| match fetch {
-        Fetch::Profiles(_) => fetched(fetch.clone(), &no_profiles("")),
-        _ => failed(fetch),
-    };
-    let hidden_museum = |fetch: &Fetch| match fetch {
-        Fetch::Museum(_) => fetched(fetch.clone(), r#"{"success":true,"members":{}}"#),
-        _ => good(fetch),
-    };
-    type Answers<'a> = &'a dyn Fn(&Fetch) -> Event;
-    for (command, first, later, line) in [
-        (
-            "!networth PolarBlunk",
-            &good as Answers,
-            &only_profiles as Answers,
-            "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden (5h old)",
-        ),
-        (
-            "!networth PolarBlunk",
-            &good,
-            &only_the_rest,
-            "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden (5h old)",
-        ),
-        (
-            "!networth PolarBlunk",
-            &hidden_museum,
-            &only_profiles,
-            "PolarBlunk (Apple) networth 7M, purse 5K, bank hidden, museum hidden (5h old)",
-        ),
-        (
-            "!museum PolarBlunk",
-            &good,
-            &only_profiles,
-            "PolarBlunk (Apple) donated 2 items to the museum, worth 4.2M. (5h old)",
-        ),
-        (
-            "!garden PolarBlunk",
-            &good,
-            &only_the_rest,
-            "PolarBlunk (Apple) Garden level 12, 1,480 visitors served, 84 unique visitors (5h old)",
-        ),
-        (
-            "!nucleus PolarBlunk",
-            &good,
-            &only_profiles,
-            "PolarBlunk (Apple) 58 Crystal Nucleus runs, 950 Mines of Divan treasures on all profiles (5h old)",
-        ),
-        (
-            "!nucleus PolarBlunk",
-            &good,
-            &only_the_rest,
-            "PolarBlunk (Apple) 58 Crystal Nucleus runs, 950 Mines of Divan treasures on all profiles (5h old)",
-        ),
-        // The old treasures are not in these lines.
-        (
-            "!nucleus PolarBlunk",
-            &without_treasures,
-            &only_profiles,
-            "PolarBlunk (Apple) 58 Crystal Nucleus runs",
-        ),
-        (
-            "!nucleus PolarBlunk Mango",
-            &good,
-            &only_profiles,
-            "PolarBlunk has no profile Mango, only Apple.",
-        ),
-        (
-            "!nucleus PolarBlunk",
-            &good,
-            &no_profile,
-            "PolarBlunk has no SkyBlock profile.",
-        ),
-    ] {
-        let mut world = World::new();
-        world.asks(0, command, first);
-        let shown = world.asks(5 * HOUR, command, later);
-        assert_eq!(shown.line, line, "{command}");
-        let old = line.ends_with(" (5h old)");
-        assert_eq!(shown.post.ends_with(UPDATED), old, "{line}");
-    }
-    // The museum came an hour after the profiles, and both are old.
-    let mut world = World::new();
-    world.asks(0, "!level PolarBlunk", &good);
-    world.asks(HOUR - 1, "!museum PolarBlunk", &good);
-    let line = world.line(3 * HOUR, "!museum PolarBlunk", &failed);
-    assert!(line.ends_with(" (3h old)"), "{line}");
 }
 
 #[test]
