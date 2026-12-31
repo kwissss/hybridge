@@ -152,6 +152,7 @@ mod officer_actions;
 mod officer_replies;
 mod online_status;
 mod open_panels;
+mod outage;
 mod outbox;
 mod page_view;
 mod panel;

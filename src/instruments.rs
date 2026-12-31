@@ -234,6 +234,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Disconnected(_) => "disconnected",
         Event::WaitStarted => "wait_started",
         Event::TryStarted => "try_started",
+        Event::ConnectFailed(_) => "connect_failed",
         Event::Closed(_) => "closed",
         Event::BridgeAccount { .. } => "bridge_account",
         Event::Tick => "tick",

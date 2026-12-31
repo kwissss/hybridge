@@ -124,6 +124,7 @@ impl Core {
                 self.connections.try_started();
                 vec![]
             }
+            Event::ConnectFailed(error) => self.connect_failed(&error),
             Event::Closed(reason) => self.closed(&reason),
             Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
             Event::LoginFailed {

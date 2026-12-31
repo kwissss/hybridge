@@ -25,6 +25,8 @@ pub enum Event {
     // A try to get into the game starts: a login, with the connection after it, or a connection
     // with the held login. It can come without a wait before it.
     TryStarted,
+    // A try did not reach Hypixel, with the error.
+    ConnectFailed(String),
     // Hypixel closed the connection, with the reason it gave.
     Closed(String),
     // The bridge account logged in, with its name and its UUID.

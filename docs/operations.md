@@ -124,6 +124,8 @@ Usually only one node can mount the volume, so stop Hybridge first. In these ste
 
 After a lost connection, Hybridge reconnects by itself. It waits longer after each try, up to 5 minutes. `/reconnect` ends the wait and tries at once.
 
+While Hybridge is disconnected, the log channel gets each error only once. The alert at the end says how many tries failed, such as "Connected to Hypixel as Steve after 4 failed tries." The logs have every failed try.
+
 Hybridge stops reconnecting in three cases:
 
 - Hypixel banned or blocked the bridge account. Use `/reconnect` after the ban or the block ends.

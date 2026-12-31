@@ -418,7 +418,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 warn!(error = %err, "cannot connect to Minecraft");
                 delay = Some(backoff(session.failures));
                 session.failures += 1;
-                Event::Problem(format!("Cannot connect to Hypixel: {err}"))
+                Event::ConnectFailed(err.to_string())
             }
             _ => return,
         };

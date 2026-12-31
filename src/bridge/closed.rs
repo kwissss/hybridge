@@ -41,23 +41,18 @@ pub fn stop_reason(reason: &str) -> Option<&'static str> {
 
 impl Core {
     pub(super) fn closed(&mut self, reason: &str) -> Vec<Action> {
-        let mut actions = vec![Action::alert(
-            AlertKind::ConnectionClosed,
-            alert(
-                format!(
-                    "Hypixel closed the connection: {}",
-                    OutsideText::from(reason)
-                ),
-                RED,
-            ),
-        )];
-        if let Some(stop) = stop_reason(reason) {
-            self.connections.stop_reconnecting(stop);
-            actions.push(Action::alert(
-                AlertKind::ReconnectsStopped,
-                alert(stop.into(), RED),
-            ));
-        }
-        actions
+        let kind = AlertKind::ConnectionClosed;
+        let text = format!(
+            "Hypixel closed the connection: {}",
+            OutsideText::from(reason)
+        );
+        let Some(stop) = stop_reason(reason) else {
+            return self.failure_alert(kind, text).into_iter().collect();
+        };
+        self.connections.stop_reconnecting(stop);
+        vec![
+            Action::alert(kind, alert(text, RED)),
+            Action::alert(AlertKind::ReconnectsStopped, alert(stop.into(), RED)),
+        ]
     }
 }
