@@ -197,6 +197,10 @@ _Avoid_: Grant, override, whitelist, permission alone (Discord and the guild hav
 One of a player's SkyBlock saves, unless the text says "Hypixel profile", which is the player's page on Hypixel with their Discord name. A member profile is one player's own part of a SkyBlock profile, so a co-op profile has several.
 _Avoid_: Save, island, player profile
 
+**Chips**:
+The play money of the bridge, which everyone who can use a bridge channel can get and bet for fun. It is worth nothing outside the bridge.
+_Avoid_: Coins (SkyBlock's own money), points, credits
+
 **Coleweight place**:
 A player's place on ninjune.dev's public leaderboard, not the guild's.
 _Avoid_: Global place, global rank, position

@@ -137,6 +137,17 @@ settings! {
             "Coleweight leaderboards",
             "cw top, cw week, cw month, and competitions.",
         );
+    Chips chips with_chips: Flag(bool) = false,
+        "chips.enabled", "chips", Chips, None,
+        on_button("Chips", "Play money for bets. It is worth nothing in SkyBlock.");
+    ChipsPerHour chips_per_hour with_chips_per_hour: Experience(Option<u32>) = Some(100),
+        "chips.per_hour", "chips per hour", Chips,
+        short_form("Chips per hour", "Chips for an hour online, or off", 10),
+        on_button("Chips per hour", "each member gets these for an hour online.");
+    DailyChips daily_chips with_daily_chips: Experience(Option<u32>) = Some(250),
+        "chips.daily", "daily chips", Chips,
+        short_form("Daily chips", "Chips once a day, or off", 10),
+        on_button("Daily chips", "the command daily gives these, and more for days in a row.");
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
         "relay.filtered_words", "filtered words", Messages,
         Some(Form {

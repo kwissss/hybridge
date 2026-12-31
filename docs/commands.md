@@ -10,7 +10,7 @@ While the bridge account is muted or outside the guild, a command with the prefi
 
 Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the pet of `pet`, the crop of `garden`, the item of `collection` or `sack`, the sum of `calc`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
-`me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank` and `dice stats`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `/link`, and the commands of officers and admins don't take it.
+`me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank`, `dice stats`, and `balance`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `pay`, `/link`, and the commands of officers and admins don't take it.
 
 On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/inactivity`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
 
@@ -83,6 +83,11 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `pick <options>`                                                                                                     | picks one of your options                                                                                                               |
 | `dicestats [player]`, `dicetop`                                                                                      | shows a player's dice stats, or who won the most coins with the dice                                                                    |
 | `!calc <sum>`                                                                                                        | works out a [sum](#calculator), such as `!calc 64 * 2.5m`                                                                               |
+| `balance [player]`, `baltop`                                                                                         | shows how many chips a player has, or who has the most                                                                                  |
+| `daily`                                                                                                              | gives chips once a day, and more for each day in a row                                                                                  |
+| `pay <player> <amount>`                                                                                              | gives some of your chips to another player                                                                                              |
+| `bet <game> <amount>`                                                                                                | bets chips on a coin flip with `flip`, or on the High Class dice with `high`                                                            |
+| `slots <amount>`                                                                                                     | bets chips on the slots                                                                                                                 |
 | `status`                                                                                                             | shows the connections, the uptime, and the version                                                                                      |
 | `help [command]`                                                                                                     | lists the commands, or explains one command or one category, such as `!help bz` or `!help fun`                                          |
 | `/config [area]`                                                                                                     | opens the settings panel, for officers, admins, and members with Manage Server                                                          |
@@ -327,6 +332,26 @@ The fun commands are on until an admin turns them off with the setting `commands
 `!calc <sum>` works out a sum, such as `!calc 64 * 2.5m`, which gives `64 * 2.5m = 160,000,000`. It takes `+`, `-`, `*` or `x`, `/`, and brackets. A number can end with `k`, `m`, or `b` for a thousand, a million, or a billion.
 
 The result has at most two decimals. When the sum and the result don't fit in one line of the game, the answer is only the result. A result must be smaller than a quadrillion (1,000,000,000,000,000).
+
+## Chips
+
+Chips are play money for everyone who can use a bridge channel, also players outside the guild. Nobody can buy them, sell them, or trade them for coins, items, or real money. They are off until an admin turns them on with the setting `chips.enabled`, on the Chips page of `/config`.
+
+Everyone starts with 500 chips. A guild member gets 100 more for each hour in the game, which Hybridge counts from the logins and logouts that it sees, so time while it is not connected pays nothing. While it pays, it also reads the member list once an hour, so a member whose logout it missed gets chips for about an hour at most.
+
+`daily` gives 250 chips once a day, and 50 more for each day in a row, up to 500. A new day starts at midnight UTC.
+
+An amount is a whole number, such as `250` or `1,000`, or `all`. A member on Discord needs a linked Minecraft account.
+
+`pay` works for every player except yourself and the bridge account. Nobody can pay while that account is logged out. A player whose last payment still waits for Mojang to find the name can't make another one until it is done.
+
+`baltop` shows the players with the most chips, also those outside the guild. It holds only players who have earned or used chips, so a player who still has the 500 from the start may not be on it. A player who leaves the guild keeps their chips and their place.
+
+- `bet flip` is a coin flip, and heads wins as many chips as the bet.
+- `bet high` rolls the High Class Archfiend Dice. A 6 returns 14 times the bet, and a 7 returns 50 times the bet.
+- `slots` spins three reels. Two of one symbol give the bet back, and three return 5 times the bet for Coal, 10 for Iron, 15 for Gold, 20 for Redstone, 25 for Emerald, and 40 for Diamond.
+
+Over many bets, `bet flip` returns all the chips, and the other two return about 95% of them.
 
 ## Raw commands
 
