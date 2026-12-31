@@ -74,17 +74,22 @@ impl Core {
         state: GuildDataState,
         now: Instant,
     ) -> Vec<Action> {
-        let state = match state {
+        // The reads of a guild whose members don't count are dropped, so the kept one gets old.
+        let refusal = self.members_refusal();
+        let state = match refusal.map_or(state, |_| self.guild_data.state_without_read()) {
             GuildDataState::Old(at) if now - at >= OLDEST => GuildDataState::Failed,
             state => state,
         };
-        let refusal = self.members_refusal();
-        if let Some(why) = state.waiting() {
-            let why = refusal.unwrap_or(why);
+        let member = self.guild_data.member(player.uuid);
+        let missing = match (state.waiting(), member) {
+            (None, Some(_)) => None,
+            (waiting, _) => refusal.or(waiting),
+        };
+        if let Some(why) = missing {
             return self.lookup_failure(&GUILD_EXPERIENCE, requester, why.into());
         }
         let name = player.name.plain();
-        let line = match self.guild_data.member(player.uuid) {
+        let line = match member {
             Some(member) => format!(
                 "{} earned {} guild experience in 7 days.",
                 bold(name),
@@ -94,12 +99,7 @@ impl Core {
             None if self.membership(player.uuid) == Membership::In => {
                 format!("Hypixel's guild data doesn't have {name} yet.")
             }
-            None => match refusal {
-                Some(why) => {
-                    return self.lookup_failure(&GUILD_EXPERIENCE, requester, why.into());
-                }
-                None => format!("{name} isn't in the guild."),
-            },
+            None => format!("{name} isn't in the guild."),
         };
         let answer = CommandAnswer::in_game(line).read_at(self.guild_data_age(state, now));
         self.answer(requester, answer)

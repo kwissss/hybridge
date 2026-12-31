@@ -287,7 +287,14 @@ fn before_an_admin_confirms_another_guild_gexp_tells_nobody_that_they_are_outsid
     assert_eq!(line, STEVE_EARNED);
     moved(&mut world);
     assert_eq!(asks(&mut world, "!gexp"), refused);
+    // Alex joined the bridge's guild after the read.
+    assert_eq!(asks(&mut world, "!gexp Alex"), refused);
     assert_eq!(asks(&mut world, "!gexp Steve"), STEVE_EARNED);
+    world.now += 5 * 60 * MINUTE;
+    let old = format!("{STEVE_EARNED} (5h old)");
+    assert_eq!(asks(&mut world, "!gexp Steve"), old);
+    world.now += 19 * 60 * MINUTE;
+    assert_eq!(asks(&mut world, "!gexp Steve"), refused);
 }
 
 fn bridge_answer(core: &mut Core, now: Instant) -> String {
