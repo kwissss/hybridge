@@ -1,5 +1,26 @@
 use super::*;
 
+// Made with a Java port of UrlFormatter.kt from shrimple-guild/pridge at 480d447.
+pub(super) const PRIDGE_VECTORS: [(&str, &str); 5] = [
+    ("https://example.com", "bõъфs#юÌãá5GćáU]Aяжzs&CJQ[+9vщἱ"),
+    (
+        "https://tenor.com/view/cat-dance-gif-12345",
+        "xцъMἶч2зchŸÎÙćqHêVCÍьÛyĉ#тòçй#Üòa#7tÕljbxÌ0ÕFTPёqэvyἶz9]",
+    ),
+    (
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "QÙô1ÜâWÍñŒF?чiõLйÑÜéщἳk+qяôxAHquюèóp{XT]нèйùoфDYúмтÙÌõZ42",
+    ),
+    (
+        "https://cdn.discordapp.com/attachments/1555310394518540460/1444000000000000000/image.png?ex=692b1c3e&is=6929cabe&hm=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef&",
+        "щ|8улœrëçяgÎыW+0fἶwцÍёeщqëh]ùыиюHnŒ|zoN-ÎἶйôòжaSюvL9{üãзἲйôÌἰ-ъXJĉнÏQ&ç]RrC25ù=ëзZyv{ÚdTкzäJvûGшõÜ-WLYἴOÌn[v7ÚDéÚK0éÏ=&ZÖ3ушÍдἷуÖ",
+    ),
+    (
+        "https://de.wikipedia.org/wiki/Größe",
+        "ÕyÚSNhJAiF1êe4+ûf025u2шÛZhŸἷòDἴ4ἰэ+ÑñqἵDŸ&ÑцLu1ĉ",
+    ),
+];
+
 #[test]
 fn a_link_keeps_its_placeholder_on_a_full_line() {
     let (mut core, now) = ready_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
