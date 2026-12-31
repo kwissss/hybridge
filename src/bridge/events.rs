@@ -139,8 +139,8 @@ pub enum Event {
     },
     // Discord took the post with this tag, but its answer cannot be read.
     PostedWithoutId(PostTag),
-    // The post of an alert failed, or its job was lost.
-    AlertLost,
+    // The post of the alert with this text failed, or its job was lost.
+    AlertLost(String),
     // A call that read or set the slash commands of a server failed, or its job was lost, but
     // Discord did not refuse it.
     CommandsFailed {

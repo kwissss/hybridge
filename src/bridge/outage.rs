@@ -15,9 +15,9 @@ impl Outage {
         self.failed_tries += 1;
     }
 
-    // Nobody saw the alert, so the next failed try posts again.
-    pub(super) fn alert_lost(&mut self) {
-        self.posted.clear();
+    // Nobody saw the alert, so the next try that fails like it posts again.
+    pub(super) fn alert_lost(&mut self, text: &str) {
+        self.posted.remove(text);
     }
 
     // What the alert about the new connection adds.

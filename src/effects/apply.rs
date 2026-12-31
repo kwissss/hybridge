@@ -31,8 +31,8 @@ pub(super) mod tests {
     use crate::bridge::tests::STEVE;
     use crate::bridge::tests::named_players::{command_of, linked_core};
     use crate::bridge::{
-        Action, ByKey, Card, ChatPost, ChatText, Event, MemberSync, ROLE_QUEUE, ReactionEmoji,
-        RelayedLines, SentLine, TraceNote,
+        Action, AlertKind, ByKey, Card, ChatPost, ChatText, Event, MemberSync, ROLE_QUEUE,
+        ReactionEmoji, RelayedLines, SentLine, TraceNote,
     };
     use crate::discord::application::Application;
     use crate::discord::members::MemberFinder;
@@ -293,6 +293,28 @@ pub(super) mod tests {
         };
         assert_eq!(answer, failed);
         assert!(queues.priority.try_recv().is_err(), "one answer");
+    }
+
+    #[tokio::test]
+    async fn an_alert_whose_post_is_lost_tells_the_core_its_text() {
+        let (effects, mut queues) = effects();
+        let card = |text: &str| Card::new(0, None, vec![text.to_string()], Vec::new());
+        let alert = |text| Action::Alert {
+            channel: Some(NonZeroU64::MIN),
+            card: card(text),
+            kind: AlertKind::Problem,
+        };
+        handle_one(&effects, alert("first")).await;
+        assert!(queues.priority.try_recv().is_err(), "the first one waits");
+        handle_one(&effects, alert("second")).await;
+        let (lost, _) = queues.priority.try_recv().expect("an event");
+        assert_eq!(lost, Event::AlertLost("second".into()));
+        let audit = Action::Audit {
+            channel: Some(NonZeroU64::MIN),
+            card: card("third"),
+        };
+        handle_one(&effects, audit).await;
+        assert!(queues.priority.try_recv().is_err(), "an audit entry");
     }
 
     #[tokio::test]

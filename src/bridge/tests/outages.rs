@@ -324,10 +324,11 @@ fn a_reconnect_to_discord_posts_no_failure_again() {
 #[test]
 fn a_failure_whose_post_was_lost_posts_again() {
     let (mut core, now) = outage();
-    assert_eq!(alerts(&mut core, now, [connect_failed()]), [REFUSED]);
+    let tries = || [connect_failed()].into_iter().chain(full());
+    assert_eq!(alerts(&mut core, now, tries()), [REFUSED, FULL]);
     for _ in 0..2 {
-        core.handle(Event::AlertLost, now);
-        let events = (0..3).map(|_| connect_failed());
+        core.handle(Event::AlertLost(REFUSED.into()), now);
+        let events = tries().chain(tries());
         assert_eq!(alerts(&mut core, now, events), [REFUSED]);
     }
 }

@@ -52,19 +52,19 @@ impl Effects {
     }
 
     // A card that also goes into the log, and only there without a channel. The core gets `lost`
-    // when the post fails.
+    // with the text when the post fails.
     pub(super) async fn logged_card(
         &self,
         channel: Option<NonZeroU64>,
         card: Card,
-        lost: Option<Event>,
+        lost: Option<fn(String) -> Event>,
         log: impl FnOnce(&str),
     ) {
         let text = card.sections.join("\n");
         let Some(channel) = channel else {
             return start_action_span().in_scope(|| log(&text));
         };
-        let owed = lost.map(|lost| Owed::new(self.priority.clone(), lost));
+        let owed = lost.map(|lost| Owed::new(self.priority.clone(), lost(text.clone())));
         self.post(|poster| {
             log(&text);
             let post = self.card_job(poster, channel, card);
