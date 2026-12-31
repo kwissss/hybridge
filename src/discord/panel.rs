@@ -25,10 +25,11 @@ use crate::bridge::{
 use crate::telemetry;
 
 // The bot's access needs its own member and roles, the panel needs the server's icon, and the
-// bot reach needs the server's owner.
+// bot reach needs the server's owner. A mention in a message needs the display name of its user.
 pub const CACHED: ResourceType = ResourceType::CHANNEL
     .union(ResourceType::ROLE)
     .union(ResourceType::MEMBER)
+    .union(ResourceType::USER)
     .union(ResourceType::GUILD);
 
 // Discord's Manage Server permission makes a member an admin of the bridge.

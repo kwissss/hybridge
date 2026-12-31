@@ -263,7 +263,9 @@ fn a_question_without_a_hypixel_key_says_what_is_missing() {
         assert_eq!(sent(&actions), []);
         assert_eq!(
             answers(&mut world.core, actions, now),
-            [gc("Lookups need a Hypixel key. Ask an admin to set one.")]
+            [gc(
+                "Lookups need a Hypixel key. The person who hosts the bridge can set one."
+            )]
         );
     }
 }
