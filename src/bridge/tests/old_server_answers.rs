@@ -145,6 +145,44 @@ fn late_server_members_leave_link_members_to_the_new_server() {
     assert!(!page.contains("<@601>"), "{page}");
 }
 
+// Link members searches for the same name on both servers, so only the server tells the answers
+// apart.
+#[test]
+fn a_late_name_search_leaves_link_members_to_the_new_server() {
+    let found = |server, member| Event::MembersSearched {
+        server: Some(server),
+        name: "wren".into(),
+        search: NameSearch::Members(vec![server_member(member, "wren", None, None)]),
+    };
+    let large = |server| Event::ServerMembers {
+        server: Some(server),
+        read: ServerMemberRead::Large,
+    };
+    let search = |server| Action::SearchMembers {
+        server: Some(server),
+        name: "wren".into(),
+    };
+    let kept = Kept {
+        player_names: directory_knows(&["Wren"]),
+        ..Kept::default()
+    };
+    let (mut core, now) = on_old_server((settings(), kept));
+    feed(&mut core, guild_list(&["Wren"]), now);
+    let open = member_press("open:link_members", &[], &[ADMIN_ROLE], false, "t0");
+    core.handle(open, now);
+    let sent = core.handle(large(SERVER), now);
+    assert!(sent.contains(&search(SERVER)), "{sent:?}");
+    moves(&mut core, now);
+    core.handle(on_new_server("area:link_members", &[]), now);
+    let sent = core.handle(large(OTHER_SERVER), now);
+    assert!(sent.contains(&search(OTHER_SERVER)), "{sent:?}");
+    assert_eq!(core.handle(found(SERVER, 601), now), []);
+    core.handle(found(OTHER_SERVER, 602), now);
+    let page = shown(&core.handle(on_new_server("link_members:list", &[]), now));
+    assert!(page.contains("Wren → <@602> · name match"), "{page}");
+    assert!(!page.contains("<@601>"), "{page}");
+}
+
 // The answer can also come before the first /config on the new server.
 #[test]
 fn a_late_refused_rename_does_not_stop_the_rename_on_the_new_server() {

@@ -37,6 +37,23 @@ fn the_flags_say_whether_the_member_list_is_read() {
 }
 
 #[test]
+fn the_number_of_members_says_whether_the_member_list_is_read() {
+    let cases = [
+        ("the most that are read", Ok(Some(10_000)), None),
+        ("one more", Ok(Some(10_001)), Some(ServerMemberRead::Large)),
+        ("no count", Ok(None), Some(ServerMemberRead::Large)),
+        (
+            "failed count",
+            Err("no answer".into()),
+            Some(ServerMemberRead::Failed),
+        ),
+    ];
+    for (case, count, expected) in cases {
+        assert_eq!(super::members::from_count(count), expected, "{case}");
+    }
+}
+
+#[test]
 fn a_refused_member_list_does_not_blame_the_intent() {
     let refused = "Response error: status code 403, Missing Access";
     assert_eq!(from_list(Err(refused.into())), ServerMemberRead::Failed);

@@ -93,7 +93,10 @@ impl World {
             body: answer_with(profiles),
             at,
         };
-        self.history.write(&entry, at).expect("a record").unwrap();
+        self.history
+            .write(&entry, at, u64::MAX)
+            .expect("a record")
+            .unwrap();
     }
 
     fn read(&self, question: &GainQuestion) -> Event {
@@ -111,7 +114,10 @@ impl World {
             let event = match &actions[at] {
                 Action::Fetch(fetch) => Some(answer(fetch.clone())),
                 Action::KeepPlayerHistory(entry) => {
-                    self.history.write(entry, wall(3)).expect("data").unwrap();
+                    self.history
+                        .write(entry, wall(3), u64::MAX)
+                        .expect("data")
+                        .unwrap();
                     None
                 }
                 Action::ReadPlayerHistory(question) if self.history_answers => {

@@ -2164,6 +2164,7 @@ dependencies = [
  "resvg",
  "rquickjs",
  "rusqlite",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",
