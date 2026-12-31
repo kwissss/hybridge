@@ -163,6 +163,10 @@ _Avoid_: Mod log, action log, audit log reason (the text beside a change in Disc
 A new mayor, or an event of the SkyBlock calendar, such as a Spooky Festival, a Dark Auction, or the opening of the vote for the mayor.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core), competition (the guild's own, for coleweight)
 
+**Bingo event**:
+One round of Bingo in SkyBlock, which runs in the first 7 days of a month and gives a player Bingo points for the goals that they complete.
+_Avoid_: SkyBlock event (a new mayor, or an event of the calendar), event alone (in the code, an `Event` is what enters the bridge core)
+
 ## Commands and lookups
 
 **Command**:

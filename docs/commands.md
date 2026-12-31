@@ -88,7 +88,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
 
-`!bingo` adds up the points of all Bingo events that the player took part in: `Steve has 310 Bingo points from 14 events, and 17 of 20 goals in the current one.` The goals are the player's own, without those of the whole community. After an event, the answer shows the goals of the last one, if the player took part. While Hypixel gives no data about the event, the answer has only the points.
+`!bingo` adds up the points of all Bingo events that the player took part in: `Steve has 310 Bingo points from 14 events, and 17 of 20 goals in the current one.` The goals are the player's own, without those of the whole community. After an event, the answer shows the goals of the last one, if the player took part, until Hypixel lists the next event. From then until the next event starts, and while Hypixel gives no data about the event, the answer has only the points.
 
 In `!firesale`, the number of an item is its full stock, and the answer doesn't say how many are left. When not all items fit in the line of the game, a bridge channel shows them all.
 
