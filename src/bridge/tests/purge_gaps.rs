@@ -1,14 +1,12 @@
 // The purge and the times in which the bridge can't see the guild.
 
 use super::members_page::{feed, four_members};
+use super::motd::after;
 use super::purge::{admin_opens, listed_without_key, review, stay};
+use super::stop_alerts::saved_downtimes;
 use super::*;
 
 const DAY: u64 = 86_400;
-
-fn after(now: Instant, seconds: u64) -> Instant {
-    now + Duration::from_secs(seconds)
-}
 
 // The purge lists who is away for more than 14 days. At the start, Alex was last seen 5 days ago,
 // and Bob 15 days ago. Steve is online.
@@ -89,14 +87,6 @@ fn ten_days_outside_the_guild_do_not_count_as_away() {
         after(now, 10 * DAY),
     );
     assert_eq!(reviewed(&mut core, back), ONLY_BOB);
-}
-
-fn saved_downtimes(actions: Vec<Action>) -> Vec<Downtime> {
-    let mut saves = actions.into_iter().filter_map(|action| match action {
-        Action::Save(Part::Downtimes(downtimes)) => Some(downtimes),
-        _ => None,
-    });
-    saves.next_back().expect("a save of the downtimes")
 }
 
 // The start of a bridge that kept these downtimes, a number of days after the one of

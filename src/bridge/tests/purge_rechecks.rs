@@ -75,6 +75,39 @@ fn a_member_who_would_not_be_listed_now_is_not_kicked() {
     }
 }
 
+const UNCHECKED: &str = "Stopped, because the stay conditions can't be checked now.";
+
+// Bob could have logged in during the disconnect, which only a new member list shows.
+#[test]
+fn no_kick_starts_between_a_reconnect_and_the_member_list() {
+    let (mut core, now) = reviewed();
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let back = now + Duration::from_secs(120);
+    let mut actions = core.handle(Event::Connected(Side::Minecraft), back);
+    actions.extend(core.handle(panel_press("purge:kick_count", &["2"], "b2"), back));
+    let sent = sends_over_time(&mut core, actions, back);
+    assert_eq!(kicks(&sent), Vec::<&str>::new());
+    let expected = format!("{UNCHECKED} Kicked 0 of 2 members.");
+    assert_eq!(summary(&mut core, back), expected);
+}
+
+// The bridge is connected again when it gives up on the answer to Alex's kick.
+#[test]
+fn a_purge_does_not_go_on_after_a_short_disconnect() {
+    let (mut core, now) = reviewed();
+    let after = |seconds| now + Duration::from_secs(seconds);
+    let started = core.handle(panel_press("purge:kick_count", &["2"], "b2"), now);
+    sends_over_time(&mut core, started, now);
+    core.handle(Event::Disconnected(Side::Minecraft), after(6));
+    let mut sent = core.handle(Event::Connected(Side::Minecraft), after(7));
+    for second in 8..=30 {
+        sent.extend(core.handle(Event::Tick, after(second)));
+    }
+    assert_eq!(kicks(&sends(sent)), Vec::<&str>::new());
+    let shown = summary(&mut core, after(30));
+    assert!(shown.starts_with(UNCHECKED), "{shown}");
+}
+
 #[test]
 fn a_purge_whose_only_member_logged_in_ends_at_once() {
     let (mut core, now) = reviewed();

@@ -237,6 +237,7 @@ impl Core {
         };
         // The review can be minutes old, and a kick can't be undone.
         let away = self.has_notice_or_grace(uuid);
+        let in_gap = self.last_seen.in_gap();
         let listed = (self.purge_list(now))
             .map(|review| review.members.iter().any(|(member, _)| *member == uuid));
         let Some(run) = self.purge.run.as_mut() else {
@@ -247,12 +248,12 @@ impl Core {
             return self.purge_next(now);
         }
         match listed {
-            Ok(true) => {}
+            Ok(true) if !in_gap => {}
             Ok(false) => {
                 run.unlisted.push(uuid);
                 return self.purge_next(now);
             }
-            Err(_) => {
+            Ok(true) | Err(_) => {
                 run.left.clear();
                 run.stopped = Some(UNCHECKED);
                 return vec![];

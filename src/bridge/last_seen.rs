@@ -104,6 +104,12 @@ impl LastSeen {
         Action::Save(Part::Downtimes(downtimes))
     }
 
+    // Whether a member could have been in the game without the bridge seeing them, until the next
+    // full member list.
+    pub(super) fn in_gap(&self) -> bool {
+        self.gap.is_some()
+    }
+
     pub fn uuids(&self) -> impl Iterator<Item = PlayerUuid> {
         self.rows.keys().copied()
     }
