@@ -4,8 +4,9 @@ use std::time::Duration;
 
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
-    BotAccess, Fetched, HeadEmoji, HeadUpload, Link, Mark, MessageRef, NetworthFailure, PlayerUuid,
-    PostOutcome, PostTag, Reaction, StopReason, SyncOutcome,
+    BotAccess, CalculatedNetworth, Fetched, HeadEmoji, HeadUpload, Link, Mark, MessageRef,
+    NetworthFailure, Numbers, PlayerHistoryNews, PlayerUuid, PostOutcome, PostTag, Reaction,
+    StopReason, SyncOutcome,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -147,17 +148,23 @@ pub enum Event {
     Written(Result<(), String>),
     // The outcome of each Action::BackUp.
     BackedUp(Result<(), String>),
+    PlayerHistory(PlayerHistoryNews),
+    // The earlier numbers for the question with this ID, or None when the read failed.
+    PlayerHistoryRead {
+        question: u64,
+        earlier: Option<Numbers>,
+    },
     // The application's emojis at the start, or None when Discord did not list them.
     HeadEmojis(Option<Vec<HeadEmoji>>),
     HeadEmojiUploaded {
         uuid: PlayerUuid,
         upload: HeadUpload,
     },
-    // The total of the networth on one profile in coins, which answers Action::CalculateNetworth.
+    // The networth on one profile, which answers Action::CalculateNetworth.
     NetworthCalculated {
         player: PlayerUuid,
         profile: String,
-        total: Result<f64, NetworthFailure>,
+        total: Result<CalculatedNetworth, NetworthFailure>,
     },
     // The new emoji of a mark, or None when the upload failed.
     MarkUploaded {
@@ -347,6 +354,8 @@ pub struct DiscordUser {
 #[derive(Debug, PartialEq)]
 pub struct Reply {
     pub author: DiscordUser,
+    // For a post of a webhook, the ID of the webhook.
+    pub user: NonZeroU64,
     // The text of the first section of a post of the bridge itself, empty when it is no card.
     pub bridge_post: Option<String>,
     pub message: NonZeroU64,

@@ -140,6 +140,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::ChatColor, "chat_look"),
         (Key::LinkEncoder, "messages"),
         (Key::Reactions, "messages"),
+        (Key::MinecraftNames, "messages"),
         (Key::FilteredWords, "messages"),
         (Key::LoginNotices, "notifications"),
         (Key::HypixelStatus, "news"),

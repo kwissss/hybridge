@@ -131,9 +131,12 @@ impl Core {
         }
         match self.membership(link.uuid) {
             Membership::In => Ok(link.uuid),
-            Membership::Outside | Membership::MaybeRenamed => {
-                Err("Only guild members can sign up.".into())
-            }
+            Membership::Outside => Err("Only guild members can sign up.".into()),
+            Membership::MaybeRenamed => Err(
+                "Hybridge can't tell yet whether you are in the guild. Log in to Hypixel, then \
+                 try again in a few minutes."
+                    .into(),
+            ),
             Membership::Unknown => {
                 Err("Hybridge doesn't know yet who is in the guild. Try again in a minute.".into())
             }

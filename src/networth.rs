@@ -7,7 +7,7 @@ use std::thread;
 use serde_json::Value;
 use tokio::sync::oneshot;
 
-use crate::bridge::{NetworthFailure, NetworthQuestion, NetworthTable};
+use crate::bridge::{CalculatedNetworth, NetworthFailure, NetworthQuestion, NetworthTable};
 use crate::telemetry::{NOT_THE_JSON, warn_failed};
 
 mod engine;
@@ -15,7 +15,7 @@ mod nbt;
 #[cfg(test)]
 mod tests;
 
-use engine::{Failure, LIMITS, Limits};
+use engine::{Calculated, Failure, LIMITS, Limits};
 
 // A question holds the whole profile of a player, so only a few wait.
 const QUEUE: usize = 8;
@@ -30,7 +30,10 @@ enum Job {
         String,
         oneshot::Sender<Result<(), &'static str>>,
     ),
-    Total(Box<NetworthQuestion>, oneshot::Sender<Result<f64, Failure>>),
+    Calculate(
+        Box<NetworthQuestion>,
+        oneshot::Sender<Result<Calculated, Failure>>,
+    ),
 }
 
 // The engine has a thread of its own, which also keeps the prices and the items.
@@ -64,19 +67,30 @@ impl Networth {
             .unwrap_or(Err("the read of the table panicked"))
     }
 
-    pub async fn total(&self, question: NetworthQuestion) -> Result<f64, NetworthFailure> {
-        let (answer, total) = oneshot::channel();
+    pub async fn calculate(
+        &self,
+        question: NetworthQuestion,
+    ) -> Result<CalculatedNetworth, NetworthFailure> {
+        let (answer, calculated) = oneshot::channel();
         let failure = |reason: &str| Failure {
             kind: NetworthFailure::Other,
             reason: reason.into(),
         };
-        let total = match self.jobs.try_send(Job::Total(Box::new(question), answer)) {
-            Ok(()) => (total.await).unwrap_or_else(|_| Err(failure("the lookup panicked"))),
+        let job = Job::Calculate(Box::new(question), answer);
+        let calculated = match self.jobs.try_send(job) {
+            Ok(()) => (calculated.await).unwrap_or_else(|_| Err(failure("the lookup panicked"))),
             Err(_) => Err(failure(FULL)),
         };
-        total.map_err(|failure| {
+        let calculated = calculated.map_err(|failure| {
             warn_failed!(failure, "cannot calculate a networth");
             failure.kind
+        })?;
+        let without_cosmetics = calculated.without_cosmetics.inspect_err(|failure| {
+            warn_failed!(failure, "cannot calculate a networth without cosmetics");
+        });
+        Ok(CalculatedNetworth {
+            total: calculated.total,
+            without_cosmetics: without_cosmetics.ok(),
         })
     }
 }
@@ -93,8 +107,8 @@ fn run(waiting: &mpsc::Receiver<Job>, limits: &Limits) {
                 };
                 let _ = answer.send(kept.ok_or(NOT_THE_JSON));
             }
-            Job::Total(question, answer) => {
-                let _ = answer.send(engine::total(&prices, &items, &question, limits));
+            Job::Calculate(question, answer) => {
+                let _ = answer.send(engine::calculate(&prices, &items, &question, limits));
             }
         }));
     }

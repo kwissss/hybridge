@@ -52,6 +52,13 @@ impl LateAnswers {
         Some(self.0.remove(at).answered(now))
     }
 
+    // The late echo of such a line still answers no other line.
+    pub(super) fn forget_origins(&mut self, gone: impl Fn(&Origin) -> bool) {
+        for line in &mut self.0 {
+            line.origin.take_if(|origin| gone(origin));
+        }
+    }
+
     fn forget_old(&mut self, now: Instant) {
         (self.0).retain(|line| now.duration_since(line.given_up) < MEMORY);
     }

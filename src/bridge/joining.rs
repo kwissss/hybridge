@@ -10,6 +10,7 @@ use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::guild_commands::{EntryCommand, Outcome};
+use super::guild_minimums::{Check, NoLevel};
 use super::in_game::GameLine;
 use super::join_cards::JoinCheck;
 use super::join_checks::{JoinChecks, Wanted, waits_until};
@@ -321,17 +322,19 @@ impl Core {
         {
             return Decision::Officers(JoinCheck::unbanned(uuid, ""));
         }
-        let settings = &self.settings;
-        let why = if self.link_of_uuid(uuid).is_none() {
-            "they have no linked Discord account"
-        } else if settings.min_level() > 0 && !settings.lookups() {
-            "there's no Hypixel API key to check the SkyBlock level"
-        } else if settings.min_level() > 0 && !settings.reads_outside_guild() {
-            "the Guild key reads only guild members and the API key is missing"
-        } else if settings.max_coleweight_place().is_some() && !settings.coleweight() {
-            "there's a minimum coleweight place, but coleweight is off"
-        } else {
-            return Decision::Minimums;
+        let checks = (self.settings.level_check(), self.settings.place_check());
+        let why = match checks {
+            _ if self.link_of_uuid(uuid).is_none() => "they have no linked Discord account",
+            (Check::CannotRun(NoLevel::NoKey), _) => {
+                "there's no Hypixel API key to check the SkyBlock level"
+            }
+            (Check::CannotRun(NoLevel::GuildKeyAlone), _) => {
+                "the Guild key reads only guild members and the API key is missing"
+            }
+            (_, Check::CannotRun(())) => {
+                "there's a minimum coleweight place, but coleweight is off"
+            }
+            _ => return Decision::Minimums,
         };
         Decision::not_taken(uuid, why)
     }

@@ -21,7 +21,7 @@ const STACK: usize = 1 << 20;
 
 pub struct Limits {
     pub memory: usize,
-    // It counts once for the start of the engine, and again for the lookup.
+    // It counts once for the start of the engine, and again for both numbers of the lookup.
     pub time: Duration,
     // The bytes that all items of a player may unpack to.
     pub unpacked: usize,
@@ -34,14 +34,19 @@ pub const LIMITS: Limits = Limits {
     unpacked: 16 << 20,
 };
 
-// The total of a player in a fresh engine, so a script that failed or filled its memory leaves
+pub struct Calculated {
+    pub total: f64,
+    pub without_cosmetics: Result<f64, Failure>,
+}
+
+// The networth of a player in a fresh engine, so a script that failed or filled its memory leaves
 // nothing for the next lookup. The prices and the items are the answers that the API gave.
-pub fn total(
+pub fn calculate(
     prices: &str,
     items: &str,
     question: &NetworthQuestion,
     limits: &Limits,
-) -> Result<f64, Failure> {
+) -> Result<Calculated, Failure> {
     let undecodable = Rc::new(Cell::new(false));
     let result = run(prices, items, question, limits, undecodable.clone());
     result.map_err(|reason| Failure {
@@ -82,7 +87,7 @@ fn run(
     question: &NetworthQuestion,
     limits: &Limits,
     undecodable: Rc<Cell<bool>>,
-) -> Result<f64, String> {
+) -> Result<Calculated, String> {
     let runtime = Runtime::new().map_err(|err| err.to_string())?;
     runtime.set_memory_limit(limits.memory);
     runtime.set_max_stack_size(STACK);
@@ -94,18 +99,28 @@ fn run(
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= left.ends.get())));
     let context = Context::full(&runtime).map_err(|err| err.to_string())?;
     context.with(|ctx| {
-        let total = || {
+        let calculator = || {
             let calculate = started(&ctx, items, decoder(budget.clone(), undecodable))?;
             budget.ends.set(Instant::now() + limits.time);
             let member = ctx.json_parse(question.member.to_string())?;
             let museum = ctx.json_parse(json!(question.museum).to_string())?;
             let prices = ctx.json_parse(prices)?;
-            let total: Promise = calculate.call((member, museum, question.bank as f64, prices))?;
-            total.finish::<f64>()
+            calculate.call((member, museum, question.bank as f64, prices))
         };
-        let total = total().catch(&ctx).map_err(|err| err.to_string())?;
-        // JavaScript gives NaN for a sum with a missing number.
-        (total.is_finite().then_some(total)).ok_or_else(|| format!("the total is {total}"))
+        let calculator: Function = calculator().catch(&ctx).map_err(|err| err.to_string())?;
+        let sum = |method: &str| {
+            let sum = || calculator.call::<_, Promise>((method,))?.finish::<f64>();
+            let sum = sum().catch(&ctx).map_err(|err| err.to_string())?;
+            // JavaScript gives NaN for a sum with a missing number.
+            (sum.is_finite().then_some(sum)).ok_or_else(|| format!("the sum is {sum}"))
+        };
+        Ok(Calculated {
+            total: sum("getNetworth")?,
+            without_cosmetics: sum("getNonCosmeticNetworth").map_err(|reason| Failure {
+                kind: NetworthFailure::Other,
+                reason,
+            }),
+        })
     })
 }
 

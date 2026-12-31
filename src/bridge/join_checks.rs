@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
-use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
+use super::coleweight::{Coleweight, Reading, top};
+use super::guild_minimums::{Check, LevelAnswer, PlaceAnswer};
 use super::join_card_facts::Progress;
 use super::join_cards::JoinCheck;
 use super::joining::Decision;
@@ -17,6 +18,9 @@ const WAITS: Duration = Duration::from_secs(3);
 pub(super) type FoundLevel = Result<Read<Option<Progress>>, String>;
 // None when the player's SkyBlock API is hidden.
 pub(super) type FoundColeweight = Result<Option<Coleweight>, String>;
+
+// How the player meets a minimum, with no text when none counts, or why they are not taken.
+type Outcome = Result<Option<String>, String>;
 
 // What the bridge looks up about the player of a join request.
 pub(super) enum Wanted<T> {
@@ -52,6 +56,16 @@ impl<T> Wanted<T> {
             *self = Wanted::Asked;
         }
         asks
+    }
+
+    // None while an answer is missing that a minimum still needs, and no text when no minimum
+    // needs one or nothing was looked up.
+    fn outcome(&self, needed: bool, judge: impl FnOnce(&T) -> Outcome) -> Option<Outcome> {
+        match self {
+            Wanted::Found(found) => Some(judge(found)),
+            Wanted::ToAsk | Wanted::Asked if needed => None,
+            Wanted::ToAsk | Wanted::Asked | Wanted::NotLookedUp => Some(Ok(None)),
+        }
     }
 
     fn found(&mut self, found: impl FnOnce() -> T) {
@@ -140,8 +154,8 @@ impl Core {
     // `join_decision` leaves the request to the officers.
     fn mark_new_minimums(&mut self) {
         let settings = &self.settings;
-        let level = settings.min_level() > 0 && settings.reads_outside_guild();
-        let place = settings.max_coleweight_place().is_some() && settings.coleweight();
+        let level = settings.level_check() == Check::Runs;
+        let place = settings.place_check() == Check::Runs;
         for check in &mut self.joining.checks.auto_accepts {
             check.level.need_if(level);
             check.coleweight.need_if(place);
@@ -231,59 +245,43 @@ impl Core {
         (now >= pending.until).then(|| Err(format!("{late} didn't come in time")))
     }
 
-    // None while the level is missing, and no text when no level is needed.
-    fn level_outcome(&self, level: &Wanted<FoundLevel>) -> Option<Result<Option<String>, String>> {
-        let min = self.settings.min_level();
-        // An admin can remove the minimum while the answer is on its way.
-        if min == 0 {
-            return Some(Ok(None));
-        }
-        let read = match level {
-            Wanted::NotLookedUp => return Some(Ok(None)),
-            Wanted::ToAsk | Wanted::Asked => return None,
-            Wanted::Found(read) => read,
-        };
-        Some(match read.as_ref().map(|read| &read.found) {
-            Err(_) => Err("Hybridge couldn't check the SkyBlock level".into()),
-            Ok(None) => Err("they have no SkyBlock profile".into()),
-            Ok(Some(Progress { level, .. })) if *level < u64::from(min) => Err(format!(
-                "their SkyBlock level is {level}, below the minimum of {min}"
-            )),
-            Ok(Some(Progress { level, .. })) => {
-                Ok(Some(format!("SkyBlock level {level} of at least {min}")))
+    fn level_outcome(&self, level: &Wanted<FoundLevel>) -> Option<Outcome> {
+        let needed = self.settings.level_check() != Check::NotNeeded;
+        level.outcome(needed, |read| {
+            let level = (read.as_ref()).map(|read| read.found.as_ref().map(|found| found.level));
+            match self.settings.judge_level(level) {
+                LevelAnswer::NoMinimum => Ok(None),
+                LevelAnswer::Met { level, min } => {
+                    Ok(Some(format!("SkyBlock level {level} of at least {min}")))
+                }
+                LevelAnswer::Below { level, min } => Err(format!(
+                    "their SkyBlock level is {level}, below the minimum of {min}"
+                )),
+                LevelAnswer::NoProfile { .. } => Err("they have no SkyBlock profile".into()),
+                LevelAnswer::Failed => Err("Hybridge couldn't check the SkyBlock level".into()),
             }
         })
     }
 
-    fn place_outcome(
-        &self,
-        coleweight: &Wanted<FoundColeweight>,
-    ) -> Option<Result<Option<String>, String>> {
-        // An admin can remove the minimum while the answer is on its way.
-        let Some(max) = self.settings.max_coleweight_place() else {
-            return Some(Ok(None));
-        };
-        let read = match coleweight {
-            Wanted::NotLookedUp => return Some(Ok(None)),
-            Wanted::ToAsk | Wanted::Asked => return None,
-            Wanted::Found(read) => read,
-        };
-        Some(match read {
-            Err(_) => Err("Hybridge couldn't check the coleweight".into()),
-            Ok(None) => {
+    fn place_outcome(&self, coleweight: &Wanted<FoundColeweight>) -> Option<Outcome> {
+        let needed = self.settings.place_check() != Check::NotNeeded;
+        let at = |place: u32| thousands(u64::from(place));
+        coleweight.outcome(needed, |read| match self.settings.judge_place(read) {
+            PlaceAnswer::NoMinimum => Ok(None),
+            PlaceAnswer::Met { place, lowest } => Ok(Some(format!(
+                "coleweight place {} in {}",
+                at(place),
+                top(lowest)
+            ))),
+            PlaceAnswer::NotMet { place, lowest } => Err(format!(
+                "they're at coleweight place {}, and the guild asks for {}",
+                at(place),
+                top(lowest)
+            )),
+            PlaceAnswer::HiddenApi => {
                 Err("their SkyBlock API is hidden, so their coleweight place isn't known".into())
             }
-            Ok(Some(Coleweight { place, .. })) => {
-                let at = thousands(u64::from(*place));
-                let top = top(max);
-                if meets_place(Some(*place), max) {
-                    Ok(Some(format!("coleweight place {at} in {top}")))
-                } else {
-                    Err(format!(
-                        "they're at coleweight place {at}, and the guild asks for {top}"
-                    ))
-                }
-            }
+            PlaceAnswer::Failed => Err("Hybridge couldn't check the coleweight".into()),
         })
     }
 
@@ -314,11 +312,7 @@ impl Core {
         reading: &Reading,
         now: Instant,
     ) -> Vec<Action> {
-        let found = match reading {
-            Reading::Good(read) => Ok(Some(read.clone())),
-            Reading::Hidden => Ok(None),
-            Reading::Failed => Err(no_answer()),
-        };
+        let found = reading.found();
         for check in self.join_checks_of(uuid) {
             check.coleweight.found(|| found.clone());
         }

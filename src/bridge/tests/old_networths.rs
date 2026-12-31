@@ -1,6 +1,7 @@
 // `!networth` answers from older data when Hypixel does not answer, and its calculation ends after
 // the reads.
 use super::lookups::{answers, prefix_from};
+use super::networth::only_total;
 use super::next_rank_promotions::{check, failed};
 use super::old_answers::{HOUR, World, good, is_read, only_profiles};
 use super::*;
@@ -26,7 +27,7 @@ fn networth(
     let calculated = Event::NetworthCalculated {
         player: POLARBLUNK,
         profile: "Apple".into(),
-        total,
+        total: total.map(only_total),
     };
     actions.extend(world.core.handle(calculated, ended));
     answers(&mut world.core, actions, ended)

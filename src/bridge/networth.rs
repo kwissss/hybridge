@@ -2,17 +2,22 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::answer_style::shortened;
 use super::asking::Asking;
 use super::cached::{Cached, State};
-use super::commands::networth::{Coins, NETWORTH, networth_answer};
+use super::commands::networth::{NETWORTH, networth_answer};
+use super::commands::purse::Coins;
 use super::commands::skyblock::api_off;
 use super::data_ages::{DataAge, DataTime, or_old};
 use super::directory::Player;
 use super::fetches::unavailable;
+use super::gains::{NumbersNow, Records};
 use super::lookup_answers::{asked_profile, failure, needed};
-use super::player_api::{ActiveProfiles, Profile};
+use super::player_api::{ActiveProfiles, Profile, Profiles, profiles_of};
 use super::questions::{PlayerRead, Question};
-use super::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
+use super::{
+    Action, Cause, Core, Fetch, NetworthTotal, PlayerHistoryEntry, PlayerUuid, ProfileId, Requester,
+};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);
 const ITEMS_COUNT: Duration = Duration::from_secs(86_400);
@@ -31,6 +36,14 @@ pub struct NetworthQuestion {
     pub member: Value,
     pub museum: Option<Value>,
     pub bank: u64,
+}
+
+// In coins.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CalculatedNetworth {
+    pub total: f64,
+    // None when only this calculation failed.
+    pub without_cosmetics: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -167,7 +180,7 @@ impl Core {
             asked_by: vec![ask.asked_by],
             profile: found.name.clone(),
             profile_id: found.id,
-            coins: Coins::of(found),
+            coins: Coins::of(&found.member, found.bank),
             read_at,
             museum_at: None,
             member: found.member.clone(),
@@ -285,7 +298,7 @@ impl Core {
         &mut self,
         player: PlayerUuid,
         profile: &str,
-        total: Result<f64, NetworthFailure>,
+        total: Result<CalculatedNetworth, NetworthFailure>,
         now: Instant,
     ) -> Vec<Action> {
         let calculated = (self.networths.pending)
@@ -295,6 +308,7 @@ impl Core {
             .next();
         let Some(Pending {
             asked_by,
+            profile_id,
             coins,
             museum,
             read_at,
@@ -308,21 +322,92 @@ impl Core {
         let museum_counts = total.is_ok() || matches!(museum, Some(Museum::Shown(_)));
         let time = (museum_at.filter(|_| museum_counts)).map_or(read_at, |at| read_at.older(at));
         let age = self.data_age(time, now);
+        let CalculatedNetworth {
+            total,
+            without_cosmetics,
+        } = match total {
+            Ok(calculated) => calculated,
+            Err(failed) => return self.networth_unknown(asked_by, profile, failed, age),
+        };
+        let bank = coins.bank.is_some();
+        let with_museum = matches!(museum, Some(Museum::Shown(_)));
+        let mut actions = Vec::new();
+        if let (Some(profile), Some(at)) = (profile_id, time.new_read()) {
+            actions.push(Action::KeepPlayerHistory(PlayerHistoryEntry::Networth(
+                NetworthTotal {
+                    player,
+                    profile,
+                    at: self.wall_time(at),
+                    total,
+                    bank,
+                    museum: with_museum,
+                },
+            )));
+        }
+        let mut numbers = coins.numbers().to_vec();
+        numbers.push(Some(total.round() as u64));
+        let shown = NumbersNow {
+            player,
+            numbers,
+            falls: true,
+            records: profile_id.map(|profile| Records::Networth {
+                player,
+                profile,
+                bank,
+                museum: with_museum,
+            }),
+            read_at: read_at.at,
+        };
+        let earlier = move |record: &str| {
+            let Profiles::Found(found) = profiles_of(record, player) else {
+                return None;
+            };
+            let found = found.selected_or_first();
+            Some(Coins::of(&found.member, found.bank).numbers().into())
+        };
+        let profile = profile.to_string();
+        let detail = without_cosmetics
+            .map(|coins| format!("{} without cosmetics", shortened(coins.round() as u64)));
+        actions.extend(
+            self.with_earlier(shown, earlier, now, move |core, counts, _| {
+                (asked_by.into_iter())
+                    .flat_map(|(requester, name)| {
+                        let line = |counts| {
+                            Ok(networth_answer(
+                                &name,
+                                &profile,
+                                coins,
+                                museum.as_ref(),
+                                counts,
+                            ))
+                        };
+                        let detail = detail.as_deref();
+                        core.answer_line_with_gains(requester, &NETWORTH, age, counts, detail, line)
+                    })
+                    .collect()
+            }),
+        );
+        actions
+    }
+
+    fn networth_unknown(
+        &mut self,
+        asked_by: Vec<AskedBy>,
+        profile: &str,
+        failed: NetworthFailure,
+        age: Option<DataAge>,
+    ) -> Vec<Action> {
         (asked_by.into_iter())
             .flat_map(|(requester, name)| {
-                let answer = match total {
-                    Ok(total) => {
-                        let line = networth_answer(&name, profile, &coins, museum.as_ref(), total);
-                        CommandAnswer::in_game(line).read_at(age)
-                    }
-                    Err(NetworthFailure::Undecodable) => {
+                let answer = match failed {
+                    NetworthFailure::Undecodable => {
                         let text = format!(
                             "{name} ({profile}) has an item that Hybridge can't read, so the \
                              networth is not known."
                         );
                         failure(&NETWORTH, text).read_at(age)
                     }
-                    Err(NetworthFailure::Other) => failure(
+                    NetworthFailure::Other => failure(
                         &NETWORTH,
                         format!("The networth of {name} could not be calculated. Try again later."),
                     ),

@@ -1,5 +1,7 @@
 use std::time::Instant;
 
+use serde_json::Value;
+
 use super::Definition;
 use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
@@ -9,6 +11,7 @@ use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
 use crate::bridge::data_ages::or_old;
 use crate::bridge::directory::Player;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::player_api::Achievements;
 use crate::bridge::questions::{PlayerRead, Question};
@@ -71,7 +74,10 @@ impl Core {
         let read_at = read.map(|(_, time)| time).filter(|_| treasures > 0);
         let mut actions = Vec::new();
         for ask in self.lookup_commands.nucleus.asking.collect(uuid) {
-            let lookup = Lookup::line(&NUCLEUS, move |profile| nucleus_answer(profile, treasures))
+            let answer = move |profile: &MemberProfile, [runs]: [Count; 1]| {
+                nucleus_answer(profile, runs, treasures)
+            };
+            let lookup = Lookup::with_gains(&NUCLEUS, nucleus_numbers, answer)
                 .with_profile(ask.profile)
                 .with_other_data_at(read_at);
             actions.extend(self.look_up(ask.requester, lookup, ask.player, ask.cause, now));
@@ -89,12 +95,16 @@ const CRYSTALS: [&str; 5] = [
     "topaz_crystal",
 ];
 
-fn nucleus_answer(profile: &MemberProfile, treasures: u64) -> Answer {
-    let (player, name) = (&profile.player, &profile.profile);
-    let crystals = &profile.member["mining_core"]["crystals"];
+fn nucleus_numbers(member: &Value) -> [Option<u64>; 1] {
+    let crystals = &member["mining_core"]["crystals"];
     let placed = CRYSTALS.map(|crystal| experience(&crystals[crystal]["total_placed"]));
     let runs = placed.into_iter().fold(u64::MAX, u64::min);
-    if runs == 0 && treasures == 0 {
+    [crystals.is_object().then_some(runs)]
+}
+
+fn nucleus_answer(profile: &MemberProfile, runs: Count, treasures: u64) -> Answer {
+    let (player, name) = (&profile.player, &profile.profile);
+    if runs.number == 0 && treasures == 0 {
         return Ok(format!(
             "No Crystal Nucleus runs found for {player} ({name})."
         ));
@@ -102,8 +112,8 @@ fn nucleus_answer(profile: &MemberProfile, treasures: u64) -> Answer {
     let mut line = format!(
         "{} ({name}) {} Crystal Nucleus {}",
         bold(player),
-        bold(thousands(runs)),
-        noun(runs, "run", "runs")
+        runs.bold(),
+        noun(runs.number, "run", "runs")
     );
     if treasures > 0 {
         let treasures_noun = noun(treasures, "treasure", "treasures");

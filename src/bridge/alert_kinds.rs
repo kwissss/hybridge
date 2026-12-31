@@ -49,6 +49,10 @@ alert_kinds! {
     OfferInviteFailed,
     OtherGuild,
     OutsideGuild,
+    PlayerHistoryFailing,
+    PlayerHistoryGrows,
+    PlayerHistoryOff,
+    PlayerHistoryShort,
     Problem,
     Reconnecting,
     ReconnectsStopped,
@@ -111,6 +115,10 @@ impl AlertKind {
             | AlertKind::LinkMessageNotPosted
             | AlertKind::OtherGuild
             | AlertKind::OutsideGuild
+            | AlertKind::PlayerHistoryFailing
+            | AlertKind::PlayerHistoryGrows
+            | AlertKind::PlayerHistoryOff
+            | AlertKind::PlayerHistoryShort
             | AlertKind::Problem
             | AlertKind::ReconnectsStopped
             | AlertKind::SignUpNotPosted
@@ -157,6 +165,10 @@ impl AlertKind {
             | AlertKind::OfferDmFailed
             | AlertKind::OfferInviteFailed
             | AlertKind::OtherGuild
+            | AlertKind::PlayerHistoryFailing
+            | AlertKind::PlayerHistoryGrows
+            | AlertKind::PlayerHistoryOff
+            | AlertKind::PlayerHistoryShort
             | AlertKind::Problem
             | AlertKind::Reconnecting
             | AlertKind::RoleNotTaken
@@ -205,6 +217,10 @@ impl AlertKind {
             AlertKind::OfferInviteFailed => "offer_invite_failed",
             AlertKind::OtherGuild => "other_guild",
             AlertKind::OutsideGuild => "outside_guild",
+            AlertKind::PlayerHistoryFailing => "player_history_failing",
+            AlertKind::PlayerHistoryGrows => "player_history_grows",
+            AlertKind::PlayerHistoryOff => "player_history_off",
+            AlertKind::PlayerHistoryShort => "player_history_short",
             AlertKind::Problem => "problem",
             AlertKind::Reconnecting => "reconnecting",
             AlertKind::ReconnectsStopped => "reconnects_stopped",

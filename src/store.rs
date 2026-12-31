@@ -1,14 +1,12 @@
-use std::fs::{OpenOptions, Permissions};
 use std::num::NonZeroU64;
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, Params, ToSql};
-use tracing::warn;
 
-use crate::bridge::{self, Kept, MessageRef, Part, PlayerUuid, RowChanges};
+use crate::bridge::{Kept, MessageRef, Part, PlayerUuid, RowChanges};
+use crate::sqlite::{self, unix};
 use crate::telemetry;
 
 mod announced_version;
@@ -69,27 +67,8 @@ pub struct Store {
 
 impl Store {
     pub fn open(path: &Path) -> Result<Self, OpenError> {
-        // The database holds a refresh token, so only the bridge user may read it. SQLite
-        // gives its journal the same mode. The mode applies only to a new file, so a file
-        // restored or copied in with a wider mode is narrowed.
-        let file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .mode(0o600)
-            .open(path)
-            .map_err(OpenError::File)?;
-        let mode = file
-            .metadata()
-            .map_err(OpenError::File)?
-            .permissions()
-            .mode();
-        // The mask covers setuid, setgid, the sticky bit, the owner's execute bit, and any
-        // access of the group and others.
-        if mode & 0o7177 != 0
-            && let Err(err) = file.set_permissions(Permissions::from_mode(0o600))
-        {
-            warn!(error = %err, "cannot make the database readable by its owner only");
-        }
+        // The database holds a refresh token.
+        sqlite::private_file(path).map_err(OpenError::File)?;
         let mut connection = Connection::open(path)?;
         // A damaged file stops the start before a migration writes to it or copies it. A
         // migration runs in a transaction, so it leaves a sound file sound.
@@ -276,10 +255,6 @@ impl ToSql for PlayerUuid {
     }
 }
 
-fn unix(time: SystemTime) -> i64 {
-    i64::try_from(bridge::unix(time)).unwrap_or(i64::MAX)
-}
-
 fn time(seconds: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
 }
@@ -321,4 +296,4 @@ mod player_tests;
 #[cfg(test)]
 mod schema_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
