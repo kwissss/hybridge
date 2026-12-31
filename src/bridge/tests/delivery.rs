@@ -333,6 +333,7 @@ fn filtered_words_in_a_reply_target_are_censored() {
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
             reply_to: Some(Reply {
                 author: user(target),
+                user: NonZeroU64::new(8).unwrap(),
                 bridge_post: None,
                 message: MESSAGE_ID,
             }),

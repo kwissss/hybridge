@@ -42,7 +42,7 @@ fn gave_up_then_sent(message: u64, next: &str) -> Vec<Action> {
 }
 
 // Each step has its time in milliseconds and what the core does.
-fn check(core: &mut Core, start: Instant, steps: Vec<(u64, Event, Vec<Action>)>) {
+pub(super) fn check(core: &mut Core, start: Instant, steps: Vec<(u64, Event, Vec<Action>)>) {
     for (step, (ms, event, expected)) in steps.into_iter().enumerate() {
         let actions = core.handle(event, start + Duration::from_millis(ms));
         assert_eq!(

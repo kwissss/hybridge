@@ -79,6 +79,7 @@ mod guild_api;
 mod guild_commands;
 mod guild_data;
 mod guild_info;
+mod guild_minimums;
 mod guild_notifications;
 mod guild_question;
 mod guild_ranks;
@@ -146,6 +147,7 @@ mod mute_sync;
 mod name_changes;
 mod name_pings;
 mod named_players;
+mod names_in_game;
 mod networth;
 mod new_members;
 mod nicknames_page;
@@ -236,7 +238,7 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use accounts::Links;
-pub use actions::{AccountState, Action, FormField, PanelResponse, Relayed, Response};
+pub use actions::{AccountState, Action, FormField, Logout, PanelResponse, Relayed, Response};
 pub use alert_kinds::{AlertKind, AlertLevel};
 use anniversaries::JoinDates;
 pub use art::Art;
@@ -402,8 +404,8 @@ pub struct Core {
     // The members whose /top week waits for the guild data.
     top_week_asked: Vec<Requester>,
     started: Option<Instant>,
-    // The reply to a confirmed /logout, which gets the login link too.
-    logout_reply: Option<officer_replies::Reply>,
+    // What the last confirmed /logout is for, and its reply, which gets the login link too.
+    logout_reply: Option<(Logout, officer_replies::Reply)>,
     // The private replies to the presses of Log in, with the time of each press.
     login_replies: Vec<(Requester, Instant)>,
     recommended_pressed: Vec<Recommended>,

@@ -79,6 +79,7 @@ pub(super) fn discord_message(
             target.member.as_ref(),
             target.webhook_id.is_some(),
         ),
+        user: target.author.id.into_nonzero(),
         bridge_post: (Some(target.author.id) == own_id)
             .then(|| first_text(&target.components).unwrap_or_default()),
         message: target.id.into_nonzero(),

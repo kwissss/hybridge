@@ -83,6 +83,7 @@ impl Core {
                 self.bridge_account.logged_in(name, uuid);
                 let mut actions = self.end_first_listed(uuid);
                 actions.extend(self.logged_in_replies(now));
+                actions.extend(self.saved_login_stays());
                 actions
             }
             Event::Tick => vec![],
@@ -118,16 +119,15 @@ impl Core {
             Event::CheckKey => self.check_keys(now),
             Event::Closed(reason) => self.closed(&reason),
             Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
-            Event::LoginFailed(problem) => {
-                let mut actions = vec![Action::alert(AlertKind::Problem, alert(problem, RED))];
-                actions.extend(self.login_failed(now));
-                actions
-            }
+            Event::LoginFailed {
+                problem,
+                saved_login,
+            } => self.login_failed(problem, saved_login, now),
             Event::LoginExpired => self.login_expired(now),
             Event::LoginPrompt(link) => {
                 let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());
-                if let Some(reply) = self.logout_reply.take() {
+                if let Some((_, reply)) = self.logout_reply.take() {
                     let text = format!(
                         "Open {link} in a private browser window, and log in with the bridge account, not your own."
                     );

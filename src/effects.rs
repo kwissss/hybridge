@@ -6,7 +6,7 @@ use tokio::sync::mpsc::error::TrySendError;
 use tracing::Instrument;
 
 use crate::api::Api;
-use crate::bridge::{Event, Fetch, Fetched, HypixelKey, StopReason};
+use crate::bridge::{Event, Fetch, Fetched, HypixelKey, Logout, StopReason};
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
@@ -54,7 +54,7 @@ pub struct Effects {
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     // Closed when the file of the history cannot be used.
     pub player_history: mpsc::Sender<Traced<Job>>,
-    pub logout: mpsc::Sender<()>,
+    pub logout: mpsc::Sender<Logout>,
     pub start_minecraft: mpsc::Sender<()>,
     pub stop: mpsc::Sender<StopReason>,
     pub instruments: Instruments,

@@ -84,7 +84,7 @@ impl Action {
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)
-            | Action::Logout
+            | Action::Logout(_)
             | Action::Fetch(_)
             | Action::FetchWithGuildKey(_)
             | Action::CalculateNetworth { .. } => None,
@@ -152,7 +152,7 @@ impl Action {
             | Action::ReconnectMinecraft
             | Action::StartMinecraft
             | Action::Stop(_)
-            | Action::Logout
+            | Action::Logout(_)
             | Action::Fetch(_)
             | Action::FetchWithGuildKey(_)
             | Action::CalculateNetworth { .. } => false,
