@@ -91,7 +91,7 @@ fn questions(actions: &[Action]) -> Vec<(String, String)> {
             let mut parts = button.id.splitn(4, ':');
             let (cfg, panel, verb, argument) =
                 (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
-            matches!(verb, "reset" | "move").then(|| {
+            matches!(verb, "reset" | "move" | "message_privacy").then(|| {
                 (
                     button.id.clone(),
                     format!("{cfg}:{panel}:cancel_{verb}:{argument}"),
@@ -179,6 +179,7 @@ fn configured() -> (Settings, Kept) {
                 at: wall(0),
                 until: None,
                 left_to_officer: false,
+                accounts: [].into(),
             })
             .collect(),
         player_names: directory_knows(&names),

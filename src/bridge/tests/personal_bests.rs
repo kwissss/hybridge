@@ -5,8 +5,9 @@ use super::fun::steve_types;
 use super::me_in_commands::game_line;
 use super::profile_facts::assert_answers;
 use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, game_answer, game_answer_about};
-use super::worst_name_profiles::{asks, profiles};
+use super::worst_name_profiles::asks;
 use super::worst_names::Row;
+use super::worst_profile::profiles;
 use super::*;
 
 // These numbers of the normal floors, and of the Master Mode floors, have one completion in a

@@ -226,7 +226,14 @@ fn each_answer_from_old_data_is_whole_with_the_worst_names_also_on_the_second_tr
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(shorter, BTreeSet::from(SHORTENED));
-    let of_each_read = ["level", "commissions", "museum", "garden", "networth"];
+    let of_each_read = [
+        "level",
+        "commissions",
+        "museum",
+        "garden",
+        "networth",
+        "bingo",
+    ];
     let missing: Vec<_> = (of_each_read.iter())
         .filter(|command| !covered.contains(*command))
         .collect();

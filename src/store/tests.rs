@@ -61,9 +61,11 @@ fn bans_survive_a_restart() {
         at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
         until: until.map(|seconds| UNIX_EPOCH + Duration::from_secs(seconds)),
         left_to_officer: false,
+        accounts: [].into(),
     };
     let steve = Ban {
         left_to_officer: true,
+        accounts: [member(9), member(1_234_567_890_123_456_789)].into(),
         ..ban(STEVE, None)
     };
     let alex = ban(ALEX, Some(1_702_592_000));

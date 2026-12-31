@@ -323,6 +323,7 @@ impl Core {
     ) -> Vec<Action> {
         let user = asker.id;
         let command = commands::written(definition, std::slice::from_ref(&player));
+        let command = OutsideText::from(command).to_string();
         let refuse = |text: &str| {
             vec![
                 Action::Respond {

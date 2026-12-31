@@ -52,7 +52,7 @@ impl Core {
             ),
         )];
         if let Some(stop) = stop_reason(reason) {
-            self.connections.stop_reconnecting();
+            self.connections.stop_reconnecting(stop);
             actions.push(Action::alert(
                 AlertKind::ReconnectsStopped,
                 alert(stop.into(), RED),
