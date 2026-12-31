@@ -16,6 +16,8 @@ pub const LINK: Definition = Definition {
     link_hint: true,
     // The code in guild chat proves who owns the Minecraft account.
     always_in_game: true,
+    // Only the read of a profile has one, so a code comes at once.
+    starts_own_cooldown: true,
     ..Definition::new(
         "link",
         "Link",
@@ -46,7 +48,7 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
                 Fallback::Reason,
                 now,
             ),
-            None => core.start_link(member, invocation.requester, now),
+            None => core.start_link(member, &invocation.username, invocation.requester, now),
         },
     }
 }
