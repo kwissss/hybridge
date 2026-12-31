@@ -26,7 +26,7 @@ fn level(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
 // SkyBlock levels each need 100 experience.
 const XP_PER_LEVEL: u64 = 100;
 
-fn skyblock_experience(member: &Value) -> Option<u64> {
+pub(super) fn skyblock_experience(member: &Value) -> Option<u64> {
     amount(&member["leveling"]["experience"])
 }
 

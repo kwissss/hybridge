@@ -308,7 +308,8 @@ fn the_longest_line_about_other_data_than_a_profile_has_room_for_its_gain() {
 // The commands with a gain that have their rows in the table of gain_lines.rs come from there. These
 // have theirs in pridge_gain_lines.rs, in coin_changes.rs, and in this file. A new command about a
 // player goes here or into the list of those without a gain.
-const OTHERS_WITH_GAINS: [&str; 11] = [
+const OTHERS_WITH_GAINS: [&str; 12] = [
+    "pb",
     "level",
     "skills",
     "slayer",
@@ -323,7 +324,8 @@ const OTHERS_WITH_GAINS: [&str; 11] = [
 ];
 
 // `!coleweight` has a gain of its own.
-const WITHOUT_GAINS: [&str; 18] = [
+const WITHOUT_GAINS: [&str; 19] = [
+    "sb",
     "profiles",
     "lastrun",
     "essence",

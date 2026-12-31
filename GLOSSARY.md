@@ -95,7 +95,7 @@ _Avoid_: Last seen (that is the bridge's own record of a guild member), Hypixel 
 
 **Guild experience**:
 The experience that a guild member earns for the guild by playing on Hypixel.
-_Avoid_: GEXP, GXP
+_Avoid_: GEXP, GXP, except for the command `!gexp`, which players type
 
 **Guild rank**:
 A rank in the guild, such as Member or Officer. The Guild Master is the top rank.

@@ -181,8 +181,11 @@ impl Core {
                 actions
             }
             Answer::Garden(uuid, profile, read) => self.garden_read(uuid, profile, &read, now),
-            Answer::Guild(_) if !everybody => {
-                let mut actions = self.answer_top_week(self.guild_data.state_without_read());
+            Answer::Guild(limited) if !everybody => {
+                let state = self.guild_data.state_without_read();
+                let limit = limited.err();
+                let mut actions = self.answer_top_week(state, limit.as_deref());
+                actions.extend(self.answer_guild_experience(state, limit.as_deref(), now));
                 actions.extend(self.next_rank_guild(false, now));
                 actions
             }
@@ -190,7 +193,8 @@ impl Core {
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);
-                actions.extend(self.answer_top_week(self.guild_data.state()));
+                actions.extend(self.answer_top_week(self.guild_data.state(), None));
+                actions.extend(self.answer_guild_experience(self.guild_data.state(), None, now));
                 actions.extend(self.next_rank_guild(good, now));
                 actions
             }

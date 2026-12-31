@@ -180,11 +180,13 @@ fn answer_of_any(command: &str) -> String {
 fn each_profile_lookup_takes_a_profile_name() {
     for command in [
         "level",
+        "sb",
         "skills",
         "catacombs",
         "slayer",
         "f7",
         "m3",
+        "pb",
         "kuudra",
         "trophyfish",
         "essence",
@@ -252,10 +254,12 @@ fn profiles_ignores_a_profile_name() {
 fn help_shows_the_profile_as_the_last_argument() {
     for (command, usage) in [
         ("level", "!level [player] [profile]"),
+        ("sb", "!sb [player] [profile]"),
         ("skills", "!skills [player] [skill] [profile]"),
         ("catacombs", "!catacombs [player] [class] [profile]"),
         ("slayer", "!slayer [player] [slayer] [profile]"),
         ("f7", "!f1 to !f7, !m1 to !m7 [player] [profile]"),
+        ("pb", "!pb [player] [floor] [profile]"),
         ("kuudra", "!kuudra [player] [profile]"),
         ("lastrun", "!lastrun [player] [profile]"),
         ("trophyfish", "!trophyfish [player] [profile]"),
@@ -296,6 +300,7 @@ fn help_shows_the_profile_as_the_last_argument() {
         ("bestiary", "!bestiary [player] [family]"),
         ("collection", "!collection <player> <item>"),
         ("coleweight", "!coleweight [player]"),
+        ("gexp", "!gexp [player]"),
         ("seen", "!seen <player>"),
     ] {
         let settings = settings().with_coleweight(true);
