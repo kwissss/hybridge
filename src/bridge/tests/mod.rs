@@ -141,6 +141,7 @@ mod invite_rank_limits;
 mod invite_ranks;
 mod invites;
 mod item_search;
+mod jacob;
 mod join_dates;
 mod join_link_endings;
 mod join_link_reconnects;
