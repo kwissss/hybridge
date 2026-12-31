@@ -126,7 +126,7 @@ Hybridge also stores what it read about a player, for 7 days if the host sets no
 
 A `(+N)` after a number says how much it went up in the last 7 days: `PolarBlunk (Apple) killed 412 (+1) Stoneworms`. It counts from the oldest answer of those days that Hybridge stored about the same profile, or about the player for `!commissions`. So for a player whom nobody looked up in that time, no number shows a gain, and after one lookup 2 days ago the gain covers 2 days.
 
-Most commands about a player's stats show such gains, also `!skills` with a skill, `!slayer` with a boss, `!be` with a family, and `!garden` with a crop. The coins of `!purse` and [`!networth`](#networth) can also go down, such as `(-120M)`.
+Most commands about a player's stats show such gains. `!skills` needs a skill for that, and `!slayer` a boss. The coins of `!purse` and [`!networth`](#networth) can also go down, such as `(-120M)`.
 
 A shortened number has a shortened gain: `1.2M (+350)`. In `!kills` and `!deaths`, only the total has a gain, and in `!museum` only the number of items. When the line gets too long for the game, only a bridge channel shows the gains. For `!trophyfish`, `!be` with a family without deaths, and `!collection` before the last tier, the game never shows the gain.
 
