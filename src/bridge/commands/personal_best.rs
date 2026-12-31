@@ -2,9 +2,9 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use super::floor::{FLOORS, floor_answer, floor_runs};
+use super::floor::{FLOORS, floor_answer, floor_completions};
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, choice, kinds};
+use super::skyblock::{Answer, choice};
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
@@ -49,11 +49,7 @@ fn personal_best(core: &mut Core, mut invocation: Invocation, now: Instant) -> V
 }
 
 fn completions(member: &Value) -> [Option<u64>; FLOORS.len()] {
-    FLOORS.map(|floor| {
-        let (runs, number) = floor_runs(member, floor);
-        let [completions] = kinds(&runs["tier_completions"], [number]);
-        completions
-    })
+    FLOORS.map(|floor| floor_completions(member, floor))
 }
 
 fn personal_best_answer(

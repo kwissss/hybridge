@@ -4,7 +4,7 @@ use super::catacombs::{class_levels, shown_catacombs_level};
 use super::level::{skyblock_experience, skyblock_level};
 use super::profile_lookups::lookup;
 use super::skills::{skill_experience, skill_levels};
-use super::skyblock::{Answer, api_off, average_level};
+use super::skyblock::{Answer, average_level};
 use super::slayer::slayer_levels;
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
@@ -49,7 +49,10 @@ fn profile_line(profile: &MemberProfile) -> Answer {
         parts.push(format!("{} Accessory Power", bold(thousands(power))));
     }
     if parts.is_empty() {
-        return Err(api_off("Skills", player, name));
+        return Err(format!(
+            "The Hypixel API shows no stats for {player} ({name}). The player may have turned \
+             them off."
+        ));
     }
     Ok(format!("{} ({name}) {}", bold(player), parts.join(", ")))
 }

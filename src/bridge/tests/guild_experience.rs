@@ -135,6 +135,43 @@ fn a_member_who_left_after_the_read_is_not_in_the_guild() {
     );
 }
 
+// The bridge missed the kick of Bob, so only the next member list shows it.
+#[test]
+fn a_member_whom_only_the_member_list_shows_as_gone_is_not_in_the_guild() {
+    let (mut core, now) = gexp_core();
+    let mut actions = core.handle(steve_types("!gexp Bob"), now);
+    let experience = [(STEVE, 45_678), (BOB, 900)];
+    actions.extend(guild_answers(&mut core, &experience, now));
+    let earned = "gc Bob earned 900 guild experience in 7 days.";
+    let (line, _) = told(shown_over_time(&mut core, actions, now));
+    assert_eq!(line, earned);
+
+    // The API fails from then on, so the guild data from before the list stays.
+    let later = now + 6 * 60 * MINUTE;
+    member_list_came(&mut core, later);
+    let mut actions = core.handle(prefix_from(7, "!gexp Bob"), later);
+    actions.extend(guild_fails(&mut core, later));
+    let (_, post) = told(shown_over_time(&mut core, actions, later));
+    assert_eq!(post, "Bob isn't in the guild.");
+}
+
+#[test]
+fn before_the_first_member_list_nobody_is_told_to_be_outside() {
+    let mut core = core_from((settings(), kept()));
+    let now = Instant::now();
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
+    core.handle(Event::Connected(Side::Minecraft), now);
+    core.handle(line(ACCOUNT_JOINED), now);
+    let mut actions = core.handle(prefix_from(7, "!gexp Bob"), now);
+    assert!(reads_guild(&actions), "{actions:?}");
+    actions.extend(guild_answers(&mut core, &[(STEVE, 45_678)], now));
+    let (_, post) = told(shown_over_time(&mut core, actions, now));
+    assert_eq!(
+        post,
+        "The bridge has not read the member list yet. Try again in a minute."
+    );
+}
+
 #[test]
 fn two_players_wait_for_the_same_read() {
     let (mut core, now) = gexp_core();
@@ -230,9 +267,14 @@ fn a_failed_first_read_says_so_and_pauses_the_next_one() {
 
 // Hypixel limits the bridge for 4 minutes at the read, and `!gexp` doesn't wait for them.
 #[test]
-fn during_a_limit_gexp_shows_what_it_shows_after_a_failed_read_and_starts_no_pause() {
+fn during_a_limit_gexp_names_the_wait_or_shows_old_data_and_starts_no_pause() {
     let old = format!("{STEVE_EARNED} (2h old)");
-    for (read_before, text) in [(false, format!("gc {MISSING}")), (true, old)] {
+    let limited =
+        |minutes: u8| format!("gc Hypixel limits the bridge right now. Try again in {minutes}m.");
+    for (read_before, texts) in [
+        (false, [limited(4), limited(3)]),
+        (true, [old.clone(), old]),
+    ] {
         let (mut core, mut now) = gexp_core();
         if read_before {
             let mut actions = core.handle(steve_types("!gexp"), now);
@@ -243,13 +285,13 @@ fn during_a_limit_gexp_shows_what_it_shows_after_a_failed_read_and_starts_no_pau
         let mut actions = core.handle(steve_types("!gexp"), now);
         actions.extend(core.handle(throttled(Fetch::Guild(BRIDGE_ACCOUNT), 240), now));
         let (line, _) = told(shown_over_time(&mut core, actions, now));
-        assert_eq!(line, text);
+        assert_eq!(line, texts[0]);
 
         let during = now + MINUTE;
         let actions = core.handle(alex_types("!gexp Steve"), during);
         assert!(!reads_guild(&actions), "{actions:?}");
         let (line, _) = told(shown_over_time(&mut core, actions, during));
-        assert_eq!(line, text);
+        assert_eq!(line, texts[1]);
 
         let reset = now + 4 * MINUTE;
         assert!(!reads_guild(&core.handle(Event::Tick, reset)));

@@ -44,21 +44,23 @@ fn floor(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Actio
     let counted = floor.clone();
     let lookup = Lookup::with_gains(
         &FLOOR,
-        move |member| {
-            let (runs, number) = floor_runs(member, &counted);
-            kinds(&runs["tier_completions"], [number])
-        },
+        move |member| [floor_completions(member, &counted)],
         move |profile, [completions]| floor_answer(profile, &floor, completions),
     );
     core.start_lookup(lookup, invocation, now)
 }
 
-pub(super) fn floor_runs<'a, 'b>(member: &'a Value, floor: &'b str) -> (&'a Value, &'b str) {
+fn floor_runs<'a, 'b>(member: &'a Value, floor: &'b str) -> (&'a Value, &'b str) {
     let (kind, number) = match floor.strip_prefix('M') {
         Some(number) => ("master_catacombs", number),
         None => ("catacombs", floor.trim_start_matches('F')),
     };
     (&member["dungeons"]["dungeon_types"][kind], number)
+}
+
+pub(super) fn floor_completions(member: &Value, floor: &str) -> Option<u64> {
+    let (runs, number) = floor_runs(member, floor);
+    kinds(&runs["tier_completions"], [number])[0]
 }
 
 pub(super) fn floor_answer(profile: &MemberProfile, floor: &str, completions: Count) -> Answer {

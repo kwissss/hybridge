@@ -37,11 +37,17 @@ fn times(floor: &str) -> String {
 
 #[test]
 fn pb_with_a_floor_is_the_answer_of_the_floor_command() {
+    let profiles = polarblunk_profiles(completed(&[3, 7], &[1, 7]));
     for floor in ["f3", "F7", "m1", "M7"] {
-        assert_eq!(
-            game_answer(&format!("!pb PolarBlunk {floor}"), HYPIXEL_MEMBER_PROFILES),
-            game_answer(&format!("!{floor} PolarBlunk"), HYPIXEL_MEMBER_PROFILES),
-        );
+        let line = times(&floor.to_uppercase())
+            .replace("\\|", "|")
+            .replace("**", "");
+        for command in [
+            format!("!pb PolarBlunk {floor}"),
+            format!("!{floor} PolarBlunk"),
+        ] {
+            assert_eq!(game_answer(&command, &profiles), line, "{command}");
+        }
     }
 }
 

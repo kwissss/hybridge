@@ -138,8 +138,8 @@ fn sb_leaves_out_what_the_profile_does_not_show() {
 }
 
 #[test]
-fn sb_of_a_profile_that_shows_nothing_says_which_api_is_off() {
-    let off = "PolarBlunk turned off the Skills API on Apple.";
+fn sb_of_a_profile_that_shows_nothing_says_so() {
+    let off = "The Hypixel API shows no stats for PolarBlunk (Apple). The player may have turned them off.";
     assert_answers("sb", &json!({}), off);
 }
 

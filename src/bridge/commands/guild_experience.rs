@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use super::guild::cannot_tell;
+use super::list::NOT_READ;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::thousands;
@@ -46,7 +48,7 @@ impl Core {
         }
         if self.guild_data.failed_lately(now) {
             let state = self.guild_data.state();
-            return self.show_guild_experience(requester, &player, state, now);
+            return self.show_guild_experience(requester, &player, state, None, now);
         }
         // Before the read, because a cached answer comes at once.
         (self.player_commands.experience_asked).push((requester, player));
@@ -57,12 +59,13 @@ impl Core {
     pub(in crate::bridge) fn answer_guild_experience(
         &mut self,
         state: GuildDataState,
+        limit: Option<&str>,
         now: Instant,
     ) -> Vec<Action> {
         std::mem::take(&mut self.player_commands.experience_asked)
             .into_iter()
             .flat_map(|(requester, player)| {
-                self.show_guild_experience(requester, &player, state, now)
+                self.show_guild_experience(requester, &player, state, limit, now)
             })
             .collect()
     }
@@ -72,6 +75,7 @@ impl Core {
         requester: Requester,
         player: &Player,
         state: GuildDataState,
+        limit: Option<&str>,
         now: Instant,
     ) -> Vec<Action> {
         // The reads of a guild whose members don't count are dropped, so the kept one gets old.
@@ -81,7 +85,7 @@ impl Core {
             state => state,
         };
         let member = self.guild_data.member(player.uuid);
-        let missing = match (state.waiting(), member) {
+        let missing = match (state.waiting_with(limit), member) {
             (None, Some(_)) => None,
             (waiting, _) => refusal.or(waiting),
         };
@@ -89,19 +93,26 @@ impl Core {
             return self.lookup_failure(&GUILD_EXPERIENCE, requester, why.into());
         }
         let name = player.name.plain();
-        let line = match member {
-            Some(member) => format!(
+        let answer = CommandAnswer::in_game;
+        // The kept guild data can still have a player whose leave the bridge missed. While another
+        // guild waits for an admin, the member list can be the one of that guild.
+        let member = member.filter(|_| refusal.is_some() || !self.surely_left(player.uuid));
+        let answer = match (member, self.membership(player.uuid)) {
+            (Some(member), _) => answer(format!(
                 "{} earned {} guild experience in 7 days.",
                 bold(name),
                 bold(thousands(member.experience))
-            ),
+            ))
+            .read_at(self.guild_data_age(state, now)),
             // The guild data can be from before the member joined.
-            None if self.membership(player.uuid) == Membership::In => {
-                format!("Hypixel's guild data doesn't have {name} yet.")
+            (None, Membership::In) => {
+                answer(format!("Hypixel's guild data doesn't have {name} yet."))
+                    .read_at(self.guild_data_age(state, now))
             }
-            None => format!("{name} isn't in the guild."),
+            (None, Membership::Outside) => answer(format!("{name} isn't in the guild.")),
+            (None, Membership::Unknown) => answer(NOT_READ.into()),
+            (None, Membership::MaybeRenamed) => answer(cannot_tell(name)),
         };
-        let answer = CommandAnswer::in_game(line).read_at(self.guild_data_age(state, now));
         self.answer(requester, answer)
     }
 }

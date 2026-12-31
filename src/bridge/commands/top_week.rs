@@ -28,7 +28,8 @@ impl Core {
             return self.answer(requester, answer);
         }
         if self.guild_data.failed_lately(now) {
-            let answer = CommandAnswer::on_discord(self.top_week_card(self.guild_data.state()));
+            let answer =
+                CommandAnswer::on_discord(self.top_week_card(self.guild_data.state(), None));
             return self.answer(requester, answer);
         }
         let (wait, requester) = requester.waits(false);
@@ -52,20 +53,24 @@ impl Core {
         }
     }
 
-    // The read of the guild data ended, also when it failed.
-    pub(in crate::bridge) fn answer_top_week(&mut self, state: GuildDataState) -> Vec<Action> {
+    // The read of the guild data ended, also when it failed or a limit holds it back.
+    pub(in crate::bridge) fn answer_top_week(
+        &mut self,
+        state: GuildDataState,
+        limit: Option<&str>,
+    ) -> Vec<Action> {
         if self.top_week_asked.is_empty() {
             return vec![];
         }
-        let card = self.top_week_card(state);
+        let card = self.top_week_card(state, limit);
         std::mem::take(&mut self.top_week_asked)
             .into_iter()
             .flat_map(|requester| self.answer(requester, CommandAnswer::on_discord(card.clone())))
             .collect()
     }
 
-    fn top_week_card(&self, state: GuildDataState) -> Card {
-        if let Some(why) = state.waiting() {
+    fn top_week_card(&self, state: GuildDataState, limit: Option<&str>) -> Card {
+        if let Some(why) = state.waiting_with(limit) {
             return failure_card(TOP.title, self.members_refusal().unwrap_or(why));
         }
         let read = self.guild_data.last();

@@ -47,6 +47,14 @@ impl GuildDataState {
             Self::NoGuild => Some(NO_GUILD),
         }
     }
+
+    // The same with the text of a limit that held the read back, which names the wait.
+    pub(super) fn waiting_with(self, limit: Option<&str>) -> Option<&str> {
+        match self {
+            Self::Failed => limit.or(self.waiting()),
+            _ => self.waiting(),
+        }
+    }
 }
 
 pub(super) fn guild_data_note(at: SystemTime) -> String {
