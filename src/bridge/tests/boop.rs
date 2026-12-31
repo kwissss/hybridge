@@ -268,3 +268,32 @@ fn a_boop_answers_whoever_asked() {
         assert_eq!(answers(others), expected, "{label}");
     }
 }
+
+// Hypixel answers none of the lines ahead of the boop, so each holds the next for 4 seconds.
+#[test]
+fn a_queued_boop_that_waits_15_seconds_while_connected_fails() {
+    let (mut core, now) = settled_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    for id in 1..=6 {
+        core.handle(discord_with_id(id, "chat"), now);
+    }
+    core.handle(slash_boop("alex"), now);
+    let mut early = Vec::new();
+    for second in 1..=14 {
+        early.extend(core.handle(Event::Tick, at(second)));
+    }
+    let failed = Action::EditResponse {
+        interaction: interaction("t1"),
+        card: answer(
+            "Boop",
+            "The bridge took too long to send it. Try again.",
+            RED,
+        ),
+    };
+    assert!(!early.contains(&failed), "{early:?}");
+    let actions = core.handle(Event::Tick, at(15));
+    assert!(actions.contains(&failed), "{actions:?}");
+    let sent = sends_over_time(&mut core, actions, at(15));
+    let boop = Action::SendInGame("boop alex".into());
+    assert!(!sent.contains(&boop), "{sent:?}");
+}
