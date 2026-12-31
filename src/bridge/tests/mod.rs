@@ -185,6 +185,7 @@ mod limbo;
 mod limited_commands;
 mod line_kinds;
 mod link_members;
+mod link_members_large_server;
 mod link_members_without_intent;
 mod link_message;
 mod link_message_edits;

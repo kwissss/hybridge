@@ -35,6 +35,10 @@ pub enum PlayerHistoryNews {
     Off(String),
     // The file holds more than 30 days, and no variable says how long to keep them.
     NothingDeleted,
+    // The volume is nearly full, so new data took the place of the oldest.
+    OldestDeleted,
+    // The volume is nearly full, so new data was not stored.
+    NothingStored,
     // The outcome of a write: each failure, and the first success after one.
     Written(Result<(), String>),
 }
@@ -56,6 +60,21 @@ impl Core {
                  Set the variable to `7d` to delete the old data, or to `forever` to keep it."
                     .into(),
                 YELLOW,
+            ),
+            PlayerHistoryNews::OldestDeleted => (
+                AlertKind::PlayerHistoryShort,
+                "The volume of Hybridge has less than 64 MiB free, so new data about players \
+                 replaces the oldest. The player history then covers less time than it should. \
+                 Free some space or make the volume larger."
+                    .into(),
+                YELLOW,
+            ),
+            PlayerHistoryNews::NothingStored => (
+                AlertKind::PlayerHistoryShort,
+                "The volume of Hybridge has less than 64 MiB free, so Hybridge stores no new data \
+                 about players. Free some space or make the volume larger."
+                    .into(),
+                RED,
             ),
             PlayerHistoryNews::Written(result) => {
                 let failed_before =

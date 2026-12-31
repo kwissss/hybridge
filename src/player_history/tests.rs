@@ -49,6 +49,21 @@ pub(super) fn commissions(player: PlayerUuid, count: u64, at: SystemTime) -> Pla
     answer(Fetch::Player(player), &body.to_string(), at)
 }
 
+// An answer about a player with numbers that do not compress well. A record of it takes about 40 KB.
+pub(super) fn large(player: PlayerUuid, seed: u64, at: SystemTime) -> PlayerHistoryEntry {
+    let mut number = seed + 1;
+    let numbers: Vec<u64> = std::iter::repeat_with(|| {
+        number = number
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        number
+    })
+    .take(4_000)
+    .collect();
+    let body = json!({"success": true, "player": {"numbers": numbers}});
+    answer(Fetch::Player(player), &body.to_string(), at)
+}
+
 fn profiles(player: PlayerUuid, profiles: &[(&str, u64)]) -> String {
     let profiles: Vec<Value> = (profiles.iter())
         .map(|(id, experience)| {
@@ -71,7 +86,7 @@ pub(super) fn total(coins: f64, at: SystemTime) -> NetworthTotal {
 }
 
 pub(super) fn write(history: &mut PlayerHistory, entry: PlayerHistoryEntry, now: SystemTime) {
-    history.write(&entry, now).expect("data").unwrap();
+    history.write(&entry, now, u64::MAX).expect("data").unwrap();
 }
 
 fn save(history: &mut PlayerHistory, entry: PlayerHistoryEntry) {
@@ -229,7 +244,7 @@ fn an_answer_without_data_writes_nothing() {
         r#"{"success":true,"player":null}"#,
         at(1),
     );
-    assert!(history.write(&entry, at(1)).is_none());
+    assert!(history.write(&entry, at(1), u64::MAX).is_none());
     assert_eq!(rows(&folder), []);
 }
 
@@ -328,7 +343,7 @@ fn a_failed_write_reports_its_error_and_keeps_nothing_of_the_answer() {
     let journal = folder.0.join("player-history.db-journal");
     std::fs::create_dir(&journal).unwrap();
     let entry = commissions(STEVE, 1, at(1));
-    let err = history.write(&entry, at(1)).unwrap().unwrap_err();
+    let err = history.write(&entry, at(1), u64::MAX).unwrap().unwrap_err();
     assert_eq!(err.to_string(), "disk I/O error");
     std::fs::remove_dir(&journal).unwrap();
     assert_eq!(rows(&folder), []);
