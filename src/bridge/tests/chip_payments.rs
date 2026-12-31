@@ -1,6 +1,7 @@
 use super::chips::{MEMBERS, account, chips_core, on, saves, steve};
 use super::fun::{alex_types, steve_types};
 use super::interaction_answers::slash_with;
+use super::mentions::mentions;
 use super::next_ranks::answer_card;
 use super::panel::{open, panel_press};
 use super::player_links::{directory_knows, link, mojang};
@@ -18,6 +19,37 @@ fn a_payment_moves_chips_between_two_players_in_one_save() {
     let (answer, saved) = steve(vec![], &[], "!pay Steve 200");
     assert_eq!(answer, "You can't pay yourself.");
     assert!(saved.is_empty(), "{saved:?}");
+}
+
+// Alice writes the message as member 9, and member 8 has no link.
+#[test]
+fn a_mention_names_the_player_who_gets_the_chips_and_never_the_payer() {
+    for (typed, saved, line) in [
+        (
+            "!pay <@7> 200",
+            vec![vec![account("Alex", 300), account("Steve", 700)]],
+            "Alex paid Steve 200 chips, and now has 300.",
+        ),
+        ("!pay <@9> 200", vec![], "You can't pay yourself."),
+        (
+            "!pay <@8> 200",
+            vec![],
+            "Zed has no linked Minecraft account. Type their Minecraft name instead.",
+        ),
+        ("!bal <@7>", vec![], "Steve has 500 chips."),
+    ] {
+        let kept = Kept {
+            player_names: directory_knows(&["Steve", "Alex"]),
+            links: vec![link(7, "Steve"), link(9, "Alex")],
+            ..Kept::default()
+        };
+        let (mut core, now) = settled_core_with((on(), kept));
+        let names = [(7, "Yan"), (8, "Zed"), (9, "Alice")];
+        let actions = core.handle(mentions(typed, &names), now);
+        assert_eq!(saves(&actions), saved, "{typed}");
+        let sent = sends(shown_over_time(&mut core, actions, now));
+        assert!(sent.contains(&gc(line)), "{typed}: {sent:?}");
+    }
 }
 
 #[test]
