@@ -126,11 +126,11 @@ fn a_failed_read_of_the_treasures_counts_for_a_minute() {
     assert_eq!(asks(9, 60, (200, &found(950))), (BOTH.into(), vec![PLAYER]));
 }
 
-// The treasures were read 2 hours before the profile.
+// The treasures were read half an hour before the profile.
 #[test]
 fn an_answer_is_as_old_as_its_oldest_data() {
     let (mut core, now) = world();
-    let later = now + Duration::from_secs(7200);
+    let later = now + Duration::from_secs(1800);
     core.handle(prefix_from(7, "!commissions PolarBlunk"), now);
     core.handle(fetched(PLAYER, &found(950)), now);
     let asks = prefix_from(8, "!nucleus PolarBlunk");

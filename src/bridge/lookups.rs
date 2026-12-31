@@ -15,9 +15,11 @@ use super::player_api::{
 };
 use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
 
-// Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level
-// or another profile shows after this long.
-pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3 * 3600);
+// Hypixel's API policy recommends to cache the data about a player for at least a few hours, and
+// data in general for a reasonable time that depends on its nature. The bridge never reads a player
+// on a schedule, so it keeps the data for an hour, and a new level or another profile still shows
+// soon.
+pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3600);
 
 // Hypixel's API policy asks for one read of the guild for each sync of the roles, and names no time.
 // Within an hour, all questions about the guild share one read, however often members ask, and a new
@@ -279,7 +281,8 @@ impl Lookups {
     }
 
     pub fn kept(&self, question: &Question, now: Instant) -> Option<Outcome> {
-        // The kept answer of a Discord name holds a logout too, which can be hours old.
+        // The kept answer of a Discord name holds a logout too, but the player can have logged out
+        // again since.
         if matches!(question, Question::LastLogout(_)) {
             return None;
         }

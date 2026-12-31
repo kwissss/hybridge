@@ -269,7 +269,7 @@ fn a_question_without_a_hypixel_key_says_what_is_missing() {
 }
 
 #[test]
-fn an_answer_counts_for_three_hours_also_one_of_no_garden() {
+fn an_answer_counts_for_an_hour_also_one_of_no_garden() {
     for (label, apple, expected) in [
         ("a Garden", (200, garden(30_120, 1_480, 84)), APPLE),
         (
@@ -280,7 +280,7 @@ fn an_answer_counts_for_three_hours_also_one_of_no_garden() {
     ] {
         let mut world = World::new();
         world.apple = apple;
-        for (seconds, read) in [(0, true), (3 * HOUR - 1, false), (3 * HOUR, true)] {
+        for (seconds, read) in [(0, true), (HOUR - 1, false), (HOUR, true)] {
             let (line, gardens) = world.asks("!garden PolarBlunk", seconds);
             assert_eq!(line, expected, "{label} {seconds}");
             assert_eq!(!gardens.is_empty(), read, "{label} {seconds}");

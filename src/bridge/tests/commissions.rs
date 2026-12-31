@@ -70,13 +70,13 @@ fn each_answer_shows_in_the_game_and_in_the_bridge_channel() {
 }
 
 #[test]
-fn an_answer_counts_for_3_hours_and_says_how_old_it_is() {
+fn an_answer_counts_for_an_hour_and_says_how_old_it_is() {
     let line = "PolarBlunk has done 2,340 mining commissions.";
     let post = "**PolarBlunk** has done **2,340** mining commissions.";
     let old = "\n-# Updated <t:1700000003:R>.";
     for (later, age) in [
         (Duration::from_secs(60), ""),
-        (3 * HOUR - Duration::from_secs(1), old),
+        (HOUR - Duration::from_secs(1), old),
     ] {
         let (mut core, now) = settled_core_with(knows_both());
         assert_eq!(fetches(&core.handle(asks(7), now)), [&POLARBLUNKS]);
@@ -85,7 +85,7 @@ fn an_answer_counts_for_3_hours_and_says_how_old_it_is() {
         assert_eq!(fetches(&actions), [] as [&Fetch; 0]);
         let shown = told(shown_over_time(&mut core, actions, now + later));
         assert_eq!(shown, (format!("gc {line}"), format!("{post}{age}")));
-        let end = core.handle(asks(9), now + 3 * HOUR);
+        let end = core.handle(asks(9), now + HOUR);
         assert_eq!(fetches(&end), [&POLARBLUNKS]);
     }
 }

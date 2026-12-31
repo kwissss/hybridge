@@ -16,17 +16,17 @@ fn responses_are_cached_until_they_expire() {
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let first = core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now);
     assert_eq!(answers(&mut core, first, now), [gc(POLARBLUNK_LEVEL)]);
-    let later = now + Duration::from_secs(10_790);
+    let later = now + Duration::from_secs(3590);
     let second = core.handle(prefix_from(2, "!level PolarBlunk"), later);
     assert_eq!(fetches(&second), [] as [&Fetch; 0]);
     assert_eq!(answers(&mut core, second, later), [gc(POLARBLUNK_LEVEL)]);
-    let last = now + Duration::from_secs(10_799);
+    let last = now + Duration::from_secs(3599);
     assert_eq!(
         fetches(&core.handle(prefix_from(4, "!level PolarBlunk"), last)),
         [] as [&Fetch; 0]
     );
-    // The profiles expire after 3 hours. The player directory keeps the name.
-    let expired = now + Duration::from_secs(10_800);
+    // The profiles expire after an hour. The player directory keeps the name.
+    let expired = now + Duration::from_secs(3600);
     assert_eq!(
         fetches(&core.handle(prefix_from(3, "!level PolarBlunk"), expired)),
         [&profiles(POLARBLUNK)]

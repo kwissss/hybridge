@@ -203,7 +203,7 @@ fn a_failed_read_says_so_and_pauses_the_next_one_for_a_minute() {
     }
 }
 
-// The museum counts for three hours, and the calculation can still run when a new read fails.
+// The museum counts for an hour, and the calculation can still run when a new read fails.
 #[test]
 fn a_failed_museum_changes_nothing_in_a_networth_that_has_its_museum() {
     let mut world = world();
@@ -216,7 +216,7 @@ fn a_failed_museum_changes_nothing_in_a_networth_that_has_its_museum() {
     let calculates = |action: &Action| matches!(action, Action::CalculateNetworth { .. });
     assert!(actions.iter().any(calculates), "{actions:?}");
     world.museum.0 = 503;
-    let later = world.at(3 * 3600);
+    let later = world.at(3600);
     world.run(prefix_from(9, "!museum PolarBlunk"), later);
     let total = Event::NetworthCalculated {
         player: POLARBLUNK,
