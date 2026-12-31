@@ -1,7 +1,7 @@
 use super::Settings;
 use super::coleweight::{Coleweight, meets_place};
 
-// Whether a minimum needs a check of a player outside the guild, and whether that check can run.
+// The player is outside the guild, so a Guild key alone cannot check them.
 #[derive(PartialEq)]
 pub(super) enum Check<Why> {
     NotNeeded,
