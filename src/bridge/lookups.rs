@@ -67,10 +67,27 @@ pub struct Lookups {
 }
 
 struct OpenFetch {
-    // The questions that the fetch answers. A key check answers none.
-    questions: Vec<Question>,
+    // The questions that the fetch answers, each with what asked it. A key check answers none.
+    asked: Vec<(Question, Cause)>,
     // It stays through each try of the fetch.
     cause: Cause,
+}
+
+impl OpenFetch {
+    // The same question of several people once, because its answer goes to all of them.
+    fn questions(&self) -> Vec<Question> {
+        questions_in(&self.asked)
+    }
+}
+
+fn questions_in(asked: &[(Question, Cause)]) -> Vec<Question> {
+    let mut questions: Vec<Question> = Vec::new();
+    for (question, _) in asked {
+        if !questions.contains(question) {
+            questions.push(question.clone());
+        }
+    }
+    questions
 }
 
 impl Lookups {
@@ -175,9 +192,10 @@ impl Lookups {
             // Old data would look as if a later question could get new data.
             None => return vec![answered(question.answer(None, || None, ONLY_MEMBERS))],
         };
-        let questions = &mut self.wait_for(fetch.clone(), cause).questions;
-        if !questions.contains(&question) {
-            questions.push(question);
+        let asked = (question, cause.clone());
+        let waiting = &mut self.wait_for(fetch.clone(), cause).asked;
+        if !waiting.contains(&asked) {
+            waiting.push(asked);
         }
         vec![Outcome::Fetch(KeyedFetch { fetch, key })]
     }
@@ -185,7 +203,7 @@ impl Lookups {
     // The first person who asks stays the cause, also of a fetch that began without a person.
     fn wait_for(&mut self, fetch: Fetch, cause: Cause) -> &mut OpenFetch {
         let waiting = self.waiting.entry(fetch).or_insert_with(|| OpenFetch {
-            questions: Vec::new(),
+            asked: Vec::new(),
             cause: cause.clone(),
         });
         if waiting.cause.asked_by().is_none() {
@@ -218,9 +236,7 @@ impl Lookups {
     pub fn fetched(&mut self, fetched: Fetched, key: HypixelKey, now: Instant) -> Vec<Outcome> {
         let Fetched { fetch, result } = fetched;
         let waiting = self.waiting.remove(&fetch);
-        let questions: Vec<Question> = (waiting.iter())
-            .flat_map(|waiting| waiting.questions.clone())
-            .collect();
+        let questions = (waiting.as_ref()).map_or(Vec::new(), OpenFetch::questions);
         let response = match result {
             Ok(response) => response,
             Err(_) => return self.read_failed(fetch, &questions, now),
@@ -261,11 +277,10 @@ impl Lookups {
                     if reason == OUTSIDE_GUILD
                         && !matches!(fetch, Fetch::Guild(_) | Fetch::GuildKeyCheck)
                     {
-                        let outside = |OpenFetch { questions, cause }| {
-                            (questions.into_iter())
-                                .map(move |asked| Outcome::Outside(asked, cause.clone()))
-                        };
-                        return waiting.into_iter().flat_map(outside).collect();
+                        return (waiting.into_iter())
+                            .flat_map(|waiting| waiting.asked)
+                            .map(|(asked, cause)| Outcome::Outside(asked, cause))
+                            .collect();
                     }
                     let mut outcomes = vec![Outcome::Refused(fetch.clone(), reason)];
                     outcomes.extend(self.read_failed(fetch, &questions, now));
@@ -290,7 +305,52 @@ impl Lookups {
 
     pub fn is_asking(&self, question: &Question) -> bool {
         (self.waiting.get(&question.fetch()))
-            .is_some_and(|waiting| waiting.questions.contains(question))
+            .is_some_and(|waiting| waiting.asked.iter().any(|(asked, _)| asked == question))
+    }
+
+    pub fn a_person_waits(&self, fetch: &Fetch) -> bool {
+        (self.waiting.get(fetch)).is_some_and(|waiting| {
+            waiting
+                .asked
+                .iter()
+                .any(|(_, cause)| cause.answers_a_person())
+        })
+    }
+
+    // A limit holds the fetch back, so the people behind it get a failure with the text, and the
+    // other questions wait on. It is no failed read, so it pauses nothing. A kept answer did not
+    // help whoever waits here, so only an old one stands in.
+    pub fn answer_people(&mut self, fetch: &Fetch, text: &str, now: Instant) -> Vec<Answer> {
+        let Some(waiting) = self.waiting.get_mut(fetch) else {
+            return vec![];
+        };
+        let people: Vec<_> = (waiting.asked)
+            .extract_if(.., |(_, cause)| cause.answers_a_person())
+            .collect();
+        let causes = || waiting.asked.iter().map(|(_, cause)| cause);
+        match causes()
+            .find(|cause| cause.asked_by().is_some())
+            .or(causes().next())
+        {
+            Some(cause) => waiting.cause = cause.clone(),
+            None => {
+                self.waiting.remove(fetch);
+            }
+        }
+        (questions_in(&people).into_iter())
+            .map(|asked| asked.answer(None, || self.cache.old(fetch, now), text))
+            .collect()
+    }
+
+    // The role sync asks in the background, so a read that only it needs counts as one that nobody
+    // waits for.
+    pub fn waited_for(&self, fetch: &Fetch) -> bool {
+        (self.waiting.get(fetch)).is_some_and(|waiting| {
+            waiting
+                .asked
+                .iter()
+                .any(|(_, cause)| *cause != Cause::RoleSync)
+        })
     }
 
     // The next question about the guild sends a request.

@@ -56,6 +56,11 @@ pub(super) trait GuildRead: Send + 'static {
         false
     }
 
+    // Whether a command for officers asked, so its line goes ahead of waiting chat.
+    fn by_officer(&self) -> bool {
+        false
+    }
+
     // Only a read that someone waits for fails.
     fn failed(self: Box<Self>, _core: &mut Core, _reason: &str, _now: Instant) -> Vec<Action> {
         Vec::new()

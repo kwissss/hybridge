@@ -74,7 +74,7 @@ fn the_stopping_alert_names_a_failed_part() {
     }
 }
 
-fn saved_downtimes(actions: Vec<Action>) -> Vec<Downtime> {
+pub(super) fn saved_downtimes(actions: Vec<Action>) -> Vec<Downtime> {
     actions
         .into_iter()
         .find_map(|action| match action {

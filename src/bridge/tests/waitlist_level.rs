@@ -16,7 +16,7 @@ const NO_LEVEL_CHECK: &str =
     "⚠️ **The waitlist doesn't check SkyBlock levels** until Hybridge has a Hypixel API key.";
 
 // The open waitlist of a guild that asks for SkyBlock level 200. Steve (8) and Alex (9) are linked.
-fn level_200() -> (Settings, Kept) {
+pub(super) fn level_200() -> (Settings, Kept) {
     let (settings, kept) = open_waitlist();
     (settings.with_min_level(200), kept)
 }

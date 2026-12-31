@@ -11,7 +11,7 @@ use super::*;
 
 const NO_MORE: RateLimit = RateLimit {
     remaining: 0,
-    reset: Duration::from_secs(20),
+    reset: Duration::from_secs(10),
 };
 
 fn level(user: u64, name: &str) -> Event {
@@ -30,7 +30,7 @@ fn a_request_that_waits_for_the_rate_limit_keeps_its_cause() {
     core.handle(limit, now);
     let waits = core.handle(level(2, "PolarBlunk"), now);
     assert_eq!(lines(&waits), []);
-    let sent = core.handle(Event::Tick, now + Duration::from_secs(20));
+    let sent = core.handle(Event::Tick, now + Duration::from_secs(10));
     assert_eq!(lines(&sent), levels(APPLICATION, 2));
 }
 
@@ -43,7 +43,7 @@ fn each_try_of_a_throttled_request_gets_a_line_with_the_same_cause() {
     );
     let throttled = fetched_with_limit(profiles(STEVE), 429, "{}", Some(NO_MORE));
     assert_eq!(lines(&core.handle(throttled, now)), []);
-    let again = core.handle(Event::Tick, now + Duration::from_secs(20));
+    let again = core.handle(Event::Tick, now + Duration::from_secs(10));
     assert_eq!(lines(&again), levels(APPLICATION, 1));
 }
 
@@ -67,7 +67,7 @@ fn a_request_that_several_people_wait_for_names_the_first() {
     let throttled = fetched_with_limit(profiles(STEVE), 429, "{}", Some(NO_MORE));
     core.handle(throttled, now);
     assert_eq!(lines(&core.handle(level(3, "Steve"), now)), []);
-    let again = core.handle(Event::Tick, now + Duration::from_secs(20));
+    let again = core.handle(Event::Tick, now + Duration::from_secs(10));
     assert_eq!(lines(&again), levels(APPLICATION, 1));
 }
 
@@ -88,14 +88,14 @@ fn syncing() -> Bridge {
     bridge
 }
 
-fn guild_answers(status: u16) -> Event {
-    fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), status, "{}", None)
+fn guild_answers(status: u16, limit: Option<RateLimit>) -> Event {
+    fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), status, "{}", limit)
 }
 
 #[test]
 fn a_failed_request_in_the_background_goes_again_with_its_cause() {
     let mut bridge = syncing();
-    bridge.handle(guild_answers(502));
+    bridge.handle(guild_answers(502, None));
     bridge.wait(Duration::from_secs(30));
     assert_eq!(lines(&bridge.actions), role_sync());
 }
@@ -106,20 +106,45 @@ fn a_person_who_asks_for_a_request_in_the_background_is_on_its_next_line() {
     let mut on_its_way = syncing();
     on_its_way.handle(top_week());
     assert_eq!(lines(&on_its_way.actions), []);
-    on_its_way.handle(guild_answers(429));
-    on_its_way.wait(Duration::from_secs(60));
+    on_its_way.handle(guild_answers(429, Some(NO_MORE)));
+    on_its_way.wait(Duration::from_secs(10));
     assert_eq!(lines(&on_its_way.actions), by_top_week());
 
     let mut waits_for_a_try = syncing();
-    waits_for_a_try.handle(guild_answers(502));
+    waits_for_a_try.handle(guild_answers(502, None));
     waits_for_a_try.handle(top_week());
     assert_eq!(lines(&waits_for_a_try.actions), by_top_week());
 
     let mut throttled = syncing();
-    throttled.handle(guild_answers(429)).handle(top_week());
+    throttled
+        .handle(guild_answers(429, Some(NO_MORE)))
+        .handle(top_week());
     assert_eq!(lines(&throttled.actions), []);
-    throttled.wait(Duration::from_secs(60));
+    throttled.wait(Duration::from_secs(10));
     assert_eq!(lines(&throttled.actions), by_top_week());
+}
+
+// A long limit answers the person, so only the role sync still needs the request.
+#[test]
+fn a_request_in_the_background_goes_on_after_a_limit_that_answered_a_person() {
+    let missing = "The Hypixel API didn't answer, so the guild data is missing.";
+    let mut asked_before = syncing();
+    asked_before.handle(top_week());
+    asked_before.handle(guild_answers(429, None));
+    let mut asked_during = syncing();
+    asked_during
+        .handle(guild_answers(429, None))
+        .handle(top_week());
+    for mut bridge in [asked_before, asked_during] {
+        let shown = format!("{:?}", bridge.actions);
+        assert!(shown.contains(missing), "{shown}");
+        bridge.forget().wait(Duration::from_secs(60));
+        assert_eq!(lines(&bridge.actions), role_sync());
+        // It is in the background again, so it goes again after a short failure too.
+        bridge.forget().handle(guild_answers(502, None));
+        bridge.wait(Duration::from_secs(30));
+        assert_eq!(lines(&bridge.actions), role_sync());
+    }
 }
 
 // The answer ends the request, so the next one has a cause of its own.
@@ -143,7 +168,7 @@ fn a_key_check_from_the_start_that_waits_names_the_staff_member_who_opens_the_pa
     let throttled = fetched_with_limit(Fetch::KeyCheck, 429, "{}", Some(NO_MORE));
     core.handle(throttled, now);
     assert_eq!(lines(&core.handle(admin_opens(8, "overview"), now)), []);
-    let again = core.handle(Event::Tick, now + Duration::from_secs(20));
+    let again = core.handle(Event::Tick, now + Duration::from_secs(10));
     assert_eq!(
         lines(&again),
         [("key_check", APPLICATION, "key check", member(8))]

@@ -15,10 +15,10 @@ use super::waitlist::open_waitlist;
 use super::waitlist_level::pressed;
 use super::*;
 
-const APPLE_ID: &str = "11111111-1111-1111-1111-111111111111";
+pub(super) const APPLE_ID: &str = "11111111-1111-1111-1111-111111111111";
 pub(super) const UNAVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 
-fn polarblunk_has_apple() -> String {
+pub(super) fn polarblunk_has_apple() -> String {
     json!({"success": true, "profiles": [{
         "profile_id": APPLE_ID,
         "cute_name": "Apple",
