@@ -305,6 +305,7 @@ Hybridge counts the rolls of `dice` for each Minecraft account and works out wha
 A 6 or a 7 is a win. When the roll counts, the line of a 6 says how it came: on the player's first roll, right after other wins, or after how many rolls without a win. The line of a 7 says which Archfiend Dye of the player it is and how many rolls on both dice it took, and also when it came right after other wins.
 
 The fun commands are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
+
 ## Chips
 
 Chips are play money for everyone who can use a bridge channel, also players outside the guild. Nobody can buy them, sell them, or trade them for coins, items, or real money. They are off until an admin turns them on with the setting `chips.enabled`, on the Chips page of `/config`.
