@@ -29,7 +29,7 @@ use location::{LocationEvents, NewLocation, registration};
 pub use menu::MenuInput;
 use menu::{GameMenus, Menus};
 use new_login::after_disconnect;
-use waits::{NextTry, Wait, reconnects, wait};
+use waits::{Ended, NextTry, reconnects, wait};
 
 const SERVER: &str = "mc.hypixel.net";
 
@@ -76,7 +76,7 @@ struct Session {
 struct State {
     events: Option<mpsc::Sender<Event>>,
     to_minecraft: Option<Arc<Mutex<mpsc::Receiver<ToMinecraft>>>>,
-    waits: Option<mpsc::Sender<Wait>>,
+    waits: Option<mpsc::Sender<Ended>>,
     session: Arc<Mutex<Session>>,
     location: NewLocation,
     menus: Menus,
@@ -435,6 +435,6 @@ async fn handle(client: Client, event: GameEvent, state: State) {
     }
     // Last, because the core learns of the wait after its reason.
     if let Some(next_try) = next_try {
-        let _ = waits.send(Wait { client, next_try }).await;
+        let _ = waits.send(Ended { client, next_try }).await;
     }
 }

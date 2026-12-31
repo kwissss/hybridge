@@ -14,8 +14,8 @@ pub(super) enum NextTry {
     Never,
 }
 
-// What the running client does after its connection ended.
-pub(super) struct Wait {
+// A connection of the running client that ended.
+pub(super) struct Ended {
     pub(super) client: Client,
     pub(super) next_try: NextTry,
 }
@@ -31,36 +31,35 @@ pub(super) async fn wait(events: &mpsc::Sender<Event>, try_now: &Notify, delay: 
     }
 }
 
-// Connects the running client again after each of its waits, and ends once the client is gone.
+// Connects the running client again after each of its waits, and ends at a stop reason or once the
+// client is gone. Only a new client connects after a stop reason.
 pub(super) async fn reconnects(
     events: &mpsc::Sender<Event>,
     try_now: &Notify,
-    mut waits: mpsc::Receiver<Wait>,
+    mut waits: mpsc::Receiver<Ended>,
 ) -> Option<Infallible> {
     loop {
-        let Wait { client, next_try } = waits.recv().await?;
+        let Ended { client, next_try } = waits.recv().await?;
         let NextTry::After(delay) = next_try else {
-            continue;
+            return None;
         };
         let waited = wait(events, try_now, delay);
         tokio::pin!(waited);
-        // The end of one connection can come as two disconnects. The second one changes neither the
-        // length of the wait nor connects a second time, but its stop reason counts.
-        let stopped = loop {
+        // The end of one connection can come as two disconnects. The second one does not change the
+        // wait or connect again, but its stop reason counts.
+        loop {
             tokio::select! {
                 newer = waits.recv() => {
                     if matches!(newer?.next_try, NextTry::Never) {
-                        break true;
+                        return None;
                     }
                 }
-                () = &mut waited => break false,
+                () = &mut waited => break,
             }
-        };
-        if !stopped {
-            // The core gets it before the events of the try itself.
-            let _ = events.send(Event::TryStarted).await;
-            connect_again(&client);
         }
+        // The core gets it before the events of the try itself.
+        let _ = events.send(Event::TryStarted).await;
+        connect_again(&client);
     }
 }
 
