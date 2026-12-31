@@ -139,6 +139,15 @@ impl FetchQueue {
         self.tick(now)
     }
 
+    // For a source that fails its reads while it throttles the bridge. None when the pause keeps the
+    // fetch back. A fetch that is on its way already still gets its answer, also during a pause.
+    pub fn ask_unless_paused(&mut self, fetch: Fetch, now: Instant) -> Option<Vec<Action>> {
+        if !self.asked.contains(&fetch) && self.coleweight_throttled(now).is_some() {
+            return None;
+        }
+        Some(self.ask(fetch, now))
+    }
+
     // A fetch that already waits or is on its way keeps its key.
     pub fn ask_hypixel(&mut self, fetch: KeyedFetch, now: Instant) -> Vec<Action> {
         let (fetch, mut key) = fetch.into_parts();
@@ -305,9 +314,24 @@ impl FetchQueue {
 
 impl Core {
     // For a fetch that carries no key. The compiler does not refuse one that needs a key here, and
-    // its log line then has the cause "missing".
+    // its log line then has the cause "missing". A fetch for ninjune.dev goes through
+    // `fetch_unless_paused`.
     pub(super) fn fetch(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
+        debug_assert!(
+            fetch.source() != Source::Coleweight,
+            "{} can be refused during a pause",
+            fetch.name()
+        );
         self.fetches.ask(fetch, now)
+    }
+
+    // For a fetch for ninjune.dev. None while its throttle keeps the fetch back, so no answer comes.
+    pub(super) fn fetch_unless_paused(
+        &mut self,
+        fetch: Fetch,
+        now: Instant,
+    ) -> Option<Vec<Action>> {
+        self.fetches.ask_unless_paused(fetch, now)
     }
 
     pub(super) fn fetch_hypixel(&mut self, fetch: KeyedFetch, now: Instant) -> Vec<Action> {

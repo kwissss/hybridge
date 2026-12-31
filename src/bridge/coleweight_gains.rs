@@ -310,7 +310,7 @@ impl Core {
                     .zip(read)
                     .is_some_and(|(since, read)| read >= since);
                 !competes
-                    && self.sure_membership(**uuid) == Membership::Outside
+                    && self.membership(**uuid).may_take_away()
                     && outside.is_some_and(|outside| outside >= KEPT_OUTSIDE)
             })
             .map(|(uuid, _)| *uuid)
