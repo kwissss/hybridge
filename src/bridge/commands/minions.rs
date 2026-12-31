@@ -8,7 +8,7 @@ use super::skyblock::level_of;
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::gains::Count;
-use crate::bridge::lookup_answers::{Lookup, MemberProfile, ProfileData, line_with_gains};
+use crate::bridge::lookup_answers::{Lookup, MemberProfile, ProfileData};
 
 pub const MINIONS: Definition = lookup(
     "minions",
@@ -16,11 +16,9 @@ pub const MINIONS: Definition = lookup(
     "Minions",
     "Show the unique minions of a player's co-op",
     |core, invocation, now| {
-        let numbers = |data: ProfileData| vec![unique_minions(data)];
-        let lookup = Lookup::with_counts(&MINIONS, numbers, |profile, counts, settings, _| {
-            line_with_gains(counts, profile.age, settings, |counts| {
-                Ok(minions_line(profile, counts[0]))
-            })
+        let numbers = |data: ProfileData| [unique_minions(data)];
+        let lookup = Lookup::with_profile_gains(&MINIONS, numbers, |profile, [crafted], _, _| {
+            Ok(minions_line(profile, crafted))
         });
         core.start_lookup(lookup, invocation, now)
     },

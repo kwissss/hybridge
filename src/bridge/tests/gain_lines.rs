@@ -120,7 +120,7 @@ fn mobs(total: u64) -> Value {
 
 // Each command with the member of a day ago, the one of now, and the text in a bridge channel. The
 // line in the game is the same without the bold.
-fn commands() -> [(&'static str, Value, Value, &'static str); 19] {
+pub(super) fn commands() -> [(&'static str, Value, Value, &'static str); 19] {
     [
         (
             "!scatha",

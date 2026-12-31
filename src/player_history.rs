@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use crate::bridge::{
     GainQuestion, NetworthTotal, Numbers, PLAYER_TTL, PlayerHistoryEntry, PlayerHistoryNews,
-    PlayerRecord, PlayerUuid, player_records,
+    PlayerRecord, PlayerUuid, Records, player_records,
 };
 use crate::config::{PlayerHistoryKeep, Setting, Source};
 use crate::sqlite::{self, NotOurs, unix};
@@ -194,7 +194,7 @@ impl PlayerHistory {
             )?;
             let mut numbers =
                 question.earlier(from_fn(|| waits().then(|| records.next()).flatten()))?;
-            if let Some([bank, museum]) = question.networth_with() {
+            if let Records::Networth { bank, museum, .. } = question.records {
                 let total: Option<f64> = (self.connection)
                     .query_row(
                         "SELECT total FROM networths

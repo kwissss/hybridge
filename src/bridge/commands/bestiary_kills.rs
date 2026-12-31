@@ -36,14 +36,14 @@ impl Score<'_> {
 }
 
 // The kills or the deaths by the mobs of the family. Hypixel leaves out a mob with none.
-fn sum(member: &Value, counts: &str, family: &Family) -> Option<u64> {
-    let counts = member["bestiary"][counts].as_object()?;
-    let of_mob = |mob| counts.get(mob).map_or(0, experience);
+fn sum(member: &Value, field: &str, family: &Family) -> Option<u64> {
+    let by_mob = member["bestiary"][field].as_object()?;
+    let of_mob = |mob| by_mob.get(mob).map_or(0, experience);
     Some(family.mobs.iter().map(of_mob).sum())
 }
 
 fn scores<'a>(profile: &MemberProfile, families: &'a [Family]) -> Vec<Score<'a>> {
-    let sum = |counts, family| sum(&profile.member, counts, family).unwrap_or(0);
+    let sum = |field, family| sum(&profile.member, field, family).unwrap_or(0);
     (families.iter())
         .map(|family| Score {
             family,
@@ -63,7 +63,7 @@ fn nothing(profile: &MemberProfile, name: &str) -> CommandAnswer {
 
 pub fn family_numbers(member: &Value, families: &[Family]) -> Numbers {
     (families.iter())
-        .flat_map(|family| ["kills", "deaths"].map(|counts| sum(member, counts, family)))
+        .flat_map(|family| ["kills", "deaths"].map(|field| sum(member, field, family)))
         .collect()
 }
 

@@ -174,14 +174,6 @@ pub struct GainQuestion {
 }
 
 impl GainQuestion {
-    // For a networth, whether its total counts the bank and the museum.
-    pub fn networth_with(&self) -> Option<[bool; 2]> {
-        match self.records {
-            Records::Networth { bank, museum, .. } => Some([bank, museum]),
-            _ => None,
-        }
-    }
-
     // Each number from the first record that has it, without the total of a networth. The records
     // are JSON, the oldest first. Each one takes time to read, so this stops once it has all that
     // can show a gain.
@@ -189,7 +181,7 @@ impl GainQuestion {
         &self,
         mut records: impl Iterator<Item = Result<String, E>>,
     ) -> Result<Numbers, E> {
-        let total = usize::from(self.networth_with().is_some());
+        let total = usize::from(matches!(self.records, Records::Networth { .. }));
         let mut found: Numbers = vec![None; self.numbers.len() - total];
         let misses = |found: &Numbers| {
             (self.numbers.iter().zip(found))
@@ -243,7 +235,7 @@ impl Core {
     // have a gain.
     pub(super) fn with_earlier(
         &mut self,
-        now_shown: NumbersNow,
+        shown: NumbersNow,
         read: impl Fn(&str) -> Option<Numbers> + Send + Sync + 'static,
         now: Instant,
         answer: impl FnOnce(&mut Core, &[Count], Instant) -> Vec<Action> + Send + 'static,
@@ -254,7 +246,7 @@ impl Core {
             falls,
             records,
             read_at,
-        } = now_shown;
+        } = shown;
         if !falls {
             for number in &mut numbers {
                 *number = number.filter(|number| *number > 0);

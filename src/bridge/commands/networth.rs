@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::player_commands::PlayerCommand;
 use super::profile_lookups::lookup;
+use super::purse::Coins;
 use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::shortened;
 use crate::bridge::bold::bold;
@@ -28,13 +29,13 @@ fn networth(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action
     core.start_player_command(&NETWORTH, invocation, command, true, now)
 }
 
-// The coins are the purse, the bank, and the personal bank, and the counts are those and the total.
+// The counts are those of the coins and the total.
 pub(in crate::bridge) fn networth_answer(
     player: &str,
     profile: &str,
-    [purse, bank, personal]: [Option<u64>; 3],
+    coins: Coins,
     museum: Option<&Museum>,
-    counts: &[Count],
+    [purse, bank, personal, total]: [Count; 4],
 ) -> String {
     let shown = |coins: Option<u64>, count: Count, unknown: &str| {
         coins.map_or_else(
@@ -45,15 +46,15 @@ pub(in crate::bridge) fn networth_answer(
     let mut line = format!(
         "{} ({profile}) networth {}{}, purse {}, bank {}",
         bold(player),
-        bold(shortened(counts[3].number)),
-        counts[3].change(),
-        shown(purse, counts[0], "unknown"),
-        shown(bank, counts[1], "hidden"),
+        bold(shortened(total.number)),
+        total.change(),
+        shown(coins.purse, purse, "unknown"),
+        shown(coins.bank, bank, "hidden"),
     );
-    if personal.is_some_and(|coins| coins > 0) {
+    if coins.personal.is_some_and(|coins| coins > 0) {
         line.push_str(&format!(
             ", personal bank {}",
-            shown(personal, counts[2], "")
+            shown(coins.personal, personal, "")
         ));
     }
     match museum {

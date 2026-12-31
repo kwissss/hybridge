@@ -66,13 +66,14 @@ pub(super) fn line_fits(line: &str, age: Option<DataAge>, settings: &Settings) -
 }
 
 // An answer that is only a line with these counts.
-pub(super) fn line_with_gains(
+fn line_with_gains<const N: usize>(
     counts: &[Count],
     age: Option<DataAge>,
     settings: &Settings,
-    line: impl Fn(&[Count]) -> Answer,
+    line: impl Fn([Count; N]) -> Answer,
 ) -> Result<CommandAnswer, String> {
     let fits = |line: &str| line_fits(line, age, settings);
+    let line = |counts: &[Count]| line(counts.try_into().expect("a count for each number"));
     let (line, text) = line_and_text(counts, fits, line)?;
     Ok(CommandAnswer::in_game(line).posted_as(text))
 }
@@ -83,6 +84,17 @@ pub(super) struct ProfileData<'a> {
     pub member: &'a Value,
     pub bank: Option<u64>,
     pub others: &'a [OtherMember],
+}
+
+// The one number with a gain of an answer about other data than the profile.
+pub(super) struct OtherCount {
+    pub player: PlayerUuid,
+    pub number: Option<u64>,
+    pub records: Records,
+    // When Hypixel gave the number. Other data of the answer can be older.
+    pub read_at: Instant,
+    // Of the whole answer.
+    pub age: Option<DataAge>,
 }
 
 type NumbersOf = dyn Fn(ProfileData) -> Numbers + Send + Sync;
@@ -212,17 +224,24 @@ impl Lookup {
         numbers: impl Fn(&Value) -> [Option<u64>; N] + Send + Sync + 'static,
         line: impl Fn(&MemberProfile, [Count; N], SystemTime) -> Result<String, String> + Send + 'static,
     ) -> Self {
-        let numbers = move |data: ProfileData| numbers(data.member).into();
+        let numbers = move |data: ProfileData| numbers(data.member);
+        Self::with_profile_gains(definition, numbers, move |profile, counts, _, wall| {
+            line(profile, counts, wall)
+        })
+    }
+
+    // The same for numbers that are not only in the member's object.
+    pub(super) fn with_profile_gains<const N: usize>(
+        definition: &'static Definition,
+        numbers: impl Fn(ProfileData) -> [Option<u64>; N] + Send + Sync + 'static,
+        line: impl Fn(&MemberProfile, [Count; N], &Settings, SystemTime) -> Answer + Send + 'static,
+    ) -> Self {
         Self::with_counts(
             definition,
-            numbers,
+            move |data| numbers(data).into(),
             move |profile, counts, settings, wall| {
                 line_with_gains(counts, profile.age, settings, |counts| {
-                    line(
-                        profile,
-                        counts.try_into().expect("a count for each number"),
-                        wall,
-                    )
+                    line(profile, counts, settings, wall)
                 })
             },
         )
@@ -341,18 +360,48 @@ impl Core {
     }
 
     // An answer with data of this age that is only a line with these counts.
-    pub(super) fn answer_line_with_gains(
+    pub(super) fn answer_line_with_gains<const N: usize>(
         &mut self,
         requester: Requester,
         definition: &Definition,
         age: Option<DataAge>,
         counts: &[Count],
-        line: impl Fn(&[Count]) -> Answer,
+        line: impl Fn([Count; N]) -> Answer,
     ) -> Vec<Action> {
         let answer = line_with_gains(counts, age, &self.settings, line)
             .unwrap_or_else(|text| failure(definition, text))
             .read_at(age);
         self.answer(requester, answer)
+    }
+
+    // An answer that is only a line with one count, which `earlier` reads out of a record.
+    pub(super) fn answer_other_count(
+        &mut self,
+        requester: Requester,
+        definition: &'static Definition,
+        data: OtherCount,
+        earlier: impl Fn(&str) -> Option<u64> + Send + Sync + 'static,
+        now: Instant,
+        line: impl Fn(Count) -> Answer + Send + 'static,
+    ) -> Vec<Action> {
+        let OtherCount {
+            player,
+            number,
+            records,
+            read_at,
+            age,
+        } = data;
+        let shown = NumbersNow {
+            player,
+            numbers: vec![number],
+            falls: false,
+            records: Some(records),
+            read_at,
+        };
+        let earlier = move |record: &str| Some(vec![earlier(record)]);
+        self.with_earlier(shown, earlier, now, move |core, counts, _| {
+            core.answer_line_with_gains(requester, definition, age, counts, |[count]| line(count))
+        })
     }
 
     fn answer_lookup(

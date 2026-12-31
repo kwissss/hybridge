@@ -7,7 +7,7 @@ use super::skyblock::amount;
 use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::gains::Count;
-use crate::bridge::lookup_answers::{Lookup, MemberProfile, ProfileData, line_with_gains};
+use crate::bridge::lookup_answers::{Lookup, MemberProfile, ProfileData};
 use crate::bridge::{Settings, item_names};
 
 pub const KILLS: Definition = lookup(
@@ -16,14 +16,12 @@ pub const KILLS: Definition = lookup(
     "Kills",
     "Show how many mobs a player killed, and which ones most",
     |core, invocation, now| {
-        let numbers =
-            |data: ProfileData| vec![amount(&data.member["player_stats"]["kills"]["total"])];
-        let lookup = Lookup::with_counts(&KILLS, numbers, |profile, counts, settings, _| {
-            let listed = listed_kills(profile, counts[0], settings);
-            line_with_gains(counts, profile.age, settings, |counts| {
-                Ok(kills_line(profile, counts[0], &listed))
-            })
-        });
+        let numbers = |data: ProfileData| [amount(&data.member["player_stats"]["kills"]["total"])];
+        let lookup =
+            Lookup::with_profile_gains(&KILLS, numbers, |profile, [total], settings, _| {
+                let listed = listed_kills(profile, total, settings);
+                Ok(kills_line(profile, total, &listed))
+            });
         core.start_lookup(lookup, invocation, now)
     },
 );

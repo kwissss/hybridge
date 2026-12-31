@@ -183,6 +183,13 @@ impl World {
         tries_of(&mut self.core, result, self.start)
     }
 
+    // Whether the answer waits for the player history.
+    pub(super) fn reads_history(&mut self, command: &str, answer: &dyn Fn(Fetch) -> Event) -> bool {
+        self.asked += 1;
+        let actions = self.run(prefix_from(self.asked, command), answer, self.start);
+        !questions(&actions).is_empty()
+    }
+
     pub(super) fn asks(
         &mut self,
         seconds: u64,
