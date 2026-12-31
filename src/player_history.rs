@@ -327,10 +327,15 @@ fn decompressed(data: &[u8]) -> String {
         .unwrap_or_default()
 }
 
+// The first total of the same data stays, so a gain also counts what the item prices moved since. A
+// later one takes its place only when it counts a part that the first one lacks.
 fn write_networth(transaction: &Transaction<'_>, total: &NetworthTotal) -> rusqlite::Result<()> {
     transaction.execute(
-        "INSERT OR REPLACE INTO networths (player, profile, at, total, bank, museum)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO networths (player, profile, at, total, bank, museum)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT DO UPDATE
+         SET total = excluded.total, bank = excluded.bank, museum = excluded.museum
+         WHERE excluded.bank > bank OR excluded.museum > museum",
         params![
             total.player,
             total.profile.to_string(),
