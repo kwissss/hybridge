@@ -173,6 +173,8 @@ pub struct Definition {
     // With the prefix, the command also takes the name of a profile, anywhere after the player. The
     // name is not in the arguments, and help shows it as the last one.
     pub takes_profile: bool,
+    // With the prefix, the word after the player can also come before the player.
+    pub word_first: bool,
     pub run: Run,
     // The daily limit that an officer's use counts against.
     pub limit: Option<DailyLimit>,
@@ -264,6 +266,7 @@ impl Definition {
             cooldown,
             arguments: &[],
             takes_profile: false,
+            word_first: false,
             run,
             limit: None,
             approval: None,

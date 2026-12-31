@@ -29,6 +29,7 @@ mod bans;
 mod best_levels;
 mod bestiary;
 mod bestiary_areas;
+mod bestiary_milestones;
 mod bestiary_pages;
 mod bestiary_requests;
 mod bingo;
@@ -48,6 +49,7 @@ mod chat_uuids;
 mod chip_hours;
 mod chip_payments;
 mod chips;
+mod coin_changes;
 mod coleweight;
 mod coleweight_costs;
 mod coleweight_ended_requests;
@@ -64,6 +66,7 @@ mod coleweight_top;
 mod coleweight_waitlist;
 mod collection_requests;
 mod collections;
+mod command_gains;
 mod commands;
 mod commands_in_flight;
 mod commissions;
@@ -119,6 +122,8 @@ mod fossils;
 mod full_syncs;
 mod fun;
 mod fun_text;
+mod gain_lines;
+pub mod gains;
 mod game_commands;
 mod game_lines;
 mod garden;
@@ -127,6 +132,7 @@ mod grey_card_buttons;
 mod grouped_notices;
 mod guild_by_name;
 mod guild_data;
+mod guild_experience;
 mod guild_info;
 mod guild_key_refusals;
 mod guild_keys;
@@ -289,18 +295,23 @@ mod panel_redraws;
 mod panel_topics;
 mod pending_approvals;
 mod permissions;
+mod personal_bests;
 mod pet;
 mod player_directory;
+mod player_history;
 mod player_links;
 mod player_logs;
 mod player_post_webhooks;
+mod player_records;
 mod player_stats;
 mod polls;
 mod posts_without_id;
 mod prefixes;
+mod pridge_gain_lines;
 mod privacy_run;
 mod profile_facts;
 mod profile_finds;
+mod profile_line;
 mod profile_lookups;
 mod profile_names;
 mod profiles;
@@ -409,7 +420,8 @@ use std::time::{Duration, SystemTime};
 use crate::config::Source;
 use action_filters::{
     echoed, echoed_parts, posted, sends, sends_over_time, shown_back, shown_over_time, tag_of,
-    untagged, untagged_post, without_alerts, without_last_seen, without_saves, without_sends,
+    untagged, untagged_post, without_alerts, without_last_seen, without_player_history,
+    without_saves, without_sends,
 };
 use discord_inputs::{
     control_press, discord, discord_with_id, interaction, message, slash, slash_in,

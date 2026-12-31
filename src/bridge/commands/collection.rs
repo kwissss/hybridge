@@ -3,13 +3,14 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::profile_lookups::lookup;
-use super::skyblock::{api_off, experience, level_of};
+use super::skyblock::{api_off, experience, kinds, level_of};
 use super::{Argument, Definition, Invocation, Kind, PLAYER};
 use crate::bridge::answer_style::thousands;
-use crate::bridge::bold::{bold, on_discord};
+use crate::bridge::bold::bold;
 use crate::bridge::collections::{Collection, Collections};
+use crate::bridge::gains::{Count, line_and_text};
 use crate::bridge::lookup_answers::MemberProfile;
-use crate::bridge::{Action, CommandAnswer, Core};
+use crate::bridge::{Action, CommandAnswer, Core, Settings};
 
 pub const COLLECTION: Definition = Definition {
     other_names: &["collections", "col"],
@@ -57,20 +58,26 @@ fn unlocked_tier(unlocked: &Value, item: &str) -> Option<usize> {
         .max()
 }
 
-// Pridge redraws a line in the exact shape of its rule for a next tier as a block. A co-op shares
-// its tiers but not the amount, so the line has the player's own.
+pub fn own_amount(member: &Value, collection: &Collection) -> Option<u64> {
+    let [amount] = kinds(&member["collection"], [&collection.item]);
+    amount
+}
+
+// Pridge redraws a line in the exact shape of its rule for a next tier as a block, and splits a line
+// with a gain at the wrong place. A co-op shares its tiers but not the amount, so the line has the
+// player's own.
 pub fn collection_answer(
     profile: &MemberProfile,
     collection: &Collection,
+    counts: &[Count],
+    settings: &Settings,
 ) -> Result<CommandAnswer, String> {
     let Collection { item, name, tiers } = collection;
-    let own = &profile.member["collection"];
-    if !own.is_object() {
+    if !profile.member["collection"].is_object() {
         return Err(api_off("Collections", &profile.player, &profile.profile));
     }
-    let own = experience(&own[item]);
     let others = &profile.others;
-    let total = own
+    let total = counts[0].number
         + others
             .iter()
             .map(|other| experience(&other.collection[item]))
@@ -81,17 +88,20 @@ pub fn collection_answer(
         .filter_map(|unlocked| unlocked_tier(unlocked, item))
         .fold(level_of(total, tiers), usize::max);
     let player = format!("{} ({})", bold(&profile.player), profile.profile);
-    let amount = bold(thousands(own));
-    let line = match tiers.get(tier) {
-        Some(next) => format!(
-            "{name} data for {player}: {}/{} ({amount}/{})",
-            bold(tier),
-            tiers.len(),
-            thousands(*next)
-        ),
-        None => format!("{player} has {amount} {name}."),
-    };
-    let mut post = on_discord(&line);
+    let next = tiers.get(tier);
+    let game_shows = |line: &str| next.is_none() && profile.line_fits(line, settings);
+    let (line, mut post) = line_and_text(counts, game_shows, |counts| {
+        let amount = counts[0].bold();
+        Ok(match next {
+            Some(next) => format!(
+                "{name} data for {player}: {}/{} ({amount}/{})",
+                bold(tier),
+                tiers.len(),
+                thousands(*next)
+            ),
+            None => format!("{player} has {amount} {name}."),
+        })
+    })?;
     if !others.is_empty() && others.iter().all(|other| other.collection.is_object()) {
         post.push_str(&format!("\n-# {} with the co-op", thousands(total)));
     }

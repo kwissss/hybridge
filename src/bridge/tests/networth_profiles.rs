@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 
 use super::lookups::{answers, prefix_from};
+use super::networth::only_total;
 use super::profiles::{body, profile, selected};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
 use super::*;
@@ -120,7 +121,7 @@ impl World {
         self.handle(Event::NetworthCalculated {
             player: POLARBLUNK,
             profile: profile.into(),
-            total: Ok(total),
+            total: Ok(only_total(total)),
         });
     }
 

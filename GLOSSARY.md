@@ -99,7 +99,7 @@ _Avoid_: Last seen (that is the bridge's own record of a guild member), Hypixel 
 
 **Guild experience**:
 The experience that a guild member earns for the guild by playing on Hypixel.
-_Avoid_: GEXP, GXP
+_Avoid_: GEXP, GXP, except for the command `!gexp`, which players type
 
 **Guild rank**:
 A rank in the guild, such as Member or Officer. The Guild Master is the top rank.
@@ -200,6 +200,14 @@ _Avoid_: Grant, override, whitelist, permission alone (Discord and the guild hav
 **Profile**:
 One of a player's SkyBlock saves, unless the text says "Hypixel profile", which is the player's page on Hypixel with their Discord name. A member profile is one player's own part of a SkyBlock profile, so a co-op profile has several.
 _Avoid_: Save, island, player profile
+
+**Player history**:
+What the bridge keeps of Hypixel's answers about the players whom somebody looked up, in a file of its own beside the database.
+_Avoid_: History alone (the guild history of `/history`, or the changed settings), cache (the answers that still count for an hour)
+
+**Gain**:
+How much a number of a stat command went up in the last 7 days, or since the oldest record of these days in the player history. The coins of `!purse` and `!networth` can also go down. A coleweight gain has a name of its own, because it counts from the daily rounds.
+_Avoid_: Progress, change (of a setting)
 
 **Chips**:
 The play money of the bridge, which everyone who can use a bridge channel can get and bet for fun. It is worth nothing outside the bridge.

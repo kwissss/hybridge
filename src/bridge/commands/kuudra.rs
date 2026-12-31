@@ -1,8 +1,11 @@
+use serde_json::Value;
+
 use super::Definition;
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, experience};
-use crate::bridge::answer_style::{noun, thousands};
+use super::skyblock::{Answer, kinds};
+use crate::bridge::answer_style::noun;
 use crate::bridge::bold::bold;
+use crate::bridge::gains::Count;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
 pub const KUUDRA: Definition = lookup(
@@ -11,7 +14,8 @@ pub const KUUDRA: Definition = lookup(
     "Kuudra",
     "Show a player's Kuudra runs",
     |core, invocation, now| {
-        core.start_lookup(Lookup::line(&KUUDRA, kuudra_answer), invocation, now)
+        let lookup = Lookup::with_gains(&KUUDRA, kuudra_numbers, kuudra_answer);
+        core.start_lookup(lookup, invocation, now)
     },
 );
 
@@ -24,17 +28,22 @@ pub(super) const KUUDRA_TIERS: [(&str, &str); 5] = [
     ("infernal", "Infernal"),
 ];
 
-fn kuudra_answer(profile: &MemberProfile) -> Answer {
-    let runs = &profile.member["nether_island_player_data"]["kuudra_completed_tiers"];
-    let counts = KUUDRA_TIERS.map(|(key, name)| (name, experience(&runs[key])));
-    let total: u64 = counts.iter().map(|(_, count)| count).sum();
-    let tiers = counts.map(|(name, count)| format!("{name} {}", thousands(count)));
+fn kuudra_numbers(member: &Value) -> [Option<u64>; 5] {
+    let runs = &member["nether_island_player_data"]["kuudra_completed_tiers"];
+    kinds(runs, KUUDRA_TIERS.map(|(key, _)| key))
+}
+
+fn kuudra_answer(profile: &MemberProfile, counts: [Count; 5]) -> Answer {
+    let total: Count = counts.into_iter().sum();
+    let tiers: Vec<String> = (KUUDRA_TIERS.iter().zip(counts))
+        .map(|((_, name), count)| format!("{name} {count}"))
+        .collect();
     Ok(format!(
         "{} ({}) {} Kuudra {}, {}",
         bold(&profile.player),
         profile.profile,
-        bold(thousands(total)),
-        noun(total, "run", "runs"),
+        total.bold(),
+        noun(total.number, "run", "runs"),
         tiers.join(", ")
     ))
 }
