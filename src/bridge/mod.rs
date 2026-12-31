@@ -159,6 +159,7 @@ mod panel_pages;
 mod panel_view;
 mod permissions;
 mod permissions_page;
+mod places;
 mod player_api;
 mod player_log;
 mod player_uuid;

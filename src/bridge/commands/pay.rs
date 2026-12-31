@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::chips::{AMOUNT, bold_count, chips, count, same_answer, stake};
+use super::chips::{AMOUNT, bold_count, chips_command, count, same_answer, stake};
 use super::fun::refused;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Definition, Invocation, PLAYER};
@@ -12,7 +12,7 @@ use crate::bridge::{Action, Cause, Core, Requester};
 
 pub const PAY: Definition = Definition {
     cooldown: CORRECTION_COOLDOWN,
-    ..chips(
+    ..chips_command(
         "pay",
         &[],
         "Pay",

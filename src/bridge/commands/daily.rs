@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::chips::{NO_LINK, bold_count, chips};
+use super::chips::{NO_LINK, bold_count, chips_command};
 use super::fun::{answered, refused};
 use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::{duration, thousands};
@@ -11,7 +11,7 @@ pub const DAILY: Definition = Definition {
         key: Key::DailyChips,
         is_on: |settings| settings.chips() && settings.daily_chips().is_some(),
     }),
-    ..chips(
+    ..chips_command(
         "daily",
         &[],
         "Daily chips",

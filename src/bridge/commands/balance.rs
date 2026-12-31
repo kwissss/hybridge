@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::chips::{NO_LINK, bold_count, chips, same_answer};
+use super::chips::{NO_LINK, bold_count, chips_command, same_answer};
 use super::fun::refused;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Definition, Invocation, OPTIONAL_PLAYER};
@@ -11,7 +11,7 @@ use crate::bridge::{Action, Cause, Core, Requester};
 
 pub const BALANCE: Definition = Definition {
     cooldown: CORRECTION_COOLDOWN,
-    ..chips(
+    ..chips_command(
         "balance",
         &["bal"],
         "Balance",

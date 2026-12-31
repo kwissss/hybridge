@@ -105,10 +105,7 @@ impl Core {
             .map(|row| {
                 let name = self.shown_name(&row.uuid);
                 let (place, weight) = (row.place, decimals(row.weight));
-                // With a name of digits, the numbers side by side would look like an IP address.
-                let digits = name.plain().bytes().all(|byte| byte.is_ascii_digit());
-                let at = if digits { "at " } else { "" };
-                format!("#{place} {} {at}{weight}", bold(name.plain()))
+                format!("#{place} {} {weight}", name.before_number())
             })
             .collect();
         let line = format!("Top coleweight, {}", first.join(", "));

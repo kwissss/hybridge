@@ -1,11 +1,11 @@
 use std::time::Instant;
 
-use super::chips::{AMOUNT, Outcome, chips, play};
+use super::chips::{AMOUNT, Outcome, chips_command, play};
 use super::fun::Random;
 use super::{Definition, Invocation};
 use crate::bridge::{Action, Core};
 
-pub const SLOTS: Definition = chips(
+pub const SLOTS: Definition = chips_command(
     "slots",
     &["slot"],
     "Slots",

@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::chips::{AMOUNT, Outcome, chips, play};
+use super::chips::{AMOUNT, Outcome, chips_command, play};
 use super::dice::rolled_side;
 use super::fun::{Random, refused};
 use super::{Argument, Definition, Invocation, Kind};
@@ -8,7 +8,7 @@ use crate::bridge::bold::bold;
 use crate::bridge::dice::Dice;
 use crate::bridge::{Action, Core};
 
-pub const BET: Definition = chips(
+pub const BET: Definition = chips_command(
     "bet",
     &[],
     "Bet",

@@ -1,14 +1,13 @@
 use std::time::Instant;
 
-use super::chips::{chips, count};
+use super::chips::{chips_command, count};
 use super::daily::DAILY;
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::shortened;
-use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::{Action, Card, CommandAnswer, Core};
 
-pub const BALTOP: Definition = chips(
+pub const BALTOP: Definition = chips_command(
     "baltop",
     &[],
     "Most chips",
@@ -40,10 +39,7 @@ fn baltop(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
         .map(|placed| {
             let name = core.shown_name(&placed.uuid);
             let (place, chips) = (placed.place, shortened(placed.balance));
-            // With a name of digits, the numbers side by side would look like an IP address.
-            let digits = name.plain().bytes().all(|byte| byte.is_ascii_digit());
-            let at = if digits { "at " } else { "" };
-            format!("#{place} {} {at}{chips}", bold(name.plain()))
+            format!("#{place} {} {chips}", name.before_number())
         })
         .collect();
     let line = format!("Most chips of those who used them, {}", first.join(", "));

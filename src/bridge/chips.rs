@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use super::places::with_places;
 use super::{Action, Core, Part, PlayerUuid, RowChanges, unix};
 
 // What each player has before their first bet, daily, or pay for time online.
@@ -213,18 +214,12 @@ impl Core {
             let name = self.shown_name(&account.uuid).sort_key();
             (Reverse(account.balance), name)
         });
-        let mut board: Vec<ChipPlace> = Vec::new();
-        for (index, account) in accounts.into_iter().enumerate() {
-            let place = match board.last() {
-                Some(above) if above.balance == account.balance => above.place,
-                _ => index + 1,
-            };
-            board.push(ChipPlace {
+        with_places(accounts, |account| account.balance)
+            .map(|(place, account)| ChipPlace {
                 uuid: account.uuid,
                 balance: account.balance,
                 place,
-            });
-        }
-        board
+            })
+            .collect()
     }
 }

@@ -22,7 +22,7 @@ pub(super) const AMOUNT: Argument = Argument {
 pub(super) const NO_LINK: &str =
     ", link your Minecraft account with /link first. Then you can use chips.";
 
-pub(super) const fn chips(
+pub(super) const fn chips_command(
     name: &'static str,
     aliases: &'static [&'static str],
     title: &'static str,
@@ -97,15 +97,15 @@ fn typed_amount(text: &str) -> Option<u64> {
     number.filter(|chips| grouped && *chips > 0)
 }
 
-// The player who asks, and the chips that the argument at this place names.
+// The player who asks, and the chips that the argument at this index names.
 pub(super) fn stake(
     core: &Core,
     invocation: &Invocation,
-    place: usize,
+    amount_at: usize,
 ) -> Result<(Player, u64), NoStake> {
     let player = (core.player_of_caller(&invocation.caller)).ok_or(NoStake::NoLink)?;
     let balance = core.chips.balance(player.uuid);
-    let text = (invocation.arguments.get(place)).map_or("", |text| text.trim());
+    let text = (invocation.arguments.get(amount_at)).map_or("", |text| text.trim());
     let chips = if text.eq_ignore_ascii_case("all") {
         balance
     } else {
@@ -130,10 +130,10 @@ pub(super) fn play(
     core: &mut Core,
     invocation: Invocation,
     usage: &str,
-    place: usize,
+    amount_at: usize,
     game: fn(&mut Random) -> Outcome,
 ) -> Vec<Action> {
-    let (player, stake) = match stake(core, &invocation, place) {
+    let (player, stake) = match stake(core, &invocation, amount_at) {
         Ok(found) => found,
         Err(why) => return refused(core, invocation, |prefix| why.hint(prefix, usage)),
     };
