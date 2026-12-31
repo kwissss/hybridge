@@ -101,7 +101,7 @@ impl GuildData {
         }
     }
 
-    // Nobody waits for the read any more, so it never went out.
+    // A limit held the read back, and nobody waits for it any more.
     pub(super) fn read_dropped(&mut self) {
         self.asking = false;
     }

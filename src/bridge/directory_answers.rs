@@ -51,7 +51,8 @@ impl Core {
         actions
     }
 
-    // `announce_to_people` answers each entry here, or `answer_during_limits` would not end.
+    // `name_limited` answers each entry here. One that it misses gets no answer, or keeps
+    // `answer_during_limits` running without end.
     pub(super) fn a_person_waits_for(&self, name: &str) -> bool {
         self.bans.finding.has(name, |_| true)
             || self.moderation.finding.has(name, |_| true)

@@ -338,7 +338,8 @@ impl Lookups {
             .collect()
     }
 
-    // The role sync asks in the background, so its read alone goes back behind the others.
+    // The role sync asks in the background, so a read that only it needs counts as one that nobody
+    // waits for.
     pub fn waited_for(&self, fetch: &Fetch) -> bool {
         (self.waiting.get(fetch)).is_some_and(|waiting| {
             waiting

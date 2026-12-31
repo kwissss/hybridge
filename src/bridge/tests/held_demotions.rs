@@ -154,7 +154,8 @@ fn staff_get_one_alert_while_a_promotion_waits_for_the_ranks() {
     guild.core.handle(failed(&GUILD), guild.now);
     let page = page_now(&mut guild);
     assert!(page.contains(line), "{page}");
-    // A read that a limit of Hypixel held back never went out, so nothing reads the ranks now.
+    // A limit of Hypixel drops the read when only a person waited for it, so nothing reads the ranks
+    // now.
     guild.now += Duration::from_secs(300);
     let asked = guild.core.handle(top_week(), guild.now);
     assert!(fetches(&asked).contains(&&GUILD), "{asked:?}");
