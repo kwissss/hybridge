@@ -126,7 +126,7 @@ Usually only one node can mount the volume, so stop Hybridge first. In these ste
 
 Hybridge posts its alerts in the log channel. With an [alert role](configuration.md#settings), these alerts ping it, because somebody must act:
 
-- The bridge account needs a new Microsoft login. Only the first login link pings, until the account is logged in. A link that `/logout` asked for pings nobody.
+- The bridge account needs a new Microsoft login. Only the first login link pings, until the account is logged in. After `/logout`, no link does.
 - Hybridge stopped [reconnecting](#lost-connections).
 - Hypixel refuses an API key.
 - Hybridge can't write to the database, or a backup failed.
