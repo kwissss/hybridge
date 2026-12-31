@@ -4,6 +4,7 @@ mod config;
 mod discord;
 mod effects;
 mod heads;
+mod health;
 mod instruments;
 mod liveness;
 mod microsoft_login;
@@ -19,11 +20,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
-use axum::Router;
-use axum::http::{StatusCode, header};
-use axum::routing::get;
 use opentelemetry::trace::SpanContext;
-use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
@@ -258,14 +255,14 @@ async fn main() -> ExitCode {
 
     let (stop_serving, serving) = watch::channel(());
     // The servers run on their own tasks, so the probes keep their answers during the stop.
-    let mut health = tokio::spawn(serve(
+    let mut health = tokio::spawn(health::serve(
         "health",
         HEALTH_PORT,
-        health_router(readiness.clone(), heartbeat.clone()),
+        health::router(readiness.clone(), heartbeat.clone()),
         serving.clone(),
     ));
     let mut metrics = config.metrics.enabled.value.then(|| {
-        tokio::spawn(serve(
+        tokio::spawn(health::serve(
             "metrics",
             config.metrics.port.value,
             telemetry.metrics_router(),
@@ -461,60 +458,5 @@ async fn shutdown_signal() -> StopReason {
     tokio::select! {
         _ = terminate.recv() => StopReason::Sigterm,
         _ = tokio::signal::ctrl_c() => StopReason::Sigint,
-    }
-}
-
-async fn serve(name: &'static str, port: u16, router: Router, mut stopping: watch::Receiver<()>) {
-    let served = async {
-        let listener = TcpListener::bind(("0.0.0.0", port)).await?;
-        info!(server = name, port, "listening");
-        axum::serve(listener, router)
-            .with_graceful_shutdown(async move {
-                let _ = stopping.changed().await;
-            })
-            .await
-    };
-    if let Err(err) = served.await {
-        error!(server = name, error = %err, "server failed");
-    }
-}
-
-fn health_router(readiness: Arc<AtomicBool>, heartbeat: Arc<Heartbeat>) -> Router {
-    let health = readiness.clone();
-    let beats = heartbeat.clone();
-    Router::new()
-        .route(
-            "/health",
-            get(move || async move {
-                let ready = health.load(Ordering::Relaxed);
-                let live = beats.live(Instant::now());
-                (
-                    ready_code(ready),
-                    [(header::CONTENT_TYPE, "application/json")],
-                    format!(r#"{{"live":{live},"ready":{ready}}}"#),
-                )
-            }),
-        )
-        .route(
-            "/healthz/liveness",
-            get(move || async move {
-                let live = heartbeat.live(Instant::now());
-                (ready_code(live), if live { "live" } else { "not live" })
-            }),
-        )
-        .route(
-            "/healthz/readiness",
-            get(move || async move {
-                let ready = readiness.load(Ordering::Relaxed);
-                (ready_code(ready), if ready { "ready" } else { "not ready" })
-            }),
-        )
-}
-
-fn ready_code(ready: bool) -> StatusCode {
-    if ready {
-        StatusCode::OK
-    } else {
-        StatusCode::SERVICE_UNAVAILABLE
     }
 }
