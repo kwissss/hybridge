@@ -12,7 +12,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 `me` in place of a player's name stands for you, for example `!collection me Mithril` or `!skills me farming`. It works in each command that shows a player's SkyBlock data, and in `nextrank`, `/requirements`, `dice stats`, and `balance`. On Discord, it needs a linked account. `!seen`, `!guildof`, `boop`, `pay`, `/link`, and the commands of officers and admins don't take it.
 
-On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/invite`, `/accept`, `/unban`, `/inactivity`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
+On Discord, a tag of a member with a linked account works in place of a player's name, for example `!skills @Alex farming`. It works in each command with the prefix, and in `/requirements`, `/invite`, `/accept`, `/unban`, `/inactivity`, `/back`, and `/unlink`. The other slash commands take no tag. Discord notifies the member whom you tag.
 
 Officers and admins can also type a player's UUID in place of the name, with or without dashes. It works in `invite`, `/accept`, `/kick`, `/ban`, `/unban`, `/mute`, `/unmute`, `/promote`, `/demote`, and `/setrank`, and in the form of the Bans page. The answers and the audit entries show the player's name.
 
@@ -144,7 +144,7 @@ An officer can set a notice for another player, by name or by tag, with the `pla
 
 ## Minimums
 
-A guild can ask new players for a SkyBlock level and a coleweight place, which an admin sets on the Joining page of `/config`. `/requirements` shows each minimum that is set beside the value of the player. Without a player, it checks your linked account. It invites nobody and changes nothing.
+A guild can ask new players for a SkyBlock level and a coleweight place, which an admin sets on the Joining page of `/config`. `/requirements` shows each minimum that is set beside the value of the player. Without a player, it checks your linked account.
 
 When Hybridge can't check a minimum, the answer says why, for example that the player's SkyBlock API is hidden. An officer also sees when the player is banned from the guild.
 

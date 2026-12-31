@@ -279,7 +279,6 @@ fn a_new_name_is_looked_up_first_and_an_unknown_one_gets_an_answer() {
     assert!(limited.contains(&not_found(text)), "{limited:?}");
 }
 
-// The first member is an officer, and the second one has no role.
 #[test]
 fn only_an_officer_sees_a_ban() {
     let until = wall(3_600);
@@ -388,4 +387,20 @@ fn the_settings_at_the_answer_count() {
     let answer = edit_of(&core.handle(place(940), now));
     let met = "Steve meets the minimums.";
     assert_eq!(answer, card(GREEN, &[met, LEVEL_MET, PLACE_MET]));
+}
+
+#[test]
+fn only_the_member_sees_that_a_tagged_member_has_no_link() {
+    let (mut core, now) = ready_core_with((both(), kept()));
+    let text =
+        "This Discord member has no linked Minecraft account. Type their Minecraft name instead.";
+    assert_eq!(
+        core.handle(asks(8, "<@55>"), now),
+        [Action::Respond {
+            interaction: interaction("t1"),
+            response: Response::PrivateCard(answer("Requirements", text, RED)),
+        }]
+    );
+    let checked = core.handle(asks(9, "<@8>"), now);
+    assert_eq!(checked[0], deferred("t1"));
 }

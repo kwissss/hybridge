@@ -33,7 +33,6 @@ const NO_MINIMUMS: &str = "This guild has no minimums.";
 #[derive(Default)]
 pub(in crate::bridge) struct RequirementChecks {
     asking_level: Asking<PendingCheck>,
-    // After the level.
     asking_place: Asking<PendingCheck>,
 }
 
@@ -58,6 +57,10 @@ fn requirements(core: &mut Core, mut invocation: Invocation, now: Instant) -> Ve
         return core.answer(invocation.requester, answer);
     }
     invocation.requester = invocation.requester.private();
+    let invocation = match core.with_mentioned(invocation) {
+        Ok(invocation) => invocation,
+        Err(refusal) => return refusal,
+    };
     let command = PlayerCommand::Requirements { for_officer };
     core.start_player_command(&REQUIREMENTS, invocation, command, false, now)
 }
