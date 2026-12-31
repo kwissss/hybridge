@@ -80,6 +80,7 @@ pub(super) fn line_with_gains(
 #[derive(Clone, Copy)]
 pub(super) struct ProfileData<'a> {
     pub member: &'a Value,
+    pub bank: Option<u64>,
     pub others: &'a [OtherMember],
 }
 
@@ -136,6 +137,8 @@ pub struct Lookup {
     // Reads the numbers that show a gain. One reader takes them from the answer and from the
     // records, so both count alike. None for a command without a gain.
     numbers: Option<Arc<NumbersOf>>,
+    // Whether the numbers can fall, as coins do.
+    falls: bool,
     // The name of the profile, or None for the selected one.
     profile: Option<&'static str>,
     // When Hypixel gave other data that the answer shows too.
@@ -154,6 +157,7 @@ impl Lookup {
             definition,
             answer: Box::new(move |profile, _, settings, wall| answer(profile, settings, wall)),
             numbers: None,
+            falls: false,
             profile: None,
             other_data_at: None,
         }
@@ -161,6 +165,11 @@ impl Lookup {
 
     pub(super) fn with_profile(mut self, name: Option<&'static str>) -> Self {
         self.profile = name;
+        self
+    }
+
+    pub(super) fn with_falling_numbers(mut self) -> Self {
+        self.falls = true;
         self
     }
 
@@ -228,6 +237,7 @@ impl Lookup {
             definition,
             answer: Box::new(answer),
             numbers: Some(Arc::new(numbers)),
+            falls: false,
             profile: None,
             other_data_at: None,
         }
@@ -345,12 +355,14 @@ impl Core {
         let numbers = lookup.numbers.clone();
         let data = ProfileData {
             member: &profile.member,
+            bank: profile.bank,
             others: &profile.others,
         };
         let player = profile.uuid;
         let shown = NumbersNow {
             player,
             numbers: (numbers.as_ref()).map_or_else(Vec::new, |numbers| numbers(data)),
+            falls: lookup.falls,
             records: profile.id.map(|id| Records::Profile(player, id)),
             read_at: profile.read_at,
         };
@@ -358,8 +370,18 @@ impl Core {
             let Profiles::Found(found) = profiles_of(record, player) else {
                 return None;
             };
-            let Profile { member, others, .. } = found.selected_or_first();
-            Some(numbers.as_ref()?(ProfileData { member, others }))
+            let Profile {
+                member,
+                bank,
+                others,
+                ..
+            } = found.selected_or_first();
+            let data = ProfileData {
+                member,
+                bank: *bank,
+                others,
+            };
+            Some(numbers.as_ref()?(data))
         };
         self.with_earlier(shown, earlier, now, move |core, counts, now| {
             let wall = core.wall_time(now);

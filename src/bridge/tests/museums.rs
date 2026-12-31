@@ -217,7 +217,9 @@ fn a_failed_museum_changes_nothing_in_a_networth_that_has_its_museum() {
     assert!(actions.iter().any(calculates), "{actions:?}");
     world.museum.0 = 503;
     let later = world.at(3600);
-    world.run(prefix_from(9, "!museum PolarBlunk"), later);
+    let (answer, _) = world.run(prefix_from(9, "!museum PolarBlunk"), later);
+    shown_over_time(&mut world.core, answer, later);
+    let later = world.at(3610);
     let total = Event::NetworthCalculated {
         player: POLARBLUNK,
         profile: "Apple".into(),

@@ -48,6 +48,8 @@ pub(super) struct World {
     history_answers: bool,
     // Each question comes from another member, because each has a cooldown.
     asked: u64,
+    // What the engine calculates.
+    pub(super) networth: f64,
 }
 
 impl World {
@@ -82,6 +84,7 @@ impl World {
             _folder: folder,
             history_answers: true,
             asked: 0,
+            networth: 0.0,
         }
     }
 
@@ -94,6 +97,26 @@ impl World {
         let at = wall(3) - Duration::from_secs(seconds);
         let entry = PlayerHistoryEntry::Answer { fetch, body, at };
         self.history.write(&entry, at).expect("a record").unwrap();
+    }
+
+    // The bridge calculated the networth of the profile of `profile` so many seconds before the
+    // start.
+    pub(super) fn calculated_before(
+        &mut self,
+        seconds: u64,
+        total: f64,
+        [bank, museum]: [bool; 2],
+    ) {
+        let at = wall(3) - Duration::from_secs(seconds);
+        let entry = PlayerHistoryEntry::Networth(NetworthTotal {
+            player: POLARBLUNK,
+            profile: profile_id(),
+            at,
+            total,
+            bank,
+            museum,
+        });
+        self.history.write(&entry, at).expect("a total").unwrap();
     }
 
     fn read(&self, question: &GainQuestion) -> Event {
@@ -111,12 +134,19 @@ impl World {
             let event = match &actions[at] {
                 Action::Fetch(fetch) => Some(answer(fetch.clone())),
                 Action::KeepPlayerHistory(entry) => {
-                    self.history.write(entry, wall(3)).expect("data").unwrap();
+                    self.history.write(entry, wall(3)).transpose().unwrap();
                     None
                 }
                 Action::ReadPlayerHistory(question) if self.history_answers => {
                     Some(self.read(question))
                 }
+                Action::CalculateNetworth {
+                    player, profile, ..
+                } => Some(Event::NetworthCalculated {
+                    player: *player,
+                    profile: profile.clone(),
+                    total: Ok(self.networth),
+                }),
                 _ => None,
             };
             actions.extend(

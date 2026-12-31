@@ -1,5 +1,6 @@
-// The gain of up to 7 days that a stat command shows after a number, as in "380 (+1)". The earlier
-// numbers come from the player history, so the answer waits for its worker.
+// The gain of up to 7 days that a stat command shows after a number, as in "380 (+1)". Coins can
+// also fall, as in "3.9B (-120M)". The earlier numbers come from the player history, so the answer
+// waits for its worker.
 use std::fmt;
 use std::iter::{Sum, repeat};
 use std::sync::Arc;
@@ -41,6 +42,14 @@ impl PartialEq for RecordReader {
 pub enum Records {
     Profile(PlayerUuid, ProfileId),
     Player(PlayerUuid),
+    // Those of the profile. The history keeps the totals beside them, and an earlier one counts only
+    // when it has or lacks the bank and the museum too.
+    Networth {
+        player: PlayerUuid,
+        profile: ProfileId,
+        bank: bool,
+        museum: bool,
+    },
     // Of all the members of the profile.
     Museum(ProfileId),
     Garden(ProfileId),
@@ -50,7 +59,10 @@ impl Records {
     // The kind, the player, and the profile, as `player_records` gives them.
     pub fn key(self) -> (&'static str, Option<PlayerUuid>, Option<ProfileId>) {
         match self {
-            Self::Profile(player, profile) => ("profile", Some(player), Some(profile)),
+            Self::Profile(player, profile)
+            | Self::Networth {
+                player, profile, ..
+            } => ("profile", Some(player), Some(profile)),
             Self::Player(player) => ("player", Some(player), None),
             Self::Museum(profile) => ("museum", None, Some(profile)),
             Self::Garden(profile) => ("garden", None, Some(profile)),
@@ -85,6 +97,15 @@ impl Count {
     // With the space before it. Empty without a gain.
     pub fn gain(self) -> String {
         self.gain_as(thousands)
+    }
+
+    // Of coins, up or down and shortened. With the space before it, and empty without a change.
+    pub fn change(self) -> String {
+        let loss = (self.before).map_or(0, |before| before.saturating_sub(self.number));
+        if loss == 0 {
+            return self.gain_as(shortened);
+        }
+        format!(" (-{})", shortened(loss))
     }
 
     fn gain_as(self, text: fn(u64) -> String) -> String {
@@ -144,21 +165,32 @@ pub struct GainQuestion {
     // A record counts when Hypixel still gave it then or later.
     pub since: SystemTime,
     reader: RecordReader,
-    // Those of the answer.
+    // Those of the answer. None for one that cannot show a gain. The total of a networth is the
+    // last.
     numbers: Numbers,
 }
 
 impl GainQuestion {
-    // Each number from the first record that has it. The records are JSON, the oldest first. Each
-    // one takes time to read, so this stops once it has all that can show a gain.
+    // For a networth, whether its total counts the bank and the museum.
+    pub fn networth_with(&self) -> Option<[bool; 2]> {
+        match self.records {
+            Records::Networth { bank, museum, .. } => Some([bank, museum]),
+            _ => None,
+        }
+    }
+
+    // Each number from the first record that has it, without the total of a networth. The records
+    // are JSON, the oldest first. Each one takes time to read, so this stops once it has all that
+    // can show a gain.
     pub fn earlier<E>(
         &self,
         mut records: impl Iterator<Item = Result<String, E>>,
     ) -> Result<Numbers, E> {
-        let mut found: Numbers = vec![None; self.numbers.len()];
+        let total = usize::from(self.networth_with().is_some());
+        let mut found: Numbers = vec![None; self.numbers.len() - total];
         let misses = |found: &Numbers| {
             (self.numbers.iter().zip(found))
-                .any(|(number, found)| number.is_some_and(|number| number > 0) && found.is_none())
+                .any(|(number, found)| number.is_some() && found.is_none())
         };
         while misses(&found)
             && let Some(record) = records.next().transpose()?
@@ -178,6 +210,8 @@ impl GainQuestion {
 pub(super) struct NumbersNow {
     pub player: PlayerUuid,
     pub numbers: Numbers,
+    // Coins can fall to 0. A count of 0 has no gain.
+    pub falls: bool,
     // None when there can be none.
     pub records: Option<Records>,
     // When Hypixel gave the numbers.
@@ -212,11 +246,17 @@ impl Core {
     ) -> Vec<Action> {
         let NumbersNow {
             player,
-            numbers,
+            mut numbers,
+            falls,
             records,
             read_at,
         } = now_shown;
-        let any = numbers.iter().flatten().any(|number| *number > 0);
+        if !falls {
+            for number in &mut numbers {
+                *number = number.filter(|number| *number > 0);
+            }
+        }
+        let any = numbers.iter().any(Option::is_some);
         let waits = &mut self.lookup_commands.gain_waits;
         let question = waits.last_question + 1;
         let waiting = WaitingAnswer {

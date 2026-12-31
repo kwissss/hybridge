@@ -114,6 +114,7 @@ impl Core {
             let shown = NumbersNow {
                 player: uuid,
                 numbers: vec![found.as_ref().and_then(donated_items)],
+                falls: false,
                 records: Some(Records::Museum(profile)),
                 read_at: time.at,
             };

@@ -172,7 +172,21 @@ impl PlayerHistory {
                 params![kind, player, profile, unix(question.since)],
                 |row| Ok(decompressed(&row.get::<_, Vec<u8>>(0)?)),
             )?;
-            question.earlier(records)
+            let mut numbers = question.earlier(records)?;
+            if let Some([bank, museum]) = question.networth_with() {
+                let total: Option<f64> = (self.connection)
+                    .query_row(
+                        "SELECT total FROM networths
+                         WHERE player = ?1 AND profile = ?2 AND at >= ?3
+                           AND bank = ?4 AND museum = ?5
+                         ORDER BY at LIMIT 1",
+                        params![player, profile, unix(question.since), bank, museum],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                numbers.push(total.map(|total| total.round() as u64));
+            }
+            Ok(numbers)
         };
         read().inspect_err(|err| {
             if !interrupted(err) {

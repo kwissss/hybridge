@@ -42,6 +42,7 @@ mod chat_look_replies;
 mod chat_looks;
 mod chat_only_commands;
 mod chat_uuids;
+mod coin_changes;
 mod coleweight;
 mod coleweight_costs;
 mod coleweight_gains;

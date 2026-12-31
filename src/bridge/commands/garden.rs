@@ -206,6 +206,7 @@ impl Core {
                     let shown = NumbersNow {
                         player: uuid,
                         numbers: vec![total],
+                        falls: false,
                         records: Some(Records::Garden(id)),
                         read_at: time.at,
                     };

@@ -275,7 +275,7 @@ fn each_line_fits_in_the_game_with_the_longest_name_and_high_numbers() {
 #[test]
 fn two_lookups_of_a_player_within_the_hour_send_one_request() {
     let (mut core, now) = ready_core_with(knows_steve());
-    let mut actions = core.handle(steve_types("!purse PolarBlunk"), now);
+    let mut actions = core.handle(steve_types("!essence PolarBlunk"), now);
     let name = Fetch::UuidOfName("polarblunk".into());
     actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
     let profiles = Fetch::Profiles(POLARBLUNK);

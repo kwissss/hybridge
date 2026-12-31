@@ -111,6 +111,7 @@ These commands show such gains:
 - Mobs: `!bestiary`, `!be` with a family, `!kills`, `!deaths`, and `!diana`
 - Collecting: `!collection`, `!minions`, `!museum`, `!trophyfish`, `!shards`, `!gifts`, and `!safari`
 - Other places: `!garden`, `!rift`, and `!chocolate`
+- Coins, which can also go down, such as `(-120M)`: `!purse` and [`!networth`](#networth)
 
 A shortened number has a shortened gain: `1.2M (+350)`. In `!kills` and `!deaths`, only the total has a gain, and in `!museum` only the number of items. When the line gets too long for the game, only a bridge channel shows the gains. The same is true for `!trophyfish`, for `!be` with a family without deaths, and for `!collection` before the last tier.
 
@@ -253,6 +254,8 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 ## Networth
 
 `!networth [player] [profile]` (or `!nw`) answers with what everything on the player's selected profile, or on the named one, is worth, for example `PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B`. The total counts the items, the pets, the sacks, the essence, the museum, the purse, the bank, and the personal bank. Soulbound items and cosmetics count too. An item without a price counts as 0.
+
+The line also shows how the numbers changed in the last 7 days, for example `PolarBlunk (Apple) networth 12.4B (+310M), purse 3.9B (-120M), bank 1B`. The networth moves with the item prices, so it can change while the player does nothing. It is only compared with an older one that counted the bank and the museum in the same way. Coins that are hidden now, or were hidden then, show no change.
 
 A player can hide parts of the profile in the game, and the line says what is missing:
 

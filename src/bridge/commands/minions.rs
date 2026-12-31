@@ -34,7 +34,7 @@ const SLOT_CRAFTS: [u64; 22] = [
 ];
 
 // None when no member of the co-op has a list of them.
-fn unique_minions(ProfileData { member, others }: ProfileData) -> Option<u64> {
+fn unique_minions(ProfileData { member, others, .. }: ProfileData) -> Option<u64> {
     let own = &member["player_data"]["crafted_generators"];
     let mut lists = std::iter::once(own)
         .chain(others.iter().map(|other| &other.crafted_minions))

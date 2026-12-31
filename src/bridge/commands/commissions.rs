@@ -60,6 +60,7 @@ impl Core {
                     let shown = NumbersNow {
                         player: uuid,
                         numbers: vec![found.commissions],
+                        falls: false,
                         records: Some(Records::Player(uuid)),
                         read_at: time.at,
                     };
