@@ -366,12 +366,17 @@ impl Core {
         definition: &Definition,
         age: Option<DataAge>,
         counts: &[Count],
+        // What only a bridge channel shows, below the line.
+        detail: Option<&str>,
         line: impl Fn([Count; N]) -> Answer,
     ) -> Vec<Action> {
         let answer = line_with_gains(counts, age, &self.settings, line)
-            .unwrap_or_else(|text| failure(definition, text))
-            .read_at(age);
-        self.answer(requester, answer)
+            .unwrap_or_else(|text| failure(definition, text));
+        let answer = match detail {
+            Some(detail) => answer.with_detail(detail),
+            None => answer,
+        };
+        self.answer(requester, answer.read_at(age))
     }
 
     // An answer that is only a line with one count, which `earlier` reads out of a record.
@@ -400,7 +405,9 @@ impl Core {
         };
         let earlier = move |record: &str| Some(vec![earlier(record)]);
         self.with_earlier(shown, earlier, now, move |core, counts, _| {
-            core.answer_line_with_gains(requester, definition, age, counts, |[count]| line(count))
+            core.answer_line_with_gains(requester, definition, age, counts, None, |[count]| {
+                line(count)
+            })
         })
     }
 

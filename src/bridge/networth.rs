@@ -11,8 +11,8 @@ use super::commands::skyblock::api_off;
 use super::data_ages::{DataAge, DataTime, or_old};
 use super::directory::Player;
 use super::fetches::unavailable;
-use super::gains::{Count, NumbersNow, Records};
-use super::lookup_answers::{asked_profile, failure, line_with_gains, needed};
+use super::gains::{NumbersNow, Records};
+use super::lookup_answers::{asked_profile, failure, needed};
 use super::player_api::{ActiveProfiles, Profile, Profiles, profiles_of};
 use super::questions::{PlayerRead, Question};
 use super::{
@@ -372,7 +372,7 @@ impl Core {
             self.with_earlier(shown, earlier, now, move |core, counts, _| {
                 (asked_by.into_iter())
                     .flat_map(|(requester, name)| {
-                        let line = |counts: &[Count]| {
+                        let line = |counts| {
                             Ok(networth_answer(
                                 &name,
                                 &profile,
@@ -381,12 +381,8 @@ impl Core {
                                 counts,
                             ))
                         };
-                        let mut answer = line_with_gains(counts, age, &core.settings, line)
-                            .unwrap_or_else(|text| failure(&NETWORTH, text));
-                        if let Some(detail) = &detail {
-                            answer = answer.with_detail(detail);
-                        }
-                        core.answer(requester, answer.read_at(age))
+                        let detail = detail.as_deref();
+                        core.answer_line_with_gains(requester, &NETWORTH, age, counts, detail, line)
                     })
                     .collect()
             }),
