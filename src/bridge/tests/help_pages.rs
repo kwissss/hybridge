@@ -89,11 +89,11 @@ fn the_pages_of_help_name_each_command_once_and_fit_in_the_game() {
     }
 }
 
-// The card of /help with these words, which the interaction with this token opened.
-fn opened(core: &mut Core, words: &str, token: u64, now: Instant) -> Card {
+// The card of /help with these words, which the interaction with this ID opened.
+fn opened(core: &mut Core, words: &str, interaction: u64, now: Instant) -> Card {
     let mut event = slash_in(OTHER_CHANNEL, "help", Some(words));
     if let Event::SlashCommand(slash) = &mut event {
-        slash.interaction.id = NonZeroU64::new(token).unwrap();
+        slash.interaction.id = NonZeroU64::new(interaction).unwrap();
     }
     match core.handle(event, now).remove(0) {
         Action::Respond {
@@ -136,7 +136,7 @@ fn rows_on_discord(category: &str) -> Vec<String> {
     let (mut core, now) = ready_core_with(all_on());
     let mut card = opened(&mut core, category, 1, now);
     let mut rows = Vec::new();
-    loop {
+    for _ in 0..10 {
         let text = card_text(&card);
         let size = text.chars().count();
         assert!(size <= 4000, "{category} has {size}: {text}");
@@ -151,6 +151,7 @@ fn rows_on_discord(category: &str) -> Vec<String> {
         }
         card = turned(&mut core, &card, "Next", now);
     }
+    panic!("{category} has no last page: {card:?}");
 }
 
 #[test]
