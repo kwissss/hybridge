@@ -93,6 +93,7 @@ const RUNES: &[(&str, &str)] = &[
 
 const PETS: &[(&str, &str)] = &[
     ("CAT", "Black Cat"),
+    ("FRACTURED_MONTEZUMA_SOUL", "Montezuma"),
     ("GOLEM", "Iron Golem"),
     ("MOOSHROOM", "Mooshroom Cow"),
     ("PHEONIX", "Phoenix"),
