@@ -11,7 +11,7 @@ use crate::bridge::{Fetch, PlayerUuid, ProfileId};
 use crate::store::tests::Folder;
 
 pub(super) const APPLE: &str = "22222222222222222222222222222222";
-const PEAR: &str = "33333333333333333333333333333333";
+pub(super) const PEAR: &str = "33333333333333333333333333333333";
 
 pub(super) fn file(folder: &Folder) -> PathBuf {
     folder.0.join("player-history.db")
@@ -51,17 +51,20 @@ pub(super) fn commissions(player: PlayerUuid, count: u64, at: SystemTime) -> Pla
 
 // An answer about a player with numbers that do not compress well. A record of it takes about 40 KB.
 pub(super) fn large(player: PlayerUuid, seed: u64, at: SystemTime) -> PlayerHistoryEntry {
+    let body = json!({"success": true, "player": {"numbers": noise(seed)}});
+    answer(Fetch::Player(player), &body.to_string(), at)
+}
+
+pub(super) fn noise(seed: u64) -> Vec<u64> {
     let mut number = seed + 1;
-    let numbers: Vec<u64> = std::iter::repeat_with(|| {
+    std::iter::repeat_with(|| {
         number = number
             .wrapping_mul(6_364_136_223_846_793_005)
             .wrapping_add(1);
         number
     })
     .take(4_000)
-    .collect();
-    let body = json!({"success": true, "player": {"numbers": numbers}});
-    answer(Fetch::Player(player), &body.to_string(), at)
+    .collect()
 }
 
 fn profiles(player: PlayerUuid, profiles: &[(&str, u64)]) -> String {
