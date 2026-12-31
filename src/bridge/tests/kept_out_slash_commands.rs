@@ -4,6 +4,7 @@ use super::bans::ban;
 use super::coleweight::{GOOD, coleweight, coleweight_on};
 use super::interaction_answers::slash_with;
 use super::lookups::deferred;
+use super::mute_sync::mute;
 use super::player_links::link;
 use super::*;
 
@@ -23,7 +24,7 @@ fn kept_out() -> [(&'static str, Kept); 2] {
         ..linked()
     };
     let muted = Kept {
-        mutes: vec![(STEVE, Duration::from_secs(605))],
+        mutes: vec![mute(STEVE, 605, &[])],
         ..linked()
     };
     [("banned", banned), ("muted", muted)]

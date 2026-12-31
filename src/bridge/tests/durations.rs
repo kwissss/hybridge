@@ -100,6 +100,7 @@ fn ban_takes_plain_durations_without_a_limit() {
             at,
             until: Some(at + Duration::from_secs(seconds)),
             left_to_officer: true,
+            accounts: [].into(),
         }]));
         assert!(actions.contains(&saved), "{duration}: {actions:?}");
     }

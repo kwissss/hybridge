@@ -219,13 +219,17 @@ impl Lookups {
 
     // A check while one waits for its answer sends no second one.
     pub fn check_key(&mut self, key: HypixelKey, cause: Cause) -> Vec<Outcome> {
-        let waits = self.waiting.contains_key(&key.check());
+        let waits = self.checks_key(key);
         self.wait_for(key.check(), cause);
         if waits {
             return vec![];
         }
         let fetch = key.check();
         vec![Outcome::Fetch(KeyedFetch { fetch, key })]
+    }
+
+    pub fn checks_key(&self, key: HypixelKey) -> bool {
+        self.waiting.contains_key(&key.check())
     }
 
     // The key is the one that the request carried.

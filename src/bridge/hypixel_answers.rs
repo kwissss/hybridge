@@ -179,6 +179,7 @@ impl Core {
                 actions.extend(self.next_rank_guild(false, now));
                 actions
             }
+            Answer::Bingo(uuid, read) => self.bingo_read(uuid, &read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);
