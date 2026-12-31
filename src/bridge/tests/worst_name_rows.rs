@@ -3,6 +3,7 @@ use super::accounts::{code_of, link_slash};
 use super::auto_ranks::rule;
 use super::bingo::{bingo, event};
 use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
+use super::chips::{account, chips_core, on};
 use super::coleweight_next_rank_lines::{climbing, level_and_place_read};
 use super::coleweight_top::guild_of_13_named;
 use super::commissions::did;
