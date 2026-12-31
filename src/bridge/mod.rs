@@ -251,7 +251,6 @@ use chat_line::ChatLine;
 pub use chat_look::{ChatColor, ChatLook, HeadSize, PlayerPost};
 pub use chat_posts::{AsPlayer, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
-pub use chips::ChipAccount;
 use chips::Chips;
 pub use closed::stop_reason;
 use coleweight::ColeweightReads;

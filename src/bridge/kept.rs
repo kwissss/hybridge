@@ -5,6 +5,7 @@ pub use super::accounts::Link;
 pub use super::anniversaries::JoinDate;
 pub use super::ban_cards::BanCard;
 pub use super::bans::Ban;
+pub use super::chips::ChipAccount;
 pub use super::coleweight_gains::{
     CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, HISTORY_KEPT, ProfileWeight,
 };
