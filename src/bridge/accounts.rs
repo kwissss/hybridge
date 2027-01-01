@@ -127,8 +127,13 @@ impl Core {
                 ..Card::titled(commands::link::LINK.title, &text, GREEN)
             };
         }
+        self.how_to_link("")
+    }
+
+    // The text before the way to link is Discord text.
+    pub(super) fn how_to_link(&self, first: &str) -> Card {
         let text = format!(
-            "To link, run /link here, then type `{}link <code>` in guild chat.{}",
+            "{first}To link, run /link here, then type `{}link <code>` in guild chat.{}",
             self.settings.command_prefix(),
             self.outside_guild_way()
         );

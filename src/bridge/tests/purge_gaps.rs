@@ -45,7 +45,7 @@ fn list_after(core: &mut Core, event: Event, answer: Vec<Event>, now: Instant) -
     at
 }
 
-fn reconnected(core: &mut Core, now: Instant) -> Instant {
+pub(super) fn reconnected(core: &mut Core, now: Instant) -> Instant {
     list_after(core, Event::Connected(Side::Minecraft), four_members(), now)
 }
 

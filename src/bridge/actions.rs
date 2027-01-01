@@ -280,6 +280,8 @@ pub enum Action {
     // Closes the menu with this container ID, if it is open.
     CloseGameMenu(i32),
     ReconnectMinecraft,
+    // End the wait before the next try. Without a wait it does nothing.
+    TryNow,
     // Start a session after a stop reason, when no session runs that could reconnect.
     StartMinecraft,
     // The process exits, so the container runtime starts it again.

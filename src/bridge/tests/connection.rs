@@ -118,6 +118,143 @@ fn reconnect_after_a_stop_reason_starts_a_new_session() {
     );
 }
 
+const TRYING: &str = "Trying to connect to Hypixel now.";
+const ALREADY: &str = "The bridge is already reconnecting to Hypixel.";
+
+// The answer to an admin's /reconnect. Another admin has a cooldown of their own.
+fn reconnect_of(core: &mut Core, admin: u64, now: Instant) -> Vec<Action> {
+    core.handle(
+        slash_with_roles("reconnect", admin, "t1", &[ADMIN_ROLE]),
+        now,
+    )
+}
+
+fn answered(text: &str) -> Action {
+    reply("t1", answer("Reconnect", text, GREEN), false)
+}
+
+// The connection to Hypixel ended, and the bridge waits for its next try.
+fn waiting() -> (Core, Instant) {
+    let (mut core, now) = ready_core();
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    core.handle(Event::WaitStarted, now);
+    (core, now)
+}
+
+#[test]
+fn reconnect_during_a_wait_tries_at_once() {
+    let (mut core, now) = waiting();
+    assert_eq!(
+        reconnect_of(&mut core, 7, now),
+        [answered(TRYING), Action::TryNow]
+    );
+}
+
+#[test]
+fn a_second_admin_right_after_the_first_starts_nothing() {
+    let (mut core, now) = waiting();
+    reconnect_of(&mut core, 7, now);
+    assert_eq!(reconnect_of(&mut core, 8, now), [answered(ALREADY)]);
+    // The try failed too, so the bridge waits again.
+    core.handle(Event::TryStarted, now);
+    core.handle(Event::WaitStarted, now);
+    assert_eq!(
+        reconnect_of(&mut core, 9, now),
+        [answered(TRYING), Action::TryNow]
+    );
+}
+
+#[test]
+fn reconnect_during_a_try_starts_nothing() {
+    let (mut core, now) = waiting();
+    core.handle(Event::TryStarted, now);
+    assert_eq!(reconnect_of(&mut core, 7, now), [answered(ALREADY)]);
+}
+
+// Whoever opens the link ends the wait for the login, so a new try would only throw the code away.
+#[test]
+fn reconnect_with_an_open_login_link_says_that_no_account_is_logged_in() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(Event::TryStarted, now);
+    core.handle(
+        Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
+        now,
+    );
+    assert_eq!(
+        reconnect_of(&mut core, 7, now),
+        [reply(
+            "t1",
+            answer(
+                "Reconnect",
+                "No bridge account is logged in. Press Log in on /config once it shows.",
+                RED
+            ),
+            false
+        )]
+    );
+    // The login worked, but Hypixel is down.
+    core.handle(account_login("Bridgy"), now);
+    core.handle(Event::WaitStarted, now);
+    assert_eq!(
+        reconnect_of(&mut core, 8, now),
+        [answered(TRYING), Action::TryNow]
+    );
+}
+
+#[test]
+fn reconnect_after_a_stop_reason_starts_a_session_also_after_a_wait() {
+    let (mut core, now) = waiting();
+    core.handle(Event::TryStarted, now);
+    core.handle(
+        Event::Closed("You are temporarily banned for 29d from this server!".into()),
+        now,
+    );
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    assert_eq!(
+        reconnect_of(&mut core, 7, now),
+        [
+            answered("Starting a new Minecraft session."),
+            Action::StartMinecraft
+        ]
+    );
+    assert_eq!(reconnect_of(&mut core, 8, now), [answered(ALREADY)]);
+}
+
+// The logout ends the wait and starts a login, and the client can take seconds to stop.
+#[test]
+fn reconnect_after_a_logout_during_a_wait_starts_nothing() {
+    use super::logout::admin_slash;
+    use super::moderation::{press, submit};
+    let (mut core, now) = waiting();
+    core.handle(account_login("Bridgy"), now);
+    core.handle(admin_slash("logout", "t2"), now);
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(submit("Bridgy"), now);
+    assert_eq!(reconnect_of(&mut core, 8, now), [answered(ALREADY)]);
+
+    // The same after a failed login, when only the saved login is there to remove.
+    let mut core = core_from(settings());
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(
+        Event::LoginFailed {
+            problem: "The Minecraft login failed".into(),
+            saved_login: true,
+        },
+        now,
+    );
+    core.handle(Event::WaitStarted, now);
+    core.handle(admin_slash("logout", "t2"), now);
+    let removed = core.handle(press("confirm:600", "b1"), now);
+    assert_eq!(
+        removed.last(),
+        Some(&Action::Logout(Logout::SavedLogin)),
+        "{removed:?}"
+    );
+    assert_eq!(reconnect_of(&mut core, 8, now), [answered(ALREADY)]);
+}
+
 #[test]
 fn a_line_goes_out_before_a_later_notice() {
     let (mut core, now) = connected_core();

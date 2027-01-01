@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc ddf184d992c2bb3553739b7cd6aab568743c61f8033c5a11d80d63987ab849b0 # shrinks to online = [false, false], steps = [(1, Login(0))]
+cc c06cb63a9d128c34bc962a171a148637cc72e55f75e591fdde6bc33cbb9aaabb # shrinks to online = [false, false], steps = [(1, Guild(0))]

@@ -81,7 +81,7 @@ fn ends(ban: &Ban) -> String {
     }
 }
 
-fn until_text(ban: &Ban) -> String {
+pub(super) fn until_text(ban: &Ban) -> String {
     ban.until
         .map(|until| format!(" until <t:{}:f>", unix(until)))
         .unwrap_or_default()

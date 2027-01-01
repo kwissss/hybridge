@@ -68,6 +68,7 @@ mod feature_starts;
 mod fetch_answers;
 mod fetch_queue;
 mod fetches;
+mod first_listed;
 mod full_standings;
 mod gains;
 mod game_answers;
@@ -156,7 +157,9 @@ mod officer_actions;
 mod officer_replies;
 mod online_status;
 mod open_panels;
+mod outage;
 mod outbox;
+mod outside_refusals;
 mod page_view;
 mod panel;
 mod panel_pages;
@@ -281,6 +284,7 @@ use commands::next_rank::NextRanks;
 use commands::online::Asked;
 use commands::player_commands::PlayerCommands;
 use commands::raw::RawLines;
+use commands::requirements::RequirementChecks;
 pub use commands::{Argument, Definition, Kind, slash as slash_commands};
 use competitions::Competitions;
 pub use components::{BUTTONS_IN_A_ROW, component_count};
@@ -414,6 +418,7 @@ pub struct Core {
     player_commands: PlayerCommands,
     lookup_commands: LookupCommands,
     next_ranks: NextRanks,
+    requirement_checks: RequirementChecks,
     mayors: Mayors,
     forges: Forges,
     fire_sales: FireSales,
@@ -495,6 +500,7 @@ impl Core {
             link_message,
             mutes,
             last_seen,
+            first_listed,
             downtimes,
             bans,
             ban_cards,
@@ -553,7 +559,7 @@ impl Core {
                 bridge_server.filter(|_| settings.server().is_none()),
                 left_server,
             ),
-            last_seen: LastSeen::new(last_seen, downtimes),
+            last_seen: LastSeen::new(last_seen, first_listed, downtimes),
             directory: Directory::new(player_names),
             name_checks: Vec::new(),
             dice_stats: DiceStats::new(dice_stats),
@@ -596,6 +602,7 @@ impl Core {
             player_commands: PlayerCommands::default(),
             lookup_commands: LookupCommands::default(),
             next_ranks: NextRanks::default(),
+            requirement_checks: RequirementChecks::default(),
             mayors: Mayors::default(),
             forges: Forges::default(),
             fire_sales: FireSales::default(),

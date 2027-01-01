@@ -81,7 +81,8 @@ impl Core {
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {
                 self.bridge_account.logged_in(name, uuid);
-                let mut actions = self.logged_in_replies(now);
+                let mut actions = self.end_first_listed(uuid);
+                actions.extend(self.logged_in_replies(now));
                 actions.extend(self.saved_login_stays());
                 actions
             }
@@ -116,6 +117,15 @@ impl Core {
             } => self.joined_server(server, member, &username, bot),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey => self.check_keys(now),
+            Event::WaitStarted => {
+                self.connections.wait_started();
+                vec![]
+            }
+            Event::TryStarted => {
+                self.connections.try_started();
+                vec![]
+            }
+            Event::ConnectFailed(error) => self.connect_failed(&error),
             Event::Closed(reason) => self.closed(&reason),
             Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
             Event::LoginFailed {
@@ -204,6 +214,10 @@ impl Core {
                 self.posted(tag, outcome, now)
             }
             Event::PostedWithoutId(tag) => self.posted(tag, PostOutcome::WithoutId, now),
+            Event::AlertLost(text) => {
+                self.connections.outage.alert_lost(&text);
+                vec![]
+            }
             Event::CommandsFailed { server, shown } => {
                 self.commands_failed(server, shown);
                 vec![]

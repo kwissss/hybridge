@@ -37,6 +37,7 @@ Where a row lists several values, the first one is the default.
 | `relay.link_encoder`            | `HYBRIDGE__RELAY__LINK_ENCODER`            | `pridge` or `none`                                                                       |
 | `relay.reactions`               | `HYBRIDGE__RELAY__REACTIONS`               | `true`                                                                                   |
 | `relay.minecraft_names`         | `HYBRIDGE__RELAY__MINECRAFT_NAMES`         | `false`                                                                                  |
+| `relay.only_linked`             | `HYBRIDGE__RELAY__ONLY_LINKED`             | `false`                                                                                  |
 | `relay.filtered_words`          | `HYBRIDGE__RELAY__FILTERED_WORDS`          | none, as `word,two words`                                                                |
 | `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `grouped`, `on`, or `off`                                                                |
 | `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                                  |
@@ -117,9 +118,15 @@ With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod
 
 With `relay.reactions`, a member's reaction on Discord to a player's line shows in the same chat in the game.
 
-With `relay.minecraft_names`, guild chat and officer chat show a [linked](commands.md#commands) member by their Minecraft name, also in a reply, a mention, and a reaction. A member without a link shows by their name on Discord, so they can still use the name of a player.
+With `relay.minecraft_names`, guild chat and officer chat show a [linked](commands.md#commands) member by their Minecraft name, also in a reply, a mention, and a reaction. A member without a link shows by their name on Discord, so they can still use the name of a player. To prevent that, turn on `relay.only_linked` too.
+
+With `relay.only_linked`, only [linked](commands.md#commands) members can write in guild chat and officer chat, also when they are not in the guild. A message of anyone else stays on Discord, and the bot replies with how to link. Their commands still work, but the answers show only on Discord. Their reactions don't show in the game.
 
 With `chips.enabled`, everyone who can use a bridge channel can get and bet [chips](commands.md#chips), which are play money. `chips.per_hour` is what an hour online pays a guild member, and `chips.daily` is what `daily` gives on the first day.
+
+With `purge.last_seen_days`, the purge also lists members whom Hybridge has never seen in the game. For them, the days count from the first member list that has them. The review shows them as "not seen since" that day, also when they have enough guild experience. The days in which Hybridge couldn't see the guild don't count for anyone.
+
+Until those days are over, the review only counts such a member, unless guild experience judges them. It also only counts a listed name whose player Hybridge can't find. The Show names button tells you who the counted members are.
 
 With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. Automatic ranks need a [Hypixel key](setup.md#hypixel-keys). How a member gets a rank depends on its conditions:
 

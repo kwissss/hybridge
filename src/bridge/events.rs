@@ -20,6 +20,14 @@ pub enum Event {
     ChatLine(ChatText),
     Connected(Side),
     Disconnected(Side),
+    // The bridge waits before its next try to get into the game. It comes after the event of the
+    // failure or the disconnect.
+    WaitStarted,
+    // A try to get into the game starts: a login, with the connection after it, or a connection
+    // with the held login. It can come without a wait before it.
+    TryStarted,
+    // A try did not reach Hypixel, with the error.
+    ConnectFailed(String),
     // Hypixel closed the connection, with the reason it gave.
     Closed(String),
     // The bridge account logged in, with its name and its UUID.
@@ -132,6 +140,8 @@ pub enum Event {
     },
     // Discord took the post with this tag, but its answer cannot be read.
     PostedWithoutId(PostTag),
+    // The post of the alert with this text failed, or its job was lost.
+    AlertLost(String),
     // A call that read or set the slash commands of a server failed, or its job was lost, but
     // Discord did not refuse it.
     CommandsFailed {

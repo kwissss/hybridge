@@ -14,6 +14,7 @@ pub use super::competitions::{Competition, CompetitionChange, Stage};
 pub use super::departures::{Departure, Kick};
 pub use super::dice::{Dice, DiceCount};
 pub use super::directory::PlayerName;
+pub use super::first_listed::FirstListed;
 pub use super::inactivity::{InactivityGrace, InactivityNotice};
 pub use super::invites::Invite;
 pub use super::join_links::JoinLink;
@@ -102,7 +103,9 @@ kept_state! {
     Mutes mutes: Vec<Mute>,
     // The table has a row for each guild member, so a save holds only the changed rows.
     LastSeen last_seen: Vec<Seen> => RowChanges<Seen>,
-    // The times when the bridge saw nobody, which last seen times do not cover.
+    // The members whom the bridge never saw in the game.
+    FirstListed first_listed: Vec<FirstListed> => RowChanges<FirstListed>,
+    // The times when the bridge saw nobody, which the times of the members do not cover.
     Downtimes downtimes: Vec<Downtime>,
     Bans bans: Vec<Ban>,
     BanCards ban_cards: Vec<BanCard>,

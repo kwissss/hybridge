@@ -40,7 +40,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let key = self.key_for(&question);
+        let key = self.key_after_refusal(&question, now);
         // The text of a limit says when to try again, so it goes before the one of a failed read.
         let outcomes = if self.is_limited(&question, now) {
             (self.lookups).ask_despite_failure(question, key, cause, now)
@@ -61,7 +61,7 @@ impl Core {
         actions
     }
 
-    // For a feature that a failed read of another one must not hold back.
+    // For a feature that a failed or a refused read of another one must not hold back.
     pub(super) fn ask_hypixel_despite_failure(
         &mut self,
         question: Question,
@@ -80,7 +80,7 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let key = self.key_for(&question);
+        let key = self.key_after_refusal(&question, now);
         let outcomes = self.lookups.ask_again(question, key, cause, now);
         self.hypixel_outcomes(outcomes, now)
     }
@@ -133,6 +133,7 @@ impl Core {
                 actions.extend(self.networth_profile(uuid, &read, now));
                 actions.extend(self.museum_profile(uuid, &read, now));
                 actions.extend(self.garden_profile(uuid, &read, now));
+                actions.extend(self.requirements_level_found(uuid, &read, now));
                 if everybody {
                     actions.extend(self.join_level_found(uuid, &read, now));
                 }

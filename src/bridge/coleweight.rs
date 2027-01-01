@@ -218,6 +218,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = self.coleweight_shown(uuid, reading);
+        actions.extend(self.requirements_place_found(uuid, reading, now));
         actions.extend(self.join_coleweight_found(uuid, reading, now));
         actions.extend(self.sign_up_place_found(uuid, reading, now));
         let wall = self.wall_time(now);

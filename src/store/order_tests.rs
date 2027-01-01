@@ -22,6 +22,7 @@ fn renumber(folder: &Folder) {
     for table in [
         "mutes",
         "last_seen",
+        "first_listed",
         "bans",
         "limit_uses",
         "join_dates",

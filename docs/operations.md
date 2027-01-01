@@ -152,7 +152,9 @@ If the alert role is deleted, the alerts still come, and `/config` asks for a ne
 
 ## Lost connections
 
-After a lost connection, Hybridge reconnects by itself. It waits longer after each try, up to 5 minutes.
+After a lost connection, Hybridge reconnects by itself. It waits longer after each try, up to 5 minutes. `/reconnect` ends the wait and tries at once.
+
+While Hybridge is disconnected, the log channel gets the same error of a failed try only once. The alert at the end says how many tries failed, such as "Connected to Hypixel as Steve after 4 failed tries." The logs have every failed try.
 
 Hybridge stops reconnecting in three cases:
 

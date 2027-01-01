@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use super::bridge_account::Probe;
 use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
+use super::outage::Outage;
 use super::silence_watch::{Silence, SilenceWatch};
 use super::stops::StopReason;
 
@@ -33,6 +34,8 @@ pub(super) struct Connections {
     // The alert's text for Hypixel's stop reason, after which only /reconnect or /logout starts a
     // session.
     stopped: Option<&'static str>,
+    // The adapter waits before its next try. Otherwise a try runs, also at the start of the bridge.
+    waiting: bool,
     // Set by /reconnect and /logout, so members see a planned reconnect instead of an outage.
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
@@ -42,6 +45,7 @@ pub(super) struct Connections {
     // The last notice that members saw in the guild channel said the bridge is online.
     announced_online: bool,
     silence: SilenceWatch,
+    pub(super) outage: Outage,
     // The sides that were up since the start. The first connect of each waits for the other,
     // and both get one alert.
     came_up: Vec<Side>,
@@ -70,6 +74,16 @@ impl Connections {
             self.reconnecting = true;
         }
         self.minecraft
+    }
+
+    pub(super) fn wait_started(&mut self) {
+        self.waiting = true;
+    }
+
+    // Whether the bridge waited until now. /reconnect and /logout end a wait before the adapter
+    // says that the try started.
+    pub(super) fn try_started(&mut self) -> bool {
+        std::mem::take(&mut self.waiting)
     }
 
     pub(super) fn stop_reconnecting(&mut self, why: &'static str) {
@@ -105,11 +119,17 @@ impl Connections {
             Side::Discord => &mut self.discord,
         };
         if *connection == up {
+            // The adapter ends a /logout with a disconnect too, and that is no failed try.
+            if side == Side::Minecraft && !up && !logout {
+                self.outage.try_failed();
+            }
             return None;
         }
         *connection = up;
+        let mut after_tries = String::new();
         if side == Side::Minecraft {
             self.silence.reset();
+            after_tries = std::mem::take(&mut self.outage).after_tries();
         }
         let name = match side {
             Side::Minecraft => "Hypixel",
@@ -146,9 +166,9 @@ impl Connections {
             let (kind, card) = if up {
                 let text = match (side, account) {
                     (Side::Minecraft, Some(account)) => {
-                        format!("Connected to {name} as {account}.")
+                        format!("Connected to {name} as {account}{after_tries}.")
                     }
-                    _ => format!("Connected to {name}."),
+                    _ => format!("Connected to {name}{after_tries}."),
                 };
                 (AlertKind::Connected, alert(text, GREEN))
             } else if planned && logout {
