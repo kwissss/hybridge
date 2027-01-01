@@ -10,6 +10,7 @@ Whoever writes code reads `docs/standards/tests.md` and the file of the area. A 
 - When a change touches `src/store.rs`, `src/store/`, `src/player_history.rs`, or `src/player_history/`, read `docs/standards/database.md`.
 - When you write or review a test, read `docs/standards/tests.md`.
 - When you write or review an answer that goes into the game, read `docs/standards/answers.md`.
+- When you write or review a message on Discord outside `/config`, read `docs/standards/discord-messages.md`.
 - When you review any text that a player or an admin reads, also in the README and the pages of `docs/`, read `docs/standards/words.md`.
 
 ## Rules and their checks
