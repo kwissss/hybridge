@@ -65,7 +65,11 @@ fn connection_changes_raise_alerts() {
         (Event::Disconnected(Side::Minecraft), vec![]),
         (
             Event::Connected(Side::Minecraft),
-            vec![alert(AlertKind::Connected, "Connected to Hypixel.", GREEN)],
+            vec![alert(
+                AlertKind::Connected,
+                "Connected to Hypixel after 1 failed try.",
+                GREEN,
+            )],
         ),
         // Discord resumes most closed sessions within a second, so its alert waits.
         (Event::Disconnected(Side::Discord), vec![]),

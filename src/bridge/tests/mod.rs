@@ -287,6 +287,7 @@ mod other_guild_commands;
 mod other_guild_features;
 mod other_guild_lists;
 mod other_guild_logins;
+mod outages;
 mod outbox;
 mod outside_refusals;
 mod own_permissions;

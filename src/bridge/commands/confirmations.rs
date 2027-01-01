@@ -8,6 +8,7 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::{OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
+use crate::bridge::outage::Outage;
 use crate::bridge::{Action, Button, Card, Core, Logout, Press, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
@@ -210,6 +211,7 @@ impl Core {
         self.connections.plan_reconnect();
         self.connections.end_stop();
         self.connections.try_started();
+        self.connections.outage = Outage::default();
         self.bridge_account.logged_out();
         let text = format!(
             "Logging out **{}**. {}",

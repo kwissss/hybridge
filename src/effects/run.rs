@@ -181,7 +181,8 @@ impl Effects {
                     (_, AlertLevel::Warn) => warn!(alert, "alert"),
                     (_, AlertLevel::Error) => error!(alert, "alert"),
                 };
-                self.logged_card(channel, card, log).await;
+                self.logged_card(channel, card, Some(Event::AlertLost), log)
+                    .await;
             }
             Action::Post { tag, post } => self.tagged_post(tag, post).await,
             // A post waits for the head, so the upload does not wait behind the post queue.
@@ -350,7 +351,7 @@ impl Effects {
                 self.role_job(QueuedJob::Answered(read));
             }
             Action::Audit { channel, card } => {
-                self.logged_card(channel, card, |text| info!(text, "audit entry"))
+                self.logged_card(channel, card, None, |text| info!(text, "audit entry"))
                     .await;
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),

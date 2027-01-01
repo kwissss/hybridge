@@ -125,6 +125,7 @@ impl Core {
                 self.connections.try_started();
                 vec![]
             }
+            Event::ConnectFailed(error) => self.connect_failed(&error),
             Event::Closed(reason) => self.closed(&reason),
             Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
             Event::LoginFailed {
@@ -211,6 +212,10 @@ impl Core {
                 self.posted(tag, outcome, now)
             }
             Event::PostedWithoutId(tag) => self.posted(tag, PostOutcome::WithoutId, now),
+            Event::AlertLost(text) => {
+                self.connections.outage.alert_lost(&text);
+                vec![]
+            }
             Event::CommandsFailed { server, shown } => {
                 self.commands_failed(server, shown);
                 vec![]
