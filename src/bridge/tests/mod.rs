@@ -345,6 +345,7 @@ mod rank_holds;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
+mod rank_run_ends;
 mod rank_run_starts;
 mod ranks_without_members;
 mod raw_lines;

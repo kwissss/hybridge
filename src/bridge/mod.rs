@@ -186,6 +186,7 @@ mod rank_picker;
 mod rank_reach;
 mod rank_records;
 mod rank_rule;
+mod rank_run;
 mod reactions;
 mod refused_commands;
 mod rejections;

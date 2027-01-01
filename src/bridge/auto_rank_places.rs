@@ -36,7 +36,7 @@ impl Core {
         for (uuid, _, outcome) in outcomes {
             if matches!(outcome, RankOutcome::ReadAgain) {
                 self.global_places.forget(*uuid);
-                self.auto_ranks.read_again.insert(*uuid);
+                self.auto_ranks.read_again(*uuid);
                 forgot = true;
             }
         }
