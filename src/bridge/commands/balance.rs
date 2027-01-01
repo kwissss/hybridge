@@ -2,8 +2,7 @@ use std::time::Instant;
 
 use super::chips::{NO_LINK, bold_count, chips_command, same_answer};
 use super::fun::refused;
-use super::player_commands::AskedPlayer;
-use super::player_commands::PlayerCommand;
+use super::player_commands::{AskedPlayer, PlayerCommand};
 use super::{CORRECTION_COOLDOWN, Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::bold::bold;
 use crate::bridge::directory::Player;

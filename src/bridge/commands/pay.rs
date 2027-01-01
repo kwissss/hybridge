@@ -2,8 +2,7 @@ use std::time::Instant;
 
 use super::chips::{AMOUNT, NoStake, bold_count, chips_command, same_answer, stake};
 use super::fun::refused;
-use super::player_commands::AskedPlayer;
-use super::player_commands::PlayerCommand;
+use super::player_commands::{AskedPlayer, PlayerCommand};
 use super::{CORRECTION_COOLDOWN, Definition, Invocation, PLAYER, failure_card};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;

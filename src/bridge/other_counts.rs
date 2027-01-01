@@ -22,7 +22,8 @@ type LineFrom<T> = dyn FnOnce(&T) -> Box<LineOf> + Send;
 pub(super) struct OtherCount<T> {
     // One reader takes the number from the answer and from the records, so both count alike.
     number: Arc<NumberOf<T>>,
-    // Takes what the line shows beside the number, so that no copy of the data waits for the gain.
+    // Takes what the line shows beside the number, because the line waits for the gain and the data
+    // does not. A museum is too large for a copy.
     line: Box<LineFrom<T>>,
 }
 
