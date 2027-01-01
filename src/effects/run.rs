@@ -371,6 +371,9 @@ impl Effects {
             Action::LogRefusedFetch { fetch, cause } => {
                 warn!(?fetch, cause, "Hypixel refused a fetch with the Guild key");
             }
+            Action::LogUnreadRelease { status } => {
+                warn!(status, "GitHub gave no version for the latest release");
+            }
             Action::LogKeyRequest(request) => key_requests::write(request),
             Action::LogPlayer(log) => player_log::write(&log),
             Action::Respond {

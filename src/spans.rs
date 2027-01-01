@@ -278,6 +278,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::LogRefusedFetch { .. }
+            | Action::LogUnreadRelease { .. }
             | Action::LogKeyRequest(_)
             | Action::LogPlayer(_)
             | Action::SetReadiness(_)

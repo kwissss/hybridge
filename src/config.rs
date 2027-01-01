@@ -31,6 +31,9 @@ pub struct Config {
     pub backups: Setting<u32>,
     // Not a panel setting either, for the same reason.
     pub player_history: Setting<PlayerHistoryKeep>,
+    // Whether to look for new releases. It is no panel setting, because the operator does the
+    // update.
+    pub update_check: Setting<bool>,
     // Where the lowest BINs come from. It is no panel setting, because only an operator can host
     // the service.
     pub lowest_bins: Setting<Url>,
@@ -71,6 +74,7 @@ impl Config {
             row("metrics.port", &self.metrics.port),
             row("backups.keep", &self.backups),
             row("player_history.keep", &self.player_history),
+            row("updates.check", &self.update_check),
             row("lowest_bins.url", &self.lowest_bins),
             row("debug.raw_commands", &self.raw_commands),
             row("debug.test_webhook", &self.test_webhook),
@@ -389,6 +393,7 @@ pub fn resolve(
     }
     let backups = r.optional("backups", "keep", DEFAULT_BACKUPS);
     let player_history = r.optional("player_history", "keep", DEFAULT_PLAYER_HISTORY);
+    let update_check = r.optional("updates", "check", true);
     let lowest_bins = Url::parse(LOWEST_BINS).expect("the default address is a URL");
     let lowest_bins = r.optional("lowest_bins", "url", lowest_bins);
     let raw_commands = r.optional("debug", "raw_commands", false);
@@ -408,6 +413,7 @@ pub fn resolve(
             metrics,
             backups,
             player_history,
+            update_check,
             lowest_bins,
             raw_commands,
             test_webhook,

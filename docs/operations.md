@@ -32,6 +32,8 @@ Hybridge never deletes these copies, and each one holds the login of the bridge 
 
 The [releases](https://github.com/kwissss/hybridge/releases) list each version and its changes. Read them before an update.
 
+When a new version is out, Hybridge posts one alert with a link to it in the log channel. It looks for one on GitHub at the start and then every 24 hours, and it never updates itself. To turn this off, set `HYBRIDGE__UPDATES__CHECK` to `false`.
+
 With Docker Compose, change the version of `image` in `compose.yaml`, and then run:
 
 ```sh

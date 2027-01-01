@@ -179,7 +179,8 @@ async fn main() -> ExitCode {
         test_webhook,
         &config.settings,
     )
-    .with_admin_users(config.discord.admin_users.value.clone());
+    .with_admin_users(config.discord.admin_users.value.clone())
+    .with_update_check(config.update_check.value);
     let core = Core::new(settings, kept, Box::new(|below| fastrand::u32(..below)));
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     // The history is an extra, so the end of its worker does not stop the bridge.

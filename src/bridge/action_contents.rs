@@ -69,6 +69,7 @@ impl Action {
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::LogRefusedFetch { .. }
+            | Action::LogUnreadRelease { .. }
             | Action::LogKeyRequest(_)
             | Action::LogPlayer(_)
             | Action::PanelRespond { .. }
@@ -137,6 +138,7 @@ impl Action {
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::LogRefusedFetch { .. }
+            | Action::LogUnreadRelease { .. }
             | Action::LogKeyRequest(_)
             | Action::LogPlayer(_)
             | Action::Respond { .. }

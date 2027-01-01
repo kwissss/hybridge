@@ -53,11 +53,17 @@ impl VersionNotice {
 }
 
 // A text with a part that is no number is no version to compare, so it is never newer.
-fn newer(version: &str, than: &str) -> bool {
+pub(super) fn newer(version: &str, than: &str) -> bool {
     match (numbers(version), numbers(than)) {
         (Some(version), Some(than)) => version > than,
         _ => false,
     }
+}
+
+// Whether the text has only numbers with dots between them, such as 0.4.0.
+pub(super) fn is_plain(version: &str) -> bool {
+    // The parse of a number also takes one that starts with a plus sign.
+    !version.contains('+') && numbers(version).is_some()
 }
 
 fn numbers(version: &str) -> Option<Vec<u64>> {

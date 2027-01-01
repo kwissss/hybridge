@@ -66,6 +66,8 @@ pub enum Fetch {
     ColeweightLeaderboard,
     // What a coleweight counts for each thing that a player does, from ninjune.dev.
     ColeweightCosts,
+    // The newest release of Hybridge on GitHub, which is never a draft or a pre-release.
+    LatestRelease,
 }
 
 // Where a fetch goes, which picks its rate policy.
@@ -83,6 +85,8 @@ pub enum Source {
     // A list that a lookup reads on demand and keeps for a day. It needs no API key, and the lookup
     // sends it at most once a minute. With what the list holds, as an answer names it.
     Lists(&'static str),
+    // The releases of Hybridge itself. They need no API key, and the bridge reads them once a day.
+    GitHub,
     // An outside service, whose reads fail while it throttles the bridge.
     Coleweight,
 }
@@ -121,6 +125,7 @@ impl Fetch {
             Fetch::Coleweight(_) => "coleweight",
             Fetch::ColeweightLeaderboard => "coleweight_leaderboard",
             Fetch::ColeweightCosts => "coleweight_costs",
+            Fetch::LatestRelease => "latest_release",
         }
     }
 
@@ -157,7 +162,8 @@ impl Fetch {
             | Fetch::BestiaryFamilies
             | Fetch::Collections
             | Fetch::ColeweightLeaderboard
-            | Fetch::ColeweightCosts => None,
+            | Fetch::ColeweightCosts
+            | Fetch::LatestRelease => None,
         }
     }
 
@@ -178,6 +184,7 @@ impl Fetch {
             | Fetch::Election
             | Fetch::FireSales
             | Fetch::BingoEvent => Source::News,
+            Fetch::LatestRelease => Source::GitHub,
             Fetch::Profiles(_)
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)
@@ -261,6 +268,7 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
     }
     let api = match fetch.source() {
         Source::Mojang => "Mojang",
+        Source::GitHub => "GitHub",
         Source::Hypixel | Source::News | Source::Prices => "Hypixel",
         Source::Lists(entries) => {
             return format!("The list of {entries} is not available. Try again later.");

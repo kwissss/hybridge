@@ -9,7 +9,8 @@ fn limit_mib(fetch: &Fetch) -> usize {
         | Fetch::BestiaryFamilies
         | Fetch::Coleweight(_)
         | Fetch::ColeweightLeaderboard
-        | Fetch::ColeweightCosts => 1,
+        | Fetch::ColeweightCosts
+        | Fetch::LatestRelease => 1,
         // The list of these prices can still grow.
         Fetch::NetworthPrices => 4,
         Fetch::UuidOfName(_)
@@ -78,6 +79,7 @@ mod tests {
             (Fetch::BestiaryFamilies, 1),
             (Fetch::ColeweightLeaderboard, 1),
             (Fetch::ColeweightCosts, 1),
+            (Fetch::LatestRelease, 1),
             (Fetch::Coleweight(steve), 1),
             (Fetch::NetworthPrices, 4),
             (Fetch::Profiles(steve), 32),

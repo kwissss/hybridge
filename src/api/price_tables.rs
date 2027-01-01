@@ -43,7 +43,8 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         | Fetch::NetworthPrices
         | Fetch::NetworthItems
         | Fetch::Coleweight(_)
-        | Fetch::ColeweightCosts => return None,
+        | Fetch::ColeweightCosts
+        | Fetch::LatestRelease => return None,
     };
     Some(rows)
 }

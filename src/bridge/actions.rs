@@ -234,6 +234,10 @@ pub enum Action {
         fetch: Fetch,
         cause: String,
     },
+    // GitHub answered the read of the latest release with this status and no plain version.
+    LogUnreadRelease {
+        status: u16,
+    },
     // Logged: a request that carries a Hypixel key goes out.
     LogKeyRequest(KeyRequest),
     // Logged, with the player in fields of the line.

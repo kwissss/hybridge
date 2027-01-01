@@ -247,6 +247,7 @@ fn each_alert_kind_logs_at_its_level() {
         (AlertKind::LoginPrompt, AlertLevel::Warn),
         (AlertKind::MinecraftSilent, AlertLevel::Warn),
         (AlertKind::Muted, AlertLevel::Warn),
+        (AlertKind::NewRelease, AlertLevel::Info),
         (AlertKind::OfferDmFailed, AlertLevel::Warn),
         (AlertKind::OfferInviteFailed, AlertLevel::Warn),
         (AlertKind::OtherGuild, AlertLevel::Error),

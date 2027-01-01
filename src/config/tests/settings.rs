@@ -277,6 +277,19 @@ fn the_player_history_keeps_seven_days_by_default_and_takes_days_or_forever() {
 }
 
 #[test]
+fn the_update_check_is_on_by_default_and_its_variable_turns_it_off() {
+    let shown = |env: &[(&str, &str)]| {
+        let rows = run(env, &[]).unwrap().rows();
+        rows.into_iter().find(|row| row.0 == "updates.check")
+    };
+    let row =
+        |value: &str, source: &str| Some(("updates.check".into(), value.into(), source.into()));
+    assert_eq!(shown(&[TOKEN]), row("true", "default"));
+    let variable = "HYBRIDGE__UPDATES__CHECK";
+    assert_eq!(shown(&[TOKEN, (variable, "false")]), row("false", variable));
+}
+
+#[test]
 fn raw_commands_are_off_by_default_and_come_from_their_variable() {
     let shown = |env: &[(&str, &str)]| {
         let rows = run(env, &[]).unwrap().rows();
