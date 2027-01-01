@@ -19,6 +19,7 @@ fn an_invitation_shows_the_inviter_and_its_button_accepts_the_hinted_name() {
         [Action::Alert {
             channel: Some(LOG_CHANNEL),
             kind: AlertKind::Invitation,
+            role: None,
             card: Card {
                 buttons: vec![Button {
                     id: "invitation-accept:Steve:Alex:MyGuild".into(),

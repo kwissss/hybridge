@@ -52,11 +52,12 @@ impl Effects {
     }
 
     // A card that also goes into the log, and only there without a channel. The core gets `lost`
-    // with the text when the post fails.
+    // with the text when the post fails. Discord pings the role.
     pub(super) async fn logged_card(
         &self,
         channel: Option<NonZeroU64>,
         card: Card,
+        role: Option<NonZeroU64>,
         lost: Option<fn(String) -> Event>,
         log: impl FnOnce(&str),
     ) {
@@ -67,9 +68,10 @@ impl Effects {
         let owed = lost.map(|lost| Owed::new(self.priority.clone(), lost(text.clone())));
         self.post(|poster| {
             log(&text);
-            let post = self.card_job(poster, channel, card);
+            let head = self.head(Some(&card));
             async move {
-                if post.await != PostOutcome::Failed
+                let outcome = poster.post_alert(channel, &card, head.await, role).await;
+                if outcome != PostOutcome::Failed
                     && let Some(owed) = owed
                 {
                     owed.pay(None);

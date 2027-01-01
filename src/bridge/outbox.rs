@@ -19,6 +19,8 @@ impl Core {
         // Before the held posts, because an alert or an audit entry that waits for a head needs
         // its channel to keep its order there, and an audit entry shows the time of its event.
         self.address(&mut actions, now);
+        // After the addresses, because an alert without a channel pings nobody.
+        self.ping_alert_role(&mut actions);
         // Before the held posts, because a post that waits still comes after the group.
         self.end_groups_before_posts(&actions);
         let actions = self.hold_posts(actions, stopping, now);

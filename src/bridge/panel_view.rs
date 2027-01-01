@@ -326,14 +326,18 @@ impl Core {
 
     fn deleted_roles(&self) -> Vec<String> {
         let warning = self.mark(Mark::Warning);
-        (self.bot_reach().deleted_synced_roles().into_iter())
-            .map(|setting| {
-                let (role, page) = match setting {
-                    SyncedRole::Verified => ("The verified role".to_string(), "Role sync"),
-                    SyncedRole::GuildMember => ("A guild member role".to_string(), "Role sync"),
-                    SyncedRole::Join => ("A join role".to_string(), "Role sync"),
-                    SyncedRole::Rank(rank) => (format!("The rank role of {rank}"), "Rank roles"),
-                };
+        let reach = self.bot_reach();
+        let alert_role = (self.settings.alert_role())
+            .filter(|&role| reach.deleted(role))
+            .map(|_| ("The alert role".to_string(), "Bridge"));
+        let synced = (reach.deleted_synced_roles().into_iter()).map(|setting| match setting {
+            SyncedRole::Verified => ("The verified role".to_string(), "Role sync"),
+            SyncedRole::GuildMember => ("A guild member role".to_string(), "Role sync"),
+            SyncedRole::Join => ("A join role".to_string(), "Role sync"),
+            SyncedRole::Rank(rank) => (format!("The rank role of {rank}"), "Rank roles"),
+        });
+        (alert_role.into_iter().chain(synced))
+            .map(|(role, page)| {
                 notice(
                     &warning,
                     &format!("{role} was deleted."),

@@ -103,10 +103,12 @@ pub enum Action {
         message: NonZeroU64,
         emoji: ReactionEmoji,
     },
-    // Posted in the log channel, and logged. Without a log channel, only logged.
+    // Posted in the log channel, and logged. Without a log channel, only logged. Discord pings the
+    // role, which the card names.
     Alert {
         channel: Option<NonZeroU64>,
         kind: AlertKind,
+        role: Option<NonZeroU64>,
         card: Card,
     },
     Audit {
@@ -318,6 +320,7 @@ impl Action {
         Action::Alert {
             channel: None,
             kind,
+            role: None,
             card,
         }
     }

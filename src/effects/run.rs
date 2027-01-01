@@ -172,6 +172,7 @@ impl Effects {
             Action::Alert {
                 channel,
                 card,
+                role,
                 kind,
             } => {
                 // The login code keeps its own target, which the log export leaves out.
@@ -181,7 +182,7 @@ impl Effects {
                     (_, AlertLevel::Warn) => warn!(alert, "alert"),
                     (_, AlertLevel::Error) => error!(alert, "alert"),
                 };
-                self.logged_card(channel, card, Some(Event::AlertLost), log)
+                self.logged_card(channel, card, role, Some(Event::AlertLost), log)
                     .await;
             }
             Action::Post { tag, post } => self.tagged_post(tag, post).await,
@@ -351,7 +352,7 @@ impl Effects {
                 self.role_job(QueuedJob::Answered(read));
             }
             Action::Audit { channel, card } => {
-                self.logged_card(channel, card, None, |text| info!(text, "audit entry"))
+                self.logged_card(channel, card, None, None, |text| info!(text, "audit entry"))
                     .await;
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),

@@ -20,6 +20,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.guild_channel", "42"),
         ("discord.officer_channel", "43"),
         ("discord.log_channel", "45"),
+        ("discord.alert_role", "44"),
         ("discord.officer_roles", "21,22"),
         ("discord.admin_roles", "23"),
         ("discord.verified_role", "31"),

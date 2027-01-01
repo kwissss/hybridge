@@ -47,6 +47,13 @@ settings! {
     LogChannel log_channel with_log_channel: Channel(Option<NonZeroU64>) = None,
         "discord.log_channel", "log channel", Channels, None,
         field("Log", "Alerts and audit entries show here.", "Log channel");
+    AlertRole alert_role with_alert_role: Role(Option<NonZeroU64>) = None,
+        "discord.alert_role", "alert role", BridgeTopic, None,
+        field(
+            "Alert role",
+            "Pinged in the log channel when somebody must act. In the role's settings on Discord, turn on \"Allow anyone to @mention this role\".",
+            "Alert role",
+        );
     OfficerRoles officer_roles with_officer_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.officer_roles", "officer roles", Access, None,
         field("Officer roles", "Can moderate and see officer chat.", "Officer roles");

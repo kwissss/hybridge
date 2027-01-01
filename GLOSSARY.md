@@ -175,6 +175,10 @@ _Avoid_: Announcement, status message
 A message in the log channel that tells staff about the state of the bridge, such as a connect, a kick, or a login prompt.
 _Avoid_: Log message, guild notification
 
+**Alert role**:
+The Discord role that an alert pings when somebody must act.
+_Avoid_: Admin role (it opens the config), staff role
+
 **Audit entry**:
 A record in the log channel of one moderation command or one change on the `/config` panel: who did it, what it did, and how Hypixel replied.
 _Avoid_: Mod log, action log, audit log reason (the text beside a change in Discord's own audit log)

@@ -74,7 +74,7 @@ impl Webhooks {
         body: Body<'_>,
         pings: &[NonZeroU64],
     ) -> Sent {
-        let mentions = &allowed_mentions(pings);
+        let mentions = &allowed_mentions(pings, None);
         // Someone can delete the webhook, and then the bot makes a new one.
         let deleted = &AtomicBool::new(false);
         // Whether the last try got as far as the post.

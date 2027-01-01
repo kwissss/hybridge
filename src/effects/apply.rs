@@ -304,6 +304,7 @@ pub(super) mod tests {
             channel: Some(NonZeroU64::MIN),
             card: card(text),
             kind: AlertKind::Problem,
+            role: None,
         };
         handle_one(&effects, alert("first")).await;
         assert!(queues.priority.try_recv().is_err(), "the first one waits");
