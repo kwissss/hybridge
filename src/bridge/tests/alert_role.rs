@@ -233,7 +233,7 @@ fn a_login_prompt_that_pinged_nobody_leaves_the_ping_to_the_next_one() {
 #[test]
 fn an_alert_without_the_deleted_alert_role_still_posts_and_config_asks_for_a_new_one() {
     let (mut core, now) = ready_core_with(with_role());
-    let deleted = "↳ ⚠️ **The alert role was deleted.** Pick a new one under Channels.";
+    let deleted = "↳ ⚠️ **The alert role was deleted.** Pick a new one under Bridge.";
     let mut there = BotAccess {
         channels: [(LOG_CHANNEL, true)].into(),
         role_positions: [(ALERT_ROLE, 30), (SERVER, 0)].into(),

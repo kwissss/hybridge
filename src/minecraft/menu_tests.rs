@@ -1,7 +1,7 @@
 use azalea::FormattedText;
 use azalea::core::entity_id::MinecraftEntityId;
 use azalea::core::game_type::GameMode;
-use azalea::protocol::packets::common::CommonPlayerSpawnInfo;
+use azalea::protocol::common::player_spawn_info::CommonPlayerSpawnInfo;
 use azalea::protocol::packets::game::{
     ClientboundContainerClose, ClientboundContainerSetContent, ClientboundContainerSetSlot,
     ClientboundGamePacket, ClientboundLogin, ClientboundOpenScreen, ClientboundRespawn,

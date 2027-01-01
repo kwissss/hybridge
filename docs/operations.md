@@ -180,7 +180,7 @@ Hybridge writes its logs to stdout as JSON lines. They repeat each alert of the 
 - `WARN` is a problem that Hybridge recovers from or that touches one action, such as a disconnect.
 - `INFO` is a normal event, such as "Back online".
 
-The variable `RUST_LOG` sets what Hybridge logs. Start its value with `info,opentelemetry_sdk=warn`, and add one of these after a comma:
+The variable `RUST_LOG` sets what Hybridge logs. Start its value with `info,opentelemetry_sdk=warn,azalea_registry::holder::tags=error`, and add one of these after a comma:
 
 - `hybridge::minecraft=debug` adds the text of each line that Hybridge sends to the game. The text can hold guild chat and officer chat.
 - `hybridge::discord::http=debug` adds each request to Discord, with its status and duration.
