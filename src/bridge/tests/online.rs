@@ -117,7 +117,7 @@ fn a_long_online_list_ends_with_the_number_left_out() {
 }
 
 #[test]
-fn linked_members_show_their_discord_name() {
+fn linked_members_show_only_their_name_in_the_game() {
     let (mut core, now) = settled_core_with(Kept {
         links: vec![super::player_links::link(77, "steve")],
         player_names: super::player_links::directory_knows(&["steve"]),
@@ -126,7 +126,7 @@ fn linked_members_show_their_discord_name() {
     core.handle(online_slash("officer", ""), now);
     let actions = feed(&mut core, now + Duration::from_secs(1));
     assert!(
-        actions.contains(&edited("**Officer**\n`[MVP] Steve` <@77>")),
+        actions.contains(&edited("**Officer**\n`[MVP] Steve`")),
         "{actions:?}"
     );
 }
@@ -181,28 +181,17 @@ fn big_list(names: &[String], rank: &str) -> Vec<String> {
 
 #[test]
 fn one_rank_too_long_for_a_card_ends_with_the_number_left_out() {
-    let names: Vec<String> = (0..125).map(|n| format!("Linked_Player_{n:02}")).collect();
-    let links = names
-        .iter()
-        .enumerate()
-        .map(|(n, name)| Link {
-            discord: NonZeroU64::new(100_000_000_000_000_000 + n as u64).unwrap(),
-            uuid: super::player_links::uuid_for(name),
-        })
+    let names: Vec<String> = (0..125)
+        .map(|n| format!("Player_{n:02}_with_a_long_name"))
         .collect();
-    let known: Vec<&str> = names.iter().map(String::as_str).collect();
-    let (mut core, now) = settled_core_with(Kept {
-        links,
-        player_names: super::player_links::directory_knows(&known),
-        ..Kept::default()
-    });
+    let (mut core, now) = settled_core();
     core.handle(online_slash("", ""), now);
     let actions = feed_lines(
         &mut core,
         &big_list(&names, "Member"),
         now + Duration::from_secs(1),
     );
-    assert_eq!(left_out(&actions, "Linked_Player_"), 125);
+    assert_eq!(left_out(&actions, "_with_a_long_name"), 125);
 }
 
 // Members in the game can run /g online themselves, so the game never gets the names.
