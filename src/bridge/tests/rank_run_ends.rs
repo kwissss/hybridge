@@ -86,6 +86,7 @@ fn a_run_ends_when_the_account_is_in_another_guild_and_a_new_one_starts_after_th
     assert_eq!(run_times(&gone), []);
     assert_eq!(run_times(&world.wait(60)), []);
     let confirmed = confirmed(&mut world);
-    // The list that counts is answered after 141 seconds of ticks, and the run starts 2 seconds later.
+    // The clock of the world starts at wall(2). The list that counts is answered after 141 seconds of
+    // ticks, and the run starts with it.
     assert_eq!(run_times(&confirmed), [Some(wall(143))]);
 }
