@@ -21,7 +21,7 @@ pub(super) struct Run {
     read_again: HashSet<PlayerUuid>,
 }
 
-// What a run found once no place is missing.
+// What a run has once it waits for no more places.
 struct RunResult {
     judgement: Judgement,
     outcomes: Vec<(PlayerUuid, Rank, RankOutcome)>,
@@ -115,7 +115,7 @@ impl Core {
             || (since >= DAY && !self.daily_round_due_within(ROUND_WAIT, wall))
     }
 
-    // None while a place is still missing.
+    // None while the run still waits for a place.
     fn rank_run_reads(
         &mut self,
         rules: &[RankRule],
