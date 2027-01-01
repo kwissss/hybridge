@@ -329,7 +329,7 @@ impl Core {
         let reach = self.bot_reach();
         let alert_role = (self.settings.alert_role())
             .filter(|&role| reach.deleted(role))
-            .map(|_| ("The alert role".to_string(), "Channels"));
+            .map(|_| ("The alert role".to_string(), "Bridge"));
         let synced = (reach.deleted_synced_roles().into_iter()).map(|setting| match setting {
             SyncedRole::Verified => ("The verified role".to_string(), "Role sync"),
             SyncedRole::GuildMember => ("A guild member role".to_string(), "Role sync"),

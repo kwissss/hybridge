@@ -193,6 +193,8 @@ impl Core {
             self.key_block(),
             Block::Divider { big: false },
         ]);
+        parts.settings(self.setting_fields(panel, Area::BridgeTopic));
+        parts.push(Block::Divider { big: false });
         parts.extend(self.message_privacy_blocks(panel));
         let moves = self.move_blocks(panel);
         if !moves.is_empty() {
