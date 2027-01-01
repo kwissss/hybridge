@@ -129,7 +129,7 @@ impl Core {
         if at < grace.until || self.rank_records.demoting(uuid) {
             return Some(RankOutcome::GraceGoesOn { needed });
         }
-        if !self.auto_ranks.read_again.contains(&uuid) {
+        if !self.auto_ranks.marked_read_again(uuid) {
             return Some(RankOutcome::ReadAgain);
         }
         if let Some(unknown) = self.unplaced_below(rules, place) {

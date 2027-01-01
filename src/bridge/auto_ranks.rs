@@ -1,25 +1,17 @@
 use std::collections::HashSet;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::cards::{YELLOW, alert};
 use super::disabled::{Feature, notice};
 use super::global_places::PlaceRead;
 use super::guild_ranks::{Place, Rank};
 use super::held_demotions::HeldDemotions;
-use super::member_list::ListWanted;
 use super::rank_rule::{RankRule, has_conditions};
+use super::rank_run::Run;
 use super::requester::Caller;
 use super::shown_name::ShownName;
-use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid};
+use super::{Core, Mark, Part, PlayerUuid};
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
-// A run that missed data runs again after this long, instead of a day.
-const RUN_AGAIN: Duration = Duration::from_secs(3600);
-// How long a run that is due waits for a round of the leaderboards. Each start sets the time of
-// the next one, so a run that starts just before its round does so again on each later day, and
-// can take the places of the day before.
-const ROUND_WAIT: Duration = Duration::from_secs(600);
-
 const READING_LIST: &str = "Still reading the member list.";
 
 pub(super) struct Promotion {
@@ -116,7 +108,7 @@ impl Judgement {
     }
 
     // Something other than a place is missing. A run reads the places itself.
-    fn blocked(&self) -> bool {
+    pub(super) fn blocked(&self) -> bool {
         self.waiting.is_some() || !self.unknown.is_empty()
     }
 }
@@ -124,12 +116,12 @@ impl Judgement {
 #[derive(Default)]
 pub(super) struct AutoRanks {
     pub(super) rules: Vec<RankRule>,
-    last_run: Option<SystemTime>,
-    // The members whose place the run that is on reads again before it demotes them.
-    pub(super) read_again: HashSet<PlayerUuid>,
-    running: bool,
+    // When the last run started, or the time from which the next one is due in a day.
+    pub(super) last_run: Option<SystemTime>,
+    // None between two runs.
+    pub(super) run: Option<Run>,
     // The last run missed data, and its alert went out.
-    missed: bool,
+    pub(super) missed: bool,
     // The last run had a failed read of a place, and its alert went out.
     pub(super) places_alerted: bool,
     // Whom the last full run left out and an alert named, by lowercase listed name, because no
@@ -145,11 +137,6 @@ impl AutoRanks {
             last_run,
             ..AutoRanks::default()
         }
-    }
-
-    // The start of the run that is on, if one is.
-    pub(super) fn run_since(&self) -> Option<SystemTime> {
-        self.last_run.filter(|_| self.running)
     }
 }
 
@@ -310,121 +297,6 @@ impl Core {
             && self.can_run(Feature::AutoRanks)
             && self.connections.ready()
             && self.bridge_account.may_run_ranks()
-    }
-
-    // Without a last run, such as after new rules, the run waits for nothing.
-    fn run_due(&self, wall: SystemTime) -> bool {
-        let Some(last) = self.auto_ranks.last_run else {
-            return true;
-        };
-        let since = wall.duration_since(last).unwrap_or_default();
-        since >= DAY + ROUND_WAIT
-            || (since >= DAY && !self.daily_round_due_within(ROUND_WAIT, wall))
-    }
-
-    // Hypixel's API policy allows no timer to read the guild or its members, so the run reads only
-    // the member list in the game and the coleweight places.
-    pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
-        let mut actions = self.rank_graces_tick();
-        actions.extend(self.grace_notice_tick(now));
-        for draft in self.previewed() {
-            let missing = self.judge(&draft, now).places_missing;
-            actions.extend(self.fetch_places(&missing, now));
-        }
-        if !self.settings.auto_ranks() {
-            self.auto_ranks.running = false;
-            return actions;
-        }
-        if self.guild_unconfirmed() {
-            // The run that is on goes on after the list of a login, or starts again later.
-            if self.guild_refusal().is_some() && std::mem::take(&mut self.auto_ranks.running) {
-                self.run_ranks_again();
-            }
-            return actions;
-        }
-        let rules = self.auto_ranks.rules.clone();
-        if !self.auto_ranks.running {
-            let wall = self.wall_time(now);
-            if !self.ranks_can_run() || !self.run_due(wall) {
-                return actions;
-            }
-            self.auto_ranks.running = true;
-            self.auto_ranks.last_run = Some(wall);
-            self.auto_ranks.read_again.clear();
-            self.places_run_started(wall);
-            actions.push(Action::Save(Part::LastRankRun(Some(wall))));
-            self.want_member_list(ListWanted::Fresh, now);
-        }
-        if self.member_list_reading() || self.member_list_finding() {
-            return actions;
-        }
-        if let Some(rank) = self.needs_condition(&rules) {
-            self.auto_ranks.running = false;
-            let text = format!(
-                "Automatic ranks skipped today's run. {rank} needs a condition. Set one on the \
-                 Automatic ranks page."
-            );
-            actions.push(Action::alert(
-                AlertKind::AutoRanksSkipped,
-                alert(text, YELLOW),
-            ));
-            return actions;
-        }
-        let Some(at) = self.auto_ranks.run_since() else {
-            return actions;
-        };
-        let mut judgement = self.judge(&rules, now);
-        let mut outcomes = vec![];
-        // A read can end at once, by a kept answer or in a long throttle. So the outcomes count
-        // only when no read is missing and none of them asks for another one.
-        while !judgement.blocked() {
-            if judgement.places_missing.is_empty() {
-                outcomes = self.rank_outcomes(&rules, &judgement.promotions, at, now);
-                if !self.forget_places_of_demotions(&outcomes) {
-                    break;
-                }
-                judgement = self.judge(&rules, now);
-            }
-            actions.extend(self.fetch_places(&judgement.places_missing, now));
-            judgement = self.judge(&rules, now);
-            if !judgement.places_missing.is_empty() {
-                return actions;
-            }
-        }
-        self.auto_ranks.running = false;
-        if !judgement.complete() {
-            // The next run is due a day after the last, so the stored time moves back.
-            let again = (self.auto_ranks.last_run).and_then(|at| at.checked_sub(DAY - RUN_AGAIN));
-            self.auto_ranks.last_run = again;
-            actions.push(Action::Save(Part::LastRankRun(again)));
-            if std::mem::replace(&mut self.auto_ranks.missed, true) {
-                return actions;
-            }
-            let why = (judgement.waiting).unwrap_or("Hybridge couldn't look up every member.");
-            let text =
-                format!("Automatic ranks skipped this run. {why} It tries again in an hour.");
-            actions.push(Action::alert(
-                AlertKind::AutoRanksSkipped,
-                alert(text, YELLOW),
-            ));
-            return actions;
-        }
-        self.auto_ranks.missed = false;
-        actions.extend(self.places_checked(&judgement.places_failed));
-        actions.extend(self.names_left_out(&judgement.left_out));
-        (judgement.promotions)
-            .retain(|promotion| self.promotion_on_its_way(promotion.uuid).is_none());
-        actions.extend(self.promote(judgement.promotions, now));
-        let (checked, waits_for) = self.apply_rank_outcomes(outcomes, at, now);
-        actions.extend(checked);
-        actions.extend(self.ranks_held(&rules, waits_for));
-        actions
-    }
-
-    pub(super) fn run_ranks_again(&mut self) {
-        if !self.auto_ranks.running {
-            self.auto_ranks.last_run = None;
-        }
     }
 
     // The confirmed rules take effect. None when they are the rules already.
