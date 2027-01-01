@@ -444,6 +444,7 @@ mod tests {
             let err = serde_json::from_str::<AccessTokenResponse>(answer).expect_err("no token");
             assert_eq!(refresh_refused(&err.into()), refused, "{answer}");
         }
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let unsent = login_client().get("no URL").build().expect_err("no URL");
         assert!(!refresh_refused(&unsent.into()));
     }

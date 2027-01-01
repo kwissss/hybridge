@@ -75,9 +75,12 @@ fn subscriber<W: for<'a> MakeWriter<'a> + Send + Sync + 'static>(
 }
 
 // At info the SDK only says that the log bridge has no logger name, which the bridge chooses.
+// Hypixel sends the tags before the registries that they name, so azalea warns about each of them
+// at every login. The bridge uses none of these tags.
 fn filter() -> EnvFilter {
-    EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info,opentelemetry_sdk=warn"))
+    EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+        EnvFilter::new("info,opentelemetry_sdk=warn,azalea_registry::holder::tags=error")
+    })
 }
 
 // twilight's rate limiter logs the raw request path, which holds the webhook or interaction token,

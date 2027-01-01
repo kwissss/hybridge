@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use azalea::Client;
 use azalea::app::{App, Plugin, Update};
-use azalea::container::ContainerHandleRef;
+use azalea::container::handle::ContainerHandleRef;
 use azalea::ecs::prelude::{MessageReader, Query};
 use azalea::inventory::operations::ClickType;
 use azalea::packet::game::ReceiveGamePacketEvent;
@@ -11,8 +11,8 @@ use azalea::protocol::packets::game::{
     ClientboundContainerSetContent, ClientboundContainerSetSlot, ClientboundGamePacket,
     ClientboundOpenScreen,
 };
-use azalea::registry::item::ItemStack;
 use azalea::registry::item::components::{CustomName, Lore};
+use azalea::registry::item::{ItemComponentsExt, ItemStack};
 
 use super::State;
 use super::chat_text::chat_text;
@@ -141,7 +141,7 @@ impl Menus {
                     .take_if(|menu| menu.container == container)
                     .is_some();
                 if open {
-                    ContainerHandleRef::new(container, client.clone()).close();
+                    ContainerHandleRef::new(container, client.clone()).send_close();
                 }
             }
         }
