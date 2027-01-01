@@ -5,15 +5,17 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
 use tracing::{Instrument, Level};
 
-use crate::answer_body::{ReadError, read_up_to, text};
+use crate::answer_body::{ReadError, text};
 use crate::bridge::{ApiResponse, ByKey, Fetch, Fetched, HypixelKey, NetworthTable, RateLimit};
 use crate::networth::Networth;
 use crate::telemetry::{self, HttpRequest, Outcome};
 
+mod answer_limits;
 mod failed_reads;
 pub mod price_tables;
 mod requests;
 
+use answer_limits::read_answer;
 use failed_reads::FailedReads;
 use requests::{Carries, HYPIXEL, Method, OutsideRequest, request};
 
@@ -28,8 +30,6 @@ const USER_AGENT_TEXT: &str = concat!(
 
 // A member waits for the answer, so a slow API fails the lookup instead.
 const TIMEOUT: Duration = Duration::from_secs(10);
-
-const ANSWER_LIMIT_MIB: usize = 32;
 
 #[derive(Clone)]
 pub struct Api {
@@ -104,7 +104,7 @@ impl Api {
             let status = response.status().as_u16();
             let rate_limit = rate_limit(response.headers());
             let retry_after = retry_after(response.headers());
-            let body = read_up_to(ANSWER_LIMIT_MIB, &host, response).await?;
+            let body = read_answer(&fetch, &host, response).await?;
             Ok::<_, ReadError>(ApiResponse {
                 status,
                 body: text(body),

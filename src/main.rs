@@ -25,7 +25,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use tokio::signal::unix::{SignalKind, signal};
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tracing::{Instrument, error, info, info_span, warn};
 
@@ -141,6 +141,7 @@ async fn main() -> ExitCode {
     // Room for one of each kind, so that one for a saved login cannot take the place of the other.
     let (logout, logout_rx) = mpsc::channel(2);
     let (start_minecraft, start_minecraft_rx) = mpsc::channel(1);
+    let try_now = Arc::new(Notify::new());
     let (stop_requests, mut stop_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();
     let keys = ByKey {
@@ -208,6 +209,7 @@ async fn main() -> ExitCode {
     let (minecraft_alive, minecraft_stopped) = oneshot::channel::<()>();
     let login_stop = microsoft_login::LoginStop::new();
     let minecraft_login_stop = login_stop.clone();
+    let minecraft_try_now = try_now.clone();
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
         // The sender drops when the thread ends, also by a panic, and so wakes main.
@@ -222,6 +224,7 @@ async fn main() -> ExitCode {
                 to_minecraft_rx,
                 logout_rx,
                 start_minecraft_rx,
+                minecraft_try_now,
                 store,
                 minecraft_login_stop,
             ));
@@ -244,6 +247,7 @@ async fn main() -> ExitCode {
         player_history,
         logout,
         start_minecraft,
+        try_now,
         stop: stop_requests,
         instruments,
         stopping: false,

@@ -9,7 +9,7 @@ use crate::store::Store;
 // The core with its database, which each save reaches.
 pub(super) struct World {
     folder: Folder,
-    settings: Settings,
+    pub(super) settings: Settings,
     pub(super) store: Store,
     pub(super) core: Core,
     pub(super) now: Instant,

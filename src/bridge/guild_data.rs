@@ -204,6 +204,9 @@ impl Core {
     // be from before that join, so the next question reads the guild. A page that asked for this
     // list got the kept answer already, so it asks again.
     pub(super) fn joins_missed(&mut self, unseen: &[PlayerUuid], now: Instant) -> Vec<Action> {
+        for uuid in unseen {
+            self.lookups.outside_refusals.joined(*uuid, now);
+        }
         if unseen
             .iter()
             .all(|uuid| self.join_dates.of(*uuid).is_some())

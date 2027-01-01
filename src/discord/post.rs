@@ -256,9 +256,9 @@ impl Poster {
         card: &Card,
         head: Head,
         role: Option<NonZeroU64>,
-    ) {
+    ) -> PostOutcome {
         let mentions = allowed_mentions(&[], role);
-        self.send_card(channel, card, head, None, &mentions).await;
+        self.send_card(channel, card, head, None, &mentions).await
     }
 
     // A Discord reply to the message, which the bridge does not need to find again.

@@ -55,7 +55,10 @@ fn an_empty_list_has_one_back_to_the_purge_page_and_no_reset() {
     );
     assert_eq!(
         buttons(panel),
-        [("Back", "cfg:900:purge:cancel", Style::Secondary)]
+        [
+            ("Show names", "cfg:900:purge:no_data", Style::Secondary),
+            ("Back", "cfg:900:purge:cancel", Style::Secondary),
+        ]
     );
 }
 

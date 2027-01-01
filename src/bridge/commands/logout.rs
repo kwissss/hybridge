@@ -8,6 +8,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::officer_actions::{OfficerAction, Work};
 use crate::bridge::officer_replies;
+use crate::bridge::outage::Outage;
 use crate::bridge::{Action, Card, Core, Logout};
 
 // Like a moderation command, a logout asks for a typed name first and leaves an audit entry. After
@@ -36,11 +37,12 @@ pub const LOGOUT: Definition = Definition {
     )
 };
 
+pub(super) const NO_ACCOUNT: &str =
+    "No bridge account is logged in. Press Log in on /config once it shows.";
+
 // A login in progress already waits for its link, so there is nothing to log out.
 fn logout_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
-    let account = input
-        .account
-        .ok_or("No bridge account is logged in. Press Log in on /config once it shows.")?;
+    let account = input.account.ok_or(NO_ACCOUNT)?;
     input.player = account.to_string();
     Ok(GameLine::fixed(""))
 }
@@ -92,6 +94,8 @@ impl Core {
                 .collect();
         }
         self.bridge_account.logged_out();
+        self.connections.try_started();
+        self.connections.outage = Outage::default();
         let text = format!("Removing the saved login. {}", self.link_follows());
         let (answer, reply) = self.answer_in_place(reply, Card::titled(title, &text, YELLOW));
         self.logout_reply = Some((Logout::SavedLogin, reply));

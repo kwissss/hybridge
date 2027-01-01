@@ -16,9 +16,9 @@ fn the_release_that_an_alert_told_about_survives_a_restart() {
 }
 
 #[test]
-fn a_database_of_version_24_keeps_its_values_and_has_no_told_release() {
+fn a_database_of_version_25_keeps_its_values_and_has_no_told_release() {
     let folder = Folder::new("migrate-told-release");
-    let connection = database_at(&folder, 24);
+    let connection = database_at(&folder, 25);
     connection
         .execute_batch("INSERT INTO announced_version (id, version) VALUES (1, '0.4.0');")
         .unwrap();

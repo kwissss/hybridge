@@ -83,6 +83,7 @@ impl Action {
             | Action::ClickInGameMenu { .. }
             | Action::CloseGameMenu(_)
             | Action::ReconnectMinecraft
+            | Action::TryNow
             | Action::StartMinecraft
             | Action::Stop(_)
             | Action::Logout(_)
@@ -152,6 +153,7 @@ impl Action {
             | Action::ClickInGameMenu { .. }
             | Action::CloseGameMenu(_)
             | Action::ReconnectMinecraft
+            | Action::TryNow
             | Action::StartMinecraft
             | Action::Stop(_)
             | Action::Logout(_)

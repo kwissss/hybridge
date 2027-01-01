@@ -5,7 +5,7 @@ use super::commands::{Level, failure_card};
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::setting::Key;
-use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, Mark, Part, RED, YELLOW, alert};
+use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, Mark, Part, YELLOW};
 
 const LOGIN: &str = "Microsoft login";
 const WRONG_ACCOUNT: &str = "If you used the wrong account, run `/logout` to get a new link.";
@@ -263,6 +263,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         self.bridge_account.login_failed(saved_login);
+        self.connections.outage.try_failed();
         let (problem, reply) = match saved_login {
             true => (
                 format!("{problem}\n{WRONG_ACCOUNT}"),
@@ -273,7 +274,10 @@ impl Core {
                 "The login failed. Press Log in again to get a new code.".into(),
             ),
         };
-        let mut actions = vec![Action::alert(AlertKind::Problem, alert(problem, RED))];
+        let mut actions: Vec<Action> = self
+            .failure_alert(AlertKind::Problem, problem)
+            .into_iter()
+            .collect();
         actions.extend(self.edit_login_replies(|| failure_card(LOGIN, &reply), now));
         actions
     }

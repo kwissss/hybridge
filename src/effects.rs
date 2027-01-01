@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize};
 
-use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
+use tokio::sync::{Notify, mpsc};
 use tracing::Instrument;
 
 use crate::api::Api;
@@ -56,6 +56,8 @@ pub struct Effects {
     pub player_history: mpsc::Sender<Traced<Job>>,
     pub logout: mpsc::Sender<Logout>,
     pub start_minecraft: mpsc::Sender<()>,
+    // It wakes only a wait that runs, so a request without one is lost, as it should be.
+    pub try_now: Arc<Notify>,
     pub stop: mpsc::Sender<StopReason>,
     pub instruments: Instruments,
     pub stopping: bool,
