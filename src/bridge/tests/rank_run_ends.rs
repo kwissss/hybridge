@@ -85,6 +85,11 @@ fn a_run_ends_when_the_account_is_in_another_guild_and_a_new_one_starts_after_th
     let gone = moved(&mut world);
     assert_eq!(run_times(&gone), []);
     assert_eq!(run_times(&world.wait(60)), []);
+    let before = world.core.wall_time(world.now);
     let confirmed = confirmed(&mut world);
-    assert_eq!(run_times(&confirmed).len(), 1, "{confirmed:?}");
+    let after = world.core.wall_time(world.now);
+    let [Some(start)] = run_times(&confirmed)[..] else {
+        panic!("{confirmed:?}");
+    };
+    assert!((before..=after).contains(&start), "{start:?}");
 }

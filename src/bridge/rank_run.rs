@@ -21,7 +21,7 @@ pub(super) struct Run {
     read_again: HashSet<PlayerUuid>,
 }
 
-// What a run does once no read is missing.
+// What a run found once no place is missing.
 struct RunResult {
     judgement: Judgement,
     outcomes: Vec<(PlayerUuid, Rank, RankOutcome)>,
@@ -33,13 +33,13 @@ impl AutoRanks {
         self.run.as_ref().map(|run| run.since)
     }
 
-    pub(super) fn read_again(&mut self, uuid: PlayerUuid) {
+    pub(super) fn mark_read_again(&mut self, uuid: PlayerUuid) {
         if let Some(run) = &mut self.run {
             run.read_again.insert(uuid);
         }
     }
 
-    pub(super) fn has_read_again(&self, uuid: PlayerUuid) -> bool {
+    pub(super) fn marked_read_again(&self, uuid: PlayerUuid) -> bool {
         (self.run.as_ref()).is_some_and(|run| run.read_again.contains(&uuid))
     }
 }

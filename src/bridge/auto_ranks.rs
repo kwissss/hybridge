@@ -118,7 +118,7 @@ pub(super) struct AutoRanks {
     pub(super) rules: Vec<RankRule>,
     // When the last run started, or the time from which the next one is due in a day.
     pub(super) last_run: Option<SystemTime>,
-    // The run that is on.
+    // None between two runs.
     pub(super) run: Option<Run>,
     // The last run missed data, and its alert went out.
     pub(super) missed: bool,
