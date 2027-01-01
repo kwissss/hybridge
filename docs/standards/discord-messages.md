@@ -18,14 +18,14 @@ An older message can still have another look, and so can an example of it in `do
 
 ## Players
 
-1. The head of a player stands before the name. At the start of a line, a wide space (U+2002) follows the head. Inside a line, a normal space stands on both sides. A guild notification that names two players shows both heads, and only the player whom it is about is bold. The lists of `/online` and `/list` have no heads, and neither does a heading with the large head beside it.
+1. The head of a player stands before the name. At the start of a line, a wide space (U+2002) follows the head. Inside a line, a normal space stands on both sides. A guild notification or a post of the officer channel that names two players shows both heads. In the notification, only the player whom it is about is bold. In the officer channel, both names are. A board such as `/top` has the place, the head, and the name, with narrow spaces after the place so that the heads stand in one line. The lists of `/online` and `/list` have no heads. When the large head stands beside the text, a heading has no small head, and neither does a first line that starts with the name.
 2. The Hypixel rank stands before the name, and is bold with it, when the message from Hypixel that the text is about has it. Otherwise the text has only the name, and the bridge does not look the rank up. The same two lists leave it out, and a card with a heading has it only in the heading and the small line.
 
 ## Parts of a card
 
 1. A fact is a label in bold, a dot, and the value, with one fact on each line: `**Reason** · Spamming`. In small text, a dot stands between two facts: `-# Requested by <@7> · Expires <t:1700000000:R>`.
-2. The color says what the event means for the player or the bridge, and not only whether a command worked. Green is for somebody who gets something, and for a problem that is over. Red is for somebody who loses something, and for a failure. Yellow is for a question, a wait, or a change that is neither.
-3. A button names what it does, such as `Kick`, and never `Confirm`. A button that says yes to a request is green, and one that refuses or takes something away is red. A link is a link button.
+2. The color says what the event means for the player or the bridge, and not only whether a command worked. So the answer to `/mute` is red, and the one to `/promote` is green. Green is for somebody who gets something, and for a problem that is over. Red is for somebody who loses something, and for a failure. Yellow is for a question, a wait, or a change that is neither.
+3. A button names what it does, such as `Kick`, and never `Confirm`. A button that says yes to a request is green, and one that refuses or takes something away is red, such as `Deny`, `Leave`, or `Unlink`. Any other button is grey. A link is a link button.
 4. A command that a reader has to copy has its values filled in and stands in a code block of its own. A command that a sentence only names stands in code marks.
 5. A card with a heading has a divider right above its buttons, and so does a log entry. When small text below a divider is the last thing before the buttons, that divider is enough. A card without a heading has none there.
 
@@ -41,7 +41,7 @@ When it ends, the card stays. Its heading says how it ended, its color changes, 
 
 ### A private answer
 
-It has no title. An answer of one sentence has no bold, apart from the name of a player. When text follows that the reader needs, the first line is bold, and details stand in small text, mostly below a divider. The answer to a moderation command or a ban, such as `/mute` or `/ban`, an answer with the values of a player such as `/nextrank`, and the answer after a sign-up have only their names and results in bold, also when text follows. The answer about an inactivity notice has the bold first line, also when an officer set or ended it for a player.
+An answer about one player or one action has no title. `/help` and `/status` have a heading, `/online` and `/list` have their count as the title, and a board such as `/top` starts with its name in bold. An answer of one sentence has no bold, apart from the name of a player. When text follows that the reader needs, the first line is bold, and details stand in small text below a divider. The answer to a moderation command or a ban, such as `/mute` or `/ban`, an answer with the values of a player such as `/nextrank`, and the answer after a sign-up have only their names and results in bold, also when text follows. The answer that confirms a change to an inactivity notice has the bold first line and the large head of the player, also when an officer set or ended it for them.
 
 The success icon confirms a change, the error icon is for a refusal, and an hourglass is for a wait.
 
