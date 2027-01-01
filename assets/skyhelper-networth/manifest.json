@@ -1,6 +1,6 @@
 {
-  "version": "2.14.0",
-  "integrity": "sha512-fEdF+J6B+V8l9c023bI4pe5WGfmNxQvqzdAhZm6CS7XxBo0vpS+ol09+hlLTRgkzJHYrn8iIBhRS2384D/Y98g==",
+  "version": "2.14.1",
+  "integrity": "sha512-NTUkXeplbheGqZ5Whn5s2J68KOPC7yoY8e4YZf4l87/FmP3l2pPlVAXKEtdTU6fSIebNmnO1K1djb/F3FoWBEQ==",
   "sha256": {
     "LICENSE": "41916cb1838e2956e8800b28db808441415a7d3574bfb9ceb935f25afaa4d515",
     "calculators/BasicItemNetworthCalculator.js": "cfc8eda020a703199d539b9ca21be37b576d76aab089472fddfcb4544a43f227",
@@ -23,7 +23,7 @@
     "calculators/handlers/FarmingForDummies.js": "55b61cb7c19bfa36f15d1144a315a4a63356a1a2ccac38c4bb6adf7b563da4c4",
     "calculators/handlers/GemstonePowerScroll.js": "8da763f846d962f32cfba4966fb82d9e76da6ef2e423c2640458c531fa0b3d0c",
     "calculators/handlers/Gemstones.js": "1858521ac2363bda647781c6046f0d0121b76c697eaeb635079859ca34009efb",
-    "calculators/handlers/ItemEnchantments.js": "4e1f5b9495092152f0c92c8f1e89148e327e83f07c093cd4df9707524aff0d0e",
+    "calculators/handlers/ItemEnchantments.js": "ab1886855bac4ed292ee6b0af537e7ee9314532331481b13c38afcd7c0e8e024",
     "calculators/handlers/JalapenoBook.js": "7ce8b6c24d170c8547369c03e4f0ac3fddddd536b26ab684de6abfda503a6420",
     "calculators/handlers/ManaDisintegrator.js": "6c210117523d3ec04ad771a597ee2702bd4a41b8826e6037b72fe93468bdd343",
     "calculators/handlers/MasterStars.js": "1a34295bdb96cb59640a6e359b6a3b4b586616ad346ffec38cb5a2895e71f3ae",
