@@ -19,7 +19,7 @@ import sys
 import tempfile
 
 # Renovate raises it, and then `mise run networth:update` has to run on its branch.
-VERSION = "2.14.0"
+VERSION = "2.14.1"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FOLDER = ROOT / "assets/skyhelper-networth"
