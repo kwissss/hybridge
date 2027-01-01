@@ -131,8 +131,6 @@ impl Core {
             Answer::Profile(uuid, read) => {
                 let mut actions = self.lookup_answered(uuid, &read, now);
                 actions.extend(self.networth_profile(uuid, &read, now));
-                actions.extend(self.museum_profile(uuid, &read, now));
-                actions.extend(self.garden_profile(uuid, &read, now));
                 actions.extend(self.requirements_level_found(uuid, &read, now));
                 if everybody {
                     actions.extend(self.join_level_found(uuid, &read, now));
@@ -163,11 +161,7 @@ impl Core {
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
-            Answer::Achievements(uuid, read) => {
-                let mut actions = self.commissions_read(uuid, &read, now);
-                actions.extend(self.nucleus_read(uuid, &read, now));
-                actions
-            }
+            Answer::Achievements(uuid, read) => self.achievements_read(uuid, &read, now),
             Answer::GuildOf(uuid, found @ Err(_)) if !everybody => {
                 self.guild_of_answered(uuid, &(now, found), now)
             }

@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::dice_text::{dyes, rolls, sixes, up_or_down, way_and_amount};
 use super::fun::fun;
+use super::player_commands::AskedPlayer;
 use super::player_commands::PlayerCommand;
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{plural, thousands};
@@ -10,7 +11,6 @@ use crate::bridge::cards::GREEN;
 use crate::bridge::dice::{Dice, DiceCount, ROLLS_FOR_A_PLACE, Totals};
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
-use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, Requester};
 
 pub const DICE_STATS: Definition = fun(

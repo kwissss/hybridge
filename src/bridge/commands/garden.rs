@@ -1,20 +1,15 @@
 use std::time::Instant;
 
-use super::player_commands::PlayerCommand;
-use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
 use super::skyblock::{experience, kinds, level_of, with_overflow};
 use super::{Argument, Definition, Invocation, Kind, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{noun, thousands};
-use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
-use crate::bridge::data_ages::or_old;
-use crate::bridge::directory::Player;
-use crate::bridge::gains::{Count, Records};
-use crate::bridge::lookup_answers::OtherCount;
-use crate::bridge::player_api::{ActiveProfiles, Garden, garden_of};
-use crate::bridge::questions::{PlayerRead, Question};
-use crate::bridge::{Action, Cause, Core, PlayerUuid, ProfileId, Requester};
+use crate::bridge::gains::Count;
+use crate::bridge::lookup_answers::Lookup;
+use crate::bridge::other_counts::{OtherCount, ProfileCount};
+use crate::bridge::player_api::Garden;
+use crate::bridge::{Action, Core};
 
 pub const GARDEN: Definition = Definition {
     arguments: &[
@@ -80,16 +75,19 @@ const LAST_LEVEL: u64 = LEVEL_XP.len() as u64 + 1;
 // The game stops at that level. Each level above it costs as much as each of the last five.
 const XP_ABOVE: u64 = 10_000;
 
-#[derive(Default)]
-pub(in crate::bridge) struct GardenCommands {
-    asking: Asking<(ProfileAsk, Option<&'static Crop>)>,
-    waiting: Asking<(FoundProfile, Option<&'static Crop>)>,
-}
-
 fn garden(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let crop = (invocation.arguments.get(1)).and_then(|typed| typed_crop(typed));
-    let command = PlayerCommand::Garden(invocation.profile, crop);
-    core.start_player_command(&GARDEN, invocation, command, true, now)
+    let lookup = Lookup::of_profile_count(&GARDEN, move |player, profile| {
+        let number = move |garden: &Option<Garden>| shown_total(garden.as_ref()?, crop);
+        ProfileCount::Garden(OtherCount::new(number, move |garden| {
+            let garden = garden.clone();
+            move |total| {
+                let garden = garden.as_ref();
+                Ok(garden_answer(&player, &profile, garden, crop, total))
+            }
+        }))
+    });
+    core.start_lookup(lookup, invocation, now)
 }
 
 fn level(xp: u64) -> u64 {
@@ -153,84 +151,4 @@ fn crop_answer(
         line.push_str(&format!(", crop upgrade {}", bold(upgrade)));
     }
     line + "."
-}
-
-impl Core {
-    pub(super) fn garden_of(
-        &mut self,
-        requester: Requester,
-        Player { uuid, name }: Player,
-        (profile, crop): (Option<&'static str>, Option<&'static Crop>),
-        cause: Cause,
-        now: Instant,
-    ) -> Vec<Action> {
-        let ask = ProfileAsk::new(requester, &name, profile, cause.clone());
-        self.lookup_commands.garden.asking.push(uuid, (ask, crop));
-        self.ask_hypixel(Question::Profile(uuid), cause, now)
-    }
-
-    pub(in crate::bridge) fn garden_profile(
-        &mut self,
-        uuid: PlayerUuid,
-        read: &PlayerRead<Option<ActiveProfiles>>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let mut actions = Vec::new();
-        for (ask, crop) in self.lookup_commands.garden.asking.collect(uuid) {
-            match self.found_profile(&GARDEN, uuid, ask, read, now) {
-                Ok((found, cause)) => {
-                    let id = found.id;
-                    self.lookup_commands
-                        .garden
-                        .waiting
-                        .push(uuid, (found, crop));
-                    actions.extend(self.ask_hypixel(Question::Garden(uuid, id), cause, now));
-                }
-                Err(answer) => actions.extend(answer),
-            }
-        }
-        actions
-    }
-
-    pub(in crate::bridge) fn garden_read(
-        &mut self,
-        uuid: PlayerUuid,
-        id: ProfileId,
-        read: &PlayerRead<Option<Garden>>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let waiting =
-            (self.lookup_commands.garden.waiting).collect_if(uuid, |(one, _)| one.id == id);
-        let mut actions = Vec::new();
-        for (one, crop) in waiting {
-            actions.extend(match or_old(read) {
-                Ok((found, time)) => {
-                    let age = self.data_age(one.read_at.older(time), now);
-                    let garden = found.clone();
-                    let total = (garden.as_ref()).and_then(|garden| shown_total(garden, crop));
-                    let data = OtherCount {
-                        player: uuid,
-                        number: total,
-                        records: Records::Garden(id),
-                        read_at: time.at,
-                        age,
-                    };
-                    let earlier = move |record: &str| shown_total(&garden_of(record).ok()??, crop);
-                    let line = move |total| {
-                        let garden = garden.as_ref();
-                        Ok(garden_answer(
-                            &one.player,
-                            &one.profile,
-                            garden,
-                            crop,
-                            total,
-                        ))
-                    };
-                    self.answer_other_count(one.requester, &GARDEN, data, earlier, now, line)
-                }
-                Err(text) => self.lookup_failure(&GARDEN, one.requester, text.into()),
-            });
-        }
-        actions
-    }
 }
