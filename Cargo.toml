@@ -62,7 +62,7 @@ twilight-gateway = { version = "0.18.0", default-features = false, features = [
 ] }
 twilight-http = { version = "0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
 twilight-model = "0.18.0"
-zstd = { version = "0.13.6", default-features = false }
+zstd = { version = "0.14.0", default-features = false }
 
 [lints.clippy]
 allow_attributes = "warn"
