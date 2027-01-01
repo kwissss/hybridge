@@ -27,6 +27,7 @@ An older message can still have another look, and so can an example of it in `do
 2. The color says what the event means for the player or the bridge, and not only whether a command worked. Green is for somebody who gets something, and for a problem that is over. Red is for somebody who loses something, and for a failure. Yellow is for a question, a wait, or a change that is neither.
 3. A button names what it does, such as `Kick`, and never `Confirm`. A button that says yes to a request is green, and one that refuses or takes something away is red. A link is a link button.
 4. A command that a reader has to copy has its values filled in and stands in a code block of its own. A command that a sentence only names stands in code marks.
+5. A card with a heading has a divider right above its buttons, and so does a log entry. When small text below a divider is the last thing before the buttons, that divider is enough. A card without a heading has none there.
 
 ## Kinds of messages
 
@@ -34,7 +35,7 @@ Each kind has one look, so a reader knows it at a glance. Where a rule of a kind
 
 ### A card where somebody decides
 
-Join requests, approvals, and invitations are such cards. The heading (`###`) says what it is about, and the large head of the player, or of whoever sent the invitation, stands beside it. The facts for the decision follow, and then a small line, such as who asked and when it expires, or the linked account of a player who wants to join. What needs more attention, such as earlier kicks, follows below a divider. No divider stands above the buttons.
+Join requests, approvals, and invitations are such cards. The heading (`###`) says what it is about, and the large head of the player, or of whoever sent the invitation, stands beside it. The facts for the decision follow, and then a small line, such as who asked and when it expires, or the linked account of a player who wants to join. What needs more attention, such as earlier kicks, follows below a divider.
 
 When it ends, the card stays. Its heading says how it ended, its color changes, and the buttons that no longer work go away. When an officer denied or approved it, the small line says who did it and when, in place of the expiry. After an invitation expired, it says when. Otherwise the small line stays.
 
