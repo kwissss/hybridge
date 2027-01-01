@@ -22,6 +22,11 @@ impl DataTime {
         (!self.stands_in).then_some(self.at)
     }
 
+    // Of an answer that also shows the other data, which is as old as its oldest data.
+    pub fn with(self, other: Option<Self>) -> Self {
+        other.map_or(self, |other| self.older(other))
+    }
+
     // Of an answer with the data of both.
     pub fn older(self, other: Self) -> Self {
         Self {

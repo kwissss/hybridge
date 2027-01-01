@@ -408,6 +408,27 @@ fn the_members_of_a_co_op_share_one_answer() {
 }
 
 #[test]
+fn members_who_ask_about_two_profiles_of_one_player_get_the_garden_of_their_own() {
+    let mut world = World::new();
+    let now = world.start;
+    let mut actions = Vec::new();
+    for (user, command) in [(7, "!garden PolarBlunk"), (8, "!garden PolarBlunk pear")] {
+        actions.extend(world.core.handle(prefix_from(user, command), now));
+    }
+    let profiles = world.response(&Fetch::Profiles(POLARBLUNK));
+    actions.extend(world.core.handle(profiles, now));
+    for garden in [PEAR_ID, APPLE_ID] {
+        let garden = world.response(&garden_of(garden));
+        actions.extend(world.core.handle(garden, now));
+    }
+    let pear = "PolarBlunk (Pear) Garden level 2, 1 visitor served, 1 unique visitor";
+    assert_eq!(
+        answers(&mut world.core, actions, now),
+        [gc(pear), gc(APPLE)]
+    );
+}
+
+#[test]
 fn both_requests_name_the_command() {
     let mut world = World::new();
     let now = world.start;

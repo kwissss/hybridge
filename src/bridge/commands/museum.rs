@@ -2,21 +2,15 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use super::player_commands::PlayerCommand;
-use super::profile_asks::{FoundProfile, ProfileAsk};
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::{noun, shortened};
-use crate::bridge::asking::Asking;
 use crate::bridge::bold::bold;
-use crate::bridge::data_ages::or_old;
-use crate::bridge::directory::Player;
-use crate::bridge::gains::{Count, Records};
-use crate::bridge::lookup_answers::OtherCount;
-use crate::bridge::player_api::{ActiveProfiles, museums_of};
-use crate::bridge::questions::{PlayerRead, Question};
-use crate::bridge::{Action, Cause, Core, PlayerUuid, ProfileId, Requester};
+use crate::bridge::gains::Count;
+use crate::bridge::lookup_answers::Lookup;
+use crate::bridge::other_counts::{OtherCount, ProfileCount};
+use crate::bridge::{Action, Core};
 
 pub const MUSEUM: Definition = lookup(
     "museum",
@@ -26,19 +20,18 @@ pub const MUSEUM: Definition = lookup(
     museum,
 );
 
-#[derive(Default)]
-pub(in crate::bridge) struct Museums {
-    profile_asks: Asking<ProfileAsk>,
-    museum_asks: Asking<FoundProfile>,
-}
-
 fn museum(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let command = PlayerCommand::Museum(invocation.profile);
-    core.start_player_command(&MUSEUM, invocation, command, true, now)
+    let lookup = Lookup::of_profile_count(&MUSEUM, |player, profile| {
+        ProfileCount::Museum(OtherCount::new(donated_items, move |museum| {
+            let value = (museum.as_ref()).map(|museum| experience(&museum["value"]));
+            move |items| museum_answer(&player, &profile, value, items)
+        }))
+    });
+    core.start_lookup(lookup, invocation, now)
 }
 
-fn donated_items(museum: &Value) -> Option<u64> {
-    (museum["items"].as_object()).map(|items| items.len() as u64)
+fn donated_items(museum: &Option<Value>) -> Option<u64> {
+    (museum.as_ref()?["items"].as_object()).map(|items| items.len() as u64)
 }
 
 // The value is None without a museum.
@@ -58,82 +51,4 @@ fn museum_answer(player: &str, profile: &str, value: Option<u64>, items: Count) 
         noun(items.number, "item", "items"),
         bold(shortened(value)),
     ))
-}
-
-impl Core {
-    pub(super) fn museum_of(
-        &mut self,
-        requester: Requester,
-        Player { uuid, name }: Player,
-        profile: Option<&'static str>,
-        cause: Cause,
-        now: Instant,
-    ) -> Vec<Action> {
-        let ask = ProfileAsk::new(requester, &name, profile, cause.clone());
-        self.museums.profile_asks.push(uuid, ask);
-        self.ask_hypixel(Question::Profile(uuid), cause, now)
-    }
-
-    pub(in crate::bridge) fn museum_profile(
-        &mut self,
-        uuid: PlayerUuid,
-        read: &PlayerRead<Option<ActiveProfiles>>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let mut actions = Vec::new();
-        for ask in self.museums.profile_asks.collect(uuid) {
-            let (found, cause) = match self.found_profile(&MUSEUM, uuid, ask, read, now) {
-                Ok(found) => found,
-                Err(answer) => {
-                    actions.extend(answer);
-                    continue;
-                }
-            };
-            let id = found.id;
-            self.museums.museum_asks.push(uuid, found);
-            actions.extend(self.ask_hypixel(Question::Museum(uuid, id), cause, now));
-        }
-        actions
-    }
-
-    pub(in crate::bridge) fn museum_read(
-        &mut self,
-        uuid: PlayerUuid,
-        profile: ProfileId,
-        read: &PlayerRead<Option<Value>>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let mut actions = Vec::new();
-        let asks = (self.museums.museum_asks).collect_if(uuid, |ask| ask.id == profile);
-        for ask in asks {
-            let (found, time) = match or_old(read) {
-                Ok(read) => read,
-                Err(text) => {
-                    actions.extend(self.lookup_failure(&MUSEUM, ask.requester, text.into()));
-                    continue;
-                }
-            };
-            let age = self.data_age(ask.read_at.older(time), now);
-            let data = OtherCount {
-                player: uuid,
-                number: found.as_ref().and_then(donated_items),
-                records: Records::Museum(profile),
-                read_at: time.at,
-                age,
-            };
-            let earlier =
-                move |record: &str| donated_items(museums_of(record)?.get(uuid.as_str())?);
-            let value = (found.as_ref()).map(|museum| experience(&museum["value"]));
-            let line = move |items| museum_answer(&ask.player, &ask.profile, value, items);
-            actions.extend(self.answer_other_count(
-                ask.requester,
-                &MUSEUM,
-                data,
-                earlier,
-                now,
-                line,
-            ));
-        }
-        actions
-    }
 }

@@ -1,11 +1,17 @@
 use std::time::Instant;
 
-use super::garden::Crop;
 use super::{Definition, Invocation};
 use crate::bridge::directory::{Player, Unknown, Waiting};
-use crate::bridge::lookup_answers::{AskedPlayer, Lookup, NO_API_KEY};
+use crate::bridge::lookup_answers::{Lookup, NO_API_KEY};
+use crate::bridge::other_counts::AchievementCount;
 use crate::bridge::requester::Caller;
 use crate::bridge::{Action, Cause, Core, PlayerUuid, Requester};
+
+// The player of a command: the caller, or a name that goes through the player directory.
+pub(in crate::bridge) enum AskedPlayer {
+    Known(Player),
+    Named(String),
+}
 
 // What a command about a player does once the player is known.
 pub(in crate::bridge) enum PlayerCommand {
@@ -21,15 +27,9 @@ pub(in crate::bridge) enum PlayerCommand {
     Seen,
     GuildOf,
     GuildExperience,
-    Commissions,
-    // As for the networth.
-    Nucleus(Option<&'static str>),
+    AchievementCount(AchievementCount),
     // With the name of the profile, or None for the selected one.
     Networth(Option<&'static str>),
-    // As for the networth.
-    Museum(Option<&'static str>),
-    // With the name of the profile, and a crop.
-    Garden(Option<&'static str>, Option<&'static Crop>),
     Bingo,
 }
 
@@ -59,6 +59,44 @@ impl PlayerCommands {
 }
 
 impl Core {
+    // Without a name, or with the word me, the player is the caller. No Minecraft name of today is
+    // that short. Err for a caller without a link.
+    pub(in crate::bridge) fn asked_player(
+        &self,
+        definition: &Definition,
+        invocation: &Invocation,
+    ) -> Result<AskedPlayer, String> {
+        match invocation.named_player() {
+            Some(AskedPlayer::Named(name)) if name.eq_ignore_ascii_case("me") => {}
+            Some(asked) => return Ok(asked),
+            None => {}
+        }
+        let caller = self.player_of_caller(&invocation.caller);
+        caller.map(AskedPlayer::Known).ok_or_else(|| {
+            let mut arguments = definition.arguments.iter();
+            let item = if arguments.any(|argument| argument.name == "item") {
+                " Mithril"
+            } else {
+                ""
+            };
+            format!(
+                "Name a player, for example {} PolarBlunk{item}, or link your Minecraft account with /link.",
+                super::example(definition, self.settings.command_prefix())
+            )
+        })
+    }
+
+    // None for a member without a link.
+    pub(in crate::bridge) fn player_of_caller(&self, caller: &Caller) -> Option<Player> {
+        match caller {
+            // In the game, the author's lookup already found the author.
+            Caller::Game(author) => Some(author.clone()),
+            Caller::Discord(member) => {
+                (self.links.of_discord(*member)).map(|link| self.player_of_link(link))
+            }
+        }
+    }
+
     // A key would not help a member who still has to name a player, so that refusal comes first.
     pub(in crate::bridge) fn start_player_command(
         &mut self,
@@ -152,20 +190,13 @@ impl Core {
             PlayerCommand::GuildExperience => {
                 self.guild_experience_of(requester, player, cause, now)
             }
-            PlayerCommand::Commissions => self.commissions_of(requester, player, cause, now),
-            PlayerCommand::Nucleus(profile) => {
-                self.nucleus_of(requester, player, profile, cause, now)
+            PlayerCommand::AchievementCount(count) => {
+                self.ask_achievement_count(requester, count, player, cause, now)
             }
             PlayerCommand::Networth(profile) => {
                 self.networth_of(requester, player, profile, cause, now)
             }
-            PlayerCommand::Garden(profile, crop) => {
-                self.garden_of(requester, player, (profile, crop), cause, now)
-            }
             PlayerCommand::Bingo => self.bingo_of(requester, player, cause, now),
-            PlayerCommand::Museum(profile) => {
-                self.museum_of(requester, player, profile, cause, now)
-            }
         }
     }
 }

@@ -12,14 +12,16 @@ use super::commands::{self, Definition, Invocation};
 use super::data_ages::{DataAge, DataTime, or_old};
 use super::directory::Player;
 use super::discord_text::OutsideText;
+use super::fetches::unavailable;
 use super::gains::{Count, GainWaits, Numbers, NumbersNow, Records, line_and_text};
 use super::in_game::GameLine;
+use super::other_counts::{AskedProfile, OtherCounts, ProfileCount};
 use super::player_api::{
-    ActiveProfiles, ListedProfile, OtherMember, Profile, Profiles, profiles_of,
+    Achievements, ActiveProfiles, ListedProfile, OtherMember, Profile, Profiles, profiles_of,
 };
 use super::questions::{PlayerRead, Question};
 use super::{
-    Action, Caller, Cause, CommandAnswer, Core, PlayerUuid, ProfileId, Requester, Settings,
+    Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester, Settings,
 };
 
 pub(super) const NO_API_KEY: &str =
@@ -45,6 +47,8 @@ pub struct MemberProfile {
     pub read_at: Instant,
     // None while the data is fresh.
     pub age: Option<DataAge>,
+    // Only for a lookup `with_achievements`, when it shows something of them.
+    pub(super) achievements: Option<Achievements>,
 }
 
 impl MemberProfile {
@@ -86,37 +90,30 @@ pub(super) struct ProfileData<'a> {
     pub others: &'a [OtherMember],
 }
 
-// The one number with a gain of an answer about other data than the profile.
-pub(super) struct OtherCount {
-    pub player: PlayerUuid,
-    pub number: Option<u64>,
-    pub records: Records,
-    // When Hypixel gave the number. Other data of the answer can be older.
-    pub read_at: Instant,
-    // Of the whole answer.
-    pub age: Option<DataAge>,
-}
-
 type NumbersOf = dyn Fn(ProfileData) -> Numbers + Send + Sync;
 
 #[derive(Default)]
 pub(super) struct LookupCommands {
     pub(super) seen: commands::seen::SeenCommands,
     pub(super) guild_of: commands::guild_of::GuildOfCommands,
-    pub(super) commissions: commands::commissions::CommissionsCommands,
-    pub(super) nucleus: commands::nucleus::NucleusCommands,
     pub(super) guild_by_name: commands::guild_by_name::GuildByNameCommands,
-    pub(super) garden: commands::garden::GardenCommands,
     pub(super) bingo: commands::bingo::BingoCommands,
-    // With the name as Mojang writes it.
-    asking: Asking<(Requester, Lookup, String)>,
+    asking: Asking<Asked>,
+    // The lookups that ask for the achievements before the profiles.
+    asking_achievements: Asking<Asked>,
+    pub(super) other_counts: OtherCounts,
     pub(super) gain_waits: GainWaits,
 }
 
-// The player of a lookup: the caller, or a name that goes through the player directory.
-pub(super) enum AskedPlayer {
-    Known(Player),
-    Named(String),
+// A lookup that waits for an answer from Hypixel.
+struct Asked {
+    requester: Requester,
+    lookup: Lookup,
+    // As Mojang writes the name.
+    player: String,
+    // Of every request that the lookup needs.
+    cause: Cause,
+    achievements: Option<(Achievements, DataTime)>,
 }
 
 // Only automatic ranks count a player without a profile, as SkyBlock level 0.
@@ -150,10 +147,16 @@ pub(super) fn asked_profile<'a>(
 type AnswerOf =
     dyn Fn(&MemberProfile, &[Count], &Settings, SystemTime) -> Result<CommandAnswer, String> + Send;
 
+enum Shows {
+    Profile(Box<AnswerOf>),
+    // A count of other data of the profile. It gets the names of the player and the profile.
+    ProfileCount(Box<dyn FnOnce(String, String) -> ProfileCount + Send>),
+}
+
 // A command's question about a player's profile. The command's module gives the answer.
 pub struct Lookup {
     definition: &'static Definition,
-    answer: Box<AnswerOf>,
+    shows: Shows,
     // Reads the numbers that show a gain. One reader takes them from the answer and from the
     // records, so both count alike. None for a command without a gain.
     numbers: Option<Arc<NumbersOf>>,
@@ -161,8 +164,17 @@ pub struct Lookup {
     falls: bool,
     // The name of the profile, or None for the selected one.
     profile: Option<&'static str>,
-    // When Hypixel gave other data that the answer shows too.
-    other_data_at: Option<DataTime>,
+    // Whether the answer shows something of the achievements. None for a lookup that does not ask
+    // for them.
+    shown_achievements: Option<fn(&Achievements) -> bool>,
+}
+
+// The same once the profile is known.
+struct ProfileAnswer {
+    definition: &'static Definition,
+    answer: Box<AnswerOf>,
+    numbers: Option<Arc<NumbersOf>>,
+    falls: bool,
 }
 
 impl Lookup {
@@ -173,19 +185,29 @@ impl Lookup {
         + Send
         + 'static,
     ) -> Self {
-        Self {
-            definition,
-            answer: Box::new(move |profile, _, settings, wall| answer(profile, settings, wall)),
-            numbers: None,
-            falls: false,
-            profile: None,
-            other_data_at: None,
-        }
+        let answer = move |profile: &MemberProfile, _: &[Count], settings: &Settings, wall| {
+            answer(profile, settings, wall)
+        };
+        Self::of(definition, Shows::Profile(Box::new(answer)), None)
     }
 
-    pub(super) fn with_profile(mut self, name: Option<&'static str>) -> Self {
-        self.profile = name;
-        self
+    // For a line with a count that the profile itself does not have.
+    pub(super) fn of_profile_count(
+        definition: &'static Definition,
+        count: impl FnOnce(String, String) -> ProfileCount + Send + 'static,
+    ) -> Self {
+        Self::of(definition, Shows::ProfileCount(Box::new(count)), None)
+    }
+
+    fn of(definition: &'static Definition, shows: Shows, numbers: Option<Arc<NumbersOf>>) -> Self {
+        Self {
+            definition,
+            shows,
+            numbers,
+            falls: false,
+            profile: None,
+            shown_achievements: None,
+        }
     }
 
     pub(super) fn with_falling_numbers(mut self) -> Self {
@@ -193,8 +215,10 @@ impl Lookup {
         self
     }
 
-    pub(super) fn with_other_data_at(mut self, at: Option<DataTime>) -> Self {
-        self.other_data_at = at;
+    // Without the achievements, the answer still has the rest. They count for its age only when it
+    // shows something of them.
+    pub(super) fn with_achievements(mut self, shown: fn(&Achievements) -> bool) -> Self {
+        self.shown_achievements = Some(shown);
         self
     }
 
@@ -260,17 +284,13 @@ impl Lookup {
         + Send
         + 'static,
     ) -> Self {
-        Self {
-            definition,
-            answer: Box::new(answer),
-            numbers: Some(Arc::new(numbers)),
-            falls: false,
-            profile: None,
-            other_data_at: None,
-        }
+        let shows = Shows::Profile(Box::new(answer));
+        Self::of(definition, shows, Some(Arc::new(numbers)))
     }
+}
 
-    fn answer(
+impl ProfileAnswer {
+    fn text(
         &self,
         profile: &MemberProfile,
         counts: &[Count],
@@ -291,44 +311,6 @@ pub(super) fn failure(definition: &Definition, text: String) -> CommandAnswer {
 }
 
 impl Core {
-    // Without a name, or with the word me, the player is the caller. No Minecraft name of today is
-    // that short. Err for a caller without a link.
-    pub(super) fn asked_player(
-        &self,
-        definition: &Definition,
-        invocation: &Invocation,
-    ) -> Result<AskedPlayer, String> {
-        match invocation.named_player() {
-            Some(AskedPlayer::Named(name)) if name.eq_ignore_ascii_case("me") => {}
-            Some(asked) => return Ok(asked),
-            None => {}
-        }
-        let caller = self.player_of_caller(&invocation.caller);
-        caller.map(AskedPlayer::Known).ok_or_else(|| {
-            let mut arguments = definition.arguments.iter();
-            let item = if arguments.any(|argument| argument.name == "item") {
-                " Mithril"
-            } else {
-                ""
-            };
-            format!(
-                "Name a player, for example {} PolarBlunk{item}, or link your Minecraft account with /link.",
-                commands::example(definition, self.settings.command_prefix())
-            )
-        })
-    }
-
-    // None for a member without a link.
-    pub(super) fn player_of_caller(&self, caller: &Caller) -> Option<Player> {
-        match caller {
-            // In the game, the author's lookup already found the author.
-            Caller::Game(author) => Some(author.clone()),
-            Caller::Discord(member) => {
-                (self.links.of_discord(*member)).map(|link| self.player_of_link(link))
-            }
-        }
-    }
-
     pub(super) fn start_lookup(
         &mut self,
         mut lookup: Lookup,
@@ -354,9 +336,18 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let entry = (requester, lookup, name.plain().to_string());
-        self.lookup_commands.asking.push(uuid, entry);
-        self.ask_hypixel(Question::Profile(uuid), cause, now)
+        let asked = Asked {
+            requester,
+            lookup,
+            player: name.plain().to_string(),
+            cause: cause.clone(),
+            achievements: None,
+        };
+        if asked.lookup.shown_achievements.is_none() {
+            return self.ask_profiles(uuid, asked, now);
+        }
+        self.lookup_commands.asking_achievements.push(uuid, asked);
+        self.ask_hypixel(Question::Achievements(uuid), cause, now)
     }
 
     // An answer with data of this age that is only a line with these counts.
@@ -379,56 +370,24 @@ impl Core {
         self.answer(requester, answer.read_at(age))
     }
 
-    // An answer that is only a line with one count, which `earlier` reads out of a record.
-    pub(super) fn answer_other_count(
+    fn answer_profile(
         &mut self,
         requester: Requester,
-        definition: &'static Definition,
-        data: OtherCount,
-        earlier: impl Fn(&str) -> Option<u64> + Send + Sync + 'static,
-        now: Instant,
-        line: impl Fn(Count) -> Answer + Send + 'static,
-    ) -> Vec<Action> {
-        let OtherCount {
-            player,
-            number,
-            records,
-            read_at,
-            age,
-        } = data;
-        let shown = NumbersNow {
-            player,
-            numbers: vec![number],
-            falls: false,
-            records: Some(records),
-            read_at,
-        };
-        let earlier = move |record: &str| Some(vec![earlier(record)]);
-        self.with_earlier(shown, earlier, now, move |core, counts, _| {
-            core.answer_line_with_gains(requester, definition, age, counts, None, |[count]| {
-                line(count)
-            })
-        })
-    }
-
-    fn answer_lookup(
-        &mut self,
-        requester: Requester,
-        lookup: Lookup,
+        shown: ProfileAnswer,
         profile: MemberProfile,
         now: Instant,
     ) -> Vec<Action> {
-        let numbers = lookup.numbers.clone();
+        let numbers = shown.numbers.clone();
         let data = ProfileData {
             member: &profile.member,
             bank: profile.bank,
             others: &profile.others,
         };
         let player = profile.uuid;
-        let shown = NumbersNow {
+        let now_shown = NumbersNow {
             player,
             numbers: (numbers.as_ref()).map_or_else(Vec::new, |numbers| numbers(data)),
-            falls: lookup.falls,
+            falls: shown.falls,
             records: profile.id.map(|id| Records::Profile(player, id)),
             read_at: profile.read_at,
         };
@@ -449,9 +408,9 @@ impl Core {
             };
             Some(numbers.as_ref()?(data))
         };
-        self.with_earlier(shown, earlier, now, move |core, counts, now| {
+        self.with_earlier(now_shown, earlier, now, move |core, counts, now| {
             let wall = core.wall_time(now);
-            let answer = lookup.answer(&profile, counts, &core.settings, wall);
+            let answer = shown.text(&profile, counts, &core.settings, wall);
             core.answer(requester, answer)
         })
     }
@@ -465,6 +424,32 @@ impl Core {
         self.answer(requester, failure(definition, text))
     }
 
+    // For the lookups that show what Hypixel counts over all the player's profiles.
+    pub(super) fn achievements_read(
+        &mut self,
+        uuid: PlayerUuid,
+        read: &PlayerRead<Achievements>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = self.achievement_counts_read(uuid, read, now);
+        // An answer does without them after a failed read, and has the rest.
+        let found = or_old(read).ok();
+        for mut asked in self.lookup_commands.asking_achievements.collect(uuid) {
+            let shown = asked.lookup.shown_achievements;
+            asked.achievements = found
+                .filter(|(found, _)| shown.is_some_and(|shown| shown(found)))
+                .map(|(found, time)| (*found, time));
+            actions.extend(self.ask_profiles(uuid, asked, now));
+        }
+        actions
+    }
+
+    fn ask_profiles(&mut self, uuid: PlayerUuid, asked: Asked, now: Instant) -> Vec<Action> {
+        let cause = asked.cause.clone();
+        self.lookup_commands.asking.push(uuid, asked);
+        self.ask_hypixel(Question::Profile(uuid), cause, now)
+    }
+
     pub(super) fn lookup_answered(
         &mut self,
         uuid: PlayerUuid,
@@ -472,37 +457,80 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let data = or_old(read);
+        let read_at = data.map_or(now.into(), |(_, time)| time);
         let mut actions = Vec::new();
-        for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
-            let found = needed(data.map(|(found, _)| found), &player).and_then(|active| {
-                let found = asked_profile(active, &player, lookup.profile)?;
+        for asked in self.lookup_commands.asking.collect(uuid) {
+            let found = needed(data.map(|(found, _)| found), &asked.player).and_then(|active| {
+                let found = asked_profile(active, &asked.player, asked.lookup.profile)?;
                 Ok((active, found))
             });
-            // An answer is as old as its oldest data. Without a profile, it shows no other data.
-            let other = lookup.other_data_at.filter(|_| found.is_ok());
-            let time = (data.ok()).map(|(_, time)| other.map_or(time, |other| time.older(other)));
-            let age = time.and_then(|time| self.data_age(time, now));
-            let profile = found.map(|(active, found)| MemberProfile {
-                uuid,
-                player,
-                profile: found.name.clone(),
-                id: found.id,
-                member: found.member.clone(),
-                bank: found.bank,
-                bought_minion_slots: found.bought_minion_slots,
-                others: found.others.clone(),
-                listed: active.listed(),
-                read_at: data.map_or(now, |(_, time)| time.at),
-                age,
-            });
-            actions.extend(match profile {
-                Ok(profile) => self.answer_lookup(requester, lookup, profile, now),
+            actions.extend(match found {
+                Ok((active, found)) => self.profile_found(uuid, asked, active, found, read_at, now),
+                // It shows no other data, so only the age of the profiles counts.
                 Err(text) => {
-                    let answer = failure(lookup.definition, text).read_at(age);
-                    self.answer(requester, answer)
+                    let age = self.data_age(read_at, now);
+                    let answer = failure(asked.lookup.definition, text).read_at(age);
+                    self.answer(asked.requester, answer)
                 }
             });
         }
         actions
+    }
+
+    fn profile_found(
+        &mut self,
+        uuid: PlayerUuid,
+        asked: Asked,
+        active: &ActiveProfiles,
+        found: &Profile,
+        read_at: DataTime,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Asked {
+            requester,
+            lookup,
+            player,
+            cause,
+            achievements,
+        } = asked;
+        let definition = lookup.definition;
+        let answer = match lookup.shows {
+            Shows::Profile(answer) => answer,
+            Shows::ProfileCount(count) => {
+                let Some(id) = found.id else {
+                    let text = unavailable(&Fetch::Profiles(uuid));
+                    return self.lookup_failure(definition, requester, text);
+                };
+                let profile = AskedProfile {
+                    player: uuid,
+                    id,
+                    read_at,
+                };
+                let count = count(player, found.name.clone());
+                return self.ask_profile_count(requester, definition, profile, count, cause, now);
+            }
+        };
+        let time = read_at.with(achievements.map(|(_, time)| time));
+        let profile = MemberProfile {
+            uuid,
+            player,
+            profile: found.name.clone(),
+            id: found.id,
+            member: found.member.clone(),
+            bank: found.bank,
+            bought_minion_slots: found.bought_minion_slots,
+            others: found.others.clone(),
+            listed: active.listed(),
+            achievements: achievements.map(|(found, _)| found),
+            read_at: read_at.at,
+            age: self.data_age(time, now),
+        };
+        let shown = ProfileAnswer {
+            definition,
+            answer,
+            numbers: lookup.numbers,
+            falls: lookup.falls,
+        };
+        self.answer_profile(requester, shown, profile, now)
     }
 }
