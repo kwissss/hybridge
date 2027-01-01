@@ -121,6 +121,10 @@ With `relay.only_linked`, only [linked](commands.md#commands) members can write 
 
 With `chips.enabled`, everyone who can use a bridge channel can get and bet [chips](commands.md#chips), which are play money. `chips.per_hour` is what an hour online pays a guild member, and `chips.daily` is what `daily` gives on the first day.
 
+With `purge.last_seen_days`, the purge also lists members whom Hybridge has never seen in the game. For them, the days count from the first member list that has them. The review shows them as "not seen since" that day, also when they have enough guild experience. The days in which Hybridge couldn't see the guild don't count for anyone.
+
+Until those days are over, the review only counts such a member, unless guild experience judges them. It also only counts a listed name whose player Hybridge can't find. The Show names button tells you who the counted members are.
+
 With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. Automatic ranks need a [Hypixel key](setup.md#hypixel-keys). How a member gets a rank depends on its conditions:
 
 - The daily run gives a rank that asks only for days in the guild, a coleweight place, or both. It reads nothing from the Hypixel API, so the days count from the join dates that Hybridge already has. When a member leaves, Hybridge deletes their join date. If it then misses that they come back, they get no rank by days until it reads the guild again, for example when an admin opens the Automatic ranks page.

@@ -365,6 +365,13 @@ impl Core {
         true
     }
 
+    // Whether the kept guild does not have the player. While a new list is announced, the kept
+    // members are still those from before it.
+    pub(in crate::bridge) fn kept_guild_lacks(&self, uuid: PlayerUuid) -> bool {
+        let kept = self.member_list.guild.kept.as_ref();
+        kept.is_some_and(|kept| !kept.members.iter().any(|(member, _)| *member == uuid))
+    }
+
     pub(in crate::bridge) fn save_kept_guild(&mut self) -> Option<Action> {
         let list = &mut self.member_list;
         let kept = list.guild.kept.as_mut()?;

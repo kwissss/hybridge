@@ -277,6 +277,11 @@ impl Core {
         // Before the announcement, because its readers look for the player in the list.
         let unseen = self.member_list.members.insert(uuid, rank).is_none();
         if unseen && kind != Notification::JoinedGuild {
+            // The change adds the player to the kept guild, so the next list no longer shows that
+            // they came back.
+            if self.kept_guild_lacks(uuid) {
+                actions.extend(self.end_first_listed(uuid));
+            }
             actions.extend(self.joins_missed(&[uuid], now));
         }
         if kind == Notification::JoinedGuild {

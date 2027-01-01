@@ -23,6 +23,7 @@ mod departures;
 mod dice_stats;
 mod downtimes;
 mod emoji_art;
+mod first_listed;
 mod guild_ranks;
 mod inactivity;
 mod join_dates;
@@ -95,6 +96,7 @@ impl Store {
             link_message: self.link_message()?,
             mutes: self.mutes(now)?,
             last_seen: self.last_seen()?,
+            first_listed: self.first_listed()?,
             downtimes: self.downtimes()?,
             bans: self.bans()?,
             ban_cards: self.ban_cards()?,
@@ -144,6 +146,7 @@ impl Store {
             Part::LinkMessage(posted) => self.save_link_message(*posted),
             Part::Mutes(mutes) => self.save_mutes(mutes, now),
             Part::LastSeen(changes) => self.save_last_seen(changes),
+            Part::FirstListed(changes) => self.save_first_listed(changes),
             Part::Downtimes(downtimes) => self.save_downtimes(downtimes),
             Part::Bans(bans) => self.save_bans(bans),
             Part::BanCards(cards) => self.save_ban_cards(cards),
@@ -277,6 +280,8 @@ mod dice_stats_tests;
 mod eight_ball_answer_tests;
 #[cfg(test)]
 mod failed_migration_tests;
+#[cfg(test)]
+mod first_listed_tests;
 #[cfg(test)]
 mod guild_rank_tests;
 #[cfg(test)]

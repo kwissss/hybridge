@@ -67,6 +67,7 @@ mod feature_starts;
 mod fetch_answers;
 mod fetch_queue;
 mod fetches;
+mod first_listed;
 mod full_standings;
 mod gains;
 mod game_answers;
@@ -497,6 +498,7 @@ impl Core {
             link_message,
             mutes,
             last_seen,
+            first_listed,
             downtimes,
             bans,
             ban_cards,
@@ -555,7 +557,7 @@ impl Core {
                 bridge_server.filter(|_| settings.server().is_none()),
                 left_server,
             ),
-            last_seen: LastSeen::new(last_seen, downtimes),
+            last_seen: LastSeen::new(last_seen, first_listed, downtimes),
             directory: Directory::new(player_names),
             name_checks: Vec::new(),
             dice_stats: DiceStats::new(dice_stats),
