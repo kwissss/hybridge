@@ -52,6 +52,7 @@ pub struct SeenReaction {
 pub enum ReactionResult {
     Banned,
     Muted,
+    Unlinked,
     Repeated,
     Old,
     Joined,
@@ -65,6 +66,7 @@ impl ReactionResult {
         match self {
             ReactionResult::Banned => "banned",
             ReactionResult::Muted => "muted",
+            ReactionResult::Unlinked => "unlinked",
             ReactionResult::Repeated => "repeated",
             ReactionResult::Old => "old",
             ReactionResult::Joined => "joined",
@@ -169,6 +171,7 @@ impl Core {
         }
         let banned = self.ban_of(reaction.user, now).is_some();
         let muted = self.muted_for(reaction.user, now).is_some();
+        let unlinked = self.lacks_link(reaction.user);
         let message = reaction.message;
         let line = self.chat_posts.player_line(message)?;
         let message_age = now.duration_since(line.at);
@@ -180,6 +183,8 @@ impl Core {
             ReactionResult::Banned
         } else if muted {
             ReactionResult::Muted
+        } else if unlinked {
+            ReactionResult::Unlinked
         } else if line.members.contains(&reaction.user) {
             ReactionResult::Repeated
         } else {

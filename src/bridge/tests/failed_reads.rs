@@ -80,7 +80,7 @@ fn a_question_within_a_minute_of_its_failed_read_sends_no_request() {
 }
 
 // Hypixel fails the read for !level.
-fn level_fails(core: &mut Core, player: &str, now: Instant) {
+pub(super) fn level_fails(core: &mut Core, player: &str, now: Instant) {
     let mut actions = core.handle(prefix_from(1, &format!("!level {player}")), now);
     let requests = sent(&actions);
     assert_eq!(requests.len(), 1, "{requests:?}");

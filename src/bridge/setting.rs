@@ -191,6 +191,12 @@ settings! {
             "Minecraft names in the game",
             "Shows linked members by their Minecraft name.",
         );
+    OnlyLinked only_linked with_only_linked: Flag(bool) = false,
+        "relay.only_linked", "only linked members write", Messages, None,
+        on_button(
+            "Only linked members write",
+            "Members without a linked Minecraft account can't write in the game.",
+        );
     LoginNotices login_notices with_login_notices: Pick(LoginNotices) = LoginNotices::Grouped,
         "guild_notifications.logins", "login notices", Notifications, None,
         field(

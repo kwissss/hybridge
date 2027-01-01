@@ -33,6 +33,7 @@ impl Core {
                 ..
             } => {
                 let mut actions = self.sync_all_links();
+                self.first_listed_due();
                 actions.extend(self.seen_in_list(online, now));
                 self.guild_data_listed();
                 if !before_leave {
@@ -70,7 +71,8 @@ impl Core {
             // /link can have read the new member's profile before.
             ListAnnouncement::Joined => self.next_member_search(now),
             ListAnnouncement::Named(uuid) => {
-                let mut actions = self.banned_listed(&[uuid], now);
+                let mut actions = self.first_listed_named(uuid, now);
+                actions.extend(self.banned_listed(&[uuid], now));
                 actions.extend(self.joins_missed(&[uuid], now));
                 actions.extend(self.joined_in_list(&[uuid], now));
                 actions.extend(self.sync_link_of(uuid));
@@ -88,6 +90,7 @@ impl Core {
                 self.slots_after_list(now);
                 let mut actions = self.sync_unlisted_links();
                 actions.extend(self.settle_last_seen());
+                actions.extend(self.set_first_listed(now));
                 actions.extend(self.rank_records_listed(now));
                 actions.extend(self.gains_outside(now));
                 actions.extend(self.bans_outside());

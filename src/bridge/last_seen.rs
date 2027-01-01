@@ -3,6 +3,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::chat_line::Notification;
 use super::directory::{Announcement, Player, Waiting};
+use super::first_listed::{FirstListed, FirstListedTimes};
 use super::stops;
 use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
@@ -41,6 +42,8 @@ pub(super) enum Presence {
 pub(super) struct LastSeen {
     // By UUID.
     rows: HashMap<PlayerUuid, Seen>,
+    // Of the members without a row.
+    pub(super) first_listed: FirstListedTimes,
     // Since the last save.
     written: BTreeSet<PlayerUuid>,
     removed: BTreeSet<PlayerUuid>,
@@ -64,9 +67,10 @@ pub(super) struct LastSeen {
 }
 
 impl LastSeen {
-    pub fn new(rows: Vec<Seen>, downtimes: Vec<Downtime>) -> Self {
+    pub fn new(rows: Vec<Seen>, first_listed: Vec<FirstListed>, downtimes: Vec<Downtime>) -> Self {
         Self {
             rows: rows.into_iter().map(|row| (row.uuid, row)).collect(),
+            first_listed: FirstListedTimes::new(first_listed),
             downtimes,
             ..Self::default()
         }
@@ -83,9 +87,11 @@ impl LastSeen {
         })
     }
 
-    // A downtime that ended before every last seen time can change no member's time away.
+    // A downtime that ended before every last seen time and every first listed time can change no
+    // member's time away.
     fn forget_old_downtimes(&mut self) {
-        let oldest = self.rows.values().map(|row| row.at).min();
+        let seen = self.rows.values().map(|row| row.at);
+        let oldest = seen.chain(self.first_listed.oldest()).min();
         self.downtimes
             .retain(|downtime| oldest.is_some_and(|oldest| downtime.until >= Some(oldest)));
     }
@@ -130,8 +136,13 @@ impl LastSeen {
         self.rows.contains_key(&uuid)
     }
 
+    pub(super) fn finding_online(&self) -> bool {
+        !self.finding.is_empty()
+    }
+
     // A slow answer never moves a member's time back.
     fn write(&mut self, uuid: PlayerUuid, at: SystemTime) {
+        self.first_listed.remove(uuid);
         if self.rows.get(&uuid).is_some_and(|row| row.at > at) {
             return;
         }
@@ -150,6 +161,7 @@ impl LastSeen {
     }
 
     fn remove(&mut self, uuid: PlayerUuid) {
+        self.first_listed.remove(uuid);
         if self.rows.remove(&uuid).is_some() {
             self.written.remove(&uuid);
             self.removed.insert(uuid);
@@ -235,12 +247,14 @@ impl Core {
     // Chat comes often, so it sets no time and the logout or the next member list does.
     // A line can wait for its author's UUID until after their logout or their leave, and then it
     // says nothing.
-    pub(super) fn seen_in_chat(&mut self, uuid: PlayerUuid, at: SystemTime) {
+    pub(super) fn seen_in_chat(&mut self, uuid: PlayerUuid, at: SystemTime) -> Vec<Action> {
         let row = self.last_seen.rows.get(&uuid).map(|row| row.at);
         let left = self.departures.last(uuid);
-        if row.max(left).is_none_or(|gone| gone <= at) {
-            self.last_seen.came_online(uuid, at);
+        if row.max(left).is_some_and(|gone| gone > at) {
+            return vec![];
         }
+        self.last_seen.came_online(uuid, at);
+        self.end_first_listed(uuid)
     }
 
     // The members with an online dot in a full member list. The bridge account's echoes come
@@ -263,6 +277,7 @@ impl Core {
             .flat_map(|player| self.find_uuid_in_background(player, now))
             .collect();
         actions.extend(self.settle_last_seen());
+        actions.extend(self.set_first_listed(now));
         actions
     }
 
@@ -330,7 +345,7 @@ impl Core {
     }
 
     // Mojang cannot always name a player, and last seen times do without them.
-    pub(super) fn seen_found(&mut self, announcement: &Announcement) -> Vec<Action> {
+    pub(super) fn seen_found(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
         let found = self.last_seen.finding.collect(announcement);
         if found.is_empty() {
             return vec![];
@@ -341,7 +356,9 @@ impl Core {
                 self.last_seen.write(player.uuid, at);
             }
         }
-        self.seen_saved()
+        let mut actions = self.seen_saved();
+        actions.extend(self.set_first_listed(now));
+        actions
     }
 
     // A row stays while its member's membership is not known yet.
@@ -351,6 +368,7 @@ impl Core {
         }
         self.last_seen.check = false;
         let gone: Vec<PlayerUuid> = (self.last_seen.uuids())
+            .chain(self.last_seen.first_listed.uuids())
             .filter(|uuid| self.membership(*uuid).may_take_away())
             .collect();
         for uuid in gone {
@@ -360,12 +378,14 @@ impl Core {
     }
 
     // One save for each member list read, once its online names are found and the list
-    // settled. A change while the list is read waits for the read's save.
+    // settled. A change while the list is read waits for the read's save. A first listed time that
+    // went does not wait, because after a crash, it would count again.
     fn seen_saved(&mut self) -> Vec<Action> {
-        if self.last_seen.check || !self.last_seen.finding.is_empty() {
-            return vec![];
+        let mut actions = self.last_seen.first_listed.saved();
+        if !self.last_seen.check && !self.last_seen.finding_online() {
+            actions.extend(self.last_seen.saved());
         }
-        self.last_seen.saved()
+        actions
     }
 
     pub(super) fn left_found(&mut self, uuid: PlayerUuid) -> Vec<Action> {

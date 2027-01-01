@@ -25,13 +25,11 @@ impl Core {
             return refusal;
         }
         match &definition.run {
-            Run::Answer(run) | Run::Chat(run) | Run::Discord(run) => {
-                match self.with_mentioned(invocation) {
-                    Ok(invocation) => run(self, invocation, now),
-                    Err(refusal) => refusal,
-                }
-            }
-            Run::Private(run) => run(self, invocation, now),
+            Run::Answer(run) | Run::Chat(run) => match self.with_mentioned(invocation) {
+                Ok(invocation) => run(self, invocation, now),
+                Err(refusal) => refusal,
+            },
+            Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
             Run::Query(_) => {
                 let argument = invocation.arguments.into_iter().next();
@@ -318,13 +316,14 @@ impl Core {
         let author = self.as_in_game(user, author);
         let names = self.mention_names(&arguments.join(" "), MentionNames::default());
         let (username, display_name) = (author.username.clone(), author.display_name.clone());
-        // A ban or a mute that holds for the member keeps the command and its answer out of the
-        // game, as it keeps their messages out.
+        // A ban or a mute that holds for the member, or their missing link, keeps the command and its
+        // answer out of the game, as it keeps their messages out.
         let chat = self.chat_of(channel).filter(|_| {
             commands::works_in_game(definition)
                 && self.bridge_account.can_speak()
                 && self.ban_of(user, now).is_none()
                 && self.muted_for(user, now).is_none()
+                && !self.lacks_link(user)
         });
         if let Some(chat) = chat
             && !self.cooling_down(&caller, definition.name, now)

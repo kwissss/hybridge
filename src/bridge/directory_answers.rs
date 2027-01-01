@@ -27,7 +27,7 @@ impl Core {
     // Each feature takes the entries that waited for the name from its own state.
     pub(super) fn announce(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
         let mut actions = self.member_list_found(announcement, now);
-        actions.extend(self.seen_found(announcement));
+        actions.extend(self.seen_found(announcement, now));
         for (line, found) in self.notifications.finding.collect(announcement) {
             actions.extend(self.notification_found(line, found, now));
         }

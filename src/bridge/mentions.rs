@@ -47,8 +47,8 @@ pub(super) fn unlinked_by_name(
 }
 
 impl Core {
-    // For a command that answers everybody. A private one reads the mention itself, after its check
-    // of the level.
+    // For a command that answers everybody. A private one makes its requester private first, or reads
+    // the mention itself after its check of the level.
     pub(super) fn with_mentioned(
         &mut self,
         mut invocation: Invocation,

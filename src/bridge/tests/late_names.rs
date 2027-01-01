@@ -107,6 +107,8 @@ impl Guild {
 #[derive(Debug, Default, PartialEq)]
 struct Rows {
     last_seen: BTreeMap<PlayerUuid, SystemTime>,
+    // Without their times, because a late name delays them.
+    first_listed: BTreeSet<PlayerUuid>,
     departures: Vec<Departure>,
     joined: BTreeMap<PlayerUuid, SystemTime>,
     join_links: Vec<JoinLink>,
@@ -175,6 +177,13 @@ impl World {
                     self.rows.last_seen.extend(written);
                     for uuid in &changes.removed {
                         self.rows.last_seen.remove(uuid);
+                    }
+                }
+                Action::Save(Part::FirstListed(changes)) => {
+                    let written = changes.written.iter().map(|row| row.uuid);
+                    self.rows.first_listed.extend(written);
+                    for uuid in &changes.removed {
+                        self.rows.first_listed.remove(uuid);
                     }
                 }
                 Action::Save(Part::Departures(rows)) => {
