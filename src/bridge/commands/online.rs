@@ -1,5 +1,4 @@
 use std::fmt;
-use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Argument, Category, Definition, Invocation, Kind, Level, Run};
@@ -180,12 +179,8 @@ impl OnlineOptions {
 }
 
 // A list too long for one card ends with the number of members that it leaves out, as /list
-// does. A linked member shows with their Discord mention, which a card shows without a ping.
-pub fn online_card(
-    list: &GuildList,
-    options: &OnlineOptions,
-    discord_of: impl Fn(&str) -> Option<NonZeroU64>,
-) -> Card {
+// does.
+pub fn online_card(list: &GuildList, options: &OnlineOptions) -> Card {
     let title = format!(
         "Online Members: {} of {}",
         counted(list.online),
@@ -204,13 +199,7 @@ pub fn online_card(
     let shown: Vec<(String, Vec<String>)> = groups
         .into_iter()
         .map(|(rank, members)| {
-            let members = members.iter().map(|member| {
-                let name = member.rsplit(' ').next().unwrap_or(member);
-                match discord_of(name) {
-                    Some(discord) => format!("`{member}` <@{discord}>"),
-                    None => format!("`{member}`"),
-                }
-            });
+            let members = members.iter().map(|member| format!("`{member}`"));
             (format!("**{rank}**"), members.collect())
         })
         .collect();
@@ -231,9 +220,7 @@ impl Core {
                 actions.extend(self.fail_online(requester, NO_ANSWER));
                 continue;
             }
-            let card = online_card(&list, &options, |name| {
-                self.link_of_player(name).map(|link| link.discord)
-            });
+            let card = online_card(&list, &options);
             let mut answer = CommandAnswer::new(game_line(&list, &options, true), card);
             if has_list(&list, &options) {
                 answer = answer.listed(game_line(&list, &options, false));
