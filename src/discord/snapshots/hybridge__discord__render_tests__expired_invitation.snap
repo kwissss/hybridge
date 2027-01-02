@@ -1,0 +1,27 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 15548997,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "### The invitation from MyGuild expired\n-# Invited by [MVP++] Steve · Expired <t:1700000302:R>"
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "attachment://head.png"
+          }
+        }
+      }
+    ]
+  }
+]

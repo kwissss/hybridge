@@ -29,6 +29,7 @@ pub(super) fn without_player_history(actions: Vec<Action>) -> Vec<Action> {
 pub(super) fn tag_of(actions: &[Action]) -> PostTag {
     let mut tags = actions.iter().filter_map(|action| match action {
         Action::Post { tag, .. } => Some(*tag),
+        Action::Alert { tag, .. } => *tag,
         _ => None,
     });
     let tag = tags.next().expect("a post");
@@ -39,7 +40,7 @@ pub(super) fn tag_of(actions: &[Action]) -> PostTag {
 // The core makes the tag of each post, so a test of what it posts leaves the tag out.
 pub(super) fn untagged(mut actions: Vec<Action>) -> Vec<Action> {
     for action in &mut actions {
-        if let Action::Post { tag, .. } = action {
+        if let Action::Post { tag, .. } | Action::Alert { tag: Some(tag), .. } = action {
             *tag = PostTag::default();
         }
     }

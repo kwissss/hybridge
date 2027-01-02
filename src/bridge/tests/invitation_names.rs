@@ -1,3 +1,4 @@
+use super::invitation_cards::{invitation_alert, invited_by, open_card};
 use super::invitations::{OUTSIDE_GUILD, admin_press, was_in_a_guild};
 use super::moderation::{button_interaction, result};
 use super::player_links::directory_knows;
@@ -8,33 +9,20 @@ use super::*;
 const OTHER_NAME: &str = "-----------------------------------------------------\n[VIP] Alex has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
 
 // Captured on 2026-12-19, with a made-up name.
-const NOT_INVITED: &str =
+pub(super) const NOT_INVITED: &str =
     "You haven't been invited to a guild by Steve, or the invitation has expired!";
 
 #[test]
 fn an_invitation_shows_the_inviter_and_its_button_accepts_the_hinted_name() {
     let (mut core, now) = ready_core_with(was_in_a_guild());
+    let id = "invitation-accept:Steve:Alex:MyGuild";
+    let by = invited_by("[VIP] Alex", 302);
     assert_eq!(
-        core.handle(line(OTHER_NAME), now),
-        [Action::Alert {
-            channel: Some(LOG_CHANNEL),
-            kind: AlertKind::Invitation,
-            role: None,
-            card: Card {
-                buttons: vec![Button {
-                    id: "invitation-accept:Steve:Alex:MyGuild".into(),
-                    label: "Accept",
-                    kind: ButtonKind::Grey,
-                    emoji: None,
-                    disabled: false,
-                }],
-                ..answer(
-                    "Invitation",
-                    "**Alex** invited the bridge account to join **MyGuild**. Accept only if it's your guild.",
-                    YELLOW,
-                )
-            },
-        }]
+        untagged(core.handle(line(OTHER_NAME), now)),
+        [
+            invitation_alert(open_card(id, "MyGuild", &by)),
+            Action::Fetch(Fetch::UuidOfName("alex".into())),
+        ]
     );
 }
 

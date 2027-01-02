@@ -2,6 +2,7 @@ use super::*;
 
 fn back_online(text: &str) -> Action {
     Action::Alert {
+        tag: None,
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::BackOnline,
         role: None,
@@ -133,6 +134,7 @@ fn the_login_prompt_goes_only_to_the_log_channel() {
             Instant::now()
         )),
         [Action::Alert {
+            tag: None,
             channel: Some(LOG_CHANNEL),
             kind: AlertKind::LoginPrompt,
             role: None,

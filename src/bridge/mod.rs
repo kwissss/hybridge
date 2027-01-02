@@ -97,6 +97,7 @@ mod hypixel_keys;
 mod hypixel_news;
 mod in_game;
 mod inactivity;
+mod invitation_cards;
 mod invites;
 mod item_list;
 mod item_names;
@@ -326,6 +327,7 @@ use held_posts::HeldPosts;
 pub use hypixel_keys::{ByKey, HypixelKey};
 use hypixel_news::HypixelNews;
 use inactivity::InactivityNotices;
+use invitation_cards::InvitationCards;
 use invites::Invites;
 use item_list::ItemList;
 pub use item_list::NameRow;
@@ -473,6 +475,7 @@ pub struct Core {
     ban_cards: BanCards,
     joining: Joining,
     invites: Invites,
+    invitation_cards: InvitationCards,
     join_cards: JoinCards,
     posts: Posts,
     grouped_notices: GroupedNotices,
@@ -643,6 +646,7 @@ impl Core {
             private_pages: PrivatePages::default(),
             joining: Joining::default(),
             invites: Invites::new(invites),
+            invitation_cards: InvitationCards::default(),
             join_cards: JoinCards::default(),
             posts: Posts::default(),
             grouped_notices: GroupedNotices::default(),

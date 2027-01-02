@@ -104,8 +104,10 @@ pub enum Action {
         emoji: ReactionEmoji,
     },
     // Posted in the log channel, and logged. Without a log channel, only logged. Discord pings the
-    // role, which the card names.
+    // role, which the card names. With a tag, Event::Posted carries it back, without a message when
+    // nothing was posted.
     Alert {
+        tag: Option<PostTag>,
         channel: Option<NonZeroU64>,
         kind: AlertKind,
         role: Option<NonZeroU64>,
@@ -326,7 +328,17 @@ pub enum AccountState {
 impl Action {
     // Core::handle addresses it to the log channel.
     pub(super) fn alert(kind: AlertKind, card: Card) -> Action {
+        Self::alert_with(None, kind, card)
+    }
+
+    // The owner of the tag gets the message of the alert.
+    pub(super) fn tagged_alert(tag: PostTag, kind: AlertKind, card: Card) -> Action {
+        Self::alert_with(Some(tag), kind, card)
+    }
+
+    fn alert_with(tag: Option<PostTag>, kind: AlertKind, card: Card) -> Action {
         Action::Alert {
+            tag,
             channel: None,
             kind,
             role: None,

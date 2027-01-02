@@ -30,7 +30,7 @@ pub(super) mod tests {
     use crate::bridge::tests::STEVE;
     use crate::bridge::tests::named_players::{command_of, linked_core};
     use crate::bridge::{
-        Action, AlertKind, ByKey, Card, ChatPost, ChatText, Event, MemberSync, ROLE_QUEUE,
+        Action, AlertKind, ByKey, Card, ChatPost, ChatText, Event, MemberSync, PostTag, ROLE_QUEUE,
         ReactionEmoji, RelayedLines, SentLine, TraceNote,
     };
     use crate::discord::application::Application;
@@ -301,6 +301,7 @@ pub(super) mod tests {
         let (effects, mut queues) = effects();
         let card = |text: &str| Card::new(0, None, vec![text.to_string()], Vec::new());
         let alert = |text| Action::Alert {
+            tag: None,
             channel: Some(NonZeroU64::MIN),
             card: card(text),
             kind: AlertKind::Problem,
@@ -317,6 +318,47 @@ pub(super) mod tests {
         };
         handle_one(&effects, audit).await;
         assert!(queues.priority.try_recv().is_err(), "an audit entry");
+    }
+
+    fn tagged_alert(channel: Option<NonZeroU64>) -> Action {
+        Action::Alert {
+            tag: Some(PostTag::default()),
+            channel,
+            card: Card::new(0, None, vec!["lost".into()], Vec::new()),
+            kind: AlertKind::Invitation,
+            role: None,
+        }
+    }
+
+    fn failed() -> Event {
+        Event::Posted {
+            tag: PostTag::default(),
+            message: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_tagged_alert_that_a_full_queue_loses_answers_as_failed() {
+        let (effects, mut queues) = effects();
+        let channel = Some(NonZeroU64::MIN);
+        handle_one(&effects, tagged_alert(channel)).await;
+        assert!(queues.priority.try_recv().is_err(), "the first one waits");
+        handle_one(&effects, tagged_alert(channel)).await;
+        let mut answers = Vec::new();
+        while let Ok((answer, _)) = queues.priority.try_recv() {
+            answers.push(answer);
+        }
+        assert_eq!(answers, [Event::AlertLost("lost".into()), failed()]);
+    }
+
+    #[tokio::test]
+    async fn a_tagged_alert_without_a_channel_answers_as_failed() {
+        let (effects, mut queues) = effects();
+        handle_one(&effects, tagged_alert(None)).await;
+        let (answer, _) = queues.priority.try_recv().expect("an answer");
+        assert_eq!(answer, failed());
+        assert!(queues.priority.try_recv().is_err(), "one answer");
+        assert!(queues.posts.try_recv().is_err(), "no post");
     }
 
     #[tokio::test]

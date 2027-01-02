@@ -421,6 +421,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
     assert_eq!(
         alerts(&actions),
         [&Action::Alert {
+            tag: None,
             channel: NonZeroU64::new(555),
             kind: AlertKind::BridgeStatus,
             role: None,
@@ -486,6 +487,7 @@ fn the_status_card_names_the_current_problems() {
     assert_eq!(
         alerts(&actions),
         [&Action::Alert {
+            tag: None,
             channel: Some(PICKED_LOG_CHANNEL),
             kind: AlertKind::BridgeStatus,
             role: None,

@@ -36,6 +36,8 @@ impl Core {
         actions.extend(self.game_refusals_tick(now));
         // A result of the player history that comes after the end of its wait must do nothing.
         actions.extend(self.gains_tick(now));
+        // A join or a name that comes after the end of an invitation must not change its card.
+        actions.extend(self.expire_invitations(now));
         // Before the event can change the link or the name.
         self.trace.player = self.linked_player(&event);
         if let Event::SlashCommand(command) = &event {

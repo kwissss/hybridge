@@ -170,6 +170,7 @@ impl Effects {
                 .await;
             }
             Action::Alert {
+                tag,
                 channel,
                 card,
                 role,
@@ -182,7 +183,7 @@ impl Effects {
                     (_, AlertLevel::Warn) => warn!(alert, "alert"),
                     (_, AlertLevel::Error) => error!(alert, "alert"),
                 };
-                self.logged_card(channel, card, role, Some(Event::AlertLost), log)
+                self.logged_card(tag, channel, card, role, Some(Event::AlertLost), log)
                     .await;
             }
             Action::Post { tag, post } => self.tagged_post(tag, post).await,
@@ -352,8 +353,10 @@ impl Effects {
                 self.role_job(QueuedJob::Answered(read));
             }
             Action::Audit { channel, card } => {
-                self.logged_card(channel, card, None, None, |text| info!(text, "audit entry"))
-                    .await;
+                self.logged_card(None, channel, card, None, None, |text| {
+                    info!(text, "audit entry")
+                })
+                .await;
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
             Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),

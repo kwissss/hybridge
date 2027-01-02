@@ -325,17 +325,17 @@ pub fn parse(line: &str) -> Option<ChatLine> {
         .find_map(|part| part.split_once(" has invited you to join their guild, "))
         .filter(|_| !line.contains(':'));
     if let Some((inviter, guild)) = invitation {
-        let inviter = skip_bracketed(inviter).trim();
+        let inviter = RankedName::read(inviter);
         let accept_as = line
             .lines()
             .find_map(|part| {
                 part.trim()
                     .strip_prefix("Click here to accept or type /guild accept ")
             })
-            .map_or(inviter, |name| name.trim_end_matches('!'));
+            .map_or(inviter.name.as_str(), |name| name.trim_end_matches('!'));
         return Some(ChatLine::Invitation(Invitation {
-            inviter: inviter.into(),
             accept_as: accept_as.into(),
+            inviter,
             guild: guild.trim_end_matches('!').into(),
         }));
     }
@@ -359,7 +359,7 @@ fn offline_invitations(line: &str) -> Option<Vec<Invitation>> {
         .map(|entry| {
             let (guild, inviter) = entry.trim_end_matches(')').split_once(" (/guild accept ")?;
             Some(Invitation {
-                inviter: inviter.trim().into(),
+                inviter: RankedName::read(inviter.trim()),
                 accept_as: inviter.trim().into(),
                 guild: guild.trim().into(),
             })

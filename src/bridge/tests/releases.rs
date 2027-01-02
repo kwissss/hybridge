@@ -54,6 +54,7 @@ fn shown(actions: Vec<Action>) -> (Vec<String>, Vec<Option<String>>) {
                 kind: AlertKind::NewRelease,
                 role,
                 card,
+                ..
             } => {
                 assert_eq!((channel, role), (Some(LOG_CHANNEL), None));
                 alerts.push(card.sections.join("\n"));

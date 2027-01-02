@@ -52,9 +52,10 @@ impl Effects {
     }
 
     // A card that also goes into the log, and only there without a channel. The core gets `lost`
-    // with the text when the post fails. Discord pings the role.
+    // with the text when the post fails, and the outcome for the tag. Discord pings the role.
     pub(super) async fn logged_card(
         &self,
+        tag: Option<PostTag>,
         channel: Option<NonZeroU64>,
         card: Card,
         role: Option<NonZeroU64>,
@@ -62,8 +63,16 @@ impl Effects {
         log: impl FnOnce(&str),
     ) {
         let text = card.sections.join("\n");
+        let tagged = tag.map(|tag| {
+            let failed = Event::Posted { tag, message: None };
+            (tag, Owed::new(self.priority.clone(), failed))
+        });
         let Some(channel) = channel else {
-            return start_action_span().in_scope(|| log(&text));
+            return start_action_span().in_scope(|| {
+                log(&text);
+                // Nothing was posted, so its owner acts as on a failed post.
+                drop(tagged);
+            });
         };
         let owed = lost.map(|lost| Owed::new(self.priority.clone(), lost(text.clone())));
         self.post(|poster| {
@@ -75,6 +84,9 @@ impl Effects {
                     && let Some(owed) = owed
                 {
                     owed.pay(None);
+                }
+                if let Some((tag, owed)) = tagged {
+                    owed.pay(Some(posted(tag, outcome)));
                 }
             }
         })
@@ -117,13 +129,7 @@ impl Effects {
                     Post::Card { channel, card } => poster.post_card(channel, &card, head).await,
                     Post::Dm { member, card } => poster.direct_message(member, &card, head).await,
                 };
-                owed.pay(Some(match outcome {
-                    PostOutcome::WithoutId => Event::PostedWithoutId(tag),
-                    outcome => Event::Posted {
-                        tag,
-                        message: outcome.message(),
-                    },
-                }));
+                owed.pay(Some(posted(tag, outcome)));
             }
         })
         .await;
@@ -137,6 +143,16 @@ impl Effects {
                 None => Head::Missing,
             }
         }
+    }
+}
+
+fn posted(tag: PostTag, outcome: PostOutcome) -> Event {
+    match outcome {
+        PostOutcome::WithoutId => Event::PostedWithoutId(tag),
+        outcome => Event::Posted {
+            tag,
+            message: outcome.message(),
+        },
     }
 }
 

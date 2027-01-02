@@ -14,6 +14,7 @@ impl Core {
                 kind,
                 role: pinged,
                 card,
+                ..
             } = action
                 && kind.pings_role()
                 && (*kind != AlertKind::LoginPrompt
