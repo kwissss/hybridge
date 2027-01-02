@@ -394,6 +394,22 @@ pub(super) fn untitled(text: &str, color: u32) -> Card {
     Card::new(color, None, vec![text.into()], Vec::new())
 }
 
+// A card with these sections, each after a divider.
+pub(super) fn sectioned(sections: &[&str], color: u32) -> Card {
+    Card {
+        sections: sections.iter().map(ToString::to_string).collect(),
+        ..notification("", color)
+    }
+}
+
+// The card of /status with both sides connected.
+pub(super) fn status_card(uptime: &str, waiting: &str) -> Card {
+    let facts = format!(
+        "**Hypixel** · connected\n**Discord** · connected\n**Uptime** · {uptime}\n**Version** · {VERSION}{waiting}"
+    );
+    sectioned(&["### Status", &facts], GREEN)
+}
+
 pub(super) fn answer(title: &str, text: &str, color: u32) -> Card {
     titled(title, text, color, &[])
 }

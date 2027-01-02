@@ -49,8 +49,8 @@ fn hypixel_state(core: &Core) -> &'static str {
     }
 }
 
-fn waiting(queued: usize) -> String {
-    format!("{} waiting to send", plural(queued as u64, "line"))
+fn lines(queued: usize) -> String {
+    plural(queued as u64, "line")
 }
 
 fn status_line(hypixel: &str, discord: &str, uptime: Duration, queued: usize) -> String {
@@ -60,20 +60,24 @@ fn status_line(hypixel: &str, discord: &str, uptime: Duration, queued: usize) ->
     );
     // Without a period after the version, where it would read as a part of it.
     if queued > 0 {
-        line.push_str(&format!(", {}.", waiting(queued)));
+        line.push_str(&format!(", {} waiting to send.", lines(queued)));
     }
     line
 }
 
 fn status_card(hypixel: &str, discord: &str, uptime: Duration, queued: usize) -> Card {
-    let mut description = format!(
-        "Hypixel: {hypixel}\nDiscord: {discord}\nUptime: {}\nVersion: {VERSION}",
-        duration(uptime)
-    );
+    let mut facts = vec![
+        ("Hypixel", hypixel.to_string()),
+        ("Discord", discord.to_string()),
+        ("Uptime", duration(uptime)),
+        ("Version", VERSION.to_string()),
+    ];
     if queued > 0 {
-        description.push_str(&format!("\n{}", waiting(queued)));
+        facts.push(("Waiting to send", lines(queued)));
     }
+    let facts = (facts.into_iter()).map(|(name, value)| (name.to_string(), value));
     let working = [hypixel, discord] == [CONNECTED; 2];
     let color = if working { GREEN } else { RED };
-    Card::titled(STATUS.title, &description, color)
+    let heading = format!("### {}", STATUS.title);
+    Card::new(color, None, vec![heading], Vec::new()).with_facts(facts.collect())
 }

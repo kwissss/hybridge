@@ -29,27 +29,48 @@ pub(super) fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
         .collect()
 }
 
-fn edited(description: &str) -> Action {
+const SMALL: &str = "-# Quiet Harbor Lanterns · 2 members";
+const BOTH_RANKS: &str = "**Guild Master** · 1\n`TIDEWATERRRRRRRR`\n\n**Officer** · 1\n`Steve`";
+const OFFICERS: &str = "**Officer** · 1\n`Steve`";
+
+fn edited(sections: &[&str]) -> Action {
     Action::EditResponse {
         interaction: interaction("t1"),
-        card: answer("Online Members: 2 of 2", description, GREEN),
+        card: sectioned(sections, GREEN),
     }
 }
 
 #[test]
 fn online_filters_by_rank_and_counts() {
-    let cases = [
+    let cases: [(&str, &str, &[&str]); 6] = [
+        ("", "", &["🟢**2 members online**", BOTH_RANKS, SMALL]),
         (
+            "officer",
             "",
-            "",
-            "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`\n**Officer**\n`[MVP] Steve`",
+            &[
+                "🟢**1 member online with the rank Officer**",
+                OFFICERS,
+                SMALL,
+            ],
         ),
-        ("officer", "", "**Officer**\n`[MVP] Steve`"),
-        ("Member", "", "Nobody with the rank Member is online."),
-        ("", "true", "2 of 2 online."),
-        ("Officer", "true", "1 with the rank Officer online."),
+        (
+            "Member",
+            "",
+            &["🟢**0 members online with the rank Member**", SMALL],
+        ),
+        ("", "true", &["🟢**2 members online**", SMALL]),
+        (
+            "Officer",
+            "true",
+            &["🟢**1 member online with the rank Officer**", SMALL],
+        ),
+        (
+            "Member",
+            "true",
+            &["🟢**0 members online with the rank Member**", SMALL],
+        ),
     ];
-    for (rank, count, description) in cases {
+    for (rank, count, sections) in cases {
         let (mut core, now) = settled_core();
         core.handle(online_slash(rank, count), now);
         let actions = feed(&mut core, now + Duration::from_secs(1));
@@ -58,7 +79,7 @@ fn online_filters_by_rank_and_counts() {
                 .into_iter()
                 .filter(|action| matches!(action, Action::EditResponse { .. }))
                 .collect::<Vec<_>>(),
-            [edited(description)],
+            [edited(sections)],
             "{rank} {count}"
         );
     }
@@ -80,9 +101,12 @@ fn a_private_message_with_dots_adds_nobody_to_the_online_answer() {
         actions,
         [Action::EditResponse {
             interaction: interaction("t1"),
-            card: answer(
-                "Online Members: 1 of 1",
-                "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`",
+            card: sectioned(
+                &[
+                    "🟢**1 member online**",
+                    "**Guild Master** · 1\n`TIDEWATERRRRRRRR`",
+                    "-# Quiet Harbor Lanterns · 1 member",
+                ],
                 GREEN
             ),
         }]
@@ -94,7 +118,7 @@ fn a_long_online_list_ends_with_the_number_left_out() {
     let (mut core, now) = settled_core();
     core.handle(online_slash("", ""), now);
     let names: Vec<String> = (0..125)
-        .map(|n| format!("[MVP++] Player_{n:02}_with_a_long_name ●  "))
+        .map(|n| format!("[MVP++] Player_{n:02}_with_a_very_long_name ●  "))
         .collect();
     let mut lines = vec![
         "-----------------------------------------------------".to_string(),
@@ -113,7 +137,7 @@ fn a_long_online_list_ends_with_the_number_left_out() {
     for text in &lines {
         actions.extend(core.handle(line(text), now + Duration::from_secs(1)));
     }
-    assert_eq!(left_out(&actions, "_with_a_long_name"), 125);
+    assert_eq!(left_out(&actions, "_with_a_very_long_name"), 125);
 }
 
 #[test]
@@ -126,7 +150,11 @@ fn linked_members_show_only_their_name_in_the_game() {
     core.handle(online_slash("officer", ""), now);
     let actions = feed(&mut core, now + Duration::from_secs(1));
     assert!(
-        actions.contains(&edited("**Officer**\n`[MVP] Steve`")),
+        actions.contains(&edited(&[
+            "🟢**1 member online with the rank Officer**",
+            OFFICERS,
+            SMALL
+        ])),
         "{actions:?}"
     );
 }
@@ -148,7 +176,7 @@ fn left_out(actions: &[Action], marker: &str) -> usize {
     assert!(text.chars().count() <= 4000, "{}", text.chars().count());
     let more: usize = text
         .rsplit_once("\nand ")
-        .and_then(|(_, rest)| rest.strip_suffix(" more.")?.parse().ok())
+        .and_then(|(_, rest)| rest.lines().next()?.strip_suffix(" more.")?.parse().ok())
         .expect("a line about the rest");
     assert!(more > 0);
     text.matches(marker).count() + more
@@ -182,7 +210,7 @@ fn big_list(names: &[String], rank: &str) -> Vec<String> {
 #[test]
 fn one_rank_too_long_for_a_card_ends_with_the_number_left_out() {
     let names: Vec<String> = (0..125)
-        .map(|n| format!("Player_{n:02}_with_a_long_name"))
+        .map(|n| format!("Player_{n:02}_with_a_very_long_name"))
         .collect();
     let (mut core, now) = settled_core();
     core.handle(online_slash("", ""), now);
@@ -191,7 +219,7 @@ fn one_rank_too_long_for_a_card_ends_with_the_number_left_out() {
         &big_list(&names, "Member"),
         now + Duration::from_secs(1),
     );
-    assert_eq!(left_out(&actions, "_with_a_long_name"), 125);
+    assert_eq!(left_out(&actions, "_with_a_very_long_name"), 125);
 }
 
 // Members in the game can run /g online themselves, so the game never gets the names.
@@ -235,12 +263,16 @@ fn the_prefix_from_a_bridge_channel_gets_the_list_card_as_a_reply() {
         (
             "!online",
             "2 of 2 online. List sent to Discord.",
-            Some("**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`\n**Officer**\n`[MVP] Steve`"),
+            Some(["🟢**2 members online**", BOTH_RANKS, SMALL]),
         ),
         (
             "!online Officer",
             "1 with the rank Officer online. List sent to Discord.",
-            Some("**Officer**\n`[MVP] Steve`"),
+            Some([
+                "🟢**1 member online with the rank Officer**",
+                OFFICERS,
+                SMALL,
+            ]),
         ),
         (
             "!online Member",
@@ -261,7 +293,7 @@ fn the_prefix_from_a_bridge_channel_gets_the_list_card_as_a_reply() {
             .filter(|action| matches!(action, Action::Reply { .. }))
             .collect();
         let expected_replies: Vec<Action> = card
-            .map(|text| super::invites::in_channel(answer("Online Members: 2 of 2", text, GREEN)))
+            .map(|sections| super::invites::in_channel(sectioned(&sections, GREEN)))
             .into_iter()
             .collect();
         assert_eq!(
@@ -290,11 +322,7 @@ fn online_in_the_game_posts_the_list_to_the_guild_channel() {
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     actions.extend(feed(&mut core, later));
     let actions = shown_back(&mut core, actions, later);
-    let card = answer(
-        "Online Members: 2 of 2",
-        "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`\n**Officer**\n`[MVP] Steve`",
-        GREEN,
-    );
+    let card = sectioned(&["🟢**2 members online**", BOTH_RANKS, SMALL], GREEN);
     assert!(
         actions.contains(&Action::PostCard {
             channel: GUILD_CHANNEL,
@@ -339,5 +367,69 @@ fn online_in_the_game_says_only_the_count_while_the_guild_channel_is_closed() {
             Action::SendInGame(ONLINE_QUERY.into()),
             gc("2 of 2 online.")
         ]
+    );
+}
+
+// The answer to /online in a core that has read no list before, with this line in place of the
+// guild's name. The login's read of the member list goes first.
+fn first_online_card(name: &str) -> Vec<Action> {
+    let (mut core, now) = ready_core();
+    let list = ONLINE_LIST.map(|text| match text {
+        "Guild Name: Quiet Harbor Lanterns" => name.to_string(),
+        text => text.to_string(),
+    });
+    let mut actions = core.handle(online_slash("", ""), now);
+    actions.extend(feed_lines(&mut core, &list, now));
+    let sent = sends_over_time(&mut core, actions, now);
+    assert!(
+        sent.contains(&Action::SendInGame(ONLINE_QUERY.into())),
+        "{sent:?}"
+    );
+    feed_lines(&mut core, &list, now + Duration::from_secs(6))
+        .into_iter()
+        .filter(|action| matches!(action, Action::EditResponse { .. }))
+        .collect()
+}
+
+#[test]
+fn online_shows_the_guild_name_escaped_or_the_number_alone_before_it_is_known() {
+    for (name, small) in [
+        ("", "-# 1 member"),
+        (
+            "Guild Name: _Ember_Fall_",
+            "-# \\_Ember\\_Fall\\_ · 1 member",
+        ),
+    ] {
+        assert_eq!(
+            first_online_card(name),
+            [edited(&[
+                "🟢**1 member online**",
+                "**Guild Master** · 1\n`TIDEWATERRRRRRRR`",
+                small
+            ])],
+            "{name}"
+        );
+    }
+}
+
+// Hypixel can head the list with a rank that nobody online has.
+#[test]
+fn online_leaves_out_a_rank_without_an_online_member() {
+    let (mut core, now) = settled_core();
+    core.handle(online_slash("", ""), now);
+    let mut lines: Vec<&str> = ONLINE_LIST[..6].to_vec();
+    lines.extend(["                             -- Officer --", ""]);
+    lines.extend(&ONLINE_LIST[6..]);
+    let actions: Vec<Action> = (lines.iter())
+        .flat_map(|text| core.handle(line(text), now + Duration::from_secs(1)))
+        .filter(|action| matches!(action, Action::EditResponse { .. }))
+        .collect();
+    assert_eq!(
+        actions,
+        [edited(&[
+            "🟢**1 member online**",
+            "**Guild Master** · 1\n`TIDEWATERRRRRRRR`",
+            "-# Quiet Harbor Lanterns · 1 member"
+        ])]
     );
 }

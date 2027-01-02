@@ -110,7 +110,10 @@ fn the_online_answer_escapes_the_rank_on_discord_only() {
     core.handle(online, now);
     let actions = feed_list(&mut core, "Quiet Harbor Lanterns", "Top_Dog", after(now, 1));
     assert!(
-        shows(&actions, "**Top\\_Dog**\n`[MVP] Steve`"),
+        shows(
+            &actions,
+            "🟢**1 member online with the rank Top\\_Dog**\n**Top\\_Dog** · 1\n`Steve`"
+        ),
         "{actions:?}"
     );
 }
@@ -225,7 +228,7 @@ fn top_dog_core() -> (Core, Instant) {
 fn the_list_card_the_member_card_and_the_link_review_escape_the_rank() {
     let (mut core, now) = top_dog_core();
     let listed = core.handle(slash("list", 9, "t1"), now);
-    assert!(shows(&listed, "### Top\\_Dog\n"), "{listed:?}");
+    assert!(shows(&listed, "**Top\\_Dog** · 1\n"), "{listed:?}");
 
     let press = |control: &str, values: &[&str], token: &str| {
         super::panel::member_press(control, values, &[ADMIN_ROLE], false, token)

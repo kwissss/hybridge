@@ -325,8 +325,13 @@ fn nextrank_shows_the_time_of_its_own_read_once_that_is_old() {
 #[test]
 fn the_card_of_help_ends_with_the_notice_about_hypixel_only_without_a_word() {
     const NOTICE: &str =
-        "\n-# Hybridge is not affiliated with Hypixel, and Hypixel does not endorse it.";
-    assert!(card_text(&card_for(settings(), "")).ends_with(NOTICE));
+        "-# Hybridge is not affiliated with Hypixel, and Hypixel does not endorse it.";
+    assert!(
+        card_for(settings(), "")
+            .sections
+            .join("\n")
+            .ends_with(NOTICE)
+    );
     for word in ["guild", "level", "config"] {
         let card = card_for(settings(), word);
         assert!(!card_text(&card).contains("affiliated"), "{word}");

@@ -193,9 +193,12 @@ const ONLINE_COUNT: &str = "2 of 2 online. List sent to Discord.";
 const ONLINE_POST: &str = "**2** of 2 online. List sent to Discord.";
 
 fn online_card() -> Card {
-    answer(
-        "Online Members: 2 of 2",
-        "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`\n**Officer**\n`[MVP] Steve`",
+    sectioned(
+        &[
+            "🟢**2 members online**",
+            "**Guild Master** · 1\n`TIDEWATERRRRRRRR`\n\n**Officer** · 1\n`Steve`",
+            "-# Quiet Harbor Lanterns · 2 members",
+        ],
         GREEN,
     )
 }

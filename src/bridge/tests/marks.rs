@@ -493,9 +493,9 @@ fn list_shows_the_online_mark_before_the_online_members() {
     assert_eq!(
         card.sections[1],
         format!(
-            "### Guild Master\n{ONLINE} TIDEWATERRRRRRRR\n\
-             ### Officer\n{ONLINE} Steve\n\
-             ### Member\nAlex, Bob"
+            "**Guild Master** · 1\n{ONLINE}**TIDEWATERRRRRRRR**\n\n\
+             **Officer** · 1\n{ONLINE}**Steve**\n\n\
+             **Member** · 2\nAlex · Bob"
         )
     );
 }
