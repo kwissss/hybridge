@@ -433,10 +433,12 @@ fn each_of_patch_notes_and_skyblock_updates_works_without_the_other() {
         let (source, expected) = if patch_notes {
             (Fetch::PatchNotes, december_15_posts())
         } else {
-            let text = "SkyBlock was updated to 0.28.1";
             let posts = vec![
-                card(GREEN, &format!("### {text}\nServers may restart.")),
-                gc(&format!("{text}. Servers may restart.")),
+                card(
+                    GREEN,
+                    "SkyBlock was updated to **0.28.1**. Servers may restart.",
+                ),
+                gc("SkyBlock was updated to 0.28.1. Servers may restart."),
             ];
             (Fetch::SkyBlockVersion, posts)
         };
