@@ -119,15 +119,16 @@ fn a_text_that_runs_no_command_notes_none() {
     let mut from_bot = message("!level");
     from_bot.author.bot = true;
     let own = line("Guild > TIDEWATERRRRRRRR [Member]: !level");
-    for event in [
-        forwarded,
-        elsewhere,
-        Event::DiscordMessage(Box::new(from_bot)),
-        own,
-        Event::Tick,
+    for (event, name) in [
+        (discord("Alice", "!level"), Some("level")),
+        (forwarded, None),
+        (elsewhere, None),
+        (Event::DiscordMessage(Box::new(from_bot)), None),
+        (own, None),
+        (Event::Tick, None),
     ] {
         let label = format!("{event:?}");
-        assert_eq!(noted(settings(), event), None, "{label}");
+        assert_eq!(noted(settings(), event), name, "{label}");
     }
 }
 
