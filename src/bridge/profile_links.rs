@@ -162,7 +162,7 @@ impl Core {
                 "Linking by Hypixel profile needs a Hypixel key. Run {} to get a code instead.",
                 self.way_to_code(member)
             );
-            return Err(self.profile_link_failed(requester, self.refusal(&text)));
+            return Err(self.profile_link_failed(requester, self.refusal(text)));
         }
         // A failed read is not kept, so without this each try in an outage sends a request. A code
         // needs no read and starts no cooldown.
@@ -202,7 +202,7 @@ impl Core {
                     }
                     // Another try with the right name can still link.
                     Missing::Invalid | Missing::NoPlayer => {
-                        self.profile_link_failed(link.requester, self.refusal(&text))
+                        self.profile_link_failed(link.requester, self.refusal(text))
                     }
                 }
             }
@@ -260,7 +260,7 @@ impl Core {
             // Without a read just now, the press or the command came too early.
             let card = if read.at == now {
                 let text = format!("**{shown}'s Hypixel profile {}.**", names.text());
-                let mut card = self.refusal(&text);
+                let mut card = self.refusal(text);
                 card.sections.push(names.advice().into());
                 card
             } else {
@@ -370,11 +370,11 @@ impl Core {
             Membership::In => false,
             Membership::Unknown | Membership::MaybeRenamed => true,
             Membership::Outside => {
-                let card = self.refusal(&format!("{taken} Ask an admin to change it."));
+                let card = self.refusal(format!("{taken} Ask an admin to change it."));
                 return self.profile_link_failed(requester, card);
             }
         };
-        let why = Some(self.refusal(&format!("**{taken}**")));
+        let why = Some(self.refusal(format!("**{taken}**")));
         self.link_code_after(member, username, why, only_members, requester, now)
     }
 
@@ -389,7 +389,7 @@ impl Core {
         let only_members = text == ONLY_MEMBERS;
         let why = match link.fallback {
             Fallback::Reason => self.refusal(text),
-            Fallback::ReasonAndCode => self.refusal(&format!("**{text}**")),
+            Fallback::ReasonAndCode => self.refusal(format!("**{text}**")),
         };
         self.not_linked_by_profile(link, why, only_members, now)
     }

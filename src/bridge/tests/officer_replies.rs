@@ -125,7 +125,7 @@ fn the_member_card_shows_each_answer_as_its_line() {
     let (mut core, now) = ranked_core_with(ranked_kept());
     let later = steve_picked(&mut core, now);
     let asked = officer_submits(&mut core, "kick", &["spam"], later);
-    let question = "**Kick** · Kick Steve? Reason: spam";
+    let question = "**Reason** · spam";
     assert_eq!(kinds(&asked), [Kind::Card(question.into())], "question");
 
     let (mut core, now) = ranked_core_with(ranked_kept());
@@ -134,13 +134,13 @@ fn the_member_card_shows_each_answer_as_its_line() {
     // The card has no line while the action runs, so the ban line is the last.
     assert_eq!(kinds(&ran), [Kind::Card("Not banned".into())], "run");
     let answered = core.handle(line(UNMUTED), later + Duration::from_secs(2));
-    let outcome = format!("**Unmute** · {UNMUTED}");
+    let outcome = "Hybridge unmuted **[VIP] Steve**.".to_string();
     assert_eq!(kinds(&answered), [Kind::Card(outcome)], "outcome");
 
     let (mut core, now) = ranked_core_with((with_approval(), ranked_kept()));
     let later = steve_picked(&mut core, now);
     let waits = officer_presses(&mut core, "demote", later);
-    let request = "**Demote** · Another officer must approve this. The request is in <#43>.";
+    let request = "⏳\u{2002}Another officer must approve this. The request is in <#43>.";
     assert_eq!(
         kinds(&waits),
         [Kind::Card(request.into())],
@@ -150,6 +150,6 @@ fn the_member_card_shows_each_answer_as_its_line() {
     let (mut core, now) = ranked_core_with(ranked_kept());
     let later = steve_picked(&mut core, now);
     let refused = officer_submits(&mut core, "mute", &["45 days"], later);
-    let refusal = "**Mute** · Hypixel mutes for 30 days at most. Write a shorter duration.";
+    let refusal = "❌\u{2002}Hypixel mutes for 30 days at most. Write a shorter duration.";
     assert_eq!(kinds(&refused), [Kind::Card(refusal.into())], "refusal");
 }

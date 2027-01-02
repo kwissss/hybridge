@@ -210,7 +210,7 @@ impl Core {
         let Player { uuid, name: player } = match found {
             Ok(player) => player,
             Err(unknown) => {
-                let card = self.refusal(&unknown.text().to_string());
+                let card = self.refusal(unknown.text().to_string());
                 return self.answer(requester, CommandAnswer::on_discord(card).private());
             }
         };
@@ -218,7 +218,7 @@ impl Core {
             discord: member,
             uuid,
         };
-        let (linked, replaced) = self.make_link(link);
+        let (linked, replaced) = self.make_link(link.clone());
         let mut text = format!("<@{member}> is linked to {player}.");
         let (own, others): (Vec<&Link>, Vec<&Link>) =
             replaced.iter().partition(|old| old.discord == member);
@@ -238,13 +238,7 @@ impl Core {
         let answer = CommandAnswer::on_discord(Card::titled(title, &text, GREEN)).private();
         let mut actions = self.answer(requester, answer);
         actions.extend(linked);
-        actions.push(Action::audit(commands::audit_entry(
-            title,
-            admin,
-            &format!("/forcelink <@{member}> {player}"),
-            &text,
-            GREEN,
-        )));
+        actions.push(self.linked_entry(&link, &replaced, &format!("<@{admin}>"), ""));
         actions
     }
 
@@ -368,7 +362,7 @@ impl Core {
                 || "There is no such link.".into(),
                 |unknown| unknown.text().to_string(),
             );
-            let card = self.refusal(&text);
+            let card = self.refusal(text);
             let line = format!("{player} is not linked to Discord.");
             return self.answer(requester, CommandAnswer::new(line, card));
         };

@@ -1,8 +1,11 @@
 use super::guild::{
-    Guild, GuildInput, LineError, RankChange, Reply, in_guild, names_player, officer, plain, player,
+    Done, Guild, GuildInput, LineError, RankChange, Reply, in_guild, names_player, officer, plain,
+    player,
 };
+use super::promote::moved_text;
 use super::{Definition, MEMBER_OR_UUID};
 use crate::bridge::Settings;
+use crate::bridge::cards::RED;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::line_parser::Subject;
@@ -15,9 +18,10 @@ pub const DEMOTE: Definition = Definition {
         "Demote a guild member by one rank",
         &[MEMBER_OR_UUID],
         Guild {
+            success: |answer| (moved_text(answer, "demoted"), RED),
             rank: Some(RankChange::Down),
             player_check: Some(in_guild),
-            done: Some("Member demoted"),
+            done: Some(Done::RankChange),
             permission: Some(GamePermission::ChangeRanks),
             ..plain("g demote", demote_line, demoted)
         },

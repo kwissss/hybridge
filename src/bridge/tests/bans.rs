@@ -1,7 +1,7 @@
 use super::daily_limits::counted;
 use super::moderation::{
-    KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
-    result, slash_interaction, submit,
+    KICKED, OFFICER, deferred_privately, modal_interaction, officer_slash, press, question,
+    refused_officer, result, result_refused, said, slash_interaction, submit,
 };
 use super::other_guild::guild_saved;
 use super::panel::{PANEL, member_press, panel_of};
@@ -28,29 +28,10 @@ fn ban_audit(reason: &str, ends: &str) -> Action {
     let facts = [
         ("Player", "Steve"),
         ("By", "<@7>"),
-        ("Reason", reason),
         ("Until", ends),
+        ("Reason", reason),
     ];
-    entry("Player banned", "", GREEN, Some(STEVE), &facts)
-}
-
-fn confirm_buttons(id: u64) -> Vec<Button> {
-    vec![
-        Button {
-            id: format!("confirm:{id}"),
-            label: "Confirm",
-            danger: true,
-            emoji: None,
-            disabled: false,
-        },
-        Button {
-            id: format!("cancel:{id}"),
-            label: "Cancel",
-            danger: false,
-            emoji: None,
-            disabled: false,
-        },
-    ]
+    log_entry("🚫", "Player banned", RED, Some(STEVE), &facts, 2)
 }
 
 #[test]
@@ -82,14 +63,12 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             })),
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: Card {
-                    buttons: confirm_buttons(600),
-                    ..answer(
-                        "Kick",
-                        "Banned **Steve**. Reason: griefing\nKick Steve now?",
-                        YELLOW
-                    )
-                }
+                card: question(
+                    600,
+                    "kick",
+                    "Kick",
+                    "Hybridge banned **Steve**, but they're still in the guild. Do you want to kick them now?\n**Reason** · griefing"
+                )
             },
             Action::Save(Part::Bans(vec![Ban {
                 left_to_officer: true,
@@ -113,14 +92,18 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::UpdateCard(answer("Kick", "Kicking **Steve**…", YELLOW)),
+                response: Response::UpdateCard(said("⏳\u{2002}Kicking **Steve**…", YELLOW)),
             },
             Action::SendInGame(format!("g kick {STEVE} griefing")),
         ]
     );
     assert_eq!(
         core.handle(line(KICKED), later)[0],
-        result(modal_interaction(), "Kick", KICKED, GREEN)
+        result(
+            modal_interaction(),
+            "Hybridge kicked **[VIP] Steve** from the guild.",
+            RED
+        )
     );
 }
 
@@ -263,10 +246,9 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
             steve_stored(),
             Action::EditResponse {
                 interaction: press_interaction("f1"),
-                card: answer(
-                    "Ban",
-                    "Banned **Steve** until <t:1702592002:f>. Reason: spam",
-                    GREEN
+                card: said(
+                    "Hybridge banned **Steve** until <t:1702592002:f>.\n**Reason** · spam",
+                    RED
                 )
             },
             Action::Save(Part::Bans(vec![ban("spam", Some(wall(2_592_002)))])),
@@ -280,8 +262,12 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
 }
 
 fn unban_audit() -> Action {
-    let facts = [("Player", "Steve"), ("By", "<@7>")];
-    entry("Ban lifted", "", GREEN, Some(STEVE), &facts)
+    let facts = [
+        ("Player", "Steve"),
+        ("By", "<@7>"),
+        ("Reason of the ban", "spam"),
+    ];
+    log_entry("✅", "Ban lifted", GREEN, Some(STEVE), &facts, 2)
 }
 
 #[test]
@@ -305,8 +291,7 @@ fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
             deferred_privately("t3"),
             result(
                 slash_interaction("t3"),
-                "Unban",
-                "Lifted the ban of **Steve**.",
+                "Hybridge lifted the ban of **Steve**.",
                 GREEN
             ),
             Action::Save(Part::Bans(vec![])),
@@ -317,12 +302,7 @@ fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
         core.handle(officer_slash("unban", &["steve"], "t4"), now),
         [
             deferred_privately("t4"),
-            result(
-                slash_interaction("t4"),
-                "Unban",
-                "Steve is not banned.",
-                RED
-            ),
+            result_refused(slash_interaction("t4"), "**Steve** is not banned."),
         ]
     );
 }
@@ -332,8 +312,7 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
     let (mut core, now) = ready_core();
     assert_eq!(
         core.handle(officer_slash("ban", &["Steve", "spam", "30x"], "t1"), now),
-        [refused(
-            "Ban",
+        [refused_officer(
             "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
         )]
     );
@@ -347,25 +326,15 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            result(slash_interaction("t2"), "Ban", reply, RED),
-            entry(
-                "Ban",
-                reply,
-                RED,
-                None,
-                &[
-                    ("Player", "NoSuchPlayer123"),
-                    ("By", "<@7>"),
-                    ("Reason", "spam")
-                ]
-            ),
+            result_refused(slash_interaction("t2"), reply),
+            refusal_at("/ban NoSuchPlayer123 spam", reply, None, 2),
         ]
     );
     // A banned member is kicked with the reason, which must fit into the kick.
     let long = "a".repeat(250);
     assert_eq!(
         core.handle(officer_slash("ban", &["Steve", &long], "t1"), now),
-        [refused("Ban", "The reason is too long.")]
+        [refused_officer("The reason is too long.")]
     );
 }
 
@@ -380,11 +349,8 @@ fn a_member_refused_a_ban_leaves_an_audit_entry() {
     assert_eq!(
         core.handle(attempt, now),
         [
-            Action::Respond {
-                interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(refused_card("Only officers can use `/ban`.")),
-            },
-            audit("Ban", "/ban Steve spam", text, RED),
+            refused_officer("Only officers can use `/ban`."),
+            refusal_at("/ban Steve spam", text, None, 2),
         ]
     );
 }
@@ -402,15 +368,23 @@ pub(super) fn core_with_ban(ban: Ban) -> (Core, Instant) {
     (core, now)
 }
 
-// The audit entry of the kick of Steve, banned for griefing, after he joined.
-pub(super) fn banned_kick_audit(reply: &str, color: u32, at: u64) -> Action {
-    let title = if color == GREEN {
-        "Member kicked"
-    } else {
-        "Kick"
-    };
-    let facts = [("Player", "Steve"), ("Reason", "Banned: griefing")];
-    entry_at(title, reply, color, Some(STEVE), &facts, at)
+// The entry of the kick of Steve, banned for griefing, after he joined.
+pub(super) fn banned_kick_audit(at: u64) -> Action {
+    let facts = [
+        ("Player", "Steve"),
+        ("By", "Ban list"),
+        ("Reason", "griefing"),
+    ];
+    log_entry("👢", "Member kicked", RED, Some(STEVE), &facts, at)
+}
+
+pub(super) fn banned_kick_refused(reason: &str, at: u64) -> Action {
+    let facts = [
+        ("Command", "/kick Steve griefing"),
+        ("By", "Ban list"),
+        ("Reason", reason),
+    ];
+    log_entry("❌", "Command refused", RED, Some(STEVE), &facts, at)
 }
 
 #[test]
@@ -421,12 +395,12 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     let ended = |at| {
         vec![
             Action::Save(Part::Bans(vec![])),
-            entry_at(
+            log_entry(
+                "✅",
                 "Ban ended",
-                "",
-                YELLOW,
+                GREEN,
                 Some(STEVE),
-                &[("Player", "Steve"), ("Reason", "spam")],
+                &[("Player", "Steve"), ("Reason of the ban", "spam")],
                 at,
             ),
         ]

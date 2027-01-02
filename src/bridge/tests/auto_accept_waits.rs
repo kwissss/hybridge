@@ -220,7 +220,7 @@ fn an_offer_while_the_coleweight_is_on_its_way_lets_the_player_in() {
 }
 
 // The audit entry of an auto-accept that no minimum counted for.
-const NO_MINIMUM: &str = "Linked to <@8>, and not banned.";
+const NO_MINIMUM: &str = "Steve is linked to <@8> and isn't banned.";
 
 #[test]
 fn a_minimum_level_removed_while_the_level_is_on_its_way_does_not_count() {
@@ -243,7 +243,7 @@ fn a_minimum_level_removed_while_the_level_is_on_its_way_does_not_count() {
         }
         let joined = core.handle(line(JOINED), now + Duration::from_secs(20));
         let text = format!("{joined:?}");
-        let reason = &text[text.find("Linked to").expect("the audit entry")..];
+        let reason = &text[text.find("Steve is linked to").expect("the audit entry")..];
         reason
             .split(['"', '\\'])
             .next()

@@ -178,21 +178,30 @@ fn a_member_links_their_own_player_again_with_the_profile() {
     assert_eq!(links_saved(&actions), [[link(7, "Steve")]]);
 }
 
-// Each case has the links before the code, and the text of the audit entry.
+// Each case has the links before the code, and the entry.
 #[test]
 fn a_code_that_takes_the_link_of_another_member_writes_one_audit_entry() {
-    let text = "<@8> is linked to Steve with a link code. It replaces the link of <@7>.";
-    let taken = entry("Link", text, GREEN, Some(STEVE), &[]);
+    let replaces = |links| {
+        let facts = [
+            ("Player", "Steve"),
+            ("Member", "<@8>"),
+            ("Replaces", links),
+            ("By", "Link code"),
+        ];
+        log_entry("🔗", "Account linked", GREEN, Some(STEVE), &facts, 2)
+    };
+    // The bridge doesn't know the name of Alex.
+    let both = format!("Steve (<@7>), {ALEX} (<@8>)");
     for (case, links, expected) in [
         (
             "another member's link",
             vec![link(7, "Steve")],
-            Some(&taken),
+            Some(replaces("Steve (<@7>)")),
         ),
         (
             "both links",
             vec![link(7, "Steve"), link(8, "Alex")],
-            Some(&taken),
+            Some(replaces(&both)),
         ),
         ("the member's own link", vec![link(8, "Alex")], None),
         ("the same link", vec![link(8, "Steve")], None),
@@ -206,6 +215,6 @@ fn a_code_that_takes_the_link_of_another_member_writes_one_audit_entry() {
         let entries: Vec<&Action> = (actions.iter())
             .filter(|action| matches!(action, Action::Audit { .. }))
             .collect();
-        assert_eq!(entries, Vec::from_iter(expected), "{case}");
+        assert_eq!(entries, Vec::from_iter(&expected), "{case}");
     }
 }

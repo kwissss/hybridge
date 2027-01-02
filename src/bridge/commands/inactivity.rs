@@ -88,7 +88,7 @@ fn set_for(core: &mut Core, player: &str, notice: OfficerNotice, now: Instant) -
         let text = format!(
             "<@{member}> has no linked Minecraft account. Link it with `/forcelink` first."
         );
-        let card = CommandAnswer::on_discord(core.refusal(&text));
+        let card = CommandAnswer::on_discord(core.refusal(text));
         return core.answer(notice.requester, card.private());
     };
     let player = core.player_of_link(link);
@@ -115,7 +115,7 @@ pub(in crate::bridge) fn answer(
             changed.actions,
         ),
         Err(text) => {
-            let card = core.refusal(&OutsideText::from(&text).to_string());
+            let card = core.refusal(OutsideText::from(&text).to_string());
             (CommandAnswer::new(text, card), Vec::new())
         }
     };

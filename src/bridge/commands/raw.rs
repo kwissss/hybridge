@@ -1,8 +1,9 @@
 use std::time::{Duration, Instant};
 
 use super::queries::code_block;
-use super::{Argument, Definition, Invocation, Kind, Level, Run, audit_entry, written};
-use crate::bridge::cards::{GREEN, RED, YELLOW};
+use super::{Argument, Definition, Invocation, Kind, Level, Run, written};
+use crate::bridge::audit_entries::ran;
+use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::in_game::GameLine;
@@ -67,11 +68,6 @@ fn raw(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let Caller::Discord(member) = invocation.caller else {
         return vec![];
     };
-    let command = OutsideText::from(written(invocation.definition, &invocation.arguments));
-    let audit = |text: &str, color: u32| {
-        let entry = audit_entry(RAW.title, member, &command.to_string(), text, color);
-        Action::audit(entry)
-    };
     let typed = invocation.argument().unwrap_or_default();
     let typed = typed.trim();
     let line = match typed.strip_prefix('/').unwrap_or(typed) {
@@ -84,7 +80,7 @@ fn raw(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
         Err(reason) => {
             let refused = CommandAnswer::on_discord(core.command_refusal(&RAW, reason)).private();
             let mut actions = core.answer(invocation.requester, refused);
-            actions.push(audit(reason, RED));
+            actions.push(core.refused_command(&RAW, &invocation.arguments, None, member, reason));
             return actions;
         }
     };
@@ -96,7 +92,9 @@ fn raw(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
         sent: None,
         answer: Vec::new(),
     });
-    wait.into_iter().chain([audit("", GREEN)]).collect()
+    let command = OutsideText::from(written(&RAW, &invocation.arguments));
+    let entry = ran(&command, &format!("<@{member}>"));
+    wait.into_iter().chain([Action::audit(entry)]).collect()
 }
 
 // A fence in a player's message would end the block, and Discord would format what follows it.

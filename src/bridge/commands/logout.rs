@@ -3,16 +3,19 @@ use std::time::Instant;
 use super::guild::{Guild, GuildInput, LineError, NameCheck, Reply, officer, plain};
 use super::moderation::PassedCommand;
 use super::{Definition, Level};
-use crate::bridge::cards::{GREEN, RED, YELLOW};
+use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::head_emojis::HEAD_GAP;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::officer_actions::{OfficerAction, Work};
+use crate::bridge::officer_answers::answer_card;
 use crate::bridge::officer_replies;
 use crate::bridge::outage::Outage;
-use crate::bridge::{Action, Card, Core, Logout};
+use crate::bridge::refusals::HOURGLASS;
+use crate::bridge::{Action, Core, Logout};
 
-// Like a moderation command, a logout asks for a typed name first and leaves an audit entry. After
-// a saved login failed, the name can be unknown, and then a button is enough.
+// Like a moderation command, a logout asks for a typed name first and leaves an entry in the log
+// channel. After a saved login failed, the name can be unknown, and then a button is enough.
 pub const LOGOUT: Definition = Definition {
     level: Level::Admin,
     ..officer(
@@ -22,12 +25,14 @@ pub const LOGOUT: Definition = Definition {
         &[],
         Guild {
             question: Some(logout_question),
-            name_check: Some(NameCheck {
+            name_check: Some(&NameCheck {
                 title: "Log out the bridge account",
                 label: "Account name",
                 action: "log it out",
                 wrong: "bridge account's name",
                 doing: "Logging out",
+                button: "Log out",
+                cancelled: "the logout of",
             }),
             offline: true,
             logs_out: true,
@@ -52,10 +57,10 @@ fn never(_: &Reply) -> bool {
     false
 }
 
-fn logout_question(account: &str, _: &str) -> String {
+fn logout_question(logout: &OfficerAction) -> String {
     format!(
         "Log out **{}**? Guild chat stops until someone logs in with the new link.",
-        OutsideText::from(account)
+        OutsideText::from(&logout.player)
     )
 }
 
@@ -65,9 +70,10 @@ impl Core {
         command: PassedCommand,
         now: Instant,
     ) -> Vec<Action> {
-        let question = "The saved login doesn't work. Remove it and get a new login link?";
         let action = OfficerAction {
-            question: Some(question.into()),
+            question: Some(|_| {
+                "The saved login doesn't work. Remove it and get a new login link?".into()
+            }),
             ..self.asked(
                 command.definition,
                 &command.arguments,
@@ -84,25 +90,27 @@ impl Core {
         request: OfficerAction,
         reply: officer_replies::Reply,
     ) -> Vec<Action> {
-        let title = request.definition.title;
         if !self.bridge_account.may_remove_saved_login() {
             let why = self.saved_login_kept();
-            let (answer, _) = self.answer_in_place(reply, Card::titled(title, &why, RED));
+            let (answer, _) = self.answer_in_place(reply, self.refusal(why.as_str()));
             return answer
                 .into_iter()
-                .chain([request.audit(&why, RED)])
+                .chain([request.refused_entry(&why)])
                 .collect();
         }
         self.bridge_account.logged_out();
         self.connections.try_started();
         self.connections.outage = Outage::default();
-        let text = format!("Removing the saved login. {}", self.link_follows());
-        let (answer, reply) = self.answer_in_place(reply, Card::titled(title, &text, YELLOW));
+        let text = format!(
+            "{HOURGLASS}{HEAD_GAP}Removing the saved login. {}",
+            self.link_follows()
+        );
+        let (answer, reply) = self.answer_in_place(reply, answer_card(text, YELLOW));
         self.logout_reply = Some((Logout::SavedLogin, reply));
         answer
             .into_iter()
             .chain([
-                request.audit("Removed the saved login. A new login starts.", GREEN),
+                request.ran_entry("Removed the saved login. A new login starts."),
                 Action::Logout(Logout::SavedLogin),
             ])
             .collect()
@@ -128,7 +136,7 @@ impl Core {
             .logout_reply
             .take_if(|(logout, _)| *logout == Logout::SavedLogin)?;
         let text = login_stays_text(self.bridge_account.name()?);
-        self.answer_officer(reply, Card::titled(LOGOUT.title, &text, GREEN))
+        self.answer_officer(reply, answer_card(text, GREEN))
     }
 
     pub(super) fn link_follows(&self) -> &'static str {

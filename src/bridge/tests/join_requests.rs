@@ -1,6 +1,6 @@
 use super::expired_requests::{offers_invite, without_button};
 use super::moderation::{
-    audit, button_interaction, officer_slash, press, result, slash_interaction,
+    button_interaction, officer_slash, press, result, result_refused, slash_interaction,
 };
 use super::player_links::{MOJANG_POLARBLUNK, directory_knows, link};
 use super::request_causes::{logged, named_player};
@@ -384,10 +384,14 @@ fn an_officer_accepts_a_join_request_with_the_button() {
     assert_eq!(
         after_the_wait(&mut core, line(JOINED), now),
         [
-            result(button_interaction("b1"), "Accept", JOINED, GREEN),
-            entry_at(
+            result(
+                button_interaction("b1"),
+                "Hybridge accepted **[VIP] Steve** into the guild.",
+                GREEN
+            ),
+            log_entry(
+                "✅",
                 "Join request accepted",
-                JOINED,
                 GREEN,
                 None,
                 &[("Player", "Steve"), ("By", "<@7>")],
@@ -415,9 +419,9 @@ fn only_officers_can_accept() {
                     id: NonZeroU64::new(700).unwrap(),
                     token: "b1".into(),
                 },
-                response: Response::PrivateCard(answer("Accept", text, RED)),
+                response: Response::PrivateCard(refused_card(text)),
             },
-            audit("Accept", "/accept Steve", text, RED),
+            refusal_at("/accept Steve", text, None, 2),
         ]
     );
 }
@@ -446,13 +450,14 @@ fn accepting_without_a_request_says_who_has_none() {
     assert_eq!(
         core.handle(line("Already in a guild!"), now),
         [
-            result(slash_interaction("t1"), "Accept", reply, RED),
-            entry_at(
-                "Accept",
+            result_refused(
+                slash_interaction("t1"),
+                "**TIDEWATERRRRRRRR** has no request to join the guild."
+            ),
+            refusal_at(
+                "/accept TIDEWATERRRRRRRR",
                 reply,
-                RED,
                 Some(members_page::BRIDGE_ACCOUNT),
-                &[("Player", "TIDEWATERRRRRRRR"), ("By", "<@7>")],
                 3
             ),
         ]

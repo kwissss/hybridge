@@ -224,7 +224,7 @@ impl Core {
     fn help_card(&self, topic: &Topic, id: Option<NonZeroU64>) -> Card {
         let settings = &self.settings;
         if let Some(key) = self.help_switch(topic) {
-            return self.refusal(&self.off_on_discord(key));
+            return self.refusal(self.off_on_discord(key));
         }
         let card = |title: &str, text: &str| Card::titled(title, text.trim_end(), GREEN);
         match topic {
@@ -238,7 +238,7 @@ impl Core {
                 "Config",
                 &format!("`/{CONFIG} [area]` · For officers and admins\nOpen the settings panel"),
             ),
-            Topic::Unknown => self.refusal(&format!("{UNKNOWN} Try `/{}`.", HELP.name)),
+            Topic::Unknown => self.refusal(format!("{UNKNOWN} Try `/{}`.", HELP.name)),
         }
     }
 }

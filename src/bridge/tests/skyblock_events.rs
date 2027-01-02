@@ -108,13 +108,13 @@ fn a_festival_posts_once_when_it_starts() {
         (
             settings().with_spooky_festival(true),
             SPOOKY_FESTIVAL,
-            "### The Spooky Festival has started\nUntil <t:1798058100:t>.",
+            "### 🎃 Spooky Festival has started\nIt ends at <t:1798058100:t>, <t:1798058100:R>.",
             "The Spooky Festival has started. It lasts 1h.",
         ),
         (
             settings().with_season_of_jerry(true),
             SEASON_OF_JERRY,
-            "### The Season of Jerry has started\nUntil <t:1798200900:t>.",
+            "### 🎁 Season of Jerry has started\nIt ends at <t:1798200900:t>, <t:1798200900:R>.",
             "The Season of Jerry has started. It lasts 1h.",
         ),
     ] {
@@ -166,7 +166,9 @@ fn the_fishing_festival_posts_once_while_the_mayor_or_the_minister_has_the_perk(
         assert_eq!(
             news_until(&mut core, actions, start, start + FOUR_DAYS),
             [
-                card("### The Fishing Festival has started\nUntil <t:1797987300:t>."),
+                card(
+                    "### 🎣 Fishing Festival has started\nIt ends at <t:1797987300:t>, <t:1797987300:R>."
+                ),
                 gc("The Fishing Festival has started. It lasts 1h."),
             ],
             "{from}"

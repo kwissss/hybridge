@@ -179,7 +179,7 @@ impl Core {
         let off = self.switched_off(&COLEWEIGHT_TOP);
         let not_read = (!self.member_list_known()).then(|| NOT_READ.into());
         if let Some(why) = off.or(not_read) {
-            let card = self.refusal(&why);
+            let card = self.refusal(why);
             return Err(Box::new(CommandAnswer::on_discord(card)));
         }
         let board = (self.top_board(period)).map_err(|none| Box::new(nobody(&none)))?;

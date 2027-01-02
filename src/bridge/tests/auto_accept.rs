@@ -22,15 +22,25 @@ pub(super) fn auto_accept(min_level: u16) -> (Settings, Kept) {
 }
 
 // The audit entry of an auto-accept of Steve or PolarBlunk, `at` seconds after the start.
-pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32, at: u64) -> Action {
-    let title = if color == GREEN {
-        "Join request accepted"
-    } else {
-        "Auto-accept"
-    };
+pub(super) fn accept_audit(player: &str, reason: &str, at: u64) -> Action {
     let uuid = if player == "Steve" { STEVE } else { POLARBLUNK };
-    let facts = [("Player", player), ("Reason", reason)];
-    entry_at(title, reply, color, Some(uuid), &facts, at)
+    let facts = [
+        ("Player", player),
+        ("By", "Auto-accept"),
+        ("Reason", reason),
+    ];
+    log_entry("✅", "Join request accepted", GREEN, Some(uuid), &facts, at)
+}
+
+pub(super) fn accept_refused(player: &str, reason: &str, at: u64) -> Action {
+    let uuid = if player == "Steve" { STEVE } else { POLARBLUNK };
+    let command = format!("/accept {player}");
+    let facts = [
+        ("Command", command.as_str()),
+        ("By", "Auto-accept"),
+        ("Reason", reason),
+    ];
+    log_entry("❌", "Command refused", RED, Some(uuid), &facts, at)
 }
 
 // The bans and the links go by UUID, so Steve's request waits for Mojang.
@@ -54,7 +64,7 @@ fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
     assert_eq!(
         core.handle(line(JOINED), now),
         [
-            accept_audit("Steve", "Linked to <@8>, and not banned.", JOINED, GREEN, 2),
+            accept_audit("Steve", "Steve is linked to <@8> and isn't banned.", 2),
             Action::Save(Part::JoinDates(vec![JoinDate {
                 uuid: STEVE,
                 joined: wall(2),
@@ -185,9 +195,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
         core.handle(line(joined), now)[0],
         accept_audit(
             "PolarBlunk",
-            "Linked to <@9>, not banned, and SkyBlock level 539 of at least 500.",
-            joined,
-            GREEN,
+            "PolarBlunk is linked to <@9>, isn't banned, and meets the requirements: SkyBlock level 500 (has 539).",
             2
         )
     );
@@ -328,25 +336,13 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
     let full = "Your guild is full!";
     assert_eq!(
         core.handle(line(full), now),
-        [accept_audit(
-            "Steve",
-            "Linked to <@8>, and not banned.",
-            full,
-            RED,
-            3
-        )]
+        [accept_refused("Steve", full, 3)]
     );
     core.handle(line(REQUEST), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(11)),
-        [accept_audit(
-            "Steve",
-            "Linked to <@8>, and not banned.",
-            "Hypixel did not answer.",
-            YELLOW,
-            14
-        )]
+        [accept_refused("Steve", "Hypixel did not answer.", 14)]
     );
 }
 
@@ -382,13 +378,7 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
     assert!(accepts(&steve_requests(&mut core, now)));
     assert_eq!(
         core.handle(line(NO_INVITES), now),
-        [accept_audit(
-            "Steve",
-            "Linked to <@8>, and not banned.",
-            NO_INVITES,
-            RED,
-            3
-        )]
+        [accept_refused("Steve", NO_INVITES, 3)]
     );
     let later = now + Duration::from_secs(60);
     let request = untagged(core.handle(line(REQUEST), later));

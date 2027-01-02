@@ -40,8 +40,8 @@ fn edited(card: Card) -> Action {
 
 // The entry 3 seconds after the start, when the settled core takes its first command.
 fn used(command: &str) -> Action {
-    let facts = [("By", "<@7>"), ("Command", command)];
-    entry_at(TITLE, "", GREEN, None, &facts, 3)
+    let facts = [("Command", command), ("By", "<@7>")];
+    log_entry("⌨️", "Command run", YELLOW, None, &facts, 3)
 }
 
 fn after(now: Instant, millis: u64) -> Instant {
@@ -153,12 +153,11 @@ fn a_raw_line_that_cannot_go_is_refused_and_audited() {
             core.handle(Event::Disconnected(Side::Minecraft), now);
         }
         let command = format!("/raw {typed}");
-        let facts = [("By", "<@7>"), ("Command", command.as_str())];
         assert_eq!(
             core.handle(admin_raw(typed), now),
             [
                 reply("t1", card, true),
-                entry_at(TITLE, reason, RED, None, &facts, 3),
+                refusal_at(&command, reason, None, 3),
             ],
             "{typed}"
         );
@@ -217,7 +216,11 @@ fn the_reply_to_a_raw_line_does_not_answer_an_officer_whose_same_line_still_wait
         sends(core.handle(echo("Alice: hi"), after(now, 600))),
         [unmute()]
     );
-    let answered = result(slash_interaction("t2"), "Unmute", UNMUTED, GREEN);
+    let answered = result(
+        slash_interaction("t2"),
+        "Hybridge unmuted **[VIP] Steve**.",
+        GREEN,
+    );
     let raw_reply = core.handle(line(UNMUTED), after(now, 700));
     assert!(!raw_reply.contains(&answered), "{raw_reply:?}");
     assert_eq!(core.handle(Event::Tick, after(now, 1_100)), [unmute()]);

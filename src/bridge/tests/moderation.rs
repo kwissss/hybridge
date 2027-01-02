@@ -77,18 +77,35 @@ pub(super) fn deferred_privately(token: &str) -> Action {
     }
 }
 
-pub(super) fn refused(title: &str, text: &str) -> Action {
-    Action::Respond {
-        interaction: slash_interaction("t1"),
-        response: Response::PrivateCard(answer(title, text, RED)),
-    }
-}
-
 // A refusal without a title.
 pub(super) fn refused_with(card: Card) -> Action {
     Action::Respond {
         interaction: slash_interaction("t1"),
         response: Response::PrivateCard(card),
+    }
+}
+
+// A refusal as the answer shows it, with the player's name in bold.
+pub(super) fn bold(text: &str, name: &str) -> String {
+    text.replacen(name, &format!("**{name}**"), 1)
+}
+
+// The question before an action, with its red button and Cancel.
+pub(super) fn question(id: u64, command: &str, label: &'static str, text: &str) -> Card {
+    let button = |verb: &str, label, danger| Button {
+        id: format!("{verb}:{id}:{command}"),
+        label,
+        danger,
+        emoji: None,
+        disabled: false,
+    };
+    Card {
+        buttons: vec![
+            button("confirm", label, true),
+            button("cancel", "Cancel", false),
+        ],
+        undivided_buttons: true,
+        ..said(text, YELLOW)
     }
 }
 
@@ -102,21 +119,27 @@ pub(super) fn updated(card: Card) -> Action {
     }
 }
 
-pub(super) fn result(interaction: Interaction, title: &str, reply: &str, color: u32) -> Action {
+// The answer to an officer's action. Only a refusal is red with the error icon.
+pub(super) fn said(text: &str, color: u32) -> Card {
+    Card::new(color, None, vec![text.into()], Vec::new())
+}
+
+pub(super) fn refused_officer(text: &str) -> Action {
+    refused_with(refused_card(text))
+}
+
+pub(super) fn result(interaction: Interaction, reply: &str, color: u32) -> Action {
     Action::EditResponse {
         interaction,
-        card: answer(title, reply, color),
+        card: said(reply, color),
     }
 }
 
-// The audit entry of a command that stopped before it found its player.
-pub(super) fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    audit_at(title, command, reply, color, 2)
-}
-
-pub(super) fn audit_at(title: &str, command: &str, reply: &str, color: u32, at: u64) -> Action {
-    let facts = [("By", "<@7>"), ("Command", command)];
-    entry_at(title, reply, color, None, &facts, at)
+pub(super) fn result_refused(interaction: Interaction, reply: &str) -> Action {
+    Action::EditResponse {
+        interaction,
+        card: refused_card(reply),
+    }
 }
 
 #[test]
@@ -134,11 +157,15 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
     assert_eq!(
         without_saves(after_the_wait(&mut core, line(MUTED), now)),
         [
-            result(slash_interaction("t1"), "Mute", MUTED, GREEN),
-            entry_at(
+            result(
+                slash_interaction("t1"),
+                "Hybridge muted **[VIP] Steve** for 1 hour.",
+                RED
+            ),
+            log_entry(
+                "🗨️",
                 "Member muted",
-                MUTED,
-                GREEN,
+                RED,
                 Some(STEVE),
                 &[
                     ("Player", "Steve"),
@@ -183,30 +210,27 @@ fn moderation_commands_check_their_input() {
             "space in the name",
             "unmute",
             vec!["Steve 30d"],
-            Some(("Unmute", "That is not a valid player name.")),
+            Some("That is not a valid player name."),
         ),
         (
             "duration without a unit",
             "mute",
             vec!["Steve", "30"],
-            Some((
-                "Mute",
+            Some(
                 "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month.",
-            )),
+            ),
         ),
     ];
     for (label, command, arguments, refusal) in cases {
         let (mut core, now) = ranked_core_with(ranked_kept());
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         match refusal {
-            Some((title, text)) => {
+            Some(text) => {
+                let uuid = (arguments[0] == "Steve").then_some(STEVE);
                 let command = format!("/{command} {}", arguments.join(" "));
                 assert_eq!(
                     actions,
-                    [
-                        refused(title, text),
-                        audit_at(title, &command, text, RED, 3)
-                    ],
+                    [refused_officer(text), refusal_at(&command, text, uuid, 3)],
                     "{label}"
                 );
             }
@@ -233,12 +257,7 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
                 interaction: slash_interaction("t1"),
                 response: Response::PrivateCard(refused_card("Only officers can use `/mute`.")),
             },
-            audit(
-                "Mute",
-                "/mute Steve 1h",
-                "Only officers can use /mute.",
-                RED
-            ),
+            refusal_at("/mute Steve 1h", "Only officers can use /mute.", None, 2),
         ]
     );
     let (mut core, now) = ready_core();
@@ -247,23 +266,14 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
         core.handle(officer_slash("invite", &["Steve"], "t1"), now),
         [
             refused_with(not_connected("invite")),
-            audit(
-                "Invite",
+            refusal_at(
                 "/invite Steve",
                 "The bridge is not connected to Hypixel.",
-                RED
+                None,
+                2
             ),
         ]
     );
-}
-
-pub(super) fn title(command: &str) -> String {
-    if command == "setrank" {
-        return "Set Rank".into();
-    }
-    let mut title = command.to_string();
-    title[..1].make_ascii_uppercase();
-    title
 }
 
 #[test]
@@ -277,13 +287,22 @@ fn setrank_runs_and_names_the_officer() {
     assert_eq!(
         core.handle(line(PROMOTED), now),
         [
-            result(slash_interaction("t1"), "Set Rank", PROMOTED, GREEN),
-            entry_at(
-                "Rank changed",
-                PROMOTED,
+            result(
+                slash_interaction("t1"),
+                "Hybridge promoted **[VIP] Steve** from Member to Officer.",
+                GREEN
+            ),
+            log_entry(
+                "📈",
+                "Member promoted",
                 GREEN,
                 Some(STEVE),
-                &[("Player", "Steve"), ("By", "<@7>")],
+                &[
+                    ("Player", "Steve"),
+                    ("Before", "Member"),
+                    ("After", "Officer"),
+                    ("By", "<@7>")
+                ],
                 3
             ),
             guild_saved(&[
@@ -302,7 +321,7 @@ fn setrank_runs_and_names_the_officer() {
     let (mut core, now) = ready_core();
     assert_eq!(
         core.handle(officer_slash("setrank", &["Steve", "Off;cer"], "t1"), now)[0],
-        refused("Set Rank", "That is not a valid rank name.")
+        refused_officer("That is not a valid rank name.")
     );
 }
 
@@ -315,6 +334,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
             vec!["everyone", "1h"],
             "g mute everyone 1h",
             "[MVP+] TIDEWATERRRRRRRR has muted the guild chat for 1h",
+            "Hybridge muted the guild chat for 1 hour.",
             "Alice (Discord) has muted the guild chat for 1h",
             RED,
         ),
@@ -323,11 +343,12 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
             vec!["everyone"],
             "g unmute everyone",
             "[MVP+] TIDEWATERRRRRRRR has unmuted the guild chat!",
+            "Hybridge unmuted the guild chat.",
             "Alice (Discord) has unmuted the guild chat!",
             GREEN,
         ),
     ];
-    for (command, arguments, sent, reply, notice, color) in cases {
+    for (command, arguments, sent, reply, shown, notice, color) in cases {
         let (mut core, now) = ready_core();
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         assert_eq!(
@@ -338,7 +359,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
         let actions = core.handle(line(reply), now);
         assert_eq!(
             actions[0],
-            result(slash_interaction("t1"), &title(command), reply, GREEN),
+            result(slash_interaction("t1"), shown, color),
             "{command}"
         );
         assert_eq!(

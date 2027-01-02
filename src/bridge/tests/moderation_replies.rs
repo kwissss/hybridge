@@ -1,7 +1,10 @@
-use super::moderation::{HIGHER_RANK, MUTED, officer_slash, result, slash_interaction, title};
+use super::moderation::{
+    HIGHER_RANK, MUTED, officer_slash, result, result_refused, slash_interaction,
+};
 use super::rank_limits::slash_as;
 use super::*;
 
+const NOT_MUTED: &str = "Hybridge can't mute **Boss**, because their guild rank is higher than the rank of the bridge account.";
 const NO_ANSWER: &str = "Hypixel did not answer.";
 
 // Hypixel holds an admin to the bridge account's rank, so its refusals come back.
@@ -14,15 +17,8 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
     assert_eq!(
         core.handle(line(HIGHER_RANK), now),
         [
-            result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED),
-            entry_at(
-                "Mute",
-                HIGHER_RANK,
-                RED,
-                None,
-                &[("Player", "Boss"), ("By", "<@7>")],
-                3
-            ),
+            result_refused(slash_interaction("t1"), NOT_MUTED),
+            refusal_at("/mute Boss 1h", HIGHER_RANK, None, 3),
         ]
     );
 }
@@ -36,7 +32,7 @@ fn the_general_permission_refusal_comes_back_at_once() {
     core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
     assert_eq!(
         core.handle(line(refusal), now)[0],
-        result(slash_interaction("t1"), "Mute", refusal, RED)
+        result_refused(slash_interaction("t1"), refusal)
     );
 }
 
@@ -48,7 +44,7 @@ fn a_refusal_with_a_glued_divider_comes_back_without_it() {
     let glued = format!("{HIGHER_RANK}----------------------------------------------------");
     assert_eq!(
         core.handle(line(&glued), now)[0],
-        result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED)
+        result_refused(slash_interaction("t1"), NOT_MUTED)
     );
 }
 
@@ -65,15 +61,8 @@ fn a_late_refusal_answers_the_command_sent_before_a_query() {
     assert_eq!(
         core.handle(line(HIGHER_RANK), later),
         [
-            result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED),
-            entry_at(
-                "Mute",
-                HIGHER_RANK,
-                RED,
-                None,
-                &[("Player", "Boss"), ("By", "<@7>")],
-                4
-            ),
+            result_refused(slash_interaction("t1"), NOT_MUTED),
+            refusal_at("/mute Boss 1h", HIGHER_RANK, None, 4),
         ]
     );
 }
@@ -116,39 +105,15 @@ fn hypixel_has_ten_seconds_after_the_send() {
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(11)),
         [
-            result(
-                slash_interaction("t1"),
-                "Unmute",
-                "Hypixel did not answer.",
-                YELLOW
-            ),
-            entry_at(
-                "Unmute",
-                NO_ANSWER,
-                YELLOW,
-                None,
-                &[("Player", "Steve"), ("By", "<@7>")],
-                13
-            ),
+            result(slash_interaction("t1"), "Hypixel did not answer.", YELLOW),
+            refusal_at("/unmute Steve", NO_ANSWER, None, 13),
         ]
     );
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(12)),
         [
-            result(
-                slash_interaction("t2"),
-                "Unmute",
-                "Hypixel did not answer.",
-                YELLOW
-            ),
-            entry_at(
-                "Unmute",
-                NO_ANSWER,
-                YELLOW,
-                None,
-                &[("Player", "Alex"), ("By", "<@7>")],
-                14
-            ),
+            result(slash_interaction("t2"), "Hypixel did not answer.", YELLOW),
+            refusal_at("/unmute Alex", NO_ANSWER, None, 14),
         ]
     );
 }
@@ -199,7 +164,7 @@ fn hypixels_refusals_come_back_to_the_officer() {
             actions.first(),
             Some(&Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: answer(&title(command), refusal.trim_end_matches('-'), RED)
+                card: refused_card(refusal.trim_end_matches('-'))
             }),
             "{label}"
         );

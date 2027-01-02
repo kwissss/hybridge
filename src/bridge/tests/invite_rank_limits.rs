@@ -1,6 +1,6 @@
 use super::invite_ranks::{linked_officer, listed_core};
 use super::invites::named;
-use super::moderation::{OFFICER, refused, slash_interaction};
+use super::moderation::{OFFICER, refused_officer, slash_interaction};
 use super::*;
 
 const MEMBER_CEILING: u64 = 31;
@@ -152,15 +152,8 @@ fn an_officer_gives_ranks_up_to_the_higher_of_their_guild_rank_and_rank_ceiling(
             Some(text) => assert_eq!(
                 actions,
                 [
-                    refused("Invite", text),
-                    entry_at(
-                        "Invite",
-                        text,
-                        RED,
-                        Some(STEVE),
-                        &[("Player", "Steve"), ("By", "<@7>")],
-                        13,
-                    ),
+                    refused_officer(text),
+                    refusal_at(&format!("/invite Steve {rank}"), text, Some(STEVE), 13),
                 ],
                 "{label}: {rank}"
             ),

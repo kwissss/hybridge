@@ -2,6 +2,7 @@
 // connection.
 use super::bans::ban;
 use super::member_card_buttons::{officer_presses, steve_picked};
+use super::moderation::{modal_interaction, officer_slash, press, submit};
 use super::*;
 
 const OFFLINE: &str = "The bridge is not connected to Hypixel.";
@@ -114,6 +115,21 @@ fn a_command_that_waits_when_the_connection_goes_says_that_it_did_not_run() {
         card: not_connected("mute"),
     };
     assert!(actions.contains(&shown), "{actions:?}");
+    assert!(is_audited(&actions, OFFLINE), "{actions:?}");
+}
+
+#[test]
+fn a_name_typed_after_the_connection_went_says_that_the_kick_did_not_run() {
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let actions = core.handle(submit("Steve"), now);
+    let shown = Action::Respond {
+        interaction: modal_interaction(),
+        response: Response::PrivateCard(not_connected("kick")),
+    };
+    assert_eq!(actions[0], shown);
     assert!(is_audited(&actions, OFFLINE), "{actions:?}");
 }
 

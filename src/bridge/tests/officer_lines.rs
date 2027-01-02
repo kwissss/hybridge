@@ -3,7 +3,7 @@ use super::invite_ranks::{linked_officer, listed_core};
 use super::invites::INVITED;
 use super::join_requests::JOINED;
 use super::members_page::{feed, four_members};
-use super::moderation::{modal_interaction, officer_slash, press, result, submit};
+use super::moderation::{modal_interaction, officer_slash, press, result_refused, submit};
 use super::motd::after;
 use super::panel::panel_press;
 use super::purge_kicks::reviewed;
@@ -69,7 +69,7 @@ fn a_refusal_goes_to_the_kick_that_went_out_ahead_of_a_waiting_boop() {
     );
     let refusal = "Can't find a player by the name of 'Steve'";
     let answered = core.handle(line(refusal), now + Duration::from_secs(5));
-    let kick = result(modal_interaction(), "Kick", refusal, RED);
+    let kick = result_refused(modal_interaction(), refusal);
     assert!(answered.contains(&kick), "{answered:?}");
 }
 

@@ -307,7 +307,7 @@ impl Core {
     // The text comes plain, and the card escapes the names in it.
     pub(super) fn failure(&self, definition: &Definition, text: String) -> CommandAnswer {
         let shown = OutsideText::from(&text).to_string();
-        CommandAnswer::new(text, self.command_refusal(definition, &shown))
+        CommandAnswer::new(text, self.command_refusal(definition, shown))
     }
 
     pub(super) fn start_lookup(

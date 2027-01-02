@@ -96,10 +96,10 @@ impl Core {
                 }
                 (UuidCommand::Ban(command), Ok(player)) => self.ban_with_name(command, player, now),
                 (UuidCommand::Guild(command) | UuidCommand::Ban(command), Err(text)) => {
-                    self.refuse_moderation(command, &text)
+                    self.refuse_moderation(command, Some(uuid), &text)
                 }
                 (UuidCommand::Unban { officer, requester }, found) => {
-                    self.unban_found(officer, requester, found)
+                    self.unban_found(officer, requester, found.map_err(Into::into))
                 }
                 (UuidCommand::Link(link), Ok(player)) => {
                     self.profile_link_found(link, Ok(player), now)

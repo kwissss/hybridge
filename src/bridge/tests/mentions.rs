@@ -6,7 +6,7 @@ use super::guild_of::NO_GUILD;
 use super::live_answers::told;
 use super::me_in_commands::game_line;
 use super::members_page::fetches;
-use super::moderation::{officer_slash, refused, refused_with, slash_interaction};
+use super::moderation::{officer_slash, refused_officer, refused_with, said, slash_interaction};
 use super::player_links::directory_knows;
 use super::player_links::link;
 use super::seen::{HIDDEN, OFFLINE};
@@ -190,11 +190,17 @@ fn unban_back_and_unlink_take_a_mention_without_a_lookup_of_the_name() {
     for (event, expected) in [
         (
             officer_slash("unban", &["<@!7>"], "t1"),
-            done("Unban", "Lifted the ban of **Steve**."),
+            Action::Respond {
+                interaction: slash_interaction("t1"),
+                response: Response::PrivateCard(said(
+                    "Hybridge lifted the ban of **Steve**.",
+                    GREEN,
+                )),
+            },
         ),
         (
             officer_slash("unban", &["<@9>"], "t1"),
-            refused("Unban", "Bob is not banned."),
+            refused_officer("**Bob** is not banned."),
         ),
         (
             officer_slash("back", &["<@9>"], "t1"),

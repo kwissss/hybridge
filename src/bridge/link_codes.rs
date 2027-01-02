@@ -6,14 +6,13 @@ use std::time::{Duration, Instant};
 
 use super::accounts::{Link, Links};
 use super::cards::{GREEN, YELLOW, unix};
-use super::commands;
 use super::directory::Player;
 use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
 use super::head_places::head_place;
 use super::in_game::speaker;
 use super::marks::Mark;
-use super::{Action, Card, CardHead, CommandAnswer, Core, PlayerUuid, Requester};
+use super::{Action, Card, CommandAnswer, Core, PlayerUuid, Requester};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -158,7 +157,7 @@ impl Core {
             discord: member,
             uuid,
         };
-        let (linked, replaced) = self.make_link(link);
+        let (linked, replaced) = self.make_link(link.clone());
         let line = format!(
             "{} is now linked to {} on Discord. Not yours? Use {}unlink.",
             player.plain(),
@@ -169,15 +168,8 @@ impl Core {
         actions.extend(linked);
         let card = self.linked_card(uuid, &player);
         actions.extend(self.answer(waiting, CommandAnswer::on_discord(card).private()));
-        for old in replaced.iter().filter(|old| old.discord != member) {
-            let text = format!(
-                "<@{member}> is linked to {player} with a link code. It replaces the link of <@{}>.",
-                old.discord
-            );
-            let head = CardHead::Thumbnail(uuid);
-            let title = commands::link::LINK.title;
-            let entry = Card::entry(GREEN, Some(head), title, &text, &[], uuid.as_str());
-            actions.push(Action::audit(entry));
+        if replaced.iter().any(|old| old.discord != member) {
+            actions.push(self.linked_entry(&link, &replaced, "Link code", ""));
         }
         actions
     }
@@ -199,7 +191,7 @@ impl Core {
         let Some(waiting) = self.links.take_code(code, now) else {
             return vec![];
         };
-        let card = self.refusal(&text.to_string());
+        let card = self.refusal(text.to_string());
         self.answer(waiting.requester, CommandAnswer::on_discord(card).private())
     }
 }

@@ -2,21 +2,24 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::moderation::Waiting;
-use super::{Definition, Level, audit_entry, failure_card, find};
-use crate::bridge::audit_entries::moderation_entry;
+use super::{Definition, Level, failure_card, find};
+use crate::bridge::audit_entries::request_expired;
 use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::deleted_messages::forget_deleted;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::head_emojis::HEAD_GAP;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
+use crate::bridge::officer_answers::answer_card;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
+use crate::bridge::refusals::HOURGLASS;
 use crate::bridge::{
     Action, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
 };
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
-const ENDED: &str = "Nobody approved it within 24 hours.";
+const ENDED: &str = "Nobody approved it within 24 hours";
 const RESTARTED: &str = "This request ended, because the bridge restarted.";
 const APPROVE: &str = "approve:";
 const DENY: &str = "deny:";
@@ -88,7 +91,6 @@ impl Core {
         let Some(id) = reply.asks() else {
             return vec![];
         };
-        let title = request.definition.title;
         let Some(channel) = self.access().officer_or_log_channel() else {
             let text = match self.settings.officer_channel() {
                 Some(channel) => format!(
@@ -99,10 +101,10 @@ impl Core {
                          Ask an admin to set one."
                     .into(),
             };
-            let (answer, _) = self.answer_in_place(reply, failure_card(title, &text));
+            let (answer, _) = self.answer_in_place(reply, self.refusal(text.as_str()));
             return answer
                 .into_iter()
-                .chain([request.audit(&text, RED)])
+                .chain([request.refused_entry(&text)])
                 .collect();
         };
         let until = unix(self.wall_time(now) + APPROVAL_TIME);
@@ -129,15 +131,17 @@ impl Core {
                         disabled: false,
                     },
                 ],
-                ..Card::titled(title, &text, YELLOW)
+                ..Card::titled(request.definition.title, &text, YELLOW)
             },
         };
         let (_, post) = self.posts.post(Owner::Approval(id), post);
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));
-        let text = format!("Another officer must approve this. The request is in <#{channel}>.");
-        let (answer, _) = self.answer_in_place(reply, Card::titled(title, &text, YELLOW));
+        let text = format!(
+            "{HOURGLASS}{HEAD_GAP}Another officer must approve this. The request is in <#{channel}>."
+        );
+        let (answer, _) = self.answer_in_place(reply, answer_card(text, YELLOW));
         answer.into_iter().chain([post]).collect()
     }
 
@@ -204,7 +208,7 @@ impl Core {
             let told = format!("<@{user}> denied your request for {command}.");
             let mut actions = vec![
                 update(&text, RED),
-                request.audit(&format!("Denied by <@{user}>."), RED),
+                request.denied_entry(user),
                 request.tell_officer(told),
             ];
             actions.extend(saved);
@@ -214,7 +218,10 @@ impl Core {
             self.moderation
                 .approvals
                 .insert(id, (request, expires, post));
-            return refuse(NOT_CONNECTED);
+            return vec![Action::Respond {
+                interaction,
+                response: Response::PrivateCard(self.refusal(NOT_CONNECTED)),
+            }];
         }
         request.approval = Approval::By(user);
         let mut actions = self.pass_gates(request, Reply::Approved(interaction), now);
@@ -245,7 +252,10 @@ impl Core {
                     "Nobody approved your request for {} within 24 hours.",
                     request.command
                 );
-                [request.audit(ENDED, YELLOW), request.tell_officer(told)]
+                let officer = request.officer.asker.id;
+                let uuid = request.player_uuid();
+                let entry = request_expired(&request.command, officer, uuid, ENDED);
+                [entry, request.tell_officer(told)]
             })
             .collect();
         if posted {
@@ -309,28 +319,11 @@ impl Core {
             let title = name
                 .and_then(find)
                 .map_or("Approval", |command| command.title);
+            let command = OutsideText::from(&request.command);
             let told = format!(
-                "The bridge restarted, so your request for {} ended and did not run. Run the \
-                 command again if it is still needed.",
-                OutsideText::from(&request.command)
+                "The bridge restarted, so your request for {command} ended and did not run. Run the \
+                 command again if it is still needed."
             );
-            let ended = "The bridge restarted, so the request ended.";
-            let entry = match request.player_uuid {
-                Some(uuid) => {
-                    let facts = [
-                        ("Player", self.shown_name(&uuid).to_string()),
-                        ("By", format!("<@{}>", request.officer)),
-                    ];
-                    moderation_entry(title, ended, YELLOW, Some(uuid), &facts)
-                }
-                None => Action::audit(audit_entry(
-                    title,
-                    request.officer,
-                    &OutsideText::from(&request.command).to_string(),
-                    ended,
-                    YELLOW,
-                )),
-            };
             actions.extend([
                 Action::EditMessage {
                     message: request.post,
@@ -338,7 +331,12 @@ impl Core {
                     enabled: true,
                     pings: Vec::new(),
                 },
-                entry,
+                request_expired(
+                    &command,
+                    request.officer,
+                    request.player_uuid,
+                    "The bridge restarted",
+                ),
                 Action::DirectMessage {
                     member: request.officer,
                     card: Card::new(RED, request.player_uuid, vec![told], Vec::new()),

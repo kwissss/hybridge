@@ -1,17 +1,18 @@
 use super::bans::steve;
 use super::daily_limits::counted;
 use super::moderation::{
-    KICKED, modal_interaction, officer_slash, press, result, slash_interaction, submit, updated,
+    KICKED, modal_interaction, officer_slash, press, question, result, result_refused, said,
+    slash_interaction, submit, updated,
 };
 use super::panel::{member_press, panel_press};
 use super::player_links::steve_stored;
 use super::rank_limits::slash_as;
 use super::*;
 
-// The audit entry of the kick of Steve for spam.
-fn steve_kick(title: &str, reply: &str, color: u32, at: u64) -> Action {
-    let facts = [("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")];
-    entry_at(title, reply, color, Some(STEVE), &facts, at)
+// The entry of a kick of Steve that did not run, because nobody confirmed it.
+fn kick_ended(header: &str, at: u64) -> Action {
+    let facts = [("Command", "/kick Steve spam"), ("By", "<@7>")];
+    log_entry("⌨️", header, YELLOW, Some(STEVE), &facts, at)
 }
 
 #[test]
@@ -22,25 +23,12 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         asked,
         [Action::Respond {
             interaction: slash_interaction("t1"),
-            response: Response::PrivateCard(Card {
-                buttons: vec![
-                    Button {
-                        id: "confirm:600".into(),
-                        label: "Confirm",
-                        danger: true,
-                        emoji: None,
-                        disabled: false,
-                    },
-                    Button {
-                        id: "cancel:600".into(),
-                        label: "Cancel",
-                        danger: false,
-                        emoji: None,
-                        disabled: false,
-                    },
-                ],
-                ..answer("Kick", "Kick Steve? Reason: spam", YELLOW)
-            }),
+            response: Response::PrivateCard(question(
+                600,
+                "kick",
+                "Kick",
+                "Do you want to kick **Steve** from the guild?\n**Reason** · spam"
+            )),
         }]
     );
     assert_eq!(
@@ -51,7 +39,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                 token: "b1".into(),
             },
             response: Response::Modal {
-                id: "check:600".into(),
+                id: "check:600:kick".into(),
                 title: "Kick the player".into(),
                 label: "Player name".into(),
                 description: "Type Steve to kick them.".into(),
@@ -62,10 +50,8 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         core.handle(submit("Alex"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::PrivateCard(answer(
-                "Kick",
-                "That is not the player's name. Type **Steve** to kick them.",
-                RED
+            response: Response::PrivateCard(refused_card(
+                "That is not the player's name. Type **Steve** to kick them."
             )),
         }]
     );
@@ -74,7 +60,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::UpdateCard(answer("Kick", "Kicking **Steve**…", YELLOW)),
+                response: Response::UpdateCard(said("⏳\u{2002}Kicking **Steve**…", YELLOW)),
             },
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 3)])),
             Action::SendInGame(format!("g kick {STEVE} spam")),
@@ -83,8 +69,19 @@ fn a_kick_runs_only_after_the_officer_confirms() {
     assert_eq!(
         without_last_seen(after_the_wait(&mut core, line(KICKED), now)),
         [
-            result(modal_interaction(), "Kick", KICKED, GREEN),
-            steve_kick("Member kicked", KICKED, GREEN, 3),
+            result(
+                modal_interaction(),
+                "Hybridge kicked **[VIP] Steve** from the guild.",
+                RED
+            ),
+            log_entry(
+                "👢",
+                "Member kicked",
+                RED,
+                Some(STEVE),
+                &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")],
+                3
+            ),
             card_to(
                 GUILD_CHANNEL,
                 notification(
@@ -99,20 +96,17 @@ fn a_kick_runs_only_after_the_officer_confirms() {
 
 #[test]
 fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
-    let expired = "Nobody confirmed it within a minute.";
     let (mut core, now) = ranked_core_with(ranked_kept());
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     assert_eq!(
         core.handle(press("cancel:600", "b1"), now),
         [
-            updated(answer("Kick", "Cancelled.", YELLOW)),
-            steve_kick("Kick", "Cancelled before it ran.", YELLOW, 3),
+            updated(said("You cancelled the kick of **Steve**.", YELLOW)),
+            kick_ended("Command cancelled", 3),
         ]
     );
-    let gone = updated(answer(
-        "Expired",
-        "This confirmation expired. Run the command again.",
-        RED,
+    let gone = updated(refused_card(
+        "This question expired. Run the command again.",
     ));
     assert_eq!(core.handle(press("confirm:600", "b1"), now), [gone]);
 
@@ -123,12 +117,8 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
     assert_eq!(
         core.handle(press("confirm:600", "b1"), later),
         [
-            updated(answer(
-                "Kick",
-                "This confirmation expired. Run /kick again.",
-                RED
-            )),
-            steve_kick("Kick", expired, YELLOW, 63),
+            updated(refused_card("This question expired. Run `/kick` again.")),
+            kick_ended("Command expired", 63),
         ]
     );
 
@@ -138,7 +128,7 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
     assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(59)), []);
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(60)),
-        [steve_kick("Kick", expired, YELLOW, 63)]
+        [kick_ended("Command expired", 63)]
     );
 }
 
@@ -167,13 +157,13 @@ fn a_kick_is_refused_when_the_filter_grows_its_reason_while_it_waits_for_the_pla
     );
     core.handle(panel_press("text:relay.filtered_words", &["x"], "p2"), now);
     let text = "The reason is too long.";
-    let facts = [("Player", "Steve"), ("By", "<@7>"), ("Reason", &reason)];
+    let command = format!("/kick Steve {reason}");
     assert_eq!(
         core.handle(steve(), now),
         [
             steve_stored(),
-            result(slash_interaction("t1"), "Kick", text, RED),
-            entry("Kick", text, RED, Some(STEVE), &facts),
+            result_refused(slash_interaction("t1"), text),
+            refusal_at(&command, text, Some(STEVE), 2),
         ]
     );
 }
@@ -190,17 +180,11 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
     assert_eq!(
         core.handle(line(refusal), now),
         [
-            result(modal_interaction(), "Kick", refusal, RED),
-            entry_at(
-                "Kick",
+            result_refused(modal_interaction(), refusal),
+            refusal_at(
+                "/kick TIDEWATERRRRRRRR test",
                 refusal,
-                RED,
                 Some(members_page::BRIDGE_ACCOUNT),
-                &[
-                    ("Player", "TIDEWATERRRRRRRR"),
-                    ("By", "<@7>"),
-                    ("Reason", "test")
-                ],
                 3
             ),
         ]
@@ -226,8 +210,8 @@ fn confirmed_kick(queued: bool) -> (Core, Instant) {
 
 fn failed_kick(reply: &str, at: u64) -> [Action; 2] {
     [
-        result(modal_interaction(), "Kick", reply, RED),
-        steve_kick("Kick", reply, RED, at),
+        result_refused(modal_interaction(), reply),
+        refusal_at("/kick Steve spam", reply, Some(STEVE), at),
     ]
 }
 

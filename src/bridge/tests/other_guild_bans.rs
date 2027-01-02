@@ -39,7 +39,7 @@ fn a_ban_before_the_confirmation_says_that_it_counts_and_asks_about_the_kick_lat
         assert_eq!(
             answers(&actions),
             [format!(
-                "Banned **Steve**. Reason: griefing\nNo kick yet. {MUST_CONFIRM}"
+                "Hybridge banned **Steve**.\n**Reason** · griefing\nNo kick yet. {MUST_CONFIRM}"
             )],
             "{case}"
         );
@@ -64,7 +64,7 @@ fn a_kick_of_a_ban_that_the_move_stops_is_asked_about_later() {
     runs(&mut world, "ban", &["Steve", "griefing"]);
     moved(&mut world);
     let actions = checked(&mut world, "Steve");
-    assert_eq!(answers(&actions), [MUST_CONFIRM]);
+    assert_eq!(answers(&actions), [format!("❌\u{2002}{MUST_CONFIRM}")]);
     assert_eq!(sent(&actions), NOTHING);
     assert_eq!(ban_cards(&actions), Vec::<String>::new());
     // The account goes back instead.

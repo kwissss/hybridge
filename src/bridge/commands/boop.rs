@@ -237,7 +237,7 @@ impl Core {
         let (text, color) = outcome.reply();
         let shown = text.to_string();
         let card = if failed {
-            self.command_refusal(greeting.definition, &shown)
+            self.command_refusal(greeting.definition, shown)
         } else {
             Card::titled(greeting.definition.title, &shown, color)
         };

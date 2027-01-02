@@ -1,11 +1,9 @@
 use std::time::Instant;
 
-use super::cards::RED;
 use super::commands::approvals::Approval;
 use super::commands::guild::LineError;
-use super::commands::{self, Definition, Level, audit_entry, failure_card, guild};
+use super::commands::{Definition, Level, guild};
 use super::directory::{Missing, Player, Unknown};
-use super::discord_text::OutsideText;
 use super::in_game::GameLine;
 use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Via, Work};
 use super::officer_replies::Reply;
@@ -14,8 +12,7 @@ use super::{Action, Core};
 
 impl Core {
     // The first gate, the only place that works out an action's level. The action keeps the
-    // level across every wait. An entry may give its own refusal, which goes under the
-    // command's title.
+    // level across every wait. An entry may give its own refusal.
     pub(super) fn pass_level(
         &mut self,
         definition: &Definition,
@@ -32,17 +29,15 @@ impl Core {
         };
         if level < definition.level {
             let (card, text) = match refusal {
-                Some(text) => (failure_card(definition.title, text), text.to_string()),
+                Some(text) => (self.refusal(text), text.to_string()),
                 None => (
                     self.level_refusal(asker.id, &asker.roles, definition),
                     self.level_text(asker.id, &asker.roles, definition),
                 ),
             };
             let answer = self.answer_officer(reply, card);
-            let command = commands::written(definition, arguments);
-            let command = OutsideText::from(command).to_string();
-            let audit = audit_entry(definition.title, asker.id, &command, &text, RED);
-            return Err(answer.into_iter().chain([Action::audit(audit)]).collect());
+            let audit = self.refused_command(definition, arguments, None, asker.id, &text);
+            return Err(answer.into_iter().chain([audit]).collect());
         }
         Ok((Officer { asker, level }, reply))
     }
@@ -60,6 +55,7 @@ impl Core {
         OfficerAction {
             limit: definition.limit.filter(|_| level < Level::Admin),
             approval: self.approval(definition, level),
+            named: self.named_player_uuid(definition, arguments),
             ..OfficerAction::new(definition, arguments, officer, work)
         }
     }
@@ -79,10 +75,7 @@ impl Core {
             self.left_open(&action);
             return self.refused(&action, reply, text);
         }
-        let limit = action.limit;
-        if let Some((text, alert)) =
-            self.over_limit(action.officer.asker.id, limit, &action.command, now)
-        {
+        if let Some((text, alert)) = self.over_limit(&action, now) {
             let mut actions = self.refused_over_limit(&action, reply, &text);
             actions.push(alert);
             return actions;
@@ -97,7 +90,7 @@ impl Core {
         };
         let mut action = action;
         if let Some(question) = action.question.take() {
-            return self.ask_to_confirm(action, &question, reply, now);
+            return self.ask_to_confirm(action, question, reply, now);
         }
         if action.approval == Approval::Needed {
             return self.ask_approval(action, reply, now);
@@ -152,7 +145,7 @@ impl Core {
         };
         match checked {
             Ok(()) => Ok((action, reply)),
-            Err(text) => Err(self.refused(&action, reply, &text)),
+            Err(refusal) => Err(self.refused(&action, reply, refusal)),
         }
     }
 
@@ -184,7 +177,7 @@ impl Core {
             }) if matches!(action.work, Work::Invite { .. }) => {
                 action.lookup = Lookup::Unavailable;
             }
-            Err(unknown) => return self.refused(&action, reply, &unknown.text().to_string()),
+            Err(unknown) => return self.refused(&action, reply, unknown.text().to_string()),
         }
         self.pass_gates(action, reply, now)
     }
@@ -216,17 +209,15 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        let title = action.definition.title;
         // The second officer did not ask, so the answer names the officer who did.
         let answered = if reply.to_approver() {
             format!("<@{}> reached their daily limit.", action.officer.asker.id)
         } else {
             text.to_string()
         };
-        let answer = self.answer_officer(reply, failure_card(title, &answered));
-        // The action did not run, so the audit entry names no second officer.
-        let command = action.command.to_string();
-        let audit = audit_entry(title, action.officer.asker.id, &command, text, RED);
-        answer.into_iter().chain([Action::audit(audit)]).collect()
+        let answer = self.answer_officer(reply, self.refusal(answered));
+        (answer.into_iter())
+            .chain([action.refused_entry(text)])
+            .collect()
     }
 }

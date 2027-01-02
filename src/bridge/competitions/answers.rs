@@ -42,7 +42,7 @@ fn told(text: String) -> CommandAnswer {
 
 impl Core {
     fn competition_refusal(&self, text: String) -> CommandAnswer {
-        let card = self.refusal(&OutsideText::from(&text).to_string());
+        let card = self.refusal(OutsideText::from(&text).to_string());
         CommandAnswer::new(text, card)
     }
 

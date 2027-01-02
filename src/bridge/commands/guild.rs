@@ -4,18 +4,21 @@ use std::time::Duration;
 use super::replies::mentions_player;
 use super::run::without_signs;
 use super::{Argument, Definition, Level, Run, valid_player_name};
+use crate::bridge::cards::GREEN;
 use crate::bridge::chat_line::ChatLine;
 use crate::bridge::directory::{INVALID_NAME, Player};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::{GameLine, TooLong};
 use crate::bridge::line_parser::Subject;
 use crate::bridge::member_list::Membership;
-use crate::bridge::{Core, PlayerUuid};
+use crate::bridge::officer_actions::OfficerAction;
+use crate::bridge::officer_answers::{HypixelAnswer, Refusal};
+use crate::bridge::{Core, Mark, PlayerUuid};
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
     // The first argument. A command that names something else puts that here, such as the
-    // guild's name for /leave, so the reply and the audit entry show it.
+    // guild's name for /leave, so the question and the reply show it.
     pub(in crate::bridge) player: String,
     // The player's UUID, which the line then has instead of the name.
     pub(in crate::bridge) uuid: Option<PlayerUuid>,
@@ -80,6 +83,10 @@ pub struct NameCheck {
     pub(in crate::bridge) action: &'static str,
     pub(in crate::bridge) wrong: &'static str,
     pub(in crate::bridge) doing: &'static str,
+    // The red button of the question.
+    pub(in crate::bridge) button: &'static str,
+    // What a cancelled question cancelled, before the name.
+    pub(in crate::bridge) cancelled: &'static str,
 }
 
 // How a guild command changes a guild rank, which the officer's rank limit must allow.
@@ -113,9 +120,9 @@ pub enum Credited {
 #[derive(PartialEq)]
 pub enum Second {
     None,
-    // A kick's reason, which the audit entry and the guild notification of the kick show.
+    // A kick's reason, which the log entry and the guild notification of the kick show.
     Reason,
-    // A mute's length, which the audit entry shows as its end.
+    // A mute's length, which the log entry shows as its end.
     Length,
     // A guild rank, which the officer's rank limit checks.
     Rank,
@@ -133,6 +140,18 @@ impl Second {
     }
 }
 
+// How the log channel shows that a command on a player worked.
+pub enum Done {
+    Entry {
+        header: &'static str,
+        // For a player without a known UUID, whose entry has no head.
+        icon: Mark,
+        color: u32,
+    },
+    // Hypixel's answer says whether the player was promoted or demoted, and gives both ranks.
+    RankChange,
+}
+
 pub struct Guild {
     // What the game line is, for the trace of its send, such as `g kick`.
     pub(in crate::bridge) kind: &'static str,
@@ -140,12 +159,16 @@ pub struct Guild {
     pub(in crate::bridge) line: fn(&mut GuildInput) -> Result<GameLine, LineError>,
     // Whether a reply of Hypixel's shows that the command worked.
     pub(in crate::bridge) succeeded: fn(&Reply) -> bool,
-    // What the officer must confirm before the command runs, from the player and the second
-    // argument.
-    pub(in crate::bridge) question: Option<fn(&str, &str) -> String>,
-    pub(in crate::bridge) name_check: Option<NameCheck>,
+    // What the officer must confirm before the command runs.
+    pub(in crate::bridge) question: Option<Question>,
+    pub(in crate::bridge) name_check: Option<&'static NameCheck>,
     // Hypixel's reply in Hybridge's own words, where Hypixel's misleads an officer on Discord.
     pub(in crate::bridge) explain: fn(&str, String) -> String,
+    // What a success did to the player, for the private answer to an officer, and its color. None
+    // for a line in an unknown form, which shows as it came.
+    pub(in crate::bridge) success: fn(&HypixelAnswer) -> (Option<String>, u32),
+    // Hypixel's refusal in the private answer, where it differs from `explain`.
+    pub(in crate::bridge) refusal: fn(&HypixelAnswer) -> Option<String>,
     pub(in crate::bridge) credit: Credited,
     // A success sends an invite, which the bridge keeps until the player joins.
     pub(in crate::bridge) invites: bool,
@@ -156,14 +179,15 @@ pub struct Guild {
     // The rank change, which passes the officer's rank limit before it runs.
     pub(in crate::bridge) rank: Option<RankChange>,
     pub(in crate::bridge) player_check: Option<PlayerCheck>,
-    // The title of the audit entry of a success, for a command on a player.
-    pub(in crate::bridge) done: Option<&'static str>,
+    // The entry of a success in the log channel. None for a command without a header of its own.
+    pub(in crate::bridge) done: Option<Done>,
     // The guild permission of the bridge account's rank that the game line needs. Hypixel's
     // refusal for it turns off every button and feature that needs it.
     pub(in crate::bridge) permission: Option<GamePermission>,
     pub(in crate::bridge) second: Second,
-    // The player can be everyone, which Hypixel reads as the whole guild chat.
-    pub(in crate::bridge) everyone: bool,
+    // The player can be everyone, which Hypixel reads as the whole guild chat. The header of that
+    // entry in the log channel.
+    pub(in crate::bridge) everyone: Option<&'static str>,
     // The first argument is the bridge account's guild, which Hypixel's guild info names before
     // the question when the bridge does not know it yet.
     pub(in crate::bridge) names_guild: bool,
@@ -179,7 +203,10 @@ pub struct Guild {
 
 // What the player must be for the command to run, checked once the player directory gives the
 // UUID, or why not.
-type PlayerCheck = fn(&Core, &Player) -> Result<(), String>;
+type PlayerCheck = fn(&Core, &Player) -> Result<(), Refusal>;
+
+// Asked once the action knows its player.
+pub(in crate::bridge) type Question = fn(&OfficerAction) -> String;
 
 pub(super) const fn plain(
     kind: &'static str,
@@ -193,6 +220,8 @@ pub(super) const fn plain(
         question: None,
         name_check: None,
         explain: as_hypixel_says,
+        success: |_| (None, GREEN),
+        refusal: |_| None,
         credit: Credited::Officer,
         invites: false,
         offline: false,
@@ -202,7 +231,7 @@ pub(super) const fn plain(
         done: None,
         permission: None,
         second: Second::None,
-        everyone: false,
+        everyone: None,
         names_guild: false,
         logs_out: false,
         accepts_join_request: false,
@@ -238,26 +267,34 @@ pub(in crate::bridge) fn of(definition: &Definition) -> &Guild {
     }
 }
 
+pub(in crate::bridge) fn name_check(definition: &Definition) -> &'static NameCheck {
+    of(definition)
+        .name_check
+        .expect("only commands with a name check ask first")
+}
+
 fn as_hypixel_says(_: &str, reply: String) -> String {
     reply
 }
 
 // Before the first member list, the rank limit waits for it, and this check runs again then.
-pub(super) fn in_guild(core: &Core, player: &Player) -> Result<(), String> {
+pub(super) fn in_guild(core: &Core, player: &Player) -> Result<(), Refusal> {
     match core.membership(player.uuid) {
-        Membership::Outside => Err(format!("{} is not in the guild.", player.name)),
-        Membership::MaybeRenamed => Err(cannot_tell(&player.name)),
+        Membership::Outside => Err(Refusal::about("", player, " is not in the guild.")),
+        Membership::MaybeRenamed => Err(Refusal::about(CANNOT_TELL.0, player, CANNOT_TELL.1)),
         Membership::In | Membership::Unknown => Ok(()),
     }
 }
 
 // For a player with `Membership::MaybeRenamed`.
 pub(super) fn cannot_tell(player: impl Display) -> String {
-    format!(
-        "Hybridge can't tell yet whether {player} is in the guild. Try again after their next \
-         login to Hypixel."
-    )
+    format!("{}{player}{}", CANNOT_TELL.0, CANNOT_TELL.1)
 }
+
+const CANNOT_TELL: (&str, &str) = (
+    "Hybridge can't tell yet whether ",
+    " is in the guild. Try again after their next login to Hypixel.",
+);
 
 // Hypixel takes a UUID in place of the name, and learns a new name only at the player's next login.
 // A space in a name would add arguments.

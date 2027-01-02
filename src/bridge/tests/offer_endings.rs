@@ -21,14 +21,18 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
     assert_eq!(
         core.handle(line(JOINED), later),
         [
-            entry_at(
+            log_entry(
+                "✅",
                 "Join request accepted",
-                JOINED,
                 GREEN,
                 Some(STEVE),
                 &[
                     ("Player", "Steve"),
-                    ("Reason", "Holds an offer from the waitlist.")
+                    ("By", "Auto-accept"),
+                    (
+                        "Reason",
+                        "Steve isn't banned and holds an offer from the waitlist."
+                    )
                 ],
                 6
             ),

@@ -49,7 +49,11 @@ fn a_cut_list_of_another_guild_after_a_login_takes_nothing() {
     for (case, mut world) in logins("other-guild-cut") {
         let mut actions = world.list(cut(other_guild()));
         let muted = runs(&mut world, "mute", &["Carl", "1h"]);
-        assert_eq!(answers(&muted), [MUST_CONFIRM], "{case}");
+        assert_eq!(
+            answers(&muted),
+            [format!("❌\u{2002}{MUST_CONFIRM}")],
+            "{case}"
+        );
         assert!(!sends_mute(&muted), "{case}");
         actions.extend(world.line(STEVE_KICKED));
         actions.extend(world.wait(3));
@@ -129,7 +133,11 @@ fn a_command_right_after_a_login_waits_for_the_member_list() {
             let listed = world.list(list());
             assert_eq!(sends_mute(&listed), goes_out, "{case}: {listed:?}");
             if !goes_out {
-                assert_eq!(answers(&listed), [MUST_CONFIRM], "{case}");
+                assert_eq!(
+                    answers(&listed),
+                    [format!("❌\u{2002}{MUST_CONFIRM}")],
+                    "{case}"
+                );
             }
         }
     }
@@ -170,7 +178,7 @@ fn an_admin_can_confirm_the_kept_guild_while_hypixel_shows_no_list() {
     world.reconnect();
     let mut actions = mutes(&mut world, "Bob");
     actions.extend(world.wait(12));
-    assert_eq!(answers(&actions), [NOT_READ]);
+    assert_eq!(answers(&actions), [format!("❌\u{2002}{NOT_READ}")]);
     assert!(!sends_mute(&actions));
     let shown = overview(&mut world, ADMIN_ROLE);
     assert!(text(&shown).contains(problem), "{}", text(&shown));
@@ -180,7 +188,7 @@ fn an_admin_can_confirm_the_kept_guild_while_hypixel_shows_no_list() {
     world.handle(press(CONFIRM_KEPT, OFFICER_ROLE));
     assert_eq!(
         answers(&runs(&mut world, "mute", &["Bob", "1h"])),
-        [NOT_READ]
+        [format!("❌\u{2002}{NOT_READ}")]
     );
     world.handle(press(CONFIRM_KEPT, ADMIN_ROLE));
     assert!(sends_mute(&runs(&mut world, "mute", &["Bob", "1h"])));
@@ -207,7 +215,7 @@ fn a_cut_list_of_another_guild_after_a_wrong_confirmation_asks_again() {
     world.next_list(cut(other_guild()));
     assert!(has_button(&overview(&mut world, ADMIN_ROLE), CONFIRM));
     let muted = runs(&mut world, "mute", &["Carl", "1h"]);
-    assert_eq!(answers(&muted), [MUST_CONFIRM]);
+    assert_eq!(answers(&muted), [format!("❌\u{2002}{MUST_CONFIRM}")]);
     assert!(!sends_mute(&muted));
     world.line(STEVE_KICKED);
     assert_eq!(world.records(), all_records());
@@ -221,7 +229,7 @@ fn commands_work_in_a_confirmed_guild_whose_lists_stay_cut() {
     world.handle(press(CONFIRM, ADMIN_ROLE));
     world.wait(12);
     let refused = runs(&mut world, "mute", &["Carl", "1h"]);
-    assert_eq!(answers(&refused), [NOT_READ]);
+    assert_eq!(answers(&refused), [format!("❌\u{2002}{NOT_READ}")]);
     world.next_list(cut(other_guild()));
     let muted = runs(&mut world, "mute", &["Carl", "1h"]);
     assert!(sends_mute(&muted), "{muted:?}");

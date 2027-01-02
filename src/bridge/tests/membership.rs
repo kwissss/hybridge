@@ -1,6 +1,4 @@
-use super::moderation::{
-    audit, audit_at, modal_interaction, officer_slash, press, slash_interaction, submit,
-};
+use super::moderation::{modal_interaction, officer_slash, press, said, slash_interaction, submit};
 use super::*;
 
 fn admin_slash(name: &str, arguments: &[&str]) -> Event {
@@ -41,7 +39,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
                 token: "b1".into(),
             },
             response: Response::Modal {
-                id: "check:600".into(),
+                id: "check:600:leave".into(),
                 title: "Leave the guild".into(),
                 label: "Guild name".into(),
                 description: "Type Quiet Harbor Lanterns to leave it.".into(),
@@ -52,10 +50,8 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         core.handle(submit("TEST Guild"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::PrivateCard(answer(
-                "Leave",
-                "That is not the guild's name. Type **Quiet Harbor Lanterns** to leave it.",
-                RED
+            response: Response::PrivateCard(refused_card(
+                "That is not the guild's name. Type **Quiet Harbor Lanterns** to leave it."
             )),
         }]
     );
@@ -64,9 +60,8 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::UpdateCard(answer(
-                    "Leave",
-                    "Leaving **Quiet Harbor Lanterns**…",
+                response: Response::UpdateCard(said(
+                    "⏳\u{2002}Leaving **Quiet Harbor Lanterns**…",
                     YELLOW
                 )),
             },
@@ -86,16 +81,18 @@ fn leave_answers_with_the_accounts_own_leave() {
     core.handle(submit("Quiet Harbor Lanterns"), now);
     let left = core.handle(line(LEFT), now);
     assert!(
-        left.contains(&super::moderation::result(
-            modal_interaction(),
-            "Leave",
-            LEFT,
-            GREEN
-        )),
+        left.contains(&super::moderation::result(modal_interaction(), LEFT, GREEN)),
         "{left:?}"
     );
     assert!(
-        left.contains(&audit_at("Leave", "/leave", LEFT, GREEN, 3)),
+        left.contains(&log_entry(
+            "⌨️",
+            "Command run",
+            YELLOW,
+            None,
+            &[("Command", "/leave"), ("By", "<@7>"), ("Answer", LEFT)],
+            3
+        )),
         "{left:?}"
     );
     assert!(
@@ -128,7 +125,7 @@ fn leave_looks_up_an_unknown_guild_name_first() {
     };
     assert_eq!(interaction.token, "t1");
     assert!(card_text(card).starts_with("Leave **Quiet Harbor Lanterns**?"));
-    assert_eq!(card.buttons[0].id, "confirm:600");
+    assert_eq!(card.buttons[0].id, "confirm:600:leave");
     // The confirmation then asks for the name, as with a known name.
     let modal = core.handle(press("confirm:600", "b1"), now);
     assert!(
@@ -153,9 +150,9 @@ fn leave_without_an_answer_says_so_and_audits_it() {
         [
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: answer("Leave", text, RED)
+                card: refused_card(text)
             },
-            audit_at("Leave", "/leave", text, RED, 12),
+            refusal_at("/leave", text, None, 12),
         ]
     );
 }
@@ -176,9 +173,9 @@ fn leave_waiting_through_an_outage_says_the_bridge_is_not_connected() {
     for expected in [
         Action::EditResponse {
             interaction: slash_interaction("t1"),
-            card: answer("Leave", text, RED),
+            card: not_connected("leave"),
         },
-        audit_at("Leave", "/leave", text, RED, 27),
+        refusal_at("/leave", text, None, 27),
     ] {
         assert!(actions.contains(&expected), "{actions:?}");
     }
@@ -195,7 +192,7 @@ fn only_admins_can_leave_or_join() {
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         assert_eq!(
             actions.last(),
-            Some(&audit(&title(command), written, &text, RED)),
+            Some(&refusal_at(written, &text, None, 2)),
             "{command}"
         );
     }
@@ -220,7 +217,7 @@ fn join_sends_a_request_to_the_guild() {
         actions.first(),
         Some(&Action::Respond {
             interaction: slash_interaction("t1"),
-            response: Response::PrivateCard(answer("Join", "That is not a valid guild name.", RED)),
+            response: Response::PrivateCard(refused_card("That is not a valid guild name.")),
         })
     );
 }
@@ -239,14 +236,24 @@ fn join_answers_with_the_accounts_own_join() {
     assert!(
         joined.contains(&super::moderation::result(
             slash_interaction("t1"),
-            "Join",
             ACCOUNT_JOINED,
             GREEN
         )),
         "{joined:?}"
     );
     assert!(
-        joined.contains(&audit_at("Join", "/join MyGuild", ACCOUNT_JOINED, GREEN, 7)),
+        joined.contains(&log_entry(
+            "⌨️",
+            "Command run",
+            YELLOW,
+            None,
+            &[
+                ("Command", "/join MyGuild"),
+                ("By", "<@7>"),
+                ("Answer", ACCOUNT_JOINED)
+            ],
+            7
+        )),
         "{joined:?}"
     );
 }
@@ -274,7 +281,6 @@ fn join_answers_only_with_the_join_line_of_the_bridge_accounts_uuid() {
     assert!(
         joined.contains(&super::moderation::result(
             slash_interaction("t1"),
-            "Join",
             own,
             GREEN
         )),
@@ -303,19 +309,12 @@ fn join_answers_once_with_the_first_of_the_two_join_lines() {
             answers,
             [super::moderation::result(
                 slash_interaction("t1"),
-                "Join",
                 reply,
                 GREEN
             )],
             "{reply}"
         );
     }
-}
-
-fn title(command: &str) -> String {
-    let mut title = command.to_string();
-    title[..1].make_ascii_uppercase();
-    title
 }
 
 #[test]
@@ -329,9 +328,9 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         [
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: answer("Join", already, RED)
+                card: refused_card(already)
             },
-            audit_at("Join", "/join SomeGuild", already, RED, 3),
+            refusal_at("/join SomeGuild", already, None, 3),
         ]
     );
     let master =
@@ -345,9 +344,9 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         [
             Action::EditResponse {
                 interaction: modal_interaction(),
-                card: answer("Leave", master, RED)
+                card: refused_card(master)
             },
-            audit_at("Leave", "/leave", master, RED, 3),
+            refusal_at("/leave", master, None, 3),
         ]
     );
 }

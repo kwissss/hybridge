@@ -2,22 +2,25 @@ use std::collections::{BTreeSet, HashSet};
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
-use super::audit_entries::moderation_entry;
-use super::cards::{GREEN, RED, YELLOW, unix};
+use super::cards::{GREEN, RED, unix};
 use super::commands::approvals::Approval;
 use super::commands::ban::BAN;
 use super::commands::guild::{LineError, RankChange};
 use super::commands::kick::KICK;
 use super::commands::moderation::PassedCommand;
-use super::commands::{self, Level, failure_card};
+use super::commands::{self, Level};
 use super::directory::{INVALID_NAME, Player, Waiting};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
+use super::log_entry::LogEntry;
 use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
+use super::officer_answers::{Refusal, answer_card, bold_player, reason_fact};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
 use super::typed_uuids::{UuidCommand, typed_uuid};
-use super::{Action, Card, CommandAnswer, Core, Link, Part, PlayerUuid, Requester, durations};
+use super::{
+    Action, Card, CommandAnswer, Core, Link, Mark, Part, PlayerUuid, Requester, durations,
+};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
@@ -87,17 +90,27 @@ pub(super) fn until_text(ban: &Ban) -> String {
         .unwrap_or_default()
 }
 
+fn banned_member_question(kick: &OfficerAction) -> String {
+    format!(
+        "Hybridge banned {}, but they're still in the guild. Do you want to kick them now?\n{}",
+        kick.shown_player(),
+        reason_fact(&kick.reason)
+    )
+}
+
 fn ban_audit(ban: &Ban, player: &str, approval: Approval) -> Action {
-    let mut facts = vec![
-        ("Player", OutsideText::from(player).to_string()),
-        ("By", format!("<@{}>", ban.officer)),
-        ("Reason", OutsideText::from(&ban.reason).to_string()),
-        ("Until", ends(ban)),
-    ];
-    if let Approval::By(approver) = approval {
-        facts.push(("Approved by", format!("<@{approver}>")));
-    }
-    moderation_entry("Player banned", "", GREEN, Some(ban.uuid), &facts)
+    let approver = match approval {
+        Approval::By(approver) => Some(format!("<@{approver}>")),
+        _ => None,
+    };
+    let entry = LogEntry::new(Mark::Banned, "Player banned", RED)
+        .about(Some(ban.uuid))
+        .fact("Player", OutsideText::from(player))
+        .fact("By", format!("<@{}>", ban.officer))
+        .fact_if("Approved by", approver)
+        .fact("Until", ends(ban))
+        .fact("Reason", OutsideText::from(&ban.reason));
+    Action::audit(entry)
 }
 
 impl Core {
@@ -141,7 +154,7 @@ impl Core {
         let reply = command.reply.clone();
         let started = self.start_passed_ban(command, Some(player.uuid), now);
         started.unwrap_or_else(|text| {
-            let answer = self.answer_officer(reply, failure_card(BAN.title, &text));
+            let answer = self.answer_officer(reply, self.refusal(text));
             answer.into_iter().collect()
         })
     }
@@ -188,15 +201,14 @@ impl Core {
         Ok(self.pass_gates(action, reply, now))
     }
 
-    pub(super) fn ban_check(&self, player: &Player) -> Result<(), String> {
+    pub(super) fn ban_check(&self, player: &Player) -> Result<(), Refusal> {
         if self.bridge_account.is(player.uuid) {
-            let name = &player.name;
-            return Err(format!(
-                "{name} is the bridge account, so you can't ban it."
-            ));
+            let refusal =
+                Refusal::about("", player, " is the bridge account, so you can't ban it.");
+            return Err(refusal);
         }
         match self.bans.of(player.uuid) {
-            Some(_) => Err(format!("{} is already banned.", player.name)),
+            Some(_) => Err(Refusal::about("", player, " is already banned.")),
             None => Ok(()),
         }
     }
@@ -277,15 +289,15 @@ impl Core {
                 .map(|link| link.discord)
                 .collect(),
         };
-        let until = until_text(&ban);
-        let shown = OutsideText::from(&player);
         let text = format!(
-            "Banned **{shown}**{until}. Reason: {}",
-            OutsideText::from(&ban.reason)
+            "Hybridge banned {}{}.\n{}",
+            bold_player(Some(uuid), player.as_str()),
+            until_text(&ban),
+            reason_fact(&ban.reason)
         );
         let mut actions: Vec<Action> = running.into_iter().collect();
         if !in_guild {
-            actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
+            actions.extend(self.answer_officer(reply, answer_card(text, RED)));
         } else {
             let line = self.cut_kick_line(&player, ban.uuid, &ban.reason);
             let level = action.officer.level;
@@ -299,9 +311,9 @@ impl Core {
             if let Some(why) = self.guild_refusal() {
                 self.left_open(&kick);
                 let text = format!("{text}\nNo kick yet. {why}");
-                actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
+                actions.extend(self.answer_officer(reply, answer_card(text, RED)));
             } else {
-                kick.question = Some(format!("{text}\nKick {shown} now?"));
+                kick.question = Some(banned_member_question);
                 actions.extend(self.pass_gates(kick, reply, now));
             }
         }
@@ -318,7 +330,7 @@ impl Core {
         &mut self,
         officer: NonZeroU64,
         requester: Requester,
-        found: Result<Player, String>,
+        found: Result<Player, Refusal>,
     ) -> Vec<Action> {
         let found = found.and_then(|player| {
             let index = self
@@ -326,18 +338,19 @@ impl Core {
                 .list
                 .iter()
                 .position(|ban| ban.uuid == player.uuid);
-            index.ok_or_else(|| format!("{} is not banned.", player.name))
+            index.ok_or_else(|| Refusal::about("", &player, " is not banned."))
         });
         let index = match found {
             Ok(index) => index,
-            Err(text) => {
-                let answer = CommandAnswer::on_discord(failure_card("Unban", &text)).private();
+            Err(refusal) => {
+                let answer = CommandAnswer::on_discord(self.refusal(refusal)).private();
                 return self.answer(requester, answer);
             }
         };
-        let uuid = &self.bans.list[index].uuid;
-        let text = format!("Lifted the ban of **{}**.", self.shown_name(uuid));
-        let answer = CommandAnswer::on_discord(Card::titled("Unban", &text, GREEN)).private();
+        let uuid = self.bans.list[index].uuid;
+        let player = bold_player(Some(uuid), self.shown_name(&uuid).plain());
+        let text = format!("Hybridge lifted the ban of {player}.");
+        let answer = CommandAnswer::on_discord(answer_card(text, GREEN)).private();
         let mut actions = self.answer(requester, answer);
         actions.extend(self.lift_ban(index, officer));
         actions
@@ -345,14 +358,17 @@ impl Core {
 
     pub(super) fn lift_ban(&mut self, index: usize, officer: NonZeroU64) -> Vec<Action> {
         let ban = self.bans.list.remove(index);
-        let facts = [
-            ("Player", self.shown_name(&ban.uuid).to_string()),
-            ("By", format!("<@{officer}>")),
-        ];
-        vec![
-            Action::Save(Part::Bans(self.bans.list.clone())),
-            moderation_entry("Ban lifted", "", GREEN, Some(ban.uuid), &facts),
-        ]
+        let entry = self.ban_over("Ban lifted", &ban, Some(officer));
+        vec![Action::Save(Part::Bans(self.bans.list.clone())), entry]
+    }
+
+    fn ban_over(&self, header: &'static str, ban: &Ban, by: Option<NonZeroU64>) -> Action {
+        let entry = LogEntry::new(Mark::Success, header, GREEN)
+            .about(Some(ban.uuid))
+            .fact("Player", self.shown_name(&ban.uuid))
+            .fact_if("By", by.map(|by| format!("<@{by}>")))
+            .fact("Reason of the ban", OutsideText::from(&ban.reason));
+        Action::audit(entry)
     }
 
     // A player whom the bridge sees outside the guild gets a kick when a list shows them again.
@@ -383,13 +399,7 @@ impl Core {
             return vec![];
         }
         let mut actions = vec![Action::Save(Part::Bans(self.bans.list.clone()))];
-        actions.extend(ended.iter().map(|ban| {
-            let facts = [
-                ("Player", self.shown_name(&ban.uuid).to_string()),
-                ("Reason", OutsideText::from(&ban.reason).to_string()),
-            ];
-            moderation_entry("Ban ended", "", YELLOW, Some(ban.uuid), &facts)
-        }));
+        actions.extend((ended.iter()).map(|ban| self.ban_over("Ban ended", ban, None)));
         actions
     }
 

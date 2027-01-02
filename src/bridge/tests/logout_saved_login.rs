@@ -1,12 +1,13 @@
 use super::logout::admin_slash;
-use super::moderation::{audit_at, button_interaction, press, slash_interaction, submit};
+use super::moderation::{button_interaction, press, said, slash_interaction, submit};
 use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
 const QUESTION: &str = "The saved login doesn't work. Remove it and get a new login link?";
-const NO_ACCOUNT: &str = "No bridge account is logged in. Press Log in on /config once it shows.";
+const NO_ACCOUNT: &str =
+    "❌\u{2002}No bridge account is logged in. Press Log in on /config once it shows.";
 const REMOVING: &str =
-    "Removing the saved login. The login link follows here and in the log channel.";
+    "⏳\u{2002}Removing the saved login. The login link follows here and in the log channel.";
 
 fn login_failed(saved_login: bool) -> Event {
     Event::LoginFailed {
@@ -24,8 +25,8 @@ fn started() -> (Core, Instant) {
 }
 
 // The audit entry of a /logout right at the start.
-fn audit(reply: &str, color: u32) -> Action {
-    audit_at("Log out", "/logout", reply, color, 0)
+fn refusal(reason: &str) -> Action {
+    refusal_at("/logout", reason, None, 0)
 }
 
 // The answer to a /logout of an admin.
@@ -44,7 +45,7 @@ fn asked(core: &mut Core, now: Instant) -> String {
 fn replaced(token: &str, text: &str, color: u32) -> Action {
     Action::Respond {
         interaction: button_interaction(token),
-        response: Response::UpdateCard(answer("Log out", text, color)),
+        response: Response::UpdateCard(said(text, color)),
     }
 }
 
@@ -79,12 +80,23 @@ fn logout_after_a_failed_saved_login_asks_with_a_button_and_removes_it() {
     assert_eq!(interaction, &slash_interaction("t1"));
     assert_eq!(card_text(card), QUESTION);
     let buttons: Vec<_> = card.buttons.iter().map(|button| &*button.id).collect();
-    assert_eq!(buttons, ["confirm:600", "cancel:600"]);
+    assert_eq!(buttons, ["confirm:600:logout", "cancel:600:logout"]);
     assert_eq!(
         core.handle(press("confirm:600", "b1"), now),
         [
             replaced("b1", REMOVING, YELLOW),
-            audit("Removed the saved login. A new login starts.", GREEN),
+            log_entry(
+                "⌨️",
+                "Command run",
+                YELLOW,
+                None,
+                &[
+                    ("Command", "/logout"),
+                    ("By", "<@7>"),
+                    ("Answer", "Removed the saved login. A new login starts.")
+                ],
+                0
+            ),
             Action::Logout(Logout::SavedLogin),
         ]
     );
@@ -107,7 +119,7 @@ fn the_removal_names_the_log_channel_only_when_there_is_one() {
     core.handle(login_failed(true), now);
     core.handle(admin_slash("logout", "t1"), now);
     let actions = core.handle(press("confirm:600", "b1"), now);
-    let text = "Removing the saved login. The login link follows here.";
+    let text = "⏳\u{2002}Removing the saved login. The login link follows here.";
     assert_eq!(actions[0], replaced("b1", text, YELLOW));
 }
 
@@ -119,8 +131,19 @@ fn a_cancelled_question_keeps_the_saved_login() {
     assert_eq!(
         core.handle(press("cancel:600", "b1"), now),
         [
-            replaced("b1", "Cancelled.", YELLOW),
-            audit("Cancelled before it ran.", YELLOW),
+            replaced(
+                "b1",
+                "You cancelled the removal of the saved login.",
+                YELLOW
+            ),
+            log_entry(
+                "⌨️",
+                "Command cancelled",
+                YELLOW,
+                None,
+                &[("Command", "/logout"), ("By", "<@7>")],
+                0
+            ),
         ]
     );
     assert_eq!(asked(&mut core, now), QUESTION);
@@ -219,7 +242,10 @@ fn a_press_after_the_login_changed_says_why_and_sends_no_logout() {
         core.handle(event, now);
         assert_eq!(
             core.handle(press("confirm:600", "b1"), now),
-            [replaced("b1", why, RED), audit(why, RED)]
+            [
+                replaced("b1", &format!("❌\u{2002}{why}"), RED),
+                refusal(why)
+            ]
         );
     }
 }
@@ -248,7 +274,10 @@ fn a_press_after_another_admin_removed_the_saved_login_sends_no_logout() {
     let why = "The saved login is removed already. Press Log in on /config once it shows.";
     assert_eq!(
         core.handle(press("confirm:600", "b2"), now),
-        [replaced("b2", why, RED), audit(why, RED)]
+        [
+            replaced("b2", &format!("❌\u{2002}{why}"), RED),
+            refusal(why)
+        ]
     );
     // The link still goes to the admin who removed it.
     let prompted = core.handle(Event::LoginPrompt(LINK.into()), now);
@@ -267,8 +296,7 @@ fn a_login_right_after_the_press_says_that_the_saved_login_stays() {
         logged_in,
         [Action::EditResponse {
             interaction: button_interaction("b1"),
-            card: answer(
-                "Log out",
+            card: said(
                 r"The bridge logged in as **Snow\_Fox\_**, so the saved login stays.",
                 GREEN
             ),

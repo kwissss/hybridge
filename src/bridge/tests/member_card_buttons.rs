@@ -2,7 +2,7 @@ use super::daily_limits::counted;
 use super::grey_card_buttons::{card_picked, grey};
 use super::member_card::page_open;
 use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_opens};
-use super::moderation::{KICKED, audit_at};
+use super::moderation::KICKED;
 use super::panel::{PANEL, member_press, panel_of, text};
 use super::panel_redraws::other;
 use super::*;
@@ -111,30 +111,44 @@ fn after_panel(actions: &[Action]) -> &[Action] {
 
 #[test]
 fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_card() {
-    let rows = [
+    let (steve, by) = (("Player", "Steve"), ("By", "<@7>"));
+    let (member, officer) = (("Before", "Member"), ("After", "Officer"));
+    let (was_officer, now_member) = (("Before", "Officer"), ("After", "Member"));
+    let rows: [(_, _, _, _, u32, &[_], _); 3] = [
         (
             "promote",
             format!("g promote {STEVE}"),
-            "Promote",
+            "Hybridge promoted **[VIP] Steve** from Member to Officer.",
             "Member promoted",
+            GREEN,
+            &[steve, member, officer, by],
             "[VIP] Steve was promoted from Member to Officer",
         ),
         (
             "demote",
             format!("g demote {STEVE}"),
-            "Demote",
+            "Hybridge demoted **[VIP] Steve** from Officer to Member.",
             "Member demoted",
+            RED,
+            &[steve, was_officer, now_member, by],
             "[VIP] Steve was demoted from Officer to Member",
         ),
         (
             "unmute",
             format!("g unmute {STEVE}"),
-            "Unmute",
+            "Hybridge unmuted **[VIP] Steve**.",
             "Member unmuted",
+            GREEN,
+            &[steve, by],
             "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve",
         ),
     ];
-    for (button, game_line, title, done, reply) in rows {
+    for (button, game_line, shown, done, color, facts, reply) in rows {
+        let icon = if button == "unmute" {
+            "🗨️"
+        } else {
+            "📈"
+        };
         let (mut core, now) = ranked_core_with(ranked_kept());
         let later = steve_picked(&mut core, now);
         let pressed = officer_presses(&mut core, button, later);
@@ -144,20 +158,9 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
             "{button}"
         );
         let answered = core.handle(line(reply), later + Duration::from_secs(2));
-        assert_eq!(
-            card_line(edited_panel(&answered)),
-            format!("**{title}** · {reply}"),
-            "{button}"
-        );
+        assert_eq!(card_line(edited_panel(&answered)), shown, "{button}");
         assert!(
-            answered.contains(&entry_at(
-                done,
-                reply,
-                GREEN,
-                Some(STEVE),
-                &[("Player", "Steve"), ("By", "<@7>")],
-                12
-            )),
+            answered.contains(&log_entry(icon, done, color, Some(STEVE), facts, 12)),
             "{button}: {answered:?}"
         );
     }
@@ -252,7 +255,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
     );
 }
 
-// The kick asks on the card, and Confirm opens the form for the player's name.
+// The kick asks on the card, and the Kick button opens the form for the player's name.
 #[test]
 fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let (mut core, now) = ranked_core_with(ranked_kept());
@@ -260,14 +263,16 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let asked = officer_submits(&mut core, "kick", &["spam"], later);
     assert_eq!(after_panel(&asked), []);
     let panel = panel_of(&asked);
-    assert_eq!(card_line(panel), "**Kick** · Kick Steve? Reason: spam");
+    assert!(
+        text(panel).ends_with("Do you want to kick **Steve** from the guild?\n**Reason** · spam")
+    );
     let question = &panel.blocks[panel.blocks.len() - 3];
     assert_eq!(
         *question,
         Block::Buttons(vec![
             PanelButton {
                 id: "cfg:900:members:confirm:901".into(),
-                label: "Confirm".into(),
+                label: "Kick".into(),
                 style: Style::Danger,
                 disabled: false,
             },
@@ -294,7 +299,7 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let wrong = core.handle(card_input("check:901", &["Alex"], &[OFFICER_ROLE]), later);
     assert_eq!(
         card_line(panel_of(&wrong)),
-        "**Kick** · That is not the player's name. Type **Steve** to kick them."
+        "❌\u{2002}That is not the player's name. Type **Steve** to kick them."
     );
     let kicked = core.handle(card_input("check:901", &["Steve"], &[OFFICER_ROLE]), later);
     assert_eq!(
@@ -307,13 +312,13 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let answered = core.handle(line(KICKED), later + Duration::from_secs(2));
     assert_eq!(
         card_line(edited_panel(&answered)),
-        format!("**Kick** · {KICKED}")
+        "Hybridge kicked **[VIP] Steve** from the guild."
     );
     assert!(
-        answered.contains(&entry_at(
+        answered.contains(&log_entry(
+            "👢",
             "Member kicked",
-            KICKED,
-            GREEN,
+            RED,
             Some(STEVE),
             &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")],
             12
@@ -328,15 +333,18 @@ fn a_kick_cancelled_on_the_card_does_not_run() {
     let later = steve_picked(&mut core, now);
     officer_submits(&mut core, "kick", &["spam"], later);
     let cancelled = core.handle(card_input("cancel:901", &[], &[OFFICER_ROLE]), later);
-    assert_eq!(card_line(panel_of(&cancelled)), "**Kick** · Cancelled.");
+    assert_eq!(
+        card_line(panel_of(&cancelled)),
+        "You cancelled the kick of **Steve**."
+    );
     assert_eq!(
         after_panel(&cancelled),
-        [entry_at(
-            "Kick",
-            "Cancelled before it ran.",
+        [log_entry(
+            "⌨️",
+            "Command cancelled",
             YELLOW,
             Some(STEVE),
-            &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")],
+            &[("Command", "/kick Steve spam"), ("By", "<@7>")],
             10
         )]
     );
@@ -350,7 +358,7 @@ fn a_kick_that_nobody_confirms_on_the_card_says_so() {
     let expired = core.handle(Event::Tick, later + Duration::from_secs(61));
     assert_eq!(
         card_line(edited_panel(&expired)),
-        "**Kick** · Nobody confirmed it within a minute."
+        "❌\u{2002}This question expired. Run `/kick` again."
     );
 }
 
@@ -370,7 +378,7 @@ fn a_member_without_the_right_gets_the_refusal_of_the_command() {
     );
     assert_eq!(
         after_panel(&pressed),
-        [audit_at("Kick", "/kick Steve", text, RED, 10)]
+        [refusal_at("/kick Steve", text, Some(STEVE), 10)]
     );
     let submitted = core.handle(manager_input("run:mute:901", &["1h"]), later);
     let text = "Only officers can use /mute.";
@@ -380,7 +388,7 @@ fn a_member_without_the_right_gets_the_refusal_of_the_command() {
     );
     assert_eq!(
         after_panel(&submitted),
-        [audit_at("Mute", "/mute Steve 1h", text, RED, 10)]
+        [refusal_at("/mute Steve 1h", text, Some(STEVE), 10)]
     );
 }
 
@@ -390,13 +398,10 @@ fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
     let later = steve_picked(&mut core, now);
     let text = "Hypixel mutes for 30 days at most. Write a shorter duration.";
     let submitted = officer_submits(&mut core, "mute", &["45 days"], later);
-    assert_eq!(
-        card_line(panel_of(&submitted)),
-        format!("**Mute** · {text}")
-    );
+    assert_eq!(card_line(panel_of(&submitted)), refusal(text));
     assert_eq!(
         after_panel(&submitted),
-        [audit_at("Mute", "/mute Steve 45 days", text, RED, 10)]
+        [refusal_at("/mute Steve 45 days", text, Some(STEVE), 10)]
     );
 }
 
@@ -412,19 +417,12 @@ fn a_kick_from_the_card_over_the_daily_limit_is_refused() {
     let later = steve_picked(&mut core, now);
     let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086400:R>.";
     let submitted = officer_submits(&mut core, "kick", &["spam"], later);
-    assert_eq!(
-        card_line(panel_of(&submitted)),
-        format!("**Kick** · {text}")
-    );
+    assert_eq!(card_line(panel_of(&submitted)), refusal(text));
     assert_eq!(
         after_panel(&submitted),
         [
-            audit_at("Kick", "/kick Steve spam", text, RED, 10),
-            alert(
-                AlertKind::DailyLimit,
-                "<@7> reached the daily limit of 1 kick, so /kick Steve spam did not run.",
-                RED
-            ),
+            refusal_at("/kick Steve spam", text, Some(STEVE), 10),
+            limit_alert("/kick Steve spam", "1 kick", Some(STEVE), 10),
         ]
     );
 }
@@ -470,7 +468,7 @@ fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
     let refusal = "Your guild rank does not have permission to use this!";
     let refused = core.handle(line(refusal), later + Duration::from_secs(2));
     let card = edited_panel(&refused);
-    assert_eq!(card_line(card), format!("**Promote** · {refusal}"));
+    assert_eq!(card_line(card), format!("❌\u{2002}{refusal}"));
     assert_eq!(
         grey(card),
         (

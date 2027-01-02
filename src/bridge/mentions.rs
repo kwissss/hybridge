@@ -77,7 +77,7 @@ impl Core {
         member: NonZeroU64,
         requester: Requester,
     ) -> Vec<Action> {
-        let card = self.refusal(&unlinked(&format!("<@{member}>")));
+        let card = self.refusal(unlinked(&format!("<@{member}>")));
         self.answer(requester, CommandAnswer::on_discord(card).private())
     }
 }

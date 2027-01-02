@@ -1,6 +1,6 @@
 use super::approvals::{SECOND_OFFICER, press_by, told, with_approval};
 use super::head_emojis::{head, listed};
-use super::moderation::{OFFICER, officer_slash, refused};
+use super::moderation::{OFFICER, officer_slash, refused_officer};
 use super::*;
 
 fn post() -> MessageRef {
@@ -62,12 +62,16 @@ fn a_restart_ends_each_kept_request() {
                 enabled: true,
                 pings: Vec::new(),
             },
-            entry_at(
-                "Demote",
-                "The bridge restarted, so the request ended.",
+            log_entry(
+                "⌨️",
+                "Request expired",
                 YELLOW,
                 Some(STEVE),
-                &[("Player", "Stevie"), ("By", "<@7>")],
+                &[
+                    ("Command", "/demote Steve"),
+                    ("By", "<@7>"),
+                    ("Reason", "The bridge restarted")
+                ],
                 0
             ),
             told(
@@ -100,12 +104,16 @@ fn the_restart_entry_of_a_request_without_a_uuid_shows_the_command() {
     ));
     let actions = core.handle(Event::Tick, Instant::now());
     assert!(
-        actions.contains(&entry_at(
-            "Kick",
-            "The bridge restarted, so the request ended.",
+        actions.contains(&log_entry(
+            "⌨️",
+            "Request expired",
             YELLOW,
             None,
-            &[("By", "<@7>"), ("Command", "/kick Bob spam")],
+            &[
+                ("Command", "/kick Bob spam"),
+                ("By", "<@7>"),
+                ("Reason", "The bridge restarted")
+            ],
             0
         )),
         "{actions:?}"
@@ -165,8 +173,7 @@ fn a_request_that_the_bot_cannot_post_says_where_the_bot_needs_access() {
     let asked = core.handle(officer_slash("demote", &["Steve"], "t1"), now);
     assert_eq!(
         asked.first(),
-        Some(&refused(
-            "Demote",
+        Some(&refused_officer(
             "Another officer must approve this, but the bot can't post in <#43>. Ask an admin \
              to let the bot view and post there."
         ))

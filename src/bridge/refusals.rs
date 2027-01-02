@@ -2,10 +2,11 @@
 use std::num::NonZeroU64;
 
 use super::cards::{RED, YELLOW};
-use super::commands::{Definition, failure_card};
+use super::commands::Definition;
 use super::connection::NOT_CONNECTED;
 use super::head_emojis::HEAD_GAP;
 use super::marks::Mark;
+use super::officer_answers::Refusal;
 use super::{Card, Core};
 
 pub(super) const HOURGLASS: &str = "⏳";
@@ -20,33 +21,31 @@ pub(super) fn too_soon_card(definition: &Definition) -> Card {
 }
 
 impl Core {
-    // The text is Discord text.
-    pub(super) fn refusal(&self, text: &str) -> Card {
-        let text = format!("{}{HEAD_GAP}{text}", self.mark(Mark::Error));
-        Card::new(RED, None, vec![text], Vec::new())
+    pub(super) fn refusal(&self, refusal: impl Into<Refusal>) -> Card {
+        let mut sections = refusal.into().shown;
+        if let Some(first) = sections.first_mut() {
+            *first = format!("{}{HEAD_GAP}{first}", self.mark(Mark::Error));
+        }
+        Card::new(RED, None, sections, Vec::new())
     }
 
     // Each command says in the same way that the bridge has no connection.
-    pub(super) fn command_refusal(&self, definition: &Definition, text: &str) -> Card {
-        if text != NOT_CONNECTED {
-            return self.refusal(text);
+    pub(super) fn command_refusal(
+        &self,
+        definition: &Definition,
+        refusal: impl Into<Refusal>,
+    ) -> Card {
+        let refusal = refusal.into();
+        if refusal.logged != NOT_CONNECTED {
+            return self.refusal(refusal);
         }
-        let mut card = self.refusal(&format!(
+        let mut card = self.refusal(format!(
             "Hybridge isn't connected to Hypixel, so `/{}` didn't run.",
             definition.name
         ));
         let again = "-# Run it again once the bridge is back online.";
         card.sections.push(again.into());
         card
-    }
-
-    // The other refusals of an officer action have its title.
-    pub(super) fn officer_refusal(&self, definition: &Definition, text: &str) -> Card {
-        if text == NOT_CONNECTED {
-            self.command_refusal(definition, text)
-        } else {
-            failure_card(definition.title, text)
-        }
     }
 
     pub(super) fn level_refusal(
@@ -56,6 +55,6 @@ impl Core {
         definition: &Definition,
     ) -> Card {
         let command = format!("`/{}`", definition.name);
-        self.refusal(&self.level_text_of(user, roles, definition, &command))
+        self.refusal(self.level_text_of(user, roles, definition, &command))
     }
 }

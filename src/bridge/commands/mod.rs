@@ -361,7 +361,7 @@ pub fn failure_card(title: &str, text: &str) -> Card {
     Card::titled(title, text, RED)
 }
 
-// The audit entry of a command that names no player, or that stopped before it found one.
+// The audit entry of an answer to the question about the guild.
 pub fn audit_entry(
     title: &str,
     member: NonZeroU64,

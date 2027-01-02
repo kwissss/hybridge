@@ -213,7 +213,7 @@ fn a_command_on_discord_only_answers_whoever_asked() {
             vec![],
             vec![
                 deferred("t1", true),
-                edited("t1", answer("Unban", "Steve is not banned.", RED)),
+                edited("t1", refused_card("**Steve** is not banned.")),
             ],
         ),
     ];

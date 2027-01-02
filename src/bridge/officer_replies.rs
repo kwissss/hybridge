@@ -2,8 +2,10 @@ use std::num::NonZeroU64;
 
 use super::cards::YELLOW;
 use super::commands::guild;
-use super::discord_text::OutsideText;
+use super::head_emojis::HEAD_GAP;
 use super::officer_actions::OfficerAction;
+use super::officer_answers::answer_card;
+use super::refusals::HOURGLASS;
 use super::{Action, Card, Core, Interaction, MessageRef, Response};
 
 // Where the officer hears how one pass through the gates ended. Each stage of an officer action
@@ -12,7 +14,7 @@ use super::{Action, Card, Core, Interaction, MessageRef, Response};
 pub(super) enum Reply {
     // A slash command, a member card button or form, or the Bans page, with no answer yet.
     New(Interaction),
-    // The name check form, or the Confirm button of a question without one, whose answer replaces
+    // The name check form, or the red button of a question without one, whose answer replaces
     // the question.
     NameCheck(Interaction),
     // A second officer's press on the approval request, whose answer replaces the request.
@@ -80,26 +82,23 @@ impl Reply {
     // The line while the action runs, which replaces the name check's question or the approval
     // request, and the reply that its outcome goes to.
     pub(super) fn runs_now(self, action: &OfficerAction) -> (Option<Action>, Reply) {
-        let title = action.definition.title;
-        let replace = |interaction: Interaction, text: &str| {
+        let replace = |interaction: Interaction, card: Card| {
             let running = Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::UpdateCard(Card::titled(title, text, YELLOW)),
+                response: Response::UpdateCard(card),
             };
             (Some(running), Reply::Deferred(interaction))
         };
         match self {
             Reply::NameCheck(interaction) => {
-                let check = guild::of(action.definition)
-                    .name_check
-                    .as_ref()
-                    .expect("only commands with a name check ask first");
-                replace(
-                    interaction,
-                    &format!("{} **{}**…", check.doing, OutsideText::from(&action.player)),
-                )
+                let doing = guild::name_check(action.definition).doing;
+                let text = format!("{HOURGLASS}{HEAD_GAP}{doing} {}…", action.shown_player());
+                replace(interaction, answer_card(text, YELLOW))
             }
-            Reply::Approved(interaction) => replace(interaction, &action.running()),
+            Reply::Approved(interaction) => {
+                let title = action.definition.title;
+                replace(interaction, Card::titled(title, &action.running(), YELLOW))
+            }
             Reply::New(_)
             | Reply::Deferred(_)
             | Reply::Message(_)
@@ -123,13 +122,13 @@ impl Reply {
 }
 
 impl Core {
-    // The question before the action runs, with Confirm and Cancel under `id`. The member card
+    // The question before the action runs, with its red button and Cancel under `id`. The member card
     // draws its own buttons under its line.
     pub(super) fn ask_officer(
         &mut self,
         reply: Reply,
         id: NonZeroU64,
-        title: &'static str,
+        command: &'static str,
         question: Card,
     ) -> Option<Action> {
         match reply {
@@ -146,7 +145,7 @@ impl Core {
                 card: question,
             }),
             Reply::Card { panel, card, .. } => {
-                self.card_asks(panel, card, id, title, &question);
+                self.card_asks(panel, card, id, command, &question);
                 None
             }
             Reply::Message(_) | Reply::Purge => None,
