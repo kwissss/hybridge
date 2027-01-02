@@ -138,18 +138,13 @@ impl Core {
         CommandAnswer::new(line, self.top_card(&board, Some(period)))
     }
 
-    // Discord counts a list such as "1." itself, so it would hide a shared place.
     fn top_row(&self, row: &Ranked, period: Option<u32>) -> BoardRow {
-        let (name, amount) = (self.shown_name(&row.uuid), decimals(row.weight));
+        let amount = decimals(row.weight);
         let history = (period.and_then(|period| self.short_days(row.uuid, period)))
             .map_or(String::new(), |days| {
                 format!(" in {}", plural(days.into(), "day"))
             });
-        BoardRow {
-            place: format!("#{}", row.place),
-            player: row.uuid,
-            text: format!("**{name}** · {amount}{history}"),
-        }
+        self.board_row(row.place, row.uuid, &format!("{amount}{history}"))
     }
 
     fn top_card(&self, board: &[Ranked], period: Option<u32>) -> Card {

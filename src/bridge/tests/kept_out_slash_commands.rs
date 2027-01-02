@@ -30,32 +30,22 @@ fn kept_out() -> [(&'static str, Kept); 2] {
     [("banned", banned), ("muted", muted)]
 }
 
-const FUN: [(&str, &str, &str, &str); 2] = [
-    (
-        "pick",
-        "Dungeons, Slayer",
-        "Pick",
-        "Alice, I pick Dungeons.",
-    ),
-    (
-        "8ball",
-        "Will it drop?",
-        "8ball",
-        "Alice, RNGesus says yes.",
-    ),
+const FUN: [(&str, &str, &str); 2] = [
+    ("pick", "Dungeons, Slayer", "Alice, I pick Dungeons."),
+    ("8ball", "Will it drop?", "Alice, RNGesus says yes."),
 ];
 
 #[test]
 fn a_banned_or_muted_members_slash_command_answers_only_on_discord() {
     for channel in [GUILD_CHANNEL, OFFICER_CHANNEL] {
-        for (name, argument, title, text) in FUN {
+        for (name, argument, text) in FUN {
             for (label, kept) in kept_out() {
                 let (mut core, now) = settled_core_with(kept);
                 let before = now + Duration::from_secs(599);
                 let actions = core.handle(slash_with(channel, name, &[argument]), before);
                 let label = format!("{label}: /{name} in {channel}");
-                let card = reply("t1", answer(title, text, GREEN), false);
-                assert!(actions.contains(&card), "{label}: {actions:?}");
+                let card = super::fun::plain_card(&actions);
+                assert_eq!(card, (text.into(), GREEN), "{label}");
                 let sent = said(sends_over_time(&mut core, actions, before));
                 assert_eq!(sent, [], "{label}");
             }
@@ -100,7 +90,7 @@ fn a_slash_command_shows_in_the_game_again_once_the_ban_or_mute_ends() {
     for (label, kept) in kept_out() {
         let (mut core, now) = settled_core_with(kept);
         let end = now + Duration::from_secs(600);
-        let (name, argument, _, text) = FUN[0];
+        let (name, argument, text) = FUN[0];
         let actions = core.handle(slash_with(GUILD_CHANNEL, name, &[argument]), end);
         assert_eq!(
             said(sends_over_time(&mut core, actions, end)),

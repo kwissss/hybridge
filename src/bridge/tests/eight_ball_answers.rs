@@ -21,13 +21,7 @@ fn asked_with_slash(core: &mut Core, now: Instant) -> Vec<Action> {
 }
 
 fn shown_card(actions: &[Action]) -> String {
-    match &actions[0] {
-        Action::Respond {
-            response: Response::Card(card),
-            ..
-        } => card_text(card),
-        other => panic!("{other:?}"),
-    }
+    super::fun::plain_card(actions).0
 }
 
 // The same answer in the game, with the prefix on Discord, and with the slash command. The text of

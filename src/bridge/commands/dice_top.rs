@@ -3,6 +3,7 @@ use std::time::Instant;
 use super::dice_text::{dyes, rolls, sixes, up_or_down, way_and_amount};
 use super::fun::fun;
 use super::{Definition, Invocation};
+use crate::bridge::board_rows::BoardRow;
 use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::dice::{Placed, ROLLS_FOR_A_PLACE, Totals};
@@ -50,36 +51,29 @@ fn dice_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> 
     core.answer(invocation.requester, CommandAnswer::new(line, card))
 }
 
-fn summary(totals: &Totals) -> String {
-    format!(
-        "{} after {}, with {} and {}",
-        up_or_down(totals.profit),
-        rolls(totals.rolls),
-        sixes(totals.sixes),
-        dyes(totals.sevens)
-    )
-}
-
 impl Core {
     fn dice_top_card(&self, board: &[Placed], everyone: &Totals) -> Card {
-        // Discord counts a list such as "1." itself, so it would hide a shared place.
-        let lines: Vec<String> = (board.iter().take(SHOWN))
+        let rows: Vec<BoardRow> = (board.iter().take(SHOWN))
             .map(|placed| {
-                let name = self.shown_name(&placed.uuid);
-                format!("#{} {name} · {}", placed.place, up_or_down(placed.profit))
+                let profit = up_or_down(placed.profit);
+                self.board_row(placed.place, placed.uuid, &profit)
             })
             .collect();
         let mut facts = Vec::new();
         if let [_, .., last] = board
             && last.profit < 0
         {
-            let name = self.shown_name(&last.uuid);
-            facts.push((
-                "Biggest donor to the Archfiend".to_string(),
-                format!("{name}, {}", up_or_down(last.profit)),
-            ));
+            let name = self.shown_name(&last.uuid).to_string();
+            facts.push(("Biggest donor to the Archfiend".to_string(), name));
         }
-        facts.push(("Everyone together".into(), summary(everyone)));
-        Card::titled(DICE_TOP.title, &lines.join("\n"), GREEN).with_facts(facts)
+        facts.push(("Everyone together".into(), up_or_down(everyone.profit)));
+        let mut card = (self.board_card(DICE_TOP.title, &rows, &[], Vec::new())).with_facts(facts);
+        card.sections.push(format!(
+            "-# {}, {}, {}",
+            rolls(everyone.rolls),
+            sixes(everyone.sixes),
+            dyes(everyone.sevens)
+        ));
+        card
     }
 }

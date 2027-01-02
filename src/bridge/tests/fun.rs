@@ -28,22 +28,21 @@ pub(super) fn alex_types(text: &str) -> Event {
 
 // What Steve gets in the game, and Alice with the prefix and with the slash command. The answer
 // starts with their name.
-fn answers_everywhere(script: &[(u32, u32)], command: &str, title: &str, rest: &str, color: u32) {
+fn answers_everywhere(script: &[(u32, u32)], command: &str, rest: &str, color: u32) {
     // A hint on the card of a slash command names the slash command.
     let shown = rest.replace(" !", " /");
-    answers_in_two_forms(script, command, title, [rest, &shown], color);
+    answers_in_two_forms(script, command, [rest, &shown], color);
 }
 
 // The answer in the game and the one on the card.
 fn answers_in_two_forms(
     script: &[(u32, u32)],
     command: &str,
-    title: &str,
     [rest, shown]: [&str; 2],
     color: u32,
 ) {
     answers_in_the_game(script, command, rest);
-    answers_on_discord(script, command, title, [rest, shown], color);
+    answers_on_discord(script, command, [rest, shown], color);
 }
 
 fn answers_in_the_game(script: &[(u32, u32)], command: &str, rest: &str) {
@@ -56,14 +55,24 @@ fn answers_in_the_game(script: &[(u32, u32)], command: &str, rest: &str) {
     );
 }
 
+// The text and the color of the card, without the bold, which game_looks.rs checks.
+pub(super) fn plain_card(actions: &[Action]) -> (String, u32) {
+    let [
+        Action::Respond {
+            response: Response::Card(card),
+            ..
+        },
+        ..,
+    ] = actions
+    else {
+        panic!("{actions:?}");
+    };
+    assert_eq!(card.sections.len(), 1, "{card:?}");
+    (card.sections[0].replace("**", ""), card.color.unwrap())
+}
+
 // Alice has no link.
-fn answers_on_discord(
-    script: &[(u32, u32)],
-    command: &str,
-    title: &str,
-    [rest, shown]: [&str; 2],
-    color: u32,
-) {
+fn answers_on_discord(script: &[(u32, u32)], command: &str, [rest, shown]: [&str; 2], color: u32) {
     let (mut core, now) = fun_core(settings(), script);
     let actions = core.handle(discord("Alice", &format!("!{command}")), now);
     assert_eq!(
@@ -78,8 +87,8 @@ fn answers_on_discord(
     let (mut core, now) = fun_core(settings(), script);
     let (name, argument) = command.split_once(' ').unwrap_or((command, ""));
     let actions = core.handle(slash_with(GUILD_CHANNEL, name, &[argument]), now);
-    let card = answer(title, &format!("Alice{shown}"), color);
-    assert_eq!(actions[0], reply("t1", card, false), "/{command}");
+    let expected = (format!("Alice{shown}"), color);
+    assert_eq!(plain_card(&actions), expected, "/{command}");
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [
@@ -94,7 +103,7 @@ fn answers_on_discord(
 fn a_coinflip_gives_each_side_and_names_who_asked() {
     for (number, side) in [(0, "heads"), (1, "tails")] {
         let flipped = format!(" flipped {side}.");
-        answers_everywhere(&[(2, number)], "coinflip", "Coinflip", &flipped, GREEN);
+        answers_everywhere(&[(2, number)], "coinflip", &flipped, GREEN);
     }
 }
 
@@ -106,7 +115,7 @@ fn each_roll_of_both_dice_has_its_chance_and_its_line() {
     let win = |script: &[(u32, u32)], command: &str, [counted, uncounted]: [&str; 2]| {
         answers_in_the_game(script, command, &format!(" rolled a {counted}"));
         let rest = format!(" rolled a {uncounted}");
-        answers_on_discord(script, command, "Dice", [&rest, &rest], GREEN);
+        answers_on_discord(script, command, [&rest, &rest], GREEN);
     };
     win(
         &[(6_666, 0)],
@@ -125,7 +134,7 @@ fn each_roll_of_both_dice_has_its_chance_and_its_line() {
         ],
     );
     let archfiend = |script: &[(u32, u32)], rest: &str| {
-        answers_everywhere(script, "dice", "Dice", &format!(" rolled a {rest}"), GREEN);
+        answers_everywhere(script, "dice", &format!(" rolled a {rest}"), GREEN);
     };
     for (number, rest) in [
         (0, "1 on the Archfiend Dice, -120 health."),
@@ -138,7 +147,7 @@ fn each_roll_of_both_dice_has_its_chance_and_its_line() {
     }
     let rest = " rolled a 1 on the Archfiend Dice, -120 health.";
     let script = [(6_666, 1), (24, 23), (5, 0)];
-    answers_everywhere(&script, "dice normal", "Dice", rest, GREEN);
+    answers_everywhere(&script, "dice normal", rest, GREEN);
 
     win(
         &[(666, 0)],
@@ -159,7 +168,7 @@ fn each_roll_of_both_dice_has_its_chance_and_its_line() {
     );
     let high_class = |script: &[(u32, u32)], rest: &str| {
         let rest = format!(" rolled a {rest}");
-        answers_everywhere(script, "dice high", "Dice", &rest, GREEN);
+        answers_everywhere(script, "dice high", &rest, GREEN);
     };
     for (number, rest) in [
         (0, "1 on the High Class Archfiend Dice, -300 health."),
@@ -179,7 +188,7 @@ fn an_unknown_kind_of_dice_gets_the_two_forms() {
             ", roll with !dice or !dice high, or see !dice stats and !dice top.",
             ", roll with /dice or /dice high, or see /dicestats and /dicetop.",
         ];
-        answers_in_two_forms(&[], command, "Dice", hints, RED);
+        answers_in_two_forms(&[], command, hints, RED);
     }
 }
 
@@ -202,19 +211,18 @@ fn the_8ball_gives_each_of_its_answers() {
     for (number, text) in (0..).zip(answers) {
         let script = [(12, number)];
         let rest = format!(", {text}.");
-        answers_everywhere(&script, "8ball Will it drop?", "8ball", &rest, GREEN);
+        answers_everywhere(&script, "8ball Will it drop?", &rest, GREEN);
     }
 }
 
 #[test]
 fn the_8ball_asks_for_a_question() {
     let hint = ", ask me something first, like !8ball Will I drop a Handle today?";
-    answers_everywhere(&[], "8ball", "8ball", hint, RED);
+    answers_everywhere(&[], "8ball", hint, RED);
     let (mut core, now) = fun_core(settings(), &[]);
     let actions = core.handle(slash_with(OTHER_CHANNEL, "8ball", &["  "]), now);
     let hint = hint.replace(" !", " /");
-    let card = answer("8ball", &format!("Alice{hint}"), RED);
-    assert_eq!(actions, [reply("t1", card, false)]);
+    assert_eq!(plain_card(&actions), (format!("Alice{hint}"), RED));
 }
 
 #[test]
@@ -238,13 +246,12 @@ fn pick_takes_options_between_commas_or_else_between_spaces() {
         let (mut core, now) = fun_core(settings(), &[script]);
         let argument = command.strip_prefix("pick ").unwrap();
         let actions = core.handle(slash_with(OTHER_CHANNEL, "pick", &[argument]), now);
-        let card = answer("Pick", &format!("Alice{rest}"), GREEN);
-        assert_eq!(actions, [reply("t1", card, false)], "/{command}");
+        let expected = (format!("Alice{rest}"), GREEN);
+        assert_eq!(plain_card(&actions), expected, "/{command}");
     }
     answers_everywhere(
         &[(2, 1)],
         "pick Dungeons, Slayer",
-        "Pick",
         ", I pick Slayer.",
         GREEN,
     );
@@ -259,7 +266,7 @@ fn pick_with_fewer_than_two_options_says_how_to_write_them() {
         let game = [gc(&format!("Steve{hint}"))];
         assert_eq!(sends_over_time(&mut core, actions, now), game, "{command}");
     }
-    answers_everywhere(&[], "pick Dungeons", "Pick", hint, RED);
+    answers_everywhere(&[], "pick Dungeons", hint, RED);
 }
 
 #[test]
@@ -287,8 +294,8 @@ fn an_answer_uses_the_name_that_guild_chat_shows() {
     if let Event::SlashCommand(slash) = &mut asked {
         slash.author = user("[TAG] _Alice_");
     }
-    let card = answer("Coinflip", "TAG \\_Alice\\_ flipped heads.", GREEN);
-    assert_eq!(core.handle(asked, now), [reply("t1", card, false)]);
+    let expected = ("TAG \\_Alice\\_ flipped heads.".into(), GREEN);
+    assert_eq!(plain_card(&core.handle(asked, now)), expected);
 }
 
 #[test]

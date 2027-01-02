@@ -102,20 +102,36 @@ fn a_member_without_a_link_a_player_without_a_roll_and_a_name_of_nobody_get_a_te
         [reply("t1", answer("Dice stats", no_link, RED), false)]
     );
 
-    let no_roll = "PolarBlunk has no dice rolls yet.";
     let found: [fn() -> Event; 2] = [|| mojang("PolarBlunk"), || no_player("nobody")];
+    let nobody = "No player is named Nobody.";
+    let no_roll = Card::new(
+        GREEN,
+        None,
+        vec!["**PolarBlunk** has no dice rolls yet.".into()],
+        vec![],
+    );
     let cases = [
-        ("PolarBlunk", found[0], no_roll, GREEN),
-        ("Nobody", found[1], "No player is named Nobody.", RED),
+        (
+            "PolarBlunk",
+            found[0],
+            "PolarBlunk has no dice rolls yet.",
+            no_roll,
+        ),
+        (
+            "Nobody",
+            found[1],
+            nobody,
+            answer("Dice stats", nobody, RED),
+        ),
     ];
-    for (name, found, text, color) in cases {
+    for (name, found, text, expected) in cases {
         let (mut core, now) = start(vec![]);
         core.handle(steve_types(&format!("!dice stats {name}")), now);
         assert_eq!(answers(&mut core, found(), now), text);
         let (mut core, now) = start(vec![]);
         core.handle(slash_with(OTHER_CHANNEL, "dicestats", &[name]), now);
         let card = answer_card(core.handle(found(), now));
-        assert_eq!(card, answer("Dice stats", text, color));
+        assert_eq!(card, expected);
     }
     let (mut core, now) = start(vec![]);
     let text = "That is not a valid player name.";
@@ -125,45 +141,76 @@ fn a_member_without_a_link_a_player_without_a_roll_and_a_name_of_nobody_get_a_te
     );
 }
 
+fn dicestats_card(rows: Vec<DiceCount>, player: &str) -> Card {
+    let kept = Kept {
+        links: vec![link(7, "Steve")],
+        ..dice_kept(&MEMBERS, rows)
+    };
+    let (mut core, now) = dice_core(&MEMBERS, kept, &[]);
+    answer_card(core.handle(slash_with(OTHER_CHANNEL, "dicestats", &[player]), now))
+}
+
+const NO_HIGH_CLASS: &str = "**High Class Archfiend Dice**\nNo rolls yet.";
+
 // The predictions are 200 × 6665/6666 ÷ 24 and 12 × 665/666 ÷ 16.
 #[test]
 fn the_card_of_dicestats_shows_both_dice() {
-    let facts = |player: &str| {
-        let (mut core, now) = start(vec![link(7, "Steve")]);
-        let card = answer_card(core.handle(slash_with(OTHER_CHANNEL, "dicestats", &[player]), now));
-        let name = if player.is_empty() { "Steve" } else { player };
-        assert_eq!(card.sections[0], format!("**{name}**"));
-        assert!(matches!(card.head, Some(CardHead::Thumbnail(_))));
-        card.sections[1].clone()
-    };
+    let card = dicestats_card(rows(), "");
+    assert_eq!(card.head, Some(CardHead::Thumbnail(STEVE)));
     assert_eq!(
-        facts(""),
-        facts_section(&[
-            ("Dice profit", "up 6.7M coins"),
-            ("Place on the dice board", "2 of 3"),
-            (
-                "Archfiend Dice",
-                "200 rolls, down 13.3M coins\n8 sixes, 8.3 expected\nDry streak: 12 rolls, longest 60\nLongest win streak: 2"
-            ),
-            (
-                "High Class Archfiend Dice",
-                "12 rolls, up 20M coins\n1 six, 0.7 expected\nDry streak: 3 rolls, longest 5\nLongest win streak: 1"
-            ),
-            ("Archfiend Dyes", "1"),
-        ])
+        card.sections,
+        [
+            "**Steve** is **up 6.7M** coins.\n#2 of 3 on the dice board, 1 Archfiend Dye",
+            "**Archfiend Dice**\n\
+             200 rolls, down 13.3M coins\n\
+             8 sixes, 8.3 expected\n\
+             Dry streak 12 rolls, longest 60\n\
+             Longest win streak 2",
+            "**High Class Archfiend Dice**\n\
+             12 rolls, up 20M coins\n\
+             1 six, 0.7 expected\n\
+             Dry streak 3 rolls, longest 5\n\
+             Longest win streak 1",
+        ]
     );
-    let bob = [
-        ("Dice profit", "down 4.7M coins"),
-        ("Place on the dice board", "3 more rolls for a place"),
-        (
-            "Archfiend Dice",
-            "7 rolls, down 4.7M coins\nno sixes, 0.3 expected\nDry streak: 0 rolls, longest 0\nLongest win streak: 0",
-        ),
-        ("High Class Archfiend Dice", "no rolls yet"),
-        ("Archfiend Dyes", "0"),
-    ];
-    assert_eq!(facts("Bob"), facts_section(&bob));
-    assert!(facts("Dave").contains("**Place on the dice board** · 1 of 3"));
+}
+
+#[test]
+fn the_card_of_dicestats_without_a_dye_or_a_place_or_with_one_dice() {
+    assert_eq!(
+        dicestats_card(rows(), "Dave").sections,
+        [
+            "**Dave** is **up 8.3M** coins.\n#1 of 3 on the dice board",
+            "**Archfiend Dice**\n\
+             100 rolls, up 8.3M coins\n\
+             5 sixes, 4.2 expected\n\
+             Dry streak 0 rolls, longest 0\n\
+             Longest win streak 0",
+            NO_HIGH_CLASS,
+        ]
+    );
+    assert_eq!(
+        dicestats_card(rows(), "Bob").sections,
+        [
+            "**Bob** is **down 4.7M** coins.\n3 more rolls for a place",
+            "**Archfiend Dice**\n\
+             7 rolls, down 4.7M coins\n\
+             No sixes, 0.3 expected\n\
+             Dry streak 0 rolls, longest 0\n\
+             Longest win streak 0",
+            NO_HIGH_CLASS,
+        ]
+    );
+    let dyes = vec![DiceCount {
+        sevens: 2,
+        ..count("Bob", Dice::High, 9, 1)
+    }];
+    let card = dicestats_card(dyes, "Bob");
+    assert_eq!(
+        card.sections[0],
+        "**Bob** is **up 40M** coins.\n1 more roll for a place, 2 Archfiend Dyes"
+    );
+    assert_eq!(card.sections[1], "**Archfiend Dice**\nNo rolls yet.");
 }
 
 #[test]
@@ -256,5 +303,5 @@ fn dicestats_without_a_name_answers_a_linked_member_at_once() {
     else {
         panic!("{actions:?}");
     };
-    assert_eq!(card.sections[0], "**Steve**");
+    assert!(card.sections[0].starts_with("**Steve** is "), "{card:?}");
 }

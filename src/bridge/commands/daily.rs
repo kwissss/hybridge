@@ -1,9 +1,10 @@
 use std::time::Instant;
 
-use super::chips::{NO_LINK, bold_count, chips_command};
-use super::fun::{answered, refused};
+use super::chips::{NO_LINK, bold_count, chips_command, with_balance};
+use super::fun::{answer, refused};
 use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::{duration, thousands};
+use crate::bridge::cards::GREEN;
 use crate::bridge::{Action, Core, Key};
 
 pub const DAILY: Definition = Definition {
@@ -38,12 +39,9 @@ fn daily(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         1 => String::new(),
         days => format!(" for day {} in a row", thousands(days.into())),
     };
-    let rest = format!(
-        " got {}{streak}, and now has {}.",
-        bold_count(daily.chips),
-        thousands(daily.balance)
-    );
+    let did = format!(" got {}{streak}", bold_count(daily.chips));
+    let rest = with_balance(&did, daily.balance);
     let mut actions = vec![daily.save];
-    actions.extend(answered(core, invocation, &rest));
+    actions.extend(answer(core, invocation, rest, GREEN));
     actions
 }

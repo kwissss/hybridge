@@ -84,6 +84,16 @@ pub(super) fn heads_of(rows: &[BoardRow]) -> HeadWait {
 }
 
 impl Core {
+    // The row of a player at this place, with a value such as "9.75". Discord counts a list such as
+    // "1." itself, so it would hide a shared place.
+    pub(super) fn board_row(&self, place: usize, player: PlayerUuid, value: &str) -> BoardRow {
+        BoardRow {
+            place: format!("#{place}"),
+            player,
+            text: format!("**{}** · {value}", self.shown_name(&player)),
+        }
+    }
+
     // The rows of one page, whose heads stand in one line. The blank mark holds the place of a
     // missing head. The card of the rows takes `heads_of`, or nothing uploads a missing head.
     pub(super) fn board_rows(&self, rows: &[BoardRow]) -> Vec<String> {

@@ -1,14 +1,13 @@
 use std::time::Instant;
 
-use super::chips::{AMOUNT, NoStake, bold_count, chips_command, same_answer, stake};
-use super::fun::refused;
+use super::chips::{AMOUNT, NoStake, bold_count, chips_command, stake, with_balance};
+use super::fun::{AfterName, named_answer, refused};
 use super::player_commands::{AskedPlayer, PlayerCommand};
-use super::{CORRECTION_COOLDOWN, Definition, Invocation, PLAYER, failure_card};
-use crate::bridge::answer_style::thousands;
+use super::{CORRECTION_COOLDOWN, Definition, Invocation, PLAYER};
 use crate::bridge::bold::bold;
+use crate::bridge::cards::{GREEN, RED};
 use crate::bridge::directory::Player;
-use crate::bridge::discord_text::OutsideText;
-use crate::bridge::{Action, Cause, CommandAnswer, Core, Requester};
+use crate::bridge::{Action, Cause, Core, Requester};
 
 pub const PAY: Definition = Definition {
     cooldown: CORRECTION_COOLDOWN,
@@ -78,20 +77,15 @@ impl Core {
         }
         let Some((balance, save)) = self.move_chips(from.uuid, to.uuid, chips) else {
             let why = NoStake::too_few(self, from);
-            let text = |prefix: &str| format!("{}{}", from.name.plain(), why.hint(prefix, USAGE));
-            let line = text(self.settings.command_prefix());
-            let card = failure_card(PAY.title, &OutsideText::from(text("/")).to_string());
-            return self.answer(requester, CommandAnswer::new(line, card));
+            let rest = AfterName::refusal(self, |prefix| why.hint(prefix, USAGE));
+            let answer = named_answer(from.name.plain(), Some(from.uuid), rest, RED);
+            return self.answer(requester, answer);
         };
-        let line = format!(
-            "{} paid {} {}, and now has {}.",
-            bold(from.name.plain()),
-            bold(to.name.plain()),
-            bold_count(chips),
-            thousands(balance)
-        );
+        let did = format!(" paid {} to {}", bold_count(chips), bold(to.name.plain()));
+        let rest = with_balance(&did, balance);
+        let answer = named_answer(from.name.plain(), Some(from.uuid), rest, GREEN);
         let mut actions = vec![save];
-        actions.extend(self.answer(requester, same_answer(PAY.title, line)));
+        actions.extend(self.answer(requester, answer));
         actions
     }
 }
