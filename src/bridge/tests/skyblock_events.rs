@@ -79,7 +79,6 @@ pub(super) fn card_of(sections: &[&str]) -> Action {
     }
 }
 
-// The sections sit apart with a small gap.
 pub(super) fn voting(sections: &[&str]) -> Action {
     let mut action = card_of(sections);
     if let Action::PostCard { card, .. } = &mut action {

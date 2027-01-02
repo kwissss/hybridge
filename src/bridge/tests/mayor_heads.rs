@@ -89,18 +89,70 @@ fn without_the_list_of_emojis_no_head_is_uploaded() {
     assert_eq!(upload(&actions), None);
 }
 
+// The texture IDs stand in issue #769.
 #[test]
 fn each_head_comes_from_the_texture_of_its_mayor() {
+    let expected = [
+        (
+            "mayor_aatrox",
+            "c1bdf505bb8c0f1f3365a03032de1931663ff71c57e022558de312b8f1b5c445",
+        ),
+        (
+            "mayor_cole",
+            "16422de08848952d1cbead66bbbad6f07191bdcc952f3d1036aeb0c22938f39b",
+        ),
+        (
+            "mayor_diana",
+            "83cc1cf672a4b2540be346ead79ac2d9ed19d95b6075bf95be0b6d0da61377be",
+        ),
+        (
+            "mayor_diaz",
+            "9cf4737cd444b590545734a6408cbe23c182f4283f167a3e3c09532ccbef17f9",
+        ),
+        (
+            "mayor_finnegan",
+            "e7747fbee9fb39be39b00d3d483eb2f88b4bae82417ab5cb1b1aa930dd7b6689",
+        ),
+        (
+            "mayor_foxy",
+            "3485a717fa0f51d7fadc66a5d5e9853905bef914e3b2848a2f128e63d2db87",
+        ),
+        (
+            "mayor_marina",
+            "807fc9bee8d3344e840e4031a37249a4c3c87fc80cf16432cc5c2153d1f9c53d",
+        ),
+        (
+            "mayor_paul",
+            "1b59c43d8dbccfd7ec6e6394b6304b70d4ed315add0494ee77c733f41818c73a",
+        ),
+        (
+            "mayor_dante",
+            "5af658e00ac0d0ce0686e79f59c067b9577c01ba57ad8c6575db8490c3161772",
+        ),
+        (
+            "mayor_derpy",
+            "f450d12692886c47b078a38f4d492acfe61216e2d0237ab82433409b3046b464",
+        ),
+        (
+            "mayor_jerry",
+            "822d8e751c8f2fd4c8942c44bdb2f5ca4d8ae8e575ed3eb34c18a86e93b",
+        ),
+        (
+            "mayor_scorpius",
+            "b386737afaf804f173e07750b77792ec1769a007a3b6170b7f7c382149bfc78c",
+        ),
+    ];
     let mut core = core_from(settings());
     let now = Instant::now();
-    let first = upload(&core.handle(listed(&HEADS[1..]), now)).unwrap();
+    let mut textures = Vec::new();
+    let mut next = upload(&core.handle(listed(&[]), now));
+    while let Some(mayor) = next {
+        textures.push((mayor.emoji_name(), mayor.texture));
+        next = upload(&core.handle(answer(mayor, None), now));
+    }
     assert_eq!(
-        first.texture,
-        "c1bdf505bb8c0f1f3365a03032de1931663ff71c57e022558de312b8f1b5c445"
-    );
-    assert_eq!(
-        crate::bridge::head_of_texture(first.texture),
-        "https://nmsr.nickac.dev/face/c1bdf505bb8c0f1f3365a03032de1931663ff71c57e022558de312b8f1b5c445?width=128"
+        textures,
+        expected.map(|(name, texture)| (name.to_string(), texture))
     );
 }
 
@@ -304,6 +356,7 @@ fn the_post_about_the_voting_has_a_head_for_each_candidate_and_the_end_when_it_i
     }
 }
 
+// Hypixel's chat changes "EZPZ", and the bridge channel shows a changed line without the heads.
 #[test]
 fn mayor_has_the_head_of_each_right_before_the_name() {
     let election = ELECTION.replace("EZPZ", "Prospection");

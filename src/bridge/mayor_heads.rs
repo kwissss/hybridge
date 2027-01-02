@@ -83,7 +83,7 @@ pub(super) struct MayorHeads {
 }
 
 impl MayorHeads {
-    // The head of the mayor with this name and then the gap, or nothing without a head.
+    // Empty for a mayor without a head, so that the gap goes too.
     pub(super) fn before(&self, name: &OutsideText, gap: &str) -> String {
         (self.ids.iter())
             .find(|(mayor, _)| mayor.name.eq_ignore_ascii_case(name.plain()))
