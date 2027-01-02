@@ -259,10 +259,10 @@ fn a_coleweight_board_shows_only_the_names_in_bold() {
     for (command, expected) in [
         (
             "!cw top",
-            "Top coleweight, #1 **Alex** 101.5, #2 **Bob** 50",
+            "Top Coleweight, #1 **Alex** 101.5, #2 **Bob** 50",
         ),
-        ("!cw week", "Top coleweight (7d), #1 **Alex** +1.5 (1d)"),
-        ("!cw month", "Top coleweight (30d), #1 **Alex** +1.5 (1d)"),
+        ("!cw week", "Top Coleweight (7d), #1 **Alex** +1.5 (1d)"),
+        ("!cw month", "Top Coleweight (30d), #1 **Alex** +1.5 (1d)"),
     ] {
         days.at += Duration::from_secs(10);
         let actions = days.core.handle(steve_types(command), days.at);
@@ -303,8 +303,8 @@ fn a_competition_shows_its_start_or_the_names_of_the_first_in_bold() {
     assert_eq!(
         competition_texts(&mut world),
         (
-            "Nobody who signed up for Winter Rush has gained coleweight yet. It ends in 2d 23h.".into(),
-            "Nobody who signed up for Winter Rush has gained coleweight yet. It ends <t:1700352000:R>.".into()
+            "Nobody who signed up for Winter Rush has gained Coleweight yet. It ends in 2d 23h.".into(),
+            "Nobody who signed up for Winter Rush has gained Coleweight yet. It ends <t:1700352000:R>.".into()
         )
     );
     world.weigh(&[(ALEX, 102.0), (BOB, 105.5)]);
@@ -413,6 +413,6 @@ fn nextrank_shows_the_own_global_place_in_bold_and_not_the_one_it_needs() {
     let mut actions = core.handle(line("Guild > [MVP+] Alex [Member]: !nextrank"), now);
     actions.extend(core.handle(fetched(coleweight(ALEX), &at_place(17_745)), now));
     let expected =
-        "**Alex**'s next rank is **Elite**, with coleweight place **17,745** (needs the top 5).";
+        "**Alex**'s next rank is **Elite**, with Coleweight place **17,745** (needs the top 5).";
     assert_shown(&mut core, actions, now, expected);
 }

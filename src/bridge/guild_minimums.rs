@@ -45,7 +45,7 @@ impl Settings {
         }
     }
 
-    // The place can't be read while coleweight is off.
+    // The place can't be read while Coleweight is off.
     pub(super) fn place_check(&self) -> Check<()> {
         match self.max_coleweight_place() {
             None => Check::NotNeeded,

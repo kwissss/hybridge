@@ -30,7 +30,7 @@ pub const COLEWEIGHT_TOP: Definition = Definition {
     ..Definition::new(
         "coleweighttop",
         "Coleweight top",
-        "Show the guild by coleweight, or by the gain of 7 or 30 days",
+        "Show the guild by Coleweight, or by the gain of 7 or 30 days",
         Level::Everyone,
         CORRECTION_COOLDOWN,
         Run::Answer(coleweight_top),
@@ -80,20 +80,20 @@ impl Core {
         let Some(period) = period else {
             let board = self.coleweight_board();
             if board.is_empty() {
-                let none = "There are no coleweights yet. Hybridge reads every member once a day.";
+                let none = "There are no Coleweights yet. Hybridge reads every member once a day.";
                 return Err(none.into());
             }
             return Ok(board);
         };
         if !self.any_gain_known() {
             let none =
-                "Nobody has a coleweight gain yet. The first ones show after two daily reads.";
+                "Nobody has a Coleweight gain yet. The first ones show after two daily reads.";
             return Err(none.into());
         }
         let board = self.gains_board(period);
         if board.is_empty() {
             let days = last_days(period);
-            return Err(format!("Nobody gained coleweight in {days}."));
+            return Err(format!("Nobody gained Coleweight in {days}."));
         }
         Ok(board)
     }
@@ -116,7 +116,7 @@ impl Core {
                 format!("#{place} {} {weight}", name.before_number())
             })
             .collect();
-        let line = format!("Top coleweight, {}", first.join(", "));
+        let line = format!("Top Coleweight, {}", first.join(", "));
         CommandAnswer::new(line, self.top_card(&board, None))
     }
 
@@ -134,7 +134,7 @@ impl Core {
                 format!("#{place} {} +{gain}{history}", bold(name.plain()))
             })
             .collect();
-        let line = format!("Top coleweight ({period}d), {}", first.join(", "));
+        let line = format!("Top Coleweight ({period}d), {}", first.join(", "));
         CommandAnswer::new(line, self.top_card(&board, Some(period)))
     }
 
@@ -190,7 +190,7 @@ impl Core {
             let (place, amount) = (row.place, decimals(row.weight));
             top.push_str(&match period {
                 Some(_) => format!("\nYou are **#{place}** with a gain of {amount}."),
-                None => format!("\nYou are **#{place}** with {amount} coleweight."),
+                None => format!("\nYou are **#{place}** with {amount} Coleweight."),
             });
         }
         Ok(Standings {

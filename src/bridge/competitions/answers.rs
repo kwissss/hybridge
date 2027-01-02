@@ -246,7 +246,7 @@ impl Core {
         let mut top = heading(competition);
         if let Some(row) = own.map(|index| &board[index]) {
             let (place, gain) = (row.place, decimals(row.weight));
-            top.push_str(&format!("\nYou are **#{place}** with {gain} coleweight."));
+            top.push_str(&format!("\nYou are **#{place}** with {gain} Coleweight."));
         }
         let running = competition.stage == Stage::Running;
         Ok(Standings {
@@ -313,7 +313,7 @@ impl Core {
         } else if first.is_empty() {
             let told = |name: &str| {
                 let nobody =
-                    format!("Nobody who signed up for {name} has gained coleweight yet. It");
+                    format!("Nobody who signed up for {name} has gained Coleweight yet. It");
                 change.told(&nobody, ".")
             };
             told(&self.name_that_fits(&name, |name| told(name).0))
@@ -333,7 +333,7 @@ impl Core {
         let rows = if board.is_empty() {
             signed_up(0)
         } else if first.is_empty() {
-            "Nobody who signed up has gained coleweight yet.".into()
+            "Nobody who signed up has gained Coleweight yet.".into()
         } else {
             let left_out = board.len().saturating_sub(SHOWN);
             buttons.extend(full_button(Board::Competition(competition.id), left_out));

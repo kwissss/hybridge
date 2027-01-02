@@ -147,6 +147,7 @@ mod guild_notifications;
 mod guild_of;
 mod guild_settings;
 mod head_emojis;
+mod head_places;
 mod held_demotions;
 mod help;
 mod help_cards;
@@ -304,6 +305,7 @@ mod panel_lists;
 mod panel_overview;
 mod panel_redraws;
 mod panel_topics;
+mod patch_notes;
 mod pending_approvals;
 mod permissions;
 mod personal_bests;
@@ -557,6 +559,7 @@ fn settings() -> Settings {
         .with_coleweight(false)
         .with_hypixel_status(false)
         .with_skyblock_updates(false)
+        .with_patch_notes(false)
         // A relayed line then waits for no head, and chat_looks.rs varies the look.
         .with_card_head(HeadSize::Off)
         .with_chat_guild_rank(false)

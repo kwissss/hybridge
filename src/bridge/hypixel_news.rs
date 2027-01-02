@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
 
@@ -7,6 +7,7 @@ use super::calendar::timestamp;
 use super::cards::{GREEN, RED, YELLOW, alert, unix};
 use super::discord_text::OutsideText;
 use super::fetches::Fetch;
+use super::patch_notes::PatchNotes;
 use super::skyblock_election::Election;
 use super::skyblock_events::SkyBlockEvents;
 use super::{Action, Card, Chat, Core, Part};
@@ -15,12 +16,12 @@ const READ_INTERVAL: Duration = Duration::from_secs(300);
 const STATUS_PAGE: &str = "https://status.hypixel.net";
 // The words that name the parts of Hypixel that nobody plays on.
 const OUTSIDE_THE_GAME: [&str; 6] = ["Forums", "Wiki", "Store", "Support", "Dashboard", "API"];
-// A version that Hypixel changed longer ago is old news, such as one from while the bridge was
-// down or the news was off.
-const NEW_VERSION: Duration = Duration::from_secs(24 * 3600);
+// A version or a thread of patch notes that is older is old news, such as one from while the bridge
+// was down or the news was off.
+pub(super) const OLD_NEWS: Duration = Duration::from_secs(24 * 3600);
 
 // The cards in the guild channel and the lines in guild chat about Hypixel itself: incidents and
-// maintenance on its status page, new SkyBlock versions, and SkyBlock events.
+// maintenance on its status page, new SkyBlock versions, patch notes, and SkyBlock events.
 pub(super) struct HypixelNews {
     next_read: Option<Instant>,
     // Apart, because each read replaces the updates of its own list.
@@ -28,6 +29,7 @@ pub(super) struct HypixelNews {
     maintenance_updates: SeenUpdates,
     // Kept across a restart, so a version that came shortly before a start still posts.
     version: Option<String>,
+    pub(super) patch_notes: PatchNotes,
     pub(super) skyblock_events: SkyBlockEvents,
 }
 
@@ -135,12 +137,13 @@ fn planned(entry: &Value) -> Option<(u64, u64)> {
 }
 
 impl HypixelNews {
-    pub(super) fn new(version: Option<String>) -> Self {
+    pub(super) fn new(version: Option<String>, last_patch_notes: Option<SystemTime>) -> Self {
         Self {
             next_read: None,
             incident_updates: SeenUpdates::default(),
             maintenance_updates: SeenUpdates::default(),
             version,
+            patch_notes: PatchNotes::new(last_patch_notes),
             skyblock_events: SkyBlockEvents::default(),
         }
     }
@@ -164,6 +167,9 @@ impl Core {
         }
         if self.settings.skyblock_updates() {
             actions.extend(self.fetch(Fetch::SkyBlockVersion, now));
+        }
+        if self.settings.patch_notes() {
+            actions.extend(self.fetch(Fetch::PatchNotes, now));
         }
         if self.settings.new_mayor() || self.settings.election_opens() {
             actions.extend(self.fetch(Fetch::Election, now));
@@ -253,9 +259,9 @@ impl Core {
             let section = format!(
                 "### {}\n**{}** · {}{planned}\n-# Hypixel status · [View the {noun}]({STATUS_PAGE}/incidents/{})",
                 OutsideText::from(update.name),
-                update.status.shown(),
+                OutsideText::from(update.status.shown()),
                 OutsideText::from(update.body),
-                update.page,
+                OutsideText::from(update.page),
             );
             actions.extend(self.post_news(alert(section, update.status.color())));
             let body = update.body.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -279,7 +285,7 @@ impl Core {
         let updated = updated.map(|millis| UNIX_EPOCH + Duration::from_millis(millis));
         // Hypixel's clock can be ahead of the bridge's.
         let new = updated.is_some_and(|at| {
-            (self.wall_time(now).duration_since(at)).map_or(true, |age| age < NEW_VERSION)
+            (self.wall_time(now).duration_since(at)).map_or(true, |age| age < OLD_NEWS)
         });
         if first || !new {
             return actions;

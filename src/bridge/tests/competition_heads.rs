@@ -108,7 +108,7 @@ fn the_result_gets_an_edit_when_its_missing_heads_come_and_none_after_it() {
         uuid: BOB,
         upload: HeadUpload::Same,
     };
-    let won = "## 🏆 Winter Rush\n**Alex** won with 10 coleweight.";
+    let won = "## 🏆 Winter Rush\n**Alex** won with 10 Coleweight.";
     assert_eq!(
         plain_places(&result.sections[..2].join("\n")),
         format!(
@@ -157,7 +157,7 @@ fn a_result_from_before_the_list_of_the_emojis_gets_its_heads() {
     world.forget();
     world.start_again();
     world.wait(3);
-    let won = "## 🏆 Winter Rush\n**Alex** won with 10 coleweight.";
+    let won = "## 🏆 Winter Rush\n**Alex** won with 10 Coleweight.";
     let result = &world.posts.last().unwrap().sections[0];
     assert_eq!(*result, format!("{won}\n🥇 **Alex** · 10"));
     for event in emojis_of(&[]) {

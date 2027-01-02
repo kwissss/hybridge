@@ -197,7 +197,7 @@ fn answer(core: &mut Core, period: &str, now: Instant) -> Card {
     card.unwrap()
 }
 
-// A guild of 13 that gained 1 to 13 coleweight, with the member with ID 7 in the last place, and
+// A guild of 13 that gained 1 to 13 Coleweight, with the member with ID 7 in the last place, and
 // with the head of the first one.
 fn guild_with_gains() -> (Core, Instant) {
     let day = Duration::from_secs(86_400);
@@ -235,7 +235,7 @@ fn coleweighttop_is_a_board_with_heads() {
     let read = "<t:1700000000:R>";
     let gained = "The guild gained 91 Coleweight · ";
     for (period, button, title, gained, own) in [
-        ("", "weights", "", "", "with 1 coleweight"),
+        ("", "weights", "", "", "with 1 Coleweight"),
         ("week", "week", " · last 7 days", gained, "with a gain of 1"),
         (
             "month",

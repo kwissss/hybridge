@@ -3,7 +3,7 @@ use super::competition_standings::signed_up;
 use super::competition_world::november;
 use super::*;
 
-const QUESTION: &str = "## 🏆 Winter Rush\nWho gains the most coleweight?";
+const QUESTION: &str = "## 🏆 Winter Rush\nWho gains the most Coleweight?";
 const NOTE: &str =
     "-# You need a linked Minecraft account. Run /link first, or type `!comp join` in guild chat.";
 const COUNTS: [(&[&str], &str); 3] = [

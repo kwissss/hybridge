@@ -39,7 +39,7 @@ fn without_key(start: (Settings, Kept)) -> (Settings, Kept) {
 }
 
 fn run_starts(actions: &[Action]) -> bool {
-    (actions.iter()).any(|action| matches!(action, Action::Save(Part::LastRankRun(Some(_)))))
+    (actions.iter()).any(|action| matches!(action, Action::Save(Part::LastRankRun(None))))
 }
 
 #[test]

@@ -66,7 +66,7 @@ pub(super) struct World {
 }
 
 impl World {
-    // The leaderboards are on, the four members of the guild show 100 coleweight, and the first
+    // The leaderboards are on, the four members of the guild show 100 Coleweight, and the first
     // daily round of the guild is over.
     pub fn new(name: &str) -> World {
         World::with(name, leaderboards_on())

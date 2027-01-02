@@ -234,7 +234,7 @@ impl Core {
         let small: Vec<String> = (self.board_rows(&next).iter())
             .map(|row| format!("-# {row}"))
             .collect();
-        let won = format!("{heading}\n{winners} won with {gain} coleweight.");
+        let won = format!("{heading}\n{winners} won with {gain} Coleweight.");
         let mut sections = vec![format!("{won}\n{}", self.board_rows(&podium).join("\n"))];
         if !small.is_empty() {
             sections.push(small.join("\n"));
@@ -263,7 +263,7 @@ fn no_gain(competition: &Competition) -> &'static str {
     if competition.standings.is_empty() {
         "Nobody signed up."
     } else {
-        "Nobody who signed up gained coleweight."
+        "Nobody who signed up gained Coleweight."
     }
 }
 

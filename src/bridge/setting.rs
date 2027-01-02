@@ -133,13 +133,13 @@ settings! {
         "commands.networth", "networth", Commands, None,
         on_button("Networth", "The command nw. Its prices come from SkyHelper.");
     Coleweight coleweight with_coleweight: Flag(bool) = true,
-        "coleweight.enabled", "coleweight", Commands, None,
+        "coleweight.enabled", "Coleweight", Commands, None,
         on_button(
             "Coleweight",
             "The command cw, join requests, and rank places. The numbers come from ninjune.dev.",
         );
     ColeweightLeaderboards coleweight_leaderboards with_coleweight_leaderboards: Flag(bool) = false,
-        "coleweight.leaderboards", "coleweight leaderboards", Commands, None,
+        "coleweight.leaderboards", "Coleweight leaderboards", Commands, None,
         on_button(
             "Coleweight leaderboards",
             "cw top, cw week, cw month, and competitions.",
@@ -227,11 +227,11 @@ settings! {
         )
         .also_for("the waitlist");
     MaxColeweightPlace max_coleweight_place with_max_coleweight_place: Experience(Option<u32>) = None,
-        "joining.max_coleweight_place", "minimum coleweight place", Joining,
-        short_form("Minimum coleweight place", "Coleweight top (100 = top 100), or off", 10),
+        "joining.max_coleweight_place", "minimum Coleweight place", Joining,
+        short_form("Minimum Coleweight place", "Coleweight top (100 = top 100), or off", 10),
         on_button(
-            "Minimum coleweight place",
-            "only players at this coleweight place or better.",
+            "Minimum Coleweight place",
+            "only players at this Coleweight place or better.",
         )
         .also_for("the waitlist");
     Welcome welcome with_welcome: Flag(bool) = false,
@@ -312,17 +312,20 @@ settings! {
         "auto_ranks.enabled", "automatic ranks", AutoRanks, None,
         on_button(
             "Automatic ranks",
-            "Once a day, moves members up by their days in the guild and their coleweight place.",
+            "Once a day, moves members up by their days in the guild and their Coleweight place.",
         );
     DemoteLostPlace demote_lost_place with_demote_lost_place: Flag(bool) = false,
         "auto_ranks.demote_lost_place", "demotions for a lost place", AutoRanks, None,
-        on_button("Demote for a lost place", "After a week below their rank's coleweight place.");
+        on_button("Demote for a lost place", "After a week below their rank's Coleweight place.");
     HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
         "hypixel_news.status", "Hypixel status news", News, None,
         on_button("Hypixel status", "Posts Hypixel outages, fixes, and maintenance.");
     SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
         "hypixel_news.skyblock_updates", "SkyBlock update news", News, None,
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");
+    PatchNotes patch_notes with_patch_notes: Flag(bool) = true,
+        "hypixel_news.patch_notes", "patch notes news", News, None,
+        on_button("Patch notes", "Posts new SkyBlock patch notes from the Hypixel forum.");
     NewMayor new_mayor with_new_mayor: Flag(bool) = false,
         "hypixel_news.new_mayor", "new mayor news", News, None,
         on_button("New mayor", "").in_group(SKYBLOCK_EVENTS);

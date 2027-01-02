@@ -10,7 +10,7 @@ use super::{Action, Button, Card, Core, Press, Requester, Response};
 
 const BUTTON: &str = "standings:";
 
-// A list of members by coleweight whose card shows only the first ones.
+// A list of members by Coleweight whose card shows only the first ones.
 #[derive(Clone, Copy)]
 pub(super) enum Board {
     Competition(u64),
