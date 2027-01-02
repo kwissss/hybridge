@@ -54,6 +54,35 @@ fn the_card_of_an_expired_request_still_gets_a_late_answer() {
     assert_eq!(card.buttons.len(), 2);
 }
 
+// The level takes more than the 3 seconds that the card waits.
+#[test]
+fn a_late_level_reaches_an_expired_card_but_not_a_joined_one() {
+    let level = || fetched(profiles(STEVE), &profile(STEVE, 20_000));
+    for joins in [true, false] {
+        let (mut core, now) = connected_core_with(linked_steve(settings()));
+        core.handle(line_of_request(), now);
+        let post = core.handle(Event::Tick, now + seconds(3));
+        core.handle(posted(&post, Some(CARD)), now + seconds(3));
+        if joins {
+            core.handle(line(JOINED), now + seconds(4));
+        } else {
+            core.handle(Event::Tick, now + seconds(303));
+        }
+        let late = edits(core.handle(level(), now + seconds(304)));
+        let shown: Vec<_> = (late.iter())
+            .map(|action| match action {
+                Action::EditMessage { card, .. } => &card.sections[..],
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        let expired = [
+            "### The request from [VIP] Steve expired\n**SkyBlock level** · 200\n-# Linked to <@8> · Updated <t:1700000306:R>".to_string(),
+        ];
+        let expected: &[&[String]] = if joins { &[] } else { &[&expired] };
+        assert_eq!(shown, expected, "joins: {joins}");
+    }
+}
+
 // An officer accepted the player in the game before the card went out. Without the join, each case
 // shows a card or accepts the player.
 #[test]
