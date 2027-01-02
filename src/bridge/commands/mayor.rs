@@ -6,6 +6,7 @@ use crate::bridge::answer_style::and_list;
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::cached::Cached;
 use crate::bridge::fetches::{Fetch, unavailable};
+use crate::bridge::mayor_heads::MayorHeads;
 use crate::bridge::skyblock_election::{Election, Politician};
 use crate::bridge::{Action, CommandAnswer, Core, Requester};
 
@@ -103,13 +104,13 @@ impl Core {
             return self.lookup_failure(definition, requester, unavailable(&Fetch::Election));
         };
         let answer = match question {
-            Question::Mayor => {
-                CommandAnswer::in_game(game_line(election)).posted_as(post(election))
-            }
+            Question::Mayor => CommandAnswer::in_game(game_line(election))
+                .posted_as(post(election, &self.mayor_heads)),
             Question::NextMayor => next_mayor_answer(
                 election,
                 self.wall_time(now),
                 self.settings.filtered_words(),
+                &self.mayor_heads,
             ),
         };
         self.answer(requester, answer)
@@ -125,12 +126,16 @@ fn game_line(election: &Election) -> String {
     line.replace(": ", " - ") + "."
 }
 
-fn post(election: &Election) -> String {
-    let mut text = format!("Mayor {}", with_perks(&election.mayor));
+fn post(election: &Election, heads: &MayorHeads) -> String {
+    let line = |office: &str, politician: &Politician| {
+        let head = heads.before(&politician.name, " ");
+        format!("{office} {head}{}", on_discord(&with_perks(politician)))
+    };
+    let mut text = line("Mayor", &election.mayor);
     if let Some(minister) = &election.minister {
-        text += &format!("\nMinister {}", with_perks(minister));
+        text += &format!("\n{}", line("Minister", minister));
     }
-    on_discord(&text)
+    text
 }
 
 fn with_perks(politician: &Politician) -> String {

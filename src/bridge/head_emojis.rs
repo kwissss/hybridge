@@ -58,7 +58,8 @@ pub(super) struct Listed {
     // By the player whose face a check downloads, the head that goes if the face changed. It
     // stays until the answer, and no card shows it meanwhile.
     pub(super) making_room: HashMap<PlayerUuid, PlayerUuid>,
-    pub(super) marks_uploading: usize,
+    // The marks and the heads of mayors that upload.
+    pub(super) others_uploading: usize,
     // An upload that failed is not tried again until the next start.
     pub(super) failed: HashSet<PlayerUuid>,
 }

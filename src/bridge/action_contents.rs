@@ -58,6 +58,7 @@ impl Action {
             | Action::UploadHeadEmoji { .. }
             | Action::DeleteEmoji { .. }
             | Action::UploadMark { .. }
+            | Action::UploadMayorHead(_)
             | Action::DeleteMessage { .. }
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
@@ -129,6 +130,7 @@ impl Action {
             | Action::UploadHeadEmoji { .. }
             | Action::DeleteEmoji { .. }
             | Action::UploadMark { .. }
+            | Action::UploadMayorHead(_)
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)

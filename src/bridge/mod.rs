@@ -132,6 +132,7 @@ mod lost_messages;
 mod lost_ranks;
 mod market_prices;
 mod marks;
+mod mayor_heads;
 mod member_card;
 mod member_card_buttons;
 mod member_card_control;
@@ -263,7 +264,7 @@ use blank_marks::BlankMarks;
 use bridge_account::BridgeAccount;
 pub use cards::{Card, CardHead};
 use cards::{GREEN, RED, YELLOW, alert, notification, small_lines};
-pub use cards::{head, unix};
+pub use cards::{head, head_of_texture, unix};
 pub use causes::{Cause, KeyRequest, Person};
 use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
@@ -347,6 +348,8 @@ use market_prices::MarketPrices;
 pub use market_prices::{BazaarRow, LowestBinRow};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
+pub use mayor_heads::Mayor;
+use mayor_heads::MayorHeads;
 use member_list::MemberList;
 use member_searches::MemberSearches;
 pub use member_sync::MemberSync;
@@ -488,6 +491,7 @@ pub struct Core {
     held_posts: HeldPosts,
     blank_marks: BlankMarks,
     marks: Marks,
+    mayor_heads: MayorHeads,
     // The last write to the database failed.
     writes_failing: bool,
     backups: Backups,
@@ -649,6 +653,7 @@ impl Core {
             held_posts: HeldPosts::default(),
             blank_marks: BlankMarks::default(),
             marks: Marks::new(mark_art),
+            mayor_heads: MayorHeads::default(),
             writes_failing: false,
             backups: Backups::default(),
             player_history_failing: false,

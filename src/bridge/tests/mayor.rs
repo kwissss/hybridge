@@ -143,7 +143,8 @@ fn each_member_waits_10_seconds_between_two_answers() {
     assert_eq!(answers(&mut core, later, at(15)), [gc(PAUL_LINE)]);
 }
 
-const PAUL: &str = "### Paul is the new mayor\n**Marauder** · Dungeon reward chests are 20% cheaper.\n**EZPZ** · Gain 10 bonus score on dungeon runs.\n**Benediction** · Blessings are 25% stronger.\n### Diana is the minister\n**Mythological Ritual** · Minister Diana will sell the Griffin Pet, which lets you find Mythological Creatures and tons of unique items.";
+const PAUL: &str = "### Paul is the new mayor\n**Marauder** · Dungeon reward chests are 20% cheaper.\n**EZPZ** · Gain 10 bonus score on dungeon runs.\n**Benediction** · Blessings are 25% stronger.";
+const DIANA: &str = "### Diana is the minister\n**Mythological Ritual** · Minister Diana will sell the Griffin Pet, which lets you find Mythological Creatures and tons of unique items.";
 
 fn year_before() -> String {
     let before = ELECTION.replace(r#""year": 532"#, r#""year": 531"#);
@@ -174,7 +175,7 @@ fn a_read_for_the_command_announces_a_new_mayor_only_while_the_news_is_on() {
     let news = [
         card_to(
             GUILD_CHANNEL,
-            Card::new(GREEN, None, vec![PAUL.into()], Vec::new()),
+            Card::new(GREEN, None, vec![PAUL.into(), DIANA.into()], Vec::new()),
         ),
         gc(
             "Paul is the new mayor with Marauder, EZP_Z, and Benediction. Diana is the minister with Mythological Ritual.",

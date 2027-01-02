@@ -182,6 +182,11 @@ impl MayorVote {
         Self { year: ended.max(1) }
     }
 
+    pub(super) fn open_end(time: SystemTime) -> Option<SystemTime> {
+        let vote = Self::open_or_next(time);
+        (vote.opens() <= time).then(|| vote.ends())
+    }
+
     pub(super) fn opens(self) -> SystemTime {
         SkyBlockDay((self.year - 1) * DAYS_IN_YEAR + VOTE_OPENS).start()
     }

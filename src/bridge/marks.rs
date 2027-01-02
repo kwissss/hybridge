@@ -154,7 +154,7 @@ impl Core {
     }
 
     pub(super) fn mark_uploaded(&mut self, mark: Mark, emoji: Option<NonZeroU64>) -> Vec<Action> {
-        self.mark_upload_ended(emoji.is_some());
+        self.upload_ended(emoji.is_some());
         let Some(id) = emoji else {
             return Vec::new();
         };
