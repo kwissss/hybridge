@@ -251,7 +251,9 @@ impl Core {
         let changed: Vec<(u64, MessageRef, Card)> = (competitions.all.iter())
             .filter(|competition| competition.open(wall))
             .filter(|competition| competition.stage == Stage::Planned || members_read)
-            .filter(|Competition { id, .. }| !competitions.posting.contains_key(id))
+            .filter(|Competition { id, .. }| {
+                !competitions.posting.contains_key(id) && !self.card_gets_heads(*id)
+            })
             .filter_map(|competition| {
                 let message = competition.card?;
                 let card = self.open_card(competition, wall);
@@ -275,20 +277,32 @@ impl Core {
         edits.collect()
     }
 
-    // Only the heads of a result can change, so it gets edits until the last of them came or
-    // failed.
+    // Each edit holds up the posts behind it, so a card gets its missing heads in one edit, after
+    // the last of them came or failed.
+    fn card_gets_heads(&self, id: u64) -> bool {
+        let shown = self.competitions.shown.get(&id);
+        shown.is_some_and(|card| self.row_heads_uploading(card))
+    }
+
+    // Only the heads of a result can change. The list of the app's emojis can come after the post,
+    // and an edit can start an upload, so the result stays until no head is missing, apart from those that failed.
     pub(super) fn edit_results(&mut self) -> Vec<Action> {
         let mut edits = Vec::new();
         for (id, message) in std::mem::take(&mut self.competitions.results) {
+            if self.card_gets_heads(id) {
+                self.competitions.results.push((id, message));
+                continue;
+            }
             let shown = self.competitions.shown.remove(&id);
             let Some(competition) = self.competitions.get(id) else {
                 continue;
             };
-            let card = self.result_card(competition);
             if !self.access().can_edit_in(message.channel) {
                 continue;
             }
-            if shown.as_ref() != Some(&card) {
+            let card = self.result_card(competition);
+            let changed = shown.as_ref() != Some(&card);
+            if changed {
                 edits.push(Action::EditMessage {
                     message,
                     card: card.clone(),
@@ -296,7 +310,7 @@ impl Core {
                     pings: Vec::new(),
                 });
             }
-            if self.row_heads_uploading(&card) {
+            if changed || self.row_heads_missing(&card) {
                 self.competitions.shown.insert(id, card);
                 self.competitions.results.push((id, message));
             }

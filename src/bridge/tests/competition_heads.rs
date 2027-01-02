@@ -35,7 +35,7 @@ fn only_edit(world: &World) -> &Card {
 }
 
 #[test]
-fn the_live_post_gets_an_edit_when_a_missing_head_comes() {
+fn the_live_post_gets_one_edit_when_its_missing_heads_are_there() {
     let mut world = with_heads("heads-live", &["Alex", "Bob", "Carl"], &[]);
     world.weigh(&[(ALEX, 101.0), (BOB, 103.0), (CARL, 102.0)]);
     world.forget();
@@ -50,25 +50,28 @@ fn the_live_post_gets_an_edit_when_a_missing_head_comes() {
     assert_eq!(uploads(&world), [BOB, CARL, ALEX]);
     world.forget();
     world.handle(uploaded(CARL, Some(3)));
-    world.wait(1);
-    assert_eq!(
-        only_edit(&world).sections[1],
-        format!(
-            "🥇 {BLANK} **Bob** · 3\n🥈 {} **Carl** · 2\n🥉 {BLANK} **Alex** · 1\n{small}",
-            emoji(CARL, 3)
-        )
-    );
+    world.wait(5);
+    // Each edit holds up the posts behind it, so the heads come together.
+    assert_eq!(world.edits, []);
+    // A command shows what is there.
     let asked = world.on_discord("");
     let rows = format!(
         "🥈 {} **Carl** · 2\n🥉 {BLANK} **Alex** · 1",
         emoji(CARL, 3)
     );
     assert!(asked.contains(&rows), "{asked}");
+    world.handle(uploaded(ALEX, Some(1)));
     // A failed upload leaves the blank mark.
-    world.forget();
     world.handle(uploaded(BOB, None));
     world.wait(600);
-    assert_eq!(world.edits, []);
+    assert_eq!(
+        only_edit(&world).sections[1],
+        format!(
+            "🥇 {BLANK} **Bob** · 3\n🥈 {} **Carl** · 2\n🥉 {} **Alex** · 1\n{small}",
+            emoji(CARL, 3),
+            emoji(ALEX, 1)
+        )
+    );
     assert_eq!(uploads(&world), []);
 }
 
@@ -100,6 +103,11 @@ fn the_result_gets_an_edit_when_its_missing_heads_come_and_none_after_it() {
     world.forget();
     world.go_to(november(19, 0, 5));
     let result = world.posts.last().unwrap();
+    // Bob's head is days old, so the bridge checks his face again.
+    let bob = Event::HeadEmojiUploaded {
+        uuid: BOB,
+        upload: HeadUpload::Same,
+    };
     let won = "## 🏆 Winter Rush\n**Alex** won with 10 coleweight.";
     assert_eq!(
         plain_places(&result.sections[..2].join("\n")),
@@ -114,26 +122,55 @@ fn the_result_gets_an_edit_when_its_missing_heads_come_and_none_after_it() {
 
     world.forget();
     world.handle(uploaded(STEVE, Some(4)));
-    world.wait(1);
+    world.handle(uploaded(ALEX, Some(1)));
+    world.wait(5);
+    assert_eq!(world.edits, []);
+    world.handle(bob);
+    world.handle(uploaded(CARL, None));
+    world.wait(5);
     let edit = only_edit(&world);
     assert_eq!(edit.sections.len(), sections);
     assert_eq!(
-        plain_places(&edit.sections[1]),
-        format!("-# #4 {} **Steve** · 1", emoji(STEVE, 4))
+        plain_places(&edit.sections[..2].join("\n")),
+        format!(
+            "{won}\n🥇 {} **Alex** · 10\n🥈 {} **Bob** · 5\n🥉 {BLANK} **Carl** · 3\n\
+             -# #4 {} **Steve** · 1",
+            emoji(ALEX, 1),
+            emoji(BOB, 2),
+            emoji(STEVE, 4)
+        )
     );
-    world.forget();
-    world.handle(uploaded(ALEX, Some(1)));
-    world.handle(uploaded(CARL, None));
-    world.wait(1);
-    let edit = only_edit(&world);
-    assert!(
-        edit.sections[0].contains(&format!("🥇 {} **Alex**", emoji(ALEX, 1))),
-        "{edit:?}"
-    );
-    assert!(edit.sections[0].contains(&format!("🥉 {BLANK} **Carl**")));
     world.forget();
     world.go_to(november(20, 12, 0));
     assert_eq!(world.edits, []);
+}
+
+// The result is still due at a start, and goes out before Discord lists the emojis of the app.
+#[test]
+fn a_result_from_before_the_list_of_the_emojis_gets_its_heads() {
+    let mut world = with_heads("heads-late-list", &["Alex"], &[]);
+    world.weigh(&[(ALEX, 110.0)]);
+    world.go_to(november(18, 23, 50));
+    world.posts_work = false;
+    world.go_to(november(19, 0, 5));
+    world.posts_work = true;
+    world.forget();
+    world.start_again();
+    world.wait(3);
+    let won = "## 🏆 Winter Rush\n**Alex** won with 10 coleweight.";
+    let result = &world.posts.last().unwrap().sections[0];
+    assert_eq!(*result, format!("{won}\n🥇 **Alex** · 10"));
+    for event in emojis_of(&[]) {
+        world.handle(event);
+    }
+    world.wait(3);
+    world.forget();
+    world.handle(uploaded(ALEX, Some(1)));
+    world.wait(3);
+    assert_eq!(
+        only_edit(&world).sections[0],
+        format!("{won}\n🥇 {} **Alex** · 10", emoji(ALEX, 1))
+    );
 }
 
 // Discord names the post of the result only after the last head came.

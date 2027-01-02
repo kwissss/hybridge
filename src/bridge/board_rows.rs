@@ -143,4 +143,18 @@ impl Core {
         let listed = self.head_emojis.listed.as_ref();
         listed.is_some_and(|listed| players.iter().any(|one| listed.uploading.contains(one)))
     }
+
+    // Whether a head of the card's rows can still come. Until the list of the app's emojis is
+    // there, nothing uploads.
+    pub(super) fn row_heads_missing(&self, card: &Card) -> bool {
+        let Some(HeadWait::Rows(players)) = &card.waits else {
+            return false;
+        };
+        let Some(listed) = &self.head_emojis.listed else {
+            return true;
+        };
+        let missing =
+            |one: &PlayerUuid| self.head_shown(*one).is_none() && !listed.failed.contains(one);
+        players.iter().any(missing)
+    }
 }

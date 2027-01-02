@@ -60,7 +60,7 @@ pub(super) struct Listed {
     pub(super) making_room: HashMap<PlayerUuid, PlayerUuid>,
     pub(super) marks_uploading: usize,
     // An upload that failed is not tried again until the next start.
-    failed: HashSet<PlayerUuid>,
+    pub(super) failed: HashSet<PlayerUuid>,
 }
 
 pub(super) struct Emoji {
