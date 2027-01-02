@@ -34,6 +34,11 @@ fn core_after(announced: Option<&str>, running: &'static str) -> Core {
 fn over_time(core: &mut Core, start: Instant, events: Vec<(u64, Event)>) -> Vec<Action> {
     events
         .into_iter()
+        .flat_map(|(second, event)| {
+            with_header(event)
+                .into_iter()
+                .map(move |event| (second, event))
+        })
         .flat_map(|(second, event)| core.handle(event, start + Duration::from_secs(second)))
         .collect()
 }
@@ -230,7 +235,7 @@ fn hypixels_answer_to_the_line_with_the_version_shows_whether_the_account_can_sp
         let start = Instant::now();
         let at = |second| start + Duration::from_secs(second);
         core.handle(account_login("TIDEWATERRRRRRRR"), at(0));
-        core.handle(Event::Connected(Side::Minecraft), at(0));
+        logs_in(&mut core, at(0));
         let actions = core.handle(Event::Tick, at(2));
         assert_eq!(version_saves(&actions), [&saved("0.1.4")], "{name}");
         assert_eq!(shown(actions), [UPDATE_LINE], "{name}");

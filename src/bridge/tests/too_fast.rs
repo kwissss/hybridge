@@ -274,7 +274,7 @@ fn limbo_refused_for_speed_right_after_its_send_goes_again() {
         let mut core = core_from(settings());
         let now = Instant::now();
         let at = |ms| now + Duration::from_millis(ms);
-        let connected = core.handle(Event::Connected(Side::Minecraft), now);
+        let connected = logs_in(&mut core, now);
         assert_eq!(sends(connected), [limbo()], "{refusal}");
         assert_eq!(core.handle(red(refusal), at(100)), [], "{refusal}");
         assert_eq!(sends(core.handle(Event::Tick, at(500))), [limbo()]);

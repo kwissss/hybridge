@@ -33,6 +33,7 @@ fn a_login_with_an_account_of_another_guild_takes_nothing() {
     let mut world = World::new("other-guild-login");
     world.handle(Event::Disconnected(Side::Minecraft));
     world.handle(Event::Connected(Side::Minecraft));
+    world.handle(english_header());
     world.handle(account_login("Dave"));
     let actions = world.list(list_with("MyGuild", "Dave", &["Carl"]));
     assert_eq!(asked_about(&actions), ["MyGuild"]);

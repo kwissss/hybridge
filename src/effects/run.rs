@@ -374,6 +374,11 @@ impl Effects {
             Action::LogCutList(lines) => {
                 warn!(lines = lines.join("\n"), "member list cut short");
             }
+            Action::LogNotificationsOff => {
+                warn!(
+                    "could not turn on the guild join and leave notifications of the bridge account"
+                );
+            }
             Action::LogRefusedFetch { fetch, cause } => {
                 warn!(?fetch, cause, "Hypixel refused a fetch with the Guild key");
             }

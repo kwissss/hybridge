@@ -27,14 +27,15 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 > [!WARNING]
 > Do not use your own account. Hypixel can ban a bridge account.
 
-1. In the game, set the language of the account to English, and keep its guild join and leave notifications on.
-2. Start Hybridge with [Docker Compose](../README.md#docker-compose) or on [Kubernetes](../README.md#kubernetes).
-3. Run `/config` on your Discord server. The first page shows a checklist until the setup is done. If the bot is offline there, see [The bot stays offline](#the-bot-stays-offline).
-4. Press Log in. Only you can see the reply with the Microsoft login link, but the log has the link too.
-5. Open the link in a private browser window, and log in with the bridge account, not your own. The link works for 15 minutes, and then Hybridge posts a new one in the log channel. Without a log channel, press Log in again. If you logged in with the wrong account, pick an admin role that you have under Access in `/config`, and run `/logout` to get a new link.
-6. Invite the account to your guild. Hybridge accepts its first invitation by itself. If the account was in a guild before, set a log channel in `/config` before you invite it, and then press Accept there within 5 minutes.
-7. On the first page of `/config`, pick the guild channel. Guild chat shows there, and messages there go to the game.
-8. Give the account a guild rank, as the next section describes.
+1. Start Hybridge with [Docker Compose](../README.md#docker-compose) or on [Kubernetes](../README.md#kubernetes).
+2. Run `/config` on your Discord server. The first page shows a checklist until the setup is done. If the bot is offline there, see [The bot stays offline](#the-bot-stays-offline).
+3. Press Log in. Only you can see the reply with the Microsoft login link, but the log has the link too.
+4. Open the link in a private browser window, and log in with the bridge account, not your own. The link works for 15 minutes, and then Hybridge posts a new one in the log channel. Without a log channel, press Log in again. If you logged in with the wrong account, pick an admin role that you have under Access in `/config`, and run `/logout` to get a new link.
+5. Invite the account to your guild. Hybridge accepts its first invitation by itself. If the account was in a guild before, set a log channel in `/config` before you invite it, and then press Accept there within 5 minutes.
+6. On the first page of `/config`, pick the guild channel. Guild chat shows there, and messages there go to the game.
+7. Give the account a guild rank, as the next section describes.
+
+Hybridge sets the language of the account to English when it logs in. When Hypixel does not announce the logins of guild members to the account, Hybridge turns its guild join and leave notifications on.
 
 To keep Hypixel from muting the account, Hybridge cuts a Discord message to four lines in the game, and breaks up numbers that look like an IP address.
 

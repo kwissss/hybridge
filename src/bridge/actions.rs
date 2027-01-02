@@ -234,6 +234,8 @@ pub enum Action {
         fetch: Fetch,
         cause: String,
     },
+    // Hypixel did not turn on the guild join and leave notifications of the bridge account.
+    LogNotificationsOff,
     // GitHub answered the read of the latest release with this status and no plain version.
     LogUnreadRelease {
         status: u16,

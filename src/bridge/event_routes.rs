@@ -82,6 +82,7 @@ impl Core {
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {
                 self.bridge_account.logged_in(name, uuid);
+                self.notifications_of(uuid);
                 let mut actions = self.end_first_listed(uuid);
                 actions.extend(self.logged_in_replies(now));
                 actions.extend(self.saved_login_stays());
@@ -95,6 +96,10 @@ impl Core {
             Event::InLimbo(in_limbo) => {
                 self.in_limbo(in_limbo, now);
                 self.message_privacy_moved(in_limbo, now)
+            }
+            Event::TabHeader(header) => {
+                self.tab_header(&header);
+                vec![]
             }
             Event::GameMenuOpened(menu) => self.game_menu_opened(&menu, now),
             Event::GameMenuClosed => {

@@ -34,6 +34,8 @@ fn leaderboard(types_too: bool) -> (&'static str, String) {
     if types_too {
         core.handle(types(name), now);
     }
+    // With a notice, a third member who writes does not start a /g notifications.
+    core.handle(line("Guild > Steve left."), now);
     let mut asks = asked(&core.handle(fetched(coleweight(on_the_way), GOOD), now));
     for second in 0..120 {
         let at = now + Duration::from_secs(second);

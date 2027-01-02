@@ -147,7 +147,7 @@ fn the_member_list_after_a_login_goes_out_ahead_of_a_kick() {
     let (mut core, now) = kick_to_confirm(ranked_kept());
     core.handle(Event::Disconnected(Side::Minecraft), now);
     chat(&mut core, 1..=1, now);
-    let login = core.handle(Event::Connected(Side::Minecraft), now);
+    let login = logs_in(&mut core, now);
     assert_eq!(sends(login), [limbo()]);
     core.handle(submit("Steve"), now);
     assert_eq!(

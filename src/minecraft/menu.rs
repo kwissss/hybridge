@@ -82,7 +82,7 @@ struct Seen {
 // number from the packet with all items, and a click has to name that number. So the bridge reads
 // the packets itself and writes the click itself, and azalea's own state stays as azalea made it.
 // The lock is one of its own, and nothing takes azalea's world under it, for the reason that
-// NewLocation gives.
+// Newest gives.
 #[derive(Clone, Default)]
 pub(super) struct Menus(Arc<Mutex<Seen>>);
 

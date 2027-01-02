@@ -277,9 +277,9 @@ impl Core {
             self.member_list_on_login();
             self.shown_guild.read_once_in_guild();
             self.probe(Probe::First);
-            // Limbo has no lobby chat, so the chat lines are mostly guild chat. It goes ahead
-            // of the online line.
-            self.send_to_limbo();
+            // Limbo has no lobby chat, so the chat lines are mostly guild chat. Once the language
+            // is known, `limbo` goes ahead of all other lines.
+            self.login_language.logged_in(now);
             self.check_slots(now);
         }
         let mut actions: Vec<Action> = transition.alert.into_iter().collect();
@@ -293,6 +293,7 @@ impl Core {
         if side == Side::Minecraft && !up {
             self.start_gap(now);
             self.limbo.disconnected();
+            self.login_language.disconnected(&mut self.send_queue);
             actions.extend(self.message_privacy_disconnected(now));
             let error = self.mark_reaction(Mark::Error);
             actions.extend(self.send_queue.connection_lost(error, now));

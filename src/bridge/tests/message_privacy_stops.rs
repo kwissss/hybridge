@@ -281,11 +281,8 @@ fn a_lost_connection_ends_the_run_and_the_next_login_sends_limbo() {
             "{step}"
         );
         assert_eq!(run.wait(5000), NOTHING, "{step}");
-        assert_eq!(
-            run.event(Event::Connected(Side::Minecraft)),
-            ["limbo"],
-            "{step}"
-        );
+        run.event(Event::Connected(Side::Minecraft));
+        assert_eq!(run.event(english_header()), ["limbo"], "{step}");
         run.wait(1000);
         // A menu or a line that comes now belongs to no run.
         assert_eq!(run.menu(9, "High"), NOTHING, "{step}");

@@ -47,6 +47,7 @@ fn a_line_that_a_disconnect_held_back_goes_out_within_an_hour_or_not_at_all() {
                 world.start_again();
             } else {
                 world.handle(Event::Connected(Side::Minecraft));
+                world.handle(english_header());
             }
             world.go_to(november(15, 12, 0));
             assert_eq!(planned_lines(&world), expected, "{minutes} {restarts}");
@@ -83,6 +84,7 @@ fn a_refused_line_whose_second_try_gets_too_old_does_not_go_again() {
     world.go_to(november(14, 22, 40));
     world.chat_works = true;
     world.handle(Event::Connected(Side::Minecraft));
+    world.handle(english_header());
     world.go_to(november(14, 23, 0));
     assert_eq!(planned_lines(&world), 1);
 }

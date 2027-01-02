@@ -20,7 +20,8 @@ fn send_queue_keeps_half_a_second_between_lines() {
     let relayed = || vec![Action::RelayedToGame(Chat::Guild)];
     let steps = [
         (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
-        (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+        (Event::Connected(Side::Minecraft), 0, vec![]),
+        (english_header(), 0, vec![limbo()]),
         (discord_with_id(1, "one"), 10, vec![]),
         (discord_with_id(2, "two"), 20, vec![]),
         (Event::Tick, 499, vec![]),
@@ -55,7 +56,8 @@ fn send_queue_waits_for_minecraft() {
     let steps = [
         (discord_with_id(1, "one"), 0, vec![]),
         (Event::Tick, 2000, vec![]),
-        (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
+        (Event::Connected(Side::Minecraft), 3000, vec![]),
+        (english_header(), 3000, vec![limbo()]),
         (Event::Tick, 5000, vec![online_line()]),
         (line(REPEAT), 5000, vec![]),
         (Event::Tick, 6000, vec![members()]),
@@ -203,7 +205,8 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     let two = NonZeroU64::new(2).unwrap();
     let steps = [
         (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
-        (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+        (Event::Connected(Side::Minecraft), 0, vec![]),
+        (english_header(), 0, vec![limbo()]),
         (
             line(REPEAT),
             0,
@@ -356,7 +359,8 @@ fn a_muted_bridge_account_raises_one_alert() {
     let mute = "Your mute will expire in 6d 23h 59m";
     let steps = [
         (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
-        (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+        (Event::Connected(Side::Minecraft), 0, vec![]),
+        (english_header(), 0, vec![limbo()]),
         (Event::Tick, 2, vec![online_line()]),
         (echo("Bridge is online."), 2, vec![]),
         (Event::Tick, 3, vec![members()]),
@@ -434,7 +438,7 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
     let at = |s| start + Duration::from_secs(s);
     let mute = "Your mute will expire in 6d 23h 59m";
     core.handle(account_login("TIDEWATERRRRRRRR"), at(0));
-    core.handle(Event::Connected(Side::Minecraft), at(0));
+    logs_in(&mut core, at(0));
     core.handle(Event::Tick, at(2));
     core.handle(line(mute), at(2));
     assert_eq!(sends(core.handle(Event::Tick, at(3))), [members()]);

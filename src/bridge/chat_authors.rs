@@ -109,7 +109,10 @@ impl Core {
         let waits = HeadWait::ChatLineThumbnail(line.number);
         self.held_card_found(waits, uuid, Vec::new());
         let mut actions = match uuid {
-            Some(uuid) => self.seen_in_chat(uuid, line.at),
+            Some(uuid) => {
+                self.missed_logins.wrote(uuid, line.chat, line.at);
+                self.seen_in_chat(uuid, line.at)
+            }
             None => vec![],
         };
         if let Some(command) = line.command {

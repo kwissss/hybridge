@@ -319,7 +319,7 @@ fn a_disconnect_during_the_reads_holds_the_promotions_until_the_bridge_is_back()
     let (at, players, all) = answer_reads(&mut core, listed, now, answer);
     assert_eq!(players.len(), 4);
     assert_eq!(promotions(&all), Vec::<&str>::new());
-    let connected = core.handle(Event::Connected(Side::Minecraft), at);
+    let connected = logs_in(&mut core, at);
     // The list shows that the bridge account is still in the guild.
     let (listed_at, mut back) = read(&mut core, connected, at);
     for second in 0..20 {

@@ -224,7 +224,7 @@ fn post_about_steve(core: &mut Core, player: &str, now: Instant) -> String {
 // The bridge connects again and sees Steve online, before the first member list or in it.
 fn sees_steve(core: &mut Core, events: Vec<Event>, now: Instant) {
     core.handle(DISCONNECT, now);
-    core.handle(RECONNECT, now);
+    logs_in(core, now);
     core.handle(Event::Tick, now + Duration::from_secs(2));
     core.handle(line(REPEAT), now + Duration::from_secs(2));
     core.handle(Event::Tick, now + Duration::from_millis(2500));

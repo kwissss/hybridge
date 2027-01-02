@@ -220,6 +220,7 @@ mod listed_requests;
 mod live_answers;
 mod log_entries;
 mod login_hold;
+mod login_language;
 mod login_notices;
 mod login_replies;
 mod logout;
@@ -250,6 +251,7 @@ mod message_privacy_lines;
 mod message_privacy_stops;
 mod minecraft_names;
 mod mining;
+mod missed_logins;
 mod moderation;
 mod moderation_replies;
 mod mojang_limits;
@@ -278,6 +280,7 @@ mod nickname_previews;
 mod nicknames;
 mod notice_dms;
 mod notification_looks;
+mod notifications_switch;
 mod nucleus;
 mod offer_endings;
 mod offers;
@@ -618,6 +621,27 @@ fn guild_info_packet() -> Event {
 
 fn guild_info_read() -> Action {
     Action::SendInGame("g info".into())
+}
+
+// captured 2027-01-01: the header of the tab list after a login in English.
+const ENGLISH_HEADER: &str = "You are playing on MC.HYPIXEL.NET";
+
+fn english_header() -> Event {
+    Event::TabHeader(ENGLISH_HEADER.into())
+}
+
+// Hypixel shows right after a login that the language of the bridge account is English.
+fn with_header(event: Event) -> Vec<Event> {
+    let login = event == Event::Connected(Side::Minecraft);
+    let header = login.then(english_header);
+    [event].into_iter().chain(header).collect()
+}
+
+fn logs_in(core: &mut Core, now: Instant) -> Vec<Action> {
+    with_header(Event::Connected(Side::Minecraft))
+        .into_iter()
+        .flat_map(|event| core.handle(event, now))
+        .collect()
 }
 
 const ONLINE_QUERY: &str = "g online";

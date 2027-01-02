@@ -106,7 +106,8 @@ impl OwnLine {
 }
 
 enum Stage {
-    // For the answers of the guild commands and the guild reads that went out.
+    // For the answers of the guild commands and the guild reads that went out, and for the first
+    // lines of a login.
     Waiting,
     Leaving(OwnLine),
     Opening(OwnLine),
@@ -274,7 +275,10 @@ impl Core {
             return self.stop_message_privacy("The run took longer than 60 seconds.", now);
         }
         let saw = match &run.stage {
-            Stage::Waiting if self.runner.went_out().next().is_none() => {
+            Stage::Waiting
+                if self.runner.went_out().next().is_none()
+                    && !self.login_language.goes_on(&self.send_queue) =>
+            {
                 self.drop_waiting_limbo();
                 self.send_for_message_privacy("lobby", Stage::Leaving);
                 return vec![];

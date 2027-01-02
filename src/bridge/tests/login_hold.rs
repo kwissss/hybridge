@@ -1,13 +1,13 @@
 use super::reaction_bridge::{Bridge, WAIT};
 use super::*;
 
-struct Session {
+pub(super) struct Session {
     core: Core,
     start: Instant,
 }
 
 impl Session {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut session = Session {
             core: core_from(settings()),
             start: Instant::now(),
@@ -17,7 +17,7 @@ impl Session {
     }
 
     // The lines that go into the game, each with its time in milliseconds.
-    fn sent(&mut self, ms: u64, event: Event) -> Vec<(u64, String)> {
+    pub(super) fn sent(&mut self, ms: u64, event: Event) -> Vec<(u64, String)> {
         let actions = self
             .core
             .handle(event, self.start + Duration::from_millis(ms));
@@ -29,7 +29,7 @@ impl Session {
     }
 
     // A tick each 100 ms. Hypixel shows each line of guild chat back at once.
-    fn ticks(&mut self, from: u64, to: u64) -> Vec<(u64, String)> {
+    pub(super) fn ticks(&mut self, from: u64, to: u64) -> Vec<(u64, String)> {
         let mut sent = Vec::new();
         for ms in (from..=to).step_by(100) {
             let lines = self.sent(ms, Event::Tick);
@@ -44,7 +44,7 @@ impl Session {
     }
 }
 
-fn lines(lines: &[(u64, &str)]) -> Vec<(u64, String)> {
+pub(super) fn lines(lines: &[(u64, &str)]) -> Vec<(u64, String)> {
     (lines.iter())
         .map(|&(ms, line)| (ms, line.into()))
         .collect()
@@ -53,8 +53,9 @@ fn lines(lines: &[(u64, &str)]) -> Vec<(u64, String)> {
 #[test]
 fn after_a_login_the_online_line_waits_2_seconds_and_a_guild_command_does_not() {
     let mut session = Session::new();
-    let connected = session.sent(0, Event::Connected(Side::Minecraft));
-    assert_eq!(connected, lines(&[(0, "limbo")]));
+    session.sent(0, Event::Connected(Side::Minecraft));
+    let first = session.sent(0, english_header());
+    assert_eq!(first, lines(&[(0, "limbo")]));
     assert_eq!(
         session.ticks(100, 10_000),
         lines(&[(500, "g members"), (2000, "gc Bridge is online.")])
@@ -65,6 +66,7 @@ fn after_a_login_the_online_line_waits_2_seconds_and_a_guild_command_does_not() 
 fn a_members_message_waits_too_and_goes_after_the_online_line() {
     let mut session = Session::new();
     session.sent(0, Event::Connected(Side::Minecraft));
+    session.sent(0, english_header());
     session.sent(100, discord("Alice", "hello"));
     let officer = DiscordMessage {
         channel: OFFICER_CHANNEL,
@@ -102,7 +104,8 @@ fn a_reaction_line_waits_too() {
     let mut bridge = Bridge::with_line();
     bridge.fire(0, 7);
     bridge.handle(2000, Event::Disconnected(Side::Minecraft));
-    bridge.handle(WAIT - 500, Event::Connected(Side::Minecraft));
+    let login = bridge.at(WAIT - 500);
+    logs_in(&mut bridge.core, login);
     let hold = bridge.sends(WAIT - 400, WAIT + 1400);
     assert_eq!(hold, [Action::SendInGame("g members".into())]);
     assert_eq!(
