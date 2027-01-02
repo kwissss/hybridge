@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::cards::{GREEN, RED, YELLOW};
+use super::cards::{RED, YELLOW};
 use super::chat_line::ClassifiedLine;
 use super::commands::replies;
 use super::discord_text::OutsideText;
@@ -12,7 +12,8 @@ use super::guild_reads::{Answer, GuildRead};
 use super::head_places::in_code;
 use super::in_game::{GameLine, TooLong};
 use super::line_parser::{self, MotdReply};
-use super::{Action, Card, Core, Mark, MotdSchedule};
+use super::log_entry::LogEntry;
+use super::{Action, Core, Mark, MotdSchedule};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
 pub(super) const MAX_LINES: usize = 9;
@@ -21,6 +22,8 @@ const LONGEST_STEP: &str = "g motd set 9";
 const MAX_LINE: usize = GameLine::room(LONGEST_STEP);
 // Hypixel shows the bridge account the MOTD under this title when it logs in.
 const LOGIN_TITLE: &str = "Guild: Message Of The Day";
+// The characters of a MOTD in an entry. A card holds 4,000, and the longest MOTD has over 2,000.
+const IN_ENTRY: usize = 1500;
 
 #[derive(Default)]
 pub(super) struct Motd {
@@ -215,6 +218,11 @@ fn plan(old: &[String], new: &[String]) -> VecDeque<Step> {
 }
 
 pub(super) fn numbered(lines: &[String]) -> String {
+    numbered_within(lines, usize::MAX)
+}
+
+// The shortened text ends inside its code block.
+fn numbered_within(lines: &[String], most: usize) -> String {
     if lines.is_empty() {
         return "No MOTD".into();
     }
@@ -223,16 +231,13 @@ pub(super) fn numbered(lines: &[String]) -> String {
         .enumerate()
         .map(|(index, line)| format!("{}. {line}", index + 1))
         .collect();
-    format!("```\n{}\n```", in_code(&lines.join("\n")))
-}
-
-// The lines can fill most of a card's 4000 characters, and an audit entry holds the old and the new.
-fn clipped(mut text: String) -> String {
-    if text.len() > 1000 {
-        text.truncate(text.floor_char_boundary(1000));
+    // Three backticks in a line would end the code block.
+    let mut text = in_code(&lines.join("\n")).replace('`', "`\u{200b}");
+    if let Some((end, _)) = text.char_indices().nth(most) {
+        text.truncate(end);
         text.push('…');
     }
-    text
+    format!("```\n{text}\n```")
 }
 
 impl Core {
@@ -414,31 +419,31 @@ impl Core {
                 )
             }
         };
-        let color = match refusal.as_ref().map(OutsideText::plain) {
-            None => GREEN,
-            Some(NO_ANSWER) => YELLOW,
-            Some(_) => RED,
+        let entry = match refusal {
+            None => LogEntry::new(Mark::PageMotd, "MOTD changed", YELLOW),
+            Some(_) => LogEntry::new(Mark::Error, "MOTD not saved", RED),
         };
-        let mut text = String::new();
-        let mut actions = match save.purpose {
+        let member = format!("<@{}>", save.member);
+        let (by, schedule, mut actions) = match save.purpose {
             Purpose::Form(panel) => {
                 self.motd_note(panel, Some(note));
-                vec![]
+                (member, "", vec![])
             }
             purpose => {
-                let (written, actions) = self.schedule_written(purpose, &save.before, &save.after);
-                text = written;
-                actions
+                let complete = refusal.is_none();
+                let (schedule, actions) =
+                    self.schedule_written(purpose, &save.before, &save.after, complete);
+                let by = format!("MOTD schedule, set by {member}");
+                (by, schedule, actions)
             }
         };
-        let mut facts = vec![
-            ("Member".into(), format!("<@{}>", save.member)),
-            ("Before".into(), clipped(numbered(&save.before))),
-            ("After".into(), clipped(numbered(&save.after))),
-        ];
-        facts.extend(refusal.map(|reply| ("Reply".into(), reply.to_string())));
         actions.push(Action::audit(
-            Card::titled("MOTD", &text, color).with_facts(facts),
+            entry
+                .fact("Before", numbered_within(&save.before, IN_ENTRY))
+                .fact("After", numbered_within(&save.after, IN_ENTRY))
+                .fact("By", by)
+                .fact("Schedule", schedule)
+                .fact_if("Reason", refusal),
         ));
         actions
     }

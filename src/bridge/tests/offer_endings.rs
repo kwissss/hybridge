@@ -1,7 +1,7 @@
 use super::join_requests::{JOINED, REQUEST};
 use super::offers::{
-    DAY, INVITED, audit, core_with_offer, core_with_offer_dm, dm_ref, ended, offer, offer_buttons,
-    offer_card, saved_offers,
+    DAY, INVITED, core_with_offer, core_with_offer_dm, dm_ref, ended, offer, offer_buttons,
+    offer_card, offer_ended, saved_offers, slot_offered,
 };
 use super::other_guild::guild_saved;
 use super::player_links::press;
@@ -40,7 +40,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
                 (super::members_page::BRIDGE_ACCOUNT, Some("Guild Master")),
                 (STEVE, None),
             ]),
-            ended("they joined the guild"),
+            ended("They joined the guild.", 6),
             saved_offers(&[9], vec![]),
             // The offer found Steve's UUID, 6 seconds after the wall clock started.
             Action::Save(Part::JoinDates(vec![JoinDate {
@@ -79,7 +79,10 @@ fn a_join_closes_the_offer_dm_and_turns_off_its_buttons() {
         )
         .collect();
     assert_eq!(edits, [&offer_dm_closed_by_join()]);
-    for expected in [ended("they joined the guild"), saved_offers(&[9], vec![])] {
+    for expected in [
+        ended("They joined the guild.", 7),
+        saved_offers(&[9], vec![]),
+    ] {
         assert!(joined.contains(&expected), "{expected:?} in {joined:?}");
     }
 }
@@ -90,7 +93,7 @@ fn a_join_before_discord_named_the_offer_dm_closes_it_once_the_id_comes() {
     let later = now + Duration::from_secs(5);
     let joined = core.handle(line(JOINED), later);
     assert!(
-        joined.contains(&ended("they joined the guild")),
+        joined.contains(&ended("They joined the guild.", 7)),
         "{joined:?}"
     );
     assert!(
@@ -121,7 +124,7 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
                     Vec::new()
                 )),
             },
-            ended("they pressed Later"),
+            ended("They pressed Later.", 6),
             saved_offers(&[9, 8], vec![]),
             edited(TWO, "2 players are waiting."),
             Action::SendInGame("g info".into()),
@@ -140,7 +143,7 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
                     Vec::new()
                 )),
             },
-            ended("they pressed No thanks"),
+            ended("They pressed No thanks.", 6),
             saved_offers(&[9], vec![]),
             Action::SendInGame("g info".into()),
         ]
@@ -176,7 +179,7 @@ fn the_offer_ends_after_24_hours_and_its_dm_buttons_turn_off() {
                 enabled: false,
                 pings: Vec::new(),
             },
-            ended("24 hours passed"),
+            ended("24 hours passed.", 86_402),
             saved_offers(&[9], vec![]),
         ]
     );
@@ -204,7 +207,7 @@ fn an_offer_survives_a_restart() {
     );
     assert_eq!(
         core.handle(Event::Tick, start + Duration::from_secs(3600))[1],
-        ended("24 hours passed")
+        ended("24 hours passed.", 3599)
     );
 }
 
@@ -244,10 +247,7 @@ fn the_offer_follows_its_holder_to_a_new_name() {
         "the holder skips the queue under the new name"
     );
     let actions = core.handle(line("[VIP] Stevie joined the guild!"), later);
-    let ended = audit(
-        "The offer of <@8> (Stevie) ended, because they joined the guild.",
-        YELLOW,
-    );
+    let ended = offer_ended("Stevie", 8, "They joined the guild.", 6);
     assert!(actions.contains(&ended), "{actions:?}");
 }
 
@@ -275,7 +275,7 @@ fn a_ban_ends_the_offer_and_turns_off_its_dm_buttons() {
     let banned = core.handle(ban("Steve"), now + Duration::from_secs(5));
     for expected in [
         offer_banned(),
-        ended("they got banned"),
+        ended("They got banned.", 7),
         saved_offers(&[9], vec![]),
     ] {
         assert!(banned.contains(&expected), "{expected:?} in {banned:?}");
@@ -287,7 +287,7 @@ fn a_ban_before_discord_named_the_offer_dm_turns_off_its_buttons_once_the_id_com
     let (mut core, now, dm) = core_with_offer_dm();
     let later = now + Duration::from_secs(5);
     let banned = core.handle(ban("Steve"), later);
-    assert!(banned.contains(&ended("they got banned")), "{banned:?}");
+    assert!(banned.contains(&ended("They got banned.", 7)), "{banned:?}");
     assert!(
         !banned
             .iter()
@@ -305,7 +305,7 @@ fn a_refused_offer_dm_changes_nothing_after_a_ban() {
     let (mut core, now, dm) = core_with_offer_dm();
     let later = now + Duration::from_secs(5);
     let banned = core.handle(ban("Steve"), later);
-    assert!(banned.contains(&ended("they got banned")), "{banned:?}");
+    assert!(banned.contains(&ended("They got banned.", 7)), "{banned:?}");
     assert_eq!(core.handle(posted(&dm, None), later), []);
 }
 
@@ -317,7 +317,7 @@ fn the_late_id_of_an_earlier_offer_dm_does_not_go_to_the_next_offer() {
     core.handle(press("offer:later", 8), later);
     let read = now + Duration::from_secs(10);
     let offered = super::offers::feed(&mut core, super::offers::info("Members: 123/125"), read);
-    let again = audit("Offered <@8> (Steve) a slot until <t:1700086412:f>.", GREEN);
+    let again = slot_offered(("Steve", STEVE), 8, 12);
     assert!(offered.contains(&again), "{offered:?}");
     assert_eq!(core.handle(posted(&dm, Some(dm_ref())), read), []);
 }
@@ -344,13 +344,10 @@ fn a_ban_ends_each_offer_of_a_player_whose_link_is_gone() {
         super::rank_limits::slash_as("ban", &["Steve", "griefing"], admin),
         now,
     );
-    let second_ended = audit(
-        "The offer of <@9> (Steve) ended, because they got banned.",
-        YELLOW,
-    );
+    let second_ended = offer_ended("Steve", 9, "They got banned.", 2);
     for expected in [
         offer_banned(),
-        ended("they got banned"),
+        ended("They got banned.", 2),
         second_ended,
         saved_offers(&[], vec![]),
     ] {
@@ -386,10 +383,7 @@ fn a_ban_of_the_offer_holder_gives_the_slot_to_the_next_player() {
     let read = now + Duration::from_secs(10);
     let offered = super::offers::feed(&mut core, super::offers::info("Members: 124/125"), read);
     assert!(
-        offered.contains(&audit(
-            "Offered <@9> (Alex) a slot until <t:1700086412:f>.",
-            GREEN
-        )),
+        offered.contains(&slot_offered(("Alex", ALEX), 9, 12)),
         "{offered:?}"
     );
 }

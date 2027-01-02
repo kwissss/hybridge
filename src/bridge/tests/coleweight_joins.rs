@@ -379,7 +379,7 @@ fn an_admin_sets_the_minimum_place_on_the_joining_page() {
     );
     assert_eq!(
         super::setting_entries::audits(&set),
-        ["Minimum Coleweight place · Members › Joining\n**Before:** 5,000\n**After:** 17,000"]
+        ["Minimum Coleweight place · Members › Joining\n**Before** · 5,000\n**After** · 17,000"]
     );
     core.handle(line_of_request(), now);
     let answer = fetched(coleweight(STEVE), &at_place(16_999));

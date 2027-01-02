@@ -47,20 +47,14 @@ fn syncs(actions: &[Action]) -> Vec<&Action> {
         .collect()
 }
 
-// The text of each audit entry, without its footer of the time.
-fn entries(actions: &[Action]) -> Vec<String> {
-    actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => {
-                let text = card.sections.first()?;
-                Some(
-                    text.rsplit_once('\n')
-                        .map_or(text.clone(), |(entry, _)| entry.into()),
-                )
-            }
-            _ => None,
-        })
+// The entry about the end of a run in the tests of three links.
+fn run_ended(header: &str, color: u32, facts: &[(&str, &str)], at: u64) -> Action {
+    log_entry("🎭", header, color, None, facts, at)
+}
+
+fn entries(actions: &[Action]) -> Vec<&Action> {
+    (actions.iter())
+        .filter(|action| matches!(action, Action::Audit { .. }))
         .collect()
 }
 
@@ -117,7 +111,12 @@ fn a_bulk_resync_goes_one_member_at_a_time_and_shows_its_progress() {
     assert!(syncs(&last).is_empty());
     assert_eq!(
         entries(&last),
-        ["**Role sync**\nSynced the roles of 3 members."]
+        [&run_ended(
+            "Role sync finished",
+            GREEN,
+            &[("Members checked", "3")],
+            5
+        )]
     );
     assert!(
         text(&shown).contains("Synced the roles of 3 members."),
@@ -146,7 +145,15 @@ fn the_summary_names_the_members_that_failed_and_why() {
     let summary = "Synced the roles of 1 member.\n\
          -# Not on the Discord server: Alex.\n\
          -# Discord didn't take the changes for Bob. The next sync tries again.";
-    assert_eq!(entries(&last), [format!("**Role sync**\n{summary}")]);
+    let facts = [
+        ("Members checked", "3"),
+        ("Not on the server", "Alex"),
+        ("Not changed", "Bob"),
+    ];
+    assert_eq!(
+        entries(&last),
+        [&run_ended("Role sync finished", YELLOW, &facts, 5)]
+    );
     assert!(text(&shown).contains(summary), "{}", text(&shown));
 }
 
@@ -184,9 +191,14 @@ fn the_summary_names_ten_members_and_counts_the_others() {
         }
         assert_eq!(
             entries(&last),
-            [format!(
-                "**Role sync**\nSynced the roles of 0 members.\n\
-                 -# Not on the Discord server: {names}."
+            [&run_ended(
+                "Role sync finished",
+                YELLOW,
+                &[
+                    ("Members checked", &count.to_string()),
+                    ("Not on the server", &names)
+                ],
+                2
             )]
         );
     }
@@ -215,10 +227,17 @@ fn the_summary_names_a_refused_role_as_refused() {
     core.handle(refused(7), now);
     core.handle(refused(8), now);
     let last = core.handle(answer(9, RoleResult::Done), now);
+    let facts = [
+        ("Members checked", "3"),
+        (
+            "Refused by Discord",
+            "<@&31> for <@7> (Steve)\n<@&31> for <@8> (Alex)",
+        ),
+        ("What to do", "Change these roles by hand."),
+    ];
     assert_eq!(
         entries(&last),
-        ["**Role sync**\nSynced the roles of 1 member.\n\
-          -# Discord refused to change <@&31> for Steve, Alex. Change their roles by hand."]
+        [&run_ended("Role sync finished", YELLOW, &facts, 2)]
     );
 }
 
@@ -232,10 +251,14 @@ fn a_run_that_starts_over_names_the_role_that_was_refused_before() {
     });
     core.handle(refused, now);
     let again = core.handle(panel_press("set:discord.join_roles", &["5"], "b3"), now);
+    let facts = [
+        ("Members checked", "1"),
+        ("Refused by Discord", "<@&31> for <@7> (Steve)"),
+        ("What to do", "Change these roles by hand."),
+    ];
     assert_eq!(
         entries(&again)[1..],
-        ["**Role sync**\nStopped. Synced the roles of 0 members.\n\
-          -# Discord refused to change <@&31> for Steve. Change their roles by hand."]
+        [&run_ended("Role sync stopped", YELLOW, &facts, 2)]
     );
 }
 
@@ -246,11 +269,16 @@ fn stop_ends_the_run_after_the_member_in_flight() {
     assert!(syncs(&stopped).is_empty());
     let shown = text(panel_of(&stopped));
     assert!(shown.contains("Stopping after **Steve**…"), "{shown}");
-    let last = core.handle(answer(7, RoleResult::Done), now);
+    let (last, shown) = answered(&mut core, answer(7, RoleResult::Done), seconds(now, 3));
     assert!(syncs(&last).is_empty());
+    let facts = [("Members checked", "1"), ("Not reached", "2")];
+    assert_eq!(
+        entries(&last),
+        [&run_ended("Role sync stopped", YELLOW, &facts, 5)]
+    );
     let summary = "Stopped. Synced the roles of 1 member.\n\
          -# 2 members not reached keep their old roles until the next sync.";
-    assert_eq!(entries(&last), [format!("**Role sync**\n{summary}")]);
+    assert!(text(&shown).contains(summary), "{}", text(&shown));
 }
 
 // The roles that the bridge no longer manages leave the members that the run did not reach at
@@ -315,12 +343,10 @@ fn without_manage_roles_a_role_change_starts_no_sync_run() {
             .any(|action| matches!(action, Action::SyncRoles(MemberSync { in_run: true, .. }))),
         "{actions:?}"
     );
-    let entries = entries(&actions);
-    assert!(
-        !entries
-            .iter()
-            .any(|entry| entry.contains("Synced the roles")),
-        "{entries:?}"
+    assert_eq!(
+        entry_texts(&actions).len(),
+        1,
+        "only the setting's entry: {actions:?}"
     );
 }
 

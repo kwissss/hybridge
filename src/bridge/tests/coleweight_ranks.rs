@@ -106,11 +106,11 @@ pub(super) fn alerts(actions: &[Action]) -> Vec<&Action> {
         .collect()
 }
 
-pub(super) fn unchecked(names: &str) -> Action {
-    let text = format!(
-        "Automatic ranks couldn't check the Coleweight of {names}, so they stay at their rank. The next daily run tries again."
-    );
-    alert(AlertKind::AutoRanksUnchecked, &text, YELLOW)
+pub(super) fn unchecked(names: &str, at: u64) -> Action {
+    let effect = "They stay at their rank. The next daily run tries again.";
+    let facts = [("Members", names), ("Effect", effect)];
+    let card = log_card("📈", "Coleweight not checked", YELLOW, None, &facts, at);
+    log_alert(AlertKind::AutoRanksUnchecked, card)
 }
 
 // The reads have no fixed order, so a test learns from the read whom the alert names.
@@ -221,7 +221,7 @@ fn a_member_whose_read_failed_gets_no_promotion_and_holds_up_nobody_else() {
     let (_, players, all) = answer_reads(&mut core, listed, now, bob_fails(502));
     assert_eq!(players.len(), 4);
     assert_eq!(promotions(&all), ["Alex Elite"]);
-    assert_eq!(alerts(&all), [&unchecked("Bob")]);
+    assert_eq!(alerts(&all), [&unchecked("Bob", 16)]);
     // The alert comes back only after a run without a failed read.
     let day = |core: &mut Core, count: u32, status| {
         let start = now + (DAY + HOUR) * count;
@@ -252,7 +252,7 @@ fn the_alert_names_every_member_whose_read_failed() {
     let fails = |uuid| answered(coleweight(uuid), 200, r#"{"code":102}"#);
     let (_, _, all) = answer_reads(&mut core, listed, now, fails);
     assert_eq!(promotions(&all), Vec::<&str>::new());
-    assert_eq!(alerts(&all), [&unchecked("Alex, Bob, Carl, Steve")]);
+    assert_eq!(alerts(&all), [&unchecked("Alex, Bob, Carl, Steve", 16)]);
 }
 
 // The alert of a run in a guild with these members, whose reads all fail.
@@ -272,7 +272,9 @@ fn assert_names(members: &[&str], expected: &str) {
     let fails = |uuid| answered(coleweight(uuid), 200, r#"{"code":101,"error":"Unknown1."}"#);
     let (_, read, all) = answer_reads(&mut core, listed, later, fails);
     assert_eq!(read.len(), members.len());
-    assert!(all.contains(&unchecked(expected)), "{all:?}");
+    // Each read takes 2 seconds.
+    let at = 8 + 2 * members.len() as u64;
+    assert!(all.contains(&unchecked(expected, at)), "{all:?}");
 }
 
 #[test]
@@ -329,7 +331,7 @@ fn a_preview_during_a_run_does_not_make_the_run_wait_longer() {
         panic!("{next:?}");
     };
     let ended = core.handle(throttled(second, wait), at(200));
-    assert_eq!(alerts(&ended), [&unchecked("Alex, Bob, Carl, Steve")]);
+    assert_eq!(alerts(&ended), [&unchecked("Alex, Bob, Carl, Steve", 210)]);
 }
 
 #[test]

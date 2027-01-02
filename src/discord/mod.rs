@@ -367,7 +367,6 @@ pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
         user: user.id.into_nonzero(),
         username: author.username,
         name: author.display_name,
-        avatar: avatar(user),
         roles: guild_member_roles(member),
         manager: panel::manages_server(member),
         server: interaction.guild_id.map(Id::into_nonzero),

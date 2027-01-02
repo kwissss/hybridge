@@ -40,7 +40,7 @@ fn an_admin_turns_auto_accept_on_from_the_joining_page() {
     let actions = core.handle(panel_press("toggle:joining.auto_accept", &[], "b1"), now);
     assert_eq!(
         super::setting_entries::audits(&actions),
-        ["Auto-accept · Members › Joining\n**Before:** off\n**After:** on"]
+        ["Auto-accept · Members › Joining\n**Before** · off\n**After** · on"]
     );
     assert_eq!(
         core.handle(line(REQUEST), now),
@@ -84,7 +84,7 @@ fn the_minimum_level_comes_from_a_form() {
     let actions = core.handle(panel_press("text:joining.min_level", &[" 100 "], "b3"), now);
     assert_eq!(
         super::setting_entries::audits(&actions),
-        ["Minimum SkyBlock level · Members › Joining\n**Before:** none\n**After:** 100"]
+        ["Minimum SkyBlock level · Members › Joining\n**Before** · none\n**After** · 100"]
     );
 }
 

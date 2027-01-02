@@ -91,22 +91,22 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
         (
             "purge.last_seen_days",
             "30",
-            "Last seen condition · Members › Purge\n**Before:** off\n**After:** 30 days",
+            "Last seen condition · Members › Purge\n**Before** · off\n**After** · 30 days",
         ),
         (
             "purge.min_experience",
             "50000",
-            "Guild experience condition · Members › Purge\n**Before:** off\n**After:** 50,000",
+            "Guild experience condition · Members › Purge\n**Before** · off\n**After** · 50,000",
         ),
         (
             "purge.new_member_days",
             "1",
-            "New member protection · Members › Purge\n**Before:** off\n**After:** 1 day",
+            "New member protection · Members › Purge\n**Before** · off\n**After** · 1 day",
         ),
         (
             "purge.new_member_days",
             "OFF",
-            "New member protection · Members › Purge\n**Before:** 1 day\n**After:** off",
+            "New member protection · Members › Purge\n**Before** · 1 day\n**After** · off",
         ),
     ];
     for (key, value, change) in changes {
@@ -152,7 +152,7 @@ fn admins_protect_a_rank_with_its_button() {
     let actions = core.handle(panel_press("purge:protect:Officer", &[], "b1"), later);
     assert_eq!(
         audits(&actions),
-        ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Officer"]
+        ["Protected ranks · Members › Purge\n**Before** · none\n**After** · Officer"]
     );
     let panel = panel_of(&actions);
     let ranks: Vec<_> = buttons(panel)
@@ -179,7 +179,7 @@ fn admins_protect_a_rank_with_its_button() {
     let actions = core.handle(panel_press("purge:protect:Officer", &[], "b2"), later);
     assert_eq!(
         audits(&actions),
-        ["Protected ranks · Members › Purge\n**Before:** Officer\n**After:** none"]
+        ["Protected ranks · Members › Purge\n**Before** · Officer\n**After** · none"]
     );
 }
 
@@ -226,7 +226,7 @@ fn protection_is_set_for_every_rank_before_the_bridge_account_can_kick() {
     let actions = core.handle(panel_press("purge:protect:Warden", &[], "b2"), later);
     assert_eq!(
         audits(&actions),
-        ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Warden"]
+        ["Protected ranks · Members › Purge\n**Before** · none\n**After** · Warden"]
     );
 }
 

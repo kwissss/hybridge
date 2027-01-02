@@ -8,7 +8,7 @@ use super::head_emojis::uploaded;
 use super::join_requests::{JOINED, REQUEST, without_key};
 use super::link_notices::{core_with_link_notice, notice_dm_and_message};
 use super::moderation::officer_slash;
-use super::offers::{audit, core_with_offer_dm};
+use super::offers::{core_with_offer_dm, ended as offer_end};
 use super::player_links::{id, link, press};
 use super::rank_grace_notices::{BOTH, CARLS, STEVES, dms, linked, notices};
 use super::waitlist::{
@@ -38,10 +38,12 @@ fn a_sign_up_message_without_an_id_alerts_that_it_cannot_change_and_a_restart_po
     });
     assert_eq!(
         core.handle(without_id(&deleted), now),
-        [alert(
+        [not_updatable(
             AlertKind::SignUpWithoutId,
-            "The waitlist sign-up message in <#50> is up, but Hybridge can't update it. You can delete it, because a new one comes at the next restart.",
-            YELLOW
+            "🚪",
+            "Sign-up message can't be updated",
+            50,
+            2
         )]
     );
     let joined = core.handle(press("waitlist:join", 8), now);
@@ -87,10 +89,7 @@ fn an_offer_whose_dm_has_no_id_stays_open_without_an_alert() {
     assert!(dms(&ticked).is_empty(), "{ticked:?}");
     // The offer lasts its day, and its end changes no DM.
     let ended = core.handle(Event::Tick, now + Duration::from_secs(86_400));
-    let expired = audit(
-        "The offer of <@8> (Steve) ended, because 24 hours passed.",
-        YELLOW,
-    );
+    let expired = offer_end("24 hours passed.", 86_402);
     assert!(ended.contains(&expired), "{ended:?}");
     assert_eq!(edits(&ended), 0, "{ended:?}");
 }

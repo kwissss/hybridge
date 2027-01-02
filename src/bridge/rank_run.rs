@@ -3,10 +3,11 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::auto_ranks::{AutoRanks, DAY, Judgement};
-use super::cards::{YELLOW, alert};
+use super::cards::YELLOW;
+use super::log_entry::LogEntry;
 use super::lost_ranks::RankOutcome;
 use super::member_list::ListWanted;
-use super::{Action, AlertKind, Core, Part, PlayerUuid, Rank, RankRule};
+use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, Rank, RankRule};
 
 // A run that missed data runs again after this long, instead of a day.
 const RUN_AGAIN: Duration = Duration::from_secs(3600);
@@ -77,11 +78,12 @@ impl Core {
         let rules = self.auto_ranks.rules.clone();
         if let Some(rank) = self.needs_condition(&rules) {
             actions.push(self.end_rank_run(Some(since)));
-            let text = format!(
-                "Automatic ranks skipped today's run. {rank} needs a condition. Set one on the \
-                 Automatic ranks page."
-            );
-            actions.push(run_skipped(text));
+            let to_do =
+                format!("Set a condition for {rank} on the Automatic ranks page in `/config`.");
+            actions.push(run_skipped(|entry| {
+                (entry.fact("Reason", format!("{rank} needs a condition.")))
+                    .fact("What to do", to_do)
+            }));
             return actions;
         }
         let (reads, result) = self.rank_run_reads(&rules, since, now);
@@ -174,9 +176,9 @@ impl Core {
             let mut actions = vec![self.end_rank_run(since.checked_sub(DAY - RUN_AGAIN))];
             if !std::mem::replace(&mut self.auto_ranks.missed, true) {
                 let why = (judgement.waiting).unwrap_or("Hybridge couldn't look up every member.");
-                actions.push(run_skipped(format!(
-                    "Automatic ranks skipped this run. {why} It tries again in an hour."
-                )));
+                actions.push(run_skipped(|entry| {
+                    (entry.fact("Reason", why)).fact("Effect", "Hybridge tries again in an hour.")
+                }));
             }
             return actions;
         }
@@ -201,6 +203,7 @@ impl Core {
     }
 }
 
-fn run_skipped(text: String) -> Action {
-    Action::alert(AlertKind::AutoRanksSkipped, alert(text, YELLOW))
+fn run_skipped(facts: impl FnOnce(LogEntry) -> LogEntry) -> Action {
+    let entry = LogEntry::new(Mark::PageAutoRanks, "Automatic ranks skipped", YELLOW);
+    Action::alert(AlertKind::AutoRanksSkipped, facts(entry))
 }

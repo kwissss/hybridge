@@ -423,7 +423,7 @@ fn an_admin_turns_the_fun_commands_off_on_the_commands_page() {
     );
     assert_eq!(
         super::setting_entries::audits(&off),
-        ["Fun commands · Chat › Commands\n**Before:** on\n**After:** off"]
+        ["Fun commands · Chat › Commands\n**Before** · on\n**After** · off"]
     );
     let actions = core.handle(steve_types("!coinflip"), now);
     assert_eq!(sends_over_time(&mut core, actions, now), []);

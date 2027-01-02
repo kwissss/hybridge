@@ -179,15 +179,11 @@ impl Poster {
     // The future owns what it needs, so it can run on a task of its own.
     pub fn head(&self, card: &Card) -> impl Future<Output = Head> + Send + use<> {
         let heads = self.heads.clone();
-        let head = match &card.head {
-            Some(CardHead::Thumbnail(uuid)) => Ok(*uuid),
-            Some(CardHead::Picture(url)) => Err(Head::Url(url.clone())),
-            None => Err(Head::Missing),
-        };
+        let player = (card.head.as_ref()).map(|CardHead::Thumbnail(uuid)| *uuid);
         async move {
-            match head {
-                Ok(uuid) => heads.of(uuid).await,
-                Err(head) => head,
+            match player {
+                Some(uuid) => heads.of(uuid).await,
+                None => Head::Missing,
             }
         }
     }

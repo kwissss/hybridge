@@ -28,7 +28,6 @@ fn snapshot(name: &str, components: &[Component]) {
 fn drawn(card: &Card) -> Vec<Component> {
     let head = match &card.head {
         Some(CardHead::Thumbnail(_)) => Head::File(Vec::new()),
-        Some(CardHead::Picture(url)) => Head::Url(url.clone()),
         None => Head::Missing,
     };
     card::components(card, &head, true)
@@ -250,6 +249,56 @@ fn a_long_code_block_stays_whole() {
         panic!("{:?}", container.components);
     };
     assert_eq!(text.content, block);
+}
+
+fn texts_of(card: &Card) -> Vec<String> {
+    let drawn = drawn(card);
+    check_limits(&drawn);
+    let [Component::Container(container)] = &drawn[..] else {
+        panic!("one container: {drawn:?}");
+    };
+    (container.components.iter())
+        .filter_map(|part| match part {
+            Component::TextDisplay(text) => Some(text.content.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+// A cut comes after a block, and the label of a block stays with it.
+#[test]
+fn a_long_text_with_code_blocks_is_cut_between_them() {
+    let block = |label: &str| format!("**{label}**\n```\n{}```", "A line of the MOTD\n".repeat(60));
+    let (before, after) = (block("Before"), block("After"));
+    let facts = format!("{before}\n{after}\n**By** · <@7>");
+    let card = Card::new(0, None, vec![facts], Vec::new());
+    assert_eq!(texts_of(&card), [before, format!("{after}\n**By** · <@7>")]);
+}
+
+#[test]
+fn an_entry_with_the_longest_motd_fits_and_closes_each_code_block() {
+    for fill in ["a", "`", "_"] {
+        let texts = texts_of(&render_samples::longest_motd_entry(fill));
+        for text in &texts {
+            assert_eq!(text.matches("```").count() % 2, 0, "{text}");
+        }
+        let entry = texts.join("\n");
+        for part in [
+            "**Before**\n```\n1. Old1",
+            "**After**\n```\n1. New1",
+            "**By** · <@7>\n**Reason** · The",
+        ] {
+            assert!(entry.contains(part), "{part}: {entry}");
+        }
+        assert_eq!(entry.matches("```").count(), 4, "{entry}");
+        assert_eq!(entry.matches("…\n```").count(), 2, "{entry}");
+    }
+}
+
+#[test]
+fn an_entry_with_the_longest_setting_fits() {
+    let entry = texts_of(&render_samples::longest_setting_entry()).join("\n");
+    assert_eq!(entry.matches("<@&").count(), 50, "{entry}");
 }
 
 #[test]

@@ -3,12 +3,13 @@ use std::time::Instant;
 
 use super::cards::{GREEN, RED, YELLOW};
 use super::disabled::Feature;
+use super::log_entry::LogEntry;
 use super::member_list::Membership;
 use super::posts::Owner;
 use super::setting::Settings;
 use super::standing_post::{StandingFeature, StandingPost};
 use super::{
-    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, PostOutcome, Press,
+    Action, AlertKind, Button, Card, Core, Mark, MessageRef, Part, PlayerUuid, PostOutcome, Press,
     Response,
 };
 use offers::{End, Held};
@@ -131,9 +132,13 @@ fn sign_up_buttons() -> Vec<Button> {
 }
 
 impl StandingFeature for Waitlist {
-    const NAME: &'static str = "waitlist sign-up message";
-    const NOT_POSTED: AlertKind = AlertKind::SignUpNotPosted;
-    const WITHOUT_ID: AlertKind = AlertKind::SignUpWithoutId;
+    const ICON: Mark = Mark::PageJoining;
+    const NOT_POSTED: (AlertKind, &'static str) =
+        (AlertKind::SignUpNotPosted, "Sign-up message not posted");
+    const WITHOUT_ID: (AlertKind, &'static str) = (
+        AlertKind::SignUpWithoutId,
+        "Sign-up message can't be updated",
+    );
 
     fn standing(core: &mut Core) -> &mut StandingPost {
         &mut core.waitlist.sign_up
@@ -245,8 +250,11 @@ impl Core {
         };
         self.waitlist.queue.remove(index);
         let mut actions = self.follow_up(vec![Change::LeftQueue], now);
-        let text = format!("<@{officer}> removed <@{member}> from the waitlist.");
-        actions.push(Action::audit(Card::titled("Waitlist", &text, YELLOW)));
+        let entry = LogEntry::new(Mark::PageJoining, "Removed from the waitlist", YELLOW)
+            .about(self.links.of_discord(member).map(|link| link.uuid))
+            .fact("Member", format!("<@{member}>"))
+            .fact("By", format!("<@{officer}>"));
+        actions.push(Action::audit(entry));
         actions
     }
 

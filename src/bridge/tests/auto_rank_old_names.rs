@@ -1,6 +1,8 @@
 // The member list shows the old name of a member who renamed until their next login. Mojang gives
 // that name to nobody.
-use super::auto_rank_runs::{logged_in_with, on, only_alex_has_the_days, read_list};
+use super::auto_rank_runs::{
+    MISSED, logged_in_with, on, only_alex_has_the_days, read_list, skipped,
+};
 use super::auto_ranks::{MOJANG_DAVE, joined_days_ago, rule};
 use super::coleweight_ranks::{answer_reads, member_elite_officer, promotions};
 use super::daily_run_requests::run_times;
@@ -99,8 +101,12 @@ impl Runs {
     }
 }
 
-fn left_out(text: &str) -> Action {
-    alert(AlertKind::AutoRanksLeftOut, text, YELLOW)
+fn left_out(members: &str, why: &str, at: u64) -> Action {
+    let effect = "They keep their rank until Hypixel shows their new name, after their next login.";
+    let facts = [("Members", members), ("Reason", why), ("Effect", effect)];
+    let header = "Automatic ranks left out members";
+    let card = log_card("📈", header, YELLOW, None, &facts, at);
+    log_alert(AlertKind::AutoRanksLeftOut, card)
 }
 
 #[test]
@@ -110,10 +116,7 @@ fn a_run_leaves_out_the_old_name_with_one_alert_and_promotes_the_others() {
     assert_eq!(promotions(&ran), ["Alex Elite"]);
     assert_eq!(
         alerts(&ran),
-        [&left_out(
-            "Automatic ranks left out Old\\_Dave, because no player has that name. Hypixel shows a \
-             new name after the member's next login."
-        )]
+        [&left_out("Old\\_Dave", "No player has that name.", 10)]
     );
     let next = runs.run(1, members_with(&["Old_Dave"]));
     assert_eq!(alerts(&next), Vec::<&Action>::new());
@@ -127,8 +130,9 @@ fn a_run_with_several_new_old_names_sends_one_alert_that_names_only_them() {
     assert_eq!(
         alerts(&ran),
         [&left_out(
-            "Automatic ranks left out OldErin and OldFrank, because no player has those names. \
-             Hypixel shows a new name after each member's next login."
+            "OldErin, OldFrank",
+            "No player has those names.",
+            86_408
         )]
     );
 }
@@ -155,12 +159,7 @@ fn a_failed_lookup_beside_an_old_name_still_skips_the_run() {
     let names: Vec<&str> = old.split(' ').chain(["Zed"]).collect();
     let ran = runs.run(0, members_with(&names));
     assert_eq!(promotions(&ran), NOBODY);
-    let skipped = alert(
-        AlertKind::AutoRanksSkipped,
-        "Automatic ranks skipped this run. Hybridge couldn't look up every member. It tries again \
-         in an hour.",
-        YELLOW,
-    );
+    let skipped = skipped(&MISSED, 10);
     assert_eq!(alerts(&ran), [&skipped]);
 }
 
