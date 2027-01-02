@@ -79,8 +79,7 @@ impl End {
         }
     }
 
-    // The heading, the text, and the color of the DM then. The answer to a press on the DM changes
-    // it already.
+    // What the DM says then. The answer to a press on the DM changes it already.
     fn dm_text(self, guild: &OutsideText) -> Option<(String, &'static str, u32)> {
         match self {
             Self::Later | Self::Declined => None,

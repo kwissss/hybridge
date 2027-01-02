@@ -59,7 +59,6 @@ fn offer_dm() -> Action {
     offer_dm_with("", Some(SERVER_ICON))
 }
 
-// The head of Steve stands before the name.
 fn offer_dm_with(head: &str, icon: Option<&str>) -> Action {
     untagged_post(Post::Dm {
         member: id(8),

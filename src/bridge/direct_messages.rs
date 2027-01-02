@@ -8,8 +8,7 @@ impl Core {
         guild.unwrap_or_else(|| "the guild".into())
     }
 
-    // A card for the direct messages with a member: the icon of the Discord server beside the
-    // first section, and after the other buttons a link back to the server.
+    // A member of several servers has to see which one a direct message comes from.
     pub(super) fn direct_message(
         &self,
         color: u32,

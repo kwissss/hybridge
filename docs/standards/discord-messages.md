@@ -47,7 +47,7 @@ The success icon confirms a change, the error icon is for a refusal, and an hour
 
 ### A direct message
 
-A member can get it at any time, so it says where it comes from and why. The heading names the guild, and the large picture is the icon of the Discord server. The text says what happened, and what the member can do. After a divider, a small line names the linked account, or gives the time of the request that the message answers.
+A member can get it at any time, so it says where it comes from and why. The heading names the guild, and the large picture is the icon of the Discord server. The text says what happened, and what the member can do. After a divider, a small line names the linked account, or gives the time of the request that the message answers. The offer of a slot has no such line, because its text names the player.
 
 The buttons do what the message asks for, right in the direct message. The last one is a link, `Open the Discord server`.
 
