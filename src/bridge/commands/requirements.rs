@@ -3,16 +3,16 @@ use std::time::{Duration, Instant};
 use super::coleweight::COLEWEIGHT;
 use super::player_commands::PlayerCommand;
 use super::{Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
-use crate::bridge::answer_style::thousands;
 use crate::bridge::asking::Asking;
 use crate::bridge::bans::until_text;
 use crate::bridge::cards::{GREEN, RED, YELLOW, hypixel_read};
 use crate::bridge::coleweight::{Reading, no_answer};
 use crate::bridge::directory::Player;
-use crate::bridge::guild_minimums::{Check, LevelAnswer, NoLevel, PlaceAnswer};
+use crate::bridge::guild_minimums::{Check, NoLevel};
 use crate::bridge::lookup_answers::NO_API_KEY;
 use crate::bridge::player_api::ActiveProfiles;
 use crate::bridge::questions::{PlayerRead, Question, Read};
+use crate::bridge::requirement_lines::{level_line, place_line};
 use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, Mark, PlayerUuid, Requester};
 
 pub const REQUIREMENTS: Definition = Definition {
@@ -152,47 +152,10 @@ impl Core {
         let place = place.unwrap_or(Reading::Failed);
         let mut lines = Vec::new();
         let level_found = level.as_ref().map(|read| read.found);
-        lines.extend(match self.settings.judge_level(level_found) {
-            LevelAnswer::NoMinimum => None,
-            LevelAnswer::Met { level, min } => Some((
-                Mark::Success,
-                format!("SkyBlock level {level}, needs {min}"),
-            )),
-            LevelAnswer::Below { level, min } => {
-                Some((Mark::Error, format!("SkyBlock level {level}, needs {min}")))
-            }
-            LevelAnswer::NoProfile { min } => Some((
-                Mark::Error,
-                format!("No SkyBlock profile, needs level {min}"),
-            )),
-            LevelAnswer::Failed { min } => {
-                let why = level.as_ref().err().map_or("", String::as_str);
-                let text = format!("SkyBlock level not checked, needs {min}. {why}");
-                Some((Mark::Warning, text))
-            }
-        });
-        let at = |place: u32| format!("#{}", thousands(place.into()));
-        let not_checked = |lowest: u32, why: String| {
-            let lowest = at(lowest);
-            let text = format!("Coleweight place not checked, needs {lowest} or better. {why}");
-            Some((Mark::Warning, text))
-        };
-        let placed = |place: u32, lowest: u32| {
-            let (place, lowest) = (at(place), at(lowest));
-            format!("Coleweight place {place}, needs {lowest} or better")
-        };
-        lines.extend(match self.settings.judge_place(&place.found()) {
-            PlaceAnswer::NoMinimum => None,
-            PlaceAnswer::Met { place, lowest } => Some((Mark::Success, placed(place, lowest))),
-            PlaceAnswer::NotMet { place, lowest } => Some((Mark::Error, placed(place, lowest))),
-            PlaceAnswer::HiddenApi { lowest } => {
-                not_checked(lowest, format!("{name}'s SkyBlock API is hidden."))
-            }
-            PlaceAnswer::Failed { lowest } => {
-                let why = self.switched_off(&COLEWEIGHT).unwrap_or_else(no_answer);
-                not_checked(lowest, why)
-            }
-        });
+        let why = level.as_ref().err().map_or("", String::as_str);
+        lines.extend(level_line(&self.settings.judge_level(level_found), why));
+        let why = self.switched_off(&COLEWEIGHT).unwrap_or_else(no_answer);
+        lines.extend(place_line(&self.settings.judge_place(&place.found()), &why));
         let has = |wanted: Mark| lines.iter().any(|(mark, _)| *mark == wanted);
         let (color, summary) = if lines.is_empty() {
             (GREEN, NO_MINIMUMS.into())
