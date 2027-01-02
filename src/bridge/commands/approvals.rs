@@ -15,6 +15,7 @@ use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
 use crate::bridge::officer_answers::{HOURGLASS, HypixelAnswer, answer_card};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
+use crate::bridge::runner::STOPPED;
 use crate::bridge::{Action, Core, MessageRef, Part, PlayerUuid, Post, Press, Response};
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -293,6 +294,8 @@ impl Core {
                     color: (guild::of(action.definition).success)(&answer).1,
                 }
             }
+            // Hypixel may have run a line that went out before the stop.
+            Outcome::Failed(why) if why == STOPPED => Shown::NoAnswer,
             Outcome::Failed(why) | Outcome::Forbidden(why) => {
                 Shown::Failed(OutsideText::from(why).to_string())
             }

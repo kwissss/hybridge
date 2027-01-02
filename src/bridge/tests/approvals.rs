@@ -66,7 +66,7 @@ pub(super) fn waits(id: u64, heading: &str, facts: &str) -> Action {
     known(untagged_post(Post::Card { channel, card }), STEVE)
 }
 
-const REQUEST: MessageRef = MessageRef {
+pub(super) const REQUEST: MessageRef = MessageRef {
     channel: OFFICER_CHANNEL,
     message: NonZeroU64::new(4000).unwrap(),
 };

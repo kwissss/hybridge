@@ -1,16 +1,12 @@
 // The card of a request for approval, while it is open and after each of its ends.
 use super::approvals::{
-    SECOND_OFFICER, kick_with_name_check, press_by, pressed, steve_an_officer, with_approval,
+    REQUEST, SECOND_OFFICER, kick_with_name_check, press_by, pressed, steve_an_officer,
+    with_approval,
 };
 use super::ban_cards::{edits, posts};
 use super::escaped_officer_names::ranked_steve_k;
 use super::moderation::{KICKED, OFFICER, officer_slash, refusal_card};
 use super::*;
-
-const CARD: MessageRef = MessageRef {
-    channel: OFFICER_CHANNEL,
-    message: NonZeroU64::new(4000).unwrap(),
-};
 
 const DEMOTED: &str = "[VIP] Steve was demoted from Officer to Member";
 
@@ -112,7 +108,7 @@ fn card(text: String, color: u32, buttons: Vec<Button>) -> Card {
 
 fn edit(card: Card, enabled: bool) -> Action {
     Action::EditMessage {
-        message: CARD,
+        message: REQUEST,
         card,
         enabled,
         pings: Vec::new(),
@@ -158,7 +154,7 @@ fn asked(settings: Settings, command: &Command) -> (Core, Instant, u64, Vec<Acti
 // Discord named the message of the request, and the next line can go out.
 fn open(settings: Settings, command: &Command) -> (Core, Instant, u64) {
     let (mut core, now, id, actions) = asked(settings, command);
-    core.handle(posted(&actions, Some(CARD)), now);
+    core.handle(posted(&actions, Some(REQUEST)), now);
     all_permissions(&mut core, now);
     let now = guild_info_answered(&mut core, now);
     (core, now, id)
@@ -244,7 +240,7 @@ fn an_approved_request_shows_the_action_and_then_its_result() {
 fn a_request_that_nobody_answers_says_so_on_its_card() {
     for command in COMMANDS {
         let (mut core, now, _, actions) = asked(with_approval(), &command);
-        core.handle(posted(&actions, Some(CARD)), now);
+        core.handle(posted(&actions, Some(REQUEST)), now);
         let early = core.handle(Event::Tick, now + DAY - Duration::from_secs(1));
         assert_eq!(edits(early), []);
         assert_eq!(
@@ -264,7 +260,7 @@ fn a_request_that_nobody_answers_says_so_on_its_card() {
 fn kept_request(player_uuid: Option<PlayerUuid>, command: &str) -> Kept {
     Kept {
         pending_approvals: vec![PendingApproval {
-            post: CARD,
+            post: REQUEST,
             officer: OFFICER,
             command: command.into(),
             player_uuid,
@@ -301,7 +297,7 @@ fn an_end_from_before_discord_named_the_message_shows_once_it_does() {
     assert_eq!(edits(answers(&mut core, "deny", id, now)), []);
     let denied = " · Denied by <@9> <t:1700000002:R>";
     assert_eq!(
-        core.handle(posted(&actions, Some(CARD)), now),
+        core.handle(posted(&actions, Some(REQUEST)), now),
         [ended("The demotion of Steve was denied", "", denied, RED)]
     );
 
@@ -310,7 +306,7 @@ fn an_end_from_before_discord_named_the_message_shows_once_it_does() {
     let expired = " · Expired <t:1700086402:R>";
     let heading = "The request to demote Steve expired";
     assert_eq!(
-        core.handle(posted(&actions, Some(CARD)), now + DAY),
+        core.handle(posted(&actions, Some(REQUEST)), now + DAY),
         [ended(heading, "", expired, YELLOW)]
     );
 
@@ -319,7 +315,7 @@ fn an_end_from_before_discord_named_the_message_shows_once_it_does() {
         let (mut core, now, id, actions) = asked(with_approval(), &DEMOTE);
         let now = guild_info_sent(&mut core, now);
         assert_eq!(edits(answers(&mut core, "approve", id, now)), []);
-        let named = posted(&actions, Some(CARD));
+        let named = posted(&actions, Some(REQUEST));
         if named_while_running {
             assert_eq!(core.handle(named, now), [running(&DEMOTE)]);
             assert_eq!(edits(core.handle(line(DEMOTED), now)), [done(&DEMOTE)]);
@@ -332,7 +328,7 @@ fn an_end_from_before_discord_named_the_message_shows_once_it_does() {
 
 #[test]
 fn a_request_whose_message_was_deleted_ends_without_an_edit() {
-    let deleted = || Event::MessagesDeleted(vec![CARD.message]);
+    let deleted = || Event::MessagesDeleted(vec![REQUEST.message]);
     let (mut core, now, id) = open(with_approval(), &DEMOTE);
     core.handle(deleted(), now);
     assert_eq!(edits(answers(&mut core, "deny", id, now)), []);
@@ -418,6 +414,20 @@ fn a_refusal_by_hypixel_and_no_answer_keep_the_reason() {
     }
 }
 
+// Hypixel can have run the line, so the card does not say that it failed.
+#[test]
+fn a_stop_before_hypixel_answers_ends_the_request_without_an_answer() {
+    for command in [KICK, DEMOTE] {
+        let (mut core, now, id) = open(with_approval(), &command);
+        answers(&mut core, "approve", id, now);
+        let heading = format!("Hypixel didn't answer the {} of Steve", command.noun);
+        assert_eq!(
+            edits(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
+            [ended(&heading, command.reason, APPROVED, YELLOW)]
+        );
+    }
+}
+
 // Steve lost ranks after the request, so the rank that demoted him before promotes him now.
 #[test]
 fn a_setrank_that_promotes_by_now_says_so() {
@@ -457,7 +467,7 @@ fn a_late_press_answers_privately_and_leaves_the_card() {
 #[test]
 fn a_press_at_the_end_of_the_24_hours_comes_too_late() {
     let (mut core, now, id, actions) = asked(with_approval(), &DEMOTE);
-    core.handle(posted(&actions, Some(CARD)), now);
+    core.handle(posted(&actions, Some(REQUEST)), now);
     let late = answers(&mut core, "approve", id, now + DAY);
     assert_eq!(late[0], is_over());
     let expired = " · Expired <t:1700086402:R>";

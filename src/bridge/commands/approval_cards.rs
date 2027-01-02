@@ -186,7 +186,6 @@ impl RequestCard {
         self.post.as_mut()?.named(message)
     }
 
-    // Whether one of the messages was the card.
     pub(super) fn deleted(&mut self, messages: &[NonZeroU64]) -> bool {
         let post = (self.post).take_if(|post| post.is_one_of(messages));
         post.is_some()

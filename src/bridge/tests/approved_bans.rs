@@ -1,5 +1,5 @@
 // A ban that a second officer approves, and the card with the Kick button that follows it.
-use super::approvals::{SECOND_OFFICER, posted_request, press_by, with_approval};
+use super::approvals::{REQUEST, SECOND_OFFICER, posted_request, press_by, with_approval};
 use super::ban_cards::{ban_card_at, edits, posts};
 use super::moderation::{officer_slash, press};
 use super::other_guild::{CONFIRM, World, list_of_guild, moved};
@@ -80,13 +80,7 @@ fn ban_waits(name: &str) -> World {
     let ceiling = Part::RolePermissions(ranked_kept().role_permissions);
     let mut world = World::keeping(with_approval(), vec![ceiling], name);
     let asked = world.handle(officer_slash("ban", &["Steve", "griefing"], "t1"));
-    let named = posted(
-        &asked,
-        Some(MessageRef {
-            channel: OFFICER_CHANNEL,
-            message: NonZeroU64::new(4000).unwrap(),
-        }),
-    );
+    let named = posted(&asked, Some(REQUEST));
     world.handle(named);
     world
 }
