@@ -11,7 +11,7 @@ use super::{Action, AlertKind, Card, Core, GREEN, Mark, RED, Side, YELLOW, alert
 
 pub(super) const ONLINE: &str = "Bridge is online.";
 pub(super) const OFFLINE: &str = "Bridge is offline.";
-const RECONNECTING: &str = "The bridge is reconnecting.";
+const RECONNECTING: &str = "Bridge is reconnecting.";
 pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 const RECONNECT_GRACE: Duration = Duration::from_secs(60);
 // Discord closes gateway sessions now and then and the session resumes within a second, so
@@ -322,6 +322,7 @@ impl Core {
         let mark = match text {
             ONLINE => self.mark(Mark::Online) + HEAD_GAP,
             OFFLINE => self.mark(Mark::Offline) + HEAD_GAP,
+            RECONNECTING => self.mark(Mark::Warning) + HEAD_GAP,
             _ => String::new(),
         };
         let online = text == ONLINE;
