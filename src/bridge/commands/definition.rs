@@ -41,10 +41,12 @@ pub struct Query {
     pub line: &'static str,
     // What the output also teaches the bridge, such as the guild's level from the guild info.
     pub learn: Option<fn(&mut Core, &[&str])>,
-    // The card with the facts of a whole output. None when a line is missing or unknown, and then
-    // the output shows as it came.
-    pub facts: Option<fn(&Core, &[&str], SystemTime) -> Option<Card>>,
+    pub facts: Option<ReadFacts>,
 }
+
+// Turns the lines of a whole output into a card with its facts. None when a line is missing or
+// unknown, and then the output shows as it came.
+pub type ReadFacts = fn(&Core, &[&str], SystemTime) -> Option<Card>;
 
 // A command as one member or player ran it.
 pub struct Invocation {
