@@ -1,0 +1,53 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 15548997,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "### Your guild rank in Moonlit\\_Harbor is now Member\nYou lost the rank Elite, because it needs a place in the top 5,000 in Coleweight and you are #5,431."
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "https://cdn.discordapp.com/icons/800/a.png"
+          }
+        }
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# Linked account · <:ca410000ca410000ca410000ca410000:1174109840998400077> Carl"
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "link-message:rank",
+            "label": "Check my progress",
+            "style": 2
+          },
+          {
+            "type": 2,
+            "label": "Open the Discord server",
+            "style": 5,
+            "url": "https://discord.com/channels/800"
+          }
+        ]
+      }
+    ]
+  }
+]

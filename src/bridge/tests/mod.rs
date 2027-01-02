@@ -357,6 +357,7 @@ mod purge_waiting_kicks;
 mod queries;
 mod query_facts;
 mod queued_sends;
+mod rank_check_looks;
 mod rank_demotion_previews;
 mod rank_demotion_reads;
 mod rank_demotions;

@@ -473,3 +473,15 @@ fn the_cards_about_an_inactivity_notice_have_a_divider_above_their_small_text() 
         check_card(name, &card);
     }
 }
+
+#[test]
+fn the_daily_rank_check_shows_its_lists_apart_and_the_button_in_each_direct_message() {
+    let [notice, warned, demoted] = render_samples::rank_check();
+    for (name, card) in [
+        ("rank_check", notice),
+        ("rank_warning_dm", warned),
+        ("rank_loss_dm", demoted),
+    ] {
+        check_card(name, &card);
+    }
+}
