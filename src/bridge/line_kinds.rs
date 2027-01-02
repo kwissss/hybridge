@@ -23,7 +23,7 @@ pub(super) fn line_kind(line: Option<&ClassifiedLine>) -> &'static str {
         Some(ChatLine::List(_)) => "list",
         Some(ChatLine::AccountJoined { .. }) => "account_joined",
         Some(ChatLine::MessagePrivacySet { .. }) => "message_privacy_set",
-        Some(ChatLine::AccountLeft { .. }) => "account_left",
+        Some(ChatLine::AccountLeft) => "account_left",
         None if !line.boundaries.is_empty() => "boundary",
         None => "other",
     }

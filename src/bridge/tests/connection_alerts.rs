@@ -1,17 +1,12 @@
 use super::*;
 
-fn back_online(text: &str) -> Action {
-    Action::Alert {
-        tag: None,
-        channel: Some(LOG_CHANNEL),
-        kind: AlertKind::BackOnline,
-        role: None,
-        card: titled("Back online", text, GREEN, &[]),
-    }
+fn back_online(hypixel: &str, at: u64) -> Action {
+    let facts = [("Hypixel", hypixel), ("Discord", "Connected")];
+    bridge_alert(AlertKind::BackOnline, "Bridge is online", GREEN, &facts, at)
 }
 
 #[test]
-fn a_start_posts_one_back_online_alert_for_both_sides() {
+fn a_start_posts_one_alert_for_both_sides() {
     let mut core = core_from(settings());
     let now = Instant::now();
     let alerts = |actions: Vec<Action>| -> Vec<Action> {
@@ -27,7 +22,7 @@ fn a_start_posts_one_back_online_alert_for_both_sides() {
     );
     assert_eq!(
         alerts(core.handle(Event::Connected(Side::Discord), now)),
-        [back_online("🟢 Discord\n🟢 Hypixel: Steve\\_1")]
+        [back_online("Connected as Steve\\_1", 0)]
     );
 }
 
@@ -46,31 +41,31 @@ fn connection_changes_raise_alerts() {
         (Event::Connected(Side::Discord), vec![]),
         (
             Event::Connected(Side::Minecraft),
-            vec![back_online("🟢 Discord\n🟢 Hypixel")],
+            vec![back_online("Connected", 0)],
         ),
         (
             Event::Problem("Hypixel closed the connection: You were kicked for spam.".into()),
-            vec![alert(
-                AlertKind::Problem,
+            vec![problem_alert(
                 "Hypixel closed the connection: You were kicked for spam.",
-                RED,
+                0,
             )],
         ),
         (
             Event::Disconnected(Side::Minecraft),
-            vec![alert(
-                AlertKind::Disconnected,
-                "Disconnected from Hypixel.",
-                RED,
-            )],
+            vec![disconnected_alert(None, 0)],
         ),
         (Event::Disconnected(Side::Minecraft), vec![]),
         (
             Event::Connected(Side::Minecraft),
-            vec![alert(
+            vec![bridge_alert(
                 AlertKind::Connected,
-                "Connected to Hypixel after 1 failed try.",
+                "Connected to Hypixel",
                 GREEN,
+                &[
+                    ("Offline", "<t:1700000000:T> to <t:1700000000:T>"),
+                    ("Failed tries", "1"),
+                ],
+                0,
             )],
         ),
         // Discord resumes most closed sessions within a second, so its alert waits.
@@ -103,17 +98,34 @@ fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
         (
             Event::Tick,
             130,
-            vec![alert(
+            vec![bridge_alert(
                 AlertKind::Disconnected,
-                "Disconnected from Discord.",
+                "Disconnected from Discord",
                 RED,
+                &[(
+                    "Effect",
+                    "Hybridge doesn't see messages, commands, and buttons on Discord.",
+                )],
+                130,
             )],
         ),
         (Event::Tick, 131, vec![]),
         (
             Event::Connected(Side::Discord),
             200,
-            vec![alert(AlertKind::Connected, "Connected to Discord.", GREEN)],
+            vec![bridge_alert(
+                AlertKind::Connected,
+                "Connected to Discord",
+                GREEN,
+                &[
+                    ("Offline", "<t:1700000100:T> to <t:1700000200:T>"),
+                    (
+                        "Effect",
+                        "Hybridge sees messages, commands, and buttons on Discord again.",
+                    ),
+                ],
+                200,
+            )],
         ),
     ];
     for (step, (event, seconds, expected)) in steps.into_iter().enumerate() {
@@ -133,52 +145,74 @@ fn the_login_prompt_goes_only_to_the_log_channel() {
             Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
             Instant::now()
         )),
-        [Action::Alert {
-            tag: None,
-            channel: Some(LOG_CHANNEL),
-            kind: AlertKind::LoginPrompt,
-            role: None,
-            card: titled(
-                "Microsoft login",
-                "Open https://www.microsoft.com/link?otc=ABCD1234 in a private browser window, and log in with the bridge account, not your own.",
-                YELLOW,
-                &[]
-            ),
-        }]
+        [bridge_alert(
+            AlertKind::LoginPrompt,
+            "Login needed",
+            YELLOW,
+            &[
+                ("Link", "https://www.microsoft.com/link?otc=ABCD1234"),
+                (
+                    "What to do",
+                    "Open the link in a private browser window. Log in with the bridge account, not your own.",
+                ),
+            ],
+            0,
+        )]
     );
 }
 
 #[test]
-fn a_closed_connection_alerts_and_a_final_reason_says_that_hybridge_stops() {
+fn a_closed_connection_alerts_and_a_final_reason_says_why_hybridge_stops_and_what_to_do() {
+    let after_ban = Some((
+        "The bridge account is banned.",
+        "Run `/reconnect` after the ban ends.",
+    ));
+    let after_block = Some((
+        "Hypixel blocked the bridge account.",
+        "Run `/reconnect` after the block ends.",
+    ));
     let cases = [
         ("You were kicked whilst connecting to lobby", None),
+        ("You are permanently banned from this server!", after_ban),
         (
             "You are temporarily banned for 29d from this server!",
-            Some(
-                "The bridge account is banned, so Hybridge stops reconnecting. Use /reconnect after the ban ends.",
-            ),
+            after_ban,
         ),
-        (
-            "Your account has been blocked",
-            Some(
-                "Hypixel blocked the bridge account, so Hybridge stops reconnecting. Use /reconnect after the block ends.",
-            ),
-        ),
+        ("Your account has been blocked", after_block),
+        ("Your account is temporarily blocked", after_block),
         (
             "You logged in from another location!",
-            Some(
-                "The bridge account logged in somewhere else, such as in another bridge, so Hybridge stops reconnecting. End the other login, then use /reconnect.",
-            ),
+            Some((
+                "The bridge account logged in somewhere else, such as in another bridge.",
+                "End the other login. Then run `/reconnect`.",
+            )),
+        ),
+        (
+            "This version of Minecraft is disabled on Hypixel",
+            Some((
+                "Hypixel does not accept the Minecraft version of this Hybridge release.",
+                "Update Hybridge. Then restart it.",
+            )),
         ),
     ];
     for (reason, stop) in cases {
         let (mut core, now) = ready_core();
-        let mut expected = vec![alert(
+        let mut expected = vec![bridge_alert(
             AlertKind::ConnectionClosed,
-            &format!("Hypixel closed the connection: {reason}"),
+            "Hypixel closed the connection",
             RED,
+            &[("Hypixel says", reason)],
+            2,
         )];
-        expected.extend(stop.map(|text| alert(AlertKind::ReconnectsStopped, text, RED)));
+        expected.extend(stop.map(|(why, to_do)| {
+            bridge_alert(
+                AlertKind::ReconnectsStopped,
+                "Reconnecting stopped",
+                RED,
+                &[("Reason", why), ("What to do", to_do)],
+                2,
+            )
+        }));
         assert_eq!(
             core.handle(Event::Closed(reason.into()), now),
             expected,

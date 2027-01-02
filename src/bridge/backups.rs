@@ -1,15 +1,18 @@
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use super::calendar::date;
-use super::cards::{GREEN, RED, alert};
-use super::{Action, AlertKind, Core};
+use super::cards::{GREEN, RED, unix};
+use super::discord_text::OutsideText;
+use super::log_entry::LogEntry;
+use super::{Action, AlertKind, Core, Mark};
 
 #[derive(Default)]
 pub(super) struct Backups {
     // The day of the last backup since the start, such as 2026-12-24, also of one that failed, so
     // a full disk gets one try a day.
     last: Option<String>,
-    failing: bool,
+    // The time of the first failure in a row.
+    failing_since: Option<SystemTime>,
 }
 
 impl Core {
@@ -28,26 +31,27 @@ impl Core {
         Some(Action::BackUp { day: today, keep })
     }
 
-    pub(super) fn backed_up(&mut self, result: Result<(), String>) -> Vec<Action> {
-        let failing = result.is_err();
-        if std::mem::replace(&mut self.backups.failing, failing) == failing {
-            return vec![];
+    pub(super) fn backed_up(&mut self, result: Result<(), String>, now: Instant) -> Vec<Action> {
+        let at = self.wall_time(now);
+        let failing_since = &mut self.backups.failing_since;
+        match (result, *failing_since) {
+            (Err(err), None) => {
+                *failing_since = Some(at);
+                let entry = LogEntry::new(Mark::Error, "Database backup failed", RED)
+                    .fact("Error", OutsideText::from(err))
+                    .fact(
+                        "What to do",
+                        "Check the free disk space. Check the permissions of the backups folder.",
+                    );
+                vec![Action::alert(AlertKind::BackupFailed, entry)]
+            }
+            (Ok(()), Some(since)) => {
+                *failing_since = None;
+                let entry = LogEntry::new(Mark::Success, "Database backups work again", GREEN)
+                    .fact("First failure", format!("<t:{}:f>", unix(since)));
+                vec![Action::alert(AlertKind::BackupWorks, entry)]
+            }
+            _ => vec![],
         }
-        vec![match result {
-            Err(err) => Action::alert(
-                AlertKind::BackupFailed,
-                alert(
-                    format!(
-                        "Today's backup of the database failed with `{err}`. Check the free disk \
-                         space and the permissions of the backups folder."
-                    ),
-                    RED,
-                ),
-            ),
-            Ok(()) => Action::alert(
-                AlertKind::BackupWorks,
-                alert("Backups of the database work again.".into(), GREEN),
-            ),
-        }]
     }
 }

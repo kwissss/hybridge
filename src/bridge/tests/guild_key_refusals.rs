@@ -115,9 +115,19 @@ fn a_refused_guild_read_does_not_go_to_the_application_key() {
 
 pub(super) const ELSEWHERE: &str = "for another guild than the bridge account's";
 
-fn elsewhere_alert() -> Action {
-    let text = "The Guild key is for another guild than the bridge account's, so the guild data is missing. Ask the guild owner for a Guild key of this guild.";
-    alert(AlertKind::ApiKeyRefused, text, RED)
+fn elsewhere_alert(at: u64) -> Action {
+    let facts = [
+        (
+            "Reason",
+            "The Guild key is for another guild than the bridge account's, so the guild data is missing.",
+        ),
+        (
+            "What to do",
+            "Ask the guild owner for a Guild key of this guild. Set it as `HYBRIDGE__HYPIXEL__GUILD_KEY` on the host. Restart Hybridge.",
+        ),
+    ];
+    let header = "Guild key for another guild";
+    bridge_alert(AlertKind::ApiKeyRefused, header, RED, &facts, at)
 }
 
 // A failed read of the guild pauses the next one for 5 minutes.
@@ -145,7 +155,7 @@ fn shows_guild_key(core: &mut Core, state: &str, now: Instant) {
 fn a_guild_key_of_another_guild_alerts_once_and_shows_on_the_panel() {
     let (mut core, now) = steve_in_the_guild(keys(true, true));
     let first = guild_read_refused(&mut core, OUTSIDE, now);
-    assert_eq!(alerts(&first), [&elsewhere_alert()]);
+    assert_eq!(alerts(&first), [&elsewhere_alert(3)]);
     shows_guild_key(&mut core, ELSEWHERE, now);
     let later = now + Duration::from_secs(300);
     let second = guild_read_refused(&mut core, OUTSIDE, later);
@@ -233,7 +243,7 @@ fn a_leave_of_the_account_ends_the_state_of_a_guild_key_of_another_guild() {
         let back = later + Duration::from_secs(60);
         shows_guild_key(&mut core, "working", back);
         let refused = guild_read_refused(&mut core, OUTSIDE, back);
-        assert_eq!(alerts(&refused), [&elsewhere_alert()]);
+        assert_eq!(alerts(&refused), [&elsewhere_alert(363)]);
     }
 }
 
@@ -269,10 +279,8 @@ fn a_refused_key_alerts_once_and_the_alert_names_the_key() {
             assert_eq!(sent(&core.handle(ask, at)), [(profiles(uuid), key)]);
             let ended = core.handle(refused(profiles(uuid), INVALID), at);
             assert_eq!(sent(&ended), []);
-            let text = format!(
-                "The Hypixel API refuses the {name}, so lookups fail. Hypixel says: Invalid API key"
-            );
-            let alert = alert(AlertKind::ApiKeyRefused, &text, RED);
+            let at = at.duration_since(now).as_secs();
+            let alert = key_alert(name, 3 + at);
             assert_eq!(alerts(&ended), vec![&alert; expected], "{name}");
         }
     }

@@ -328,6 +328,7 @@ pub(super) const CONFIRM: &str = "guild-confirm:MyGuild";
 fn question() -> Action {
     Action::Alert {
         tag: None,
+        failed_try: None,
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::OtherGuild,
         role: None,
@@ -339,10 +340,24 @@ fn question() -> Action {
                 emoji: None,
                 disabled: false,
             }],
-            ..answer(
-                "Another guild",
-                "The bridge account is in **MyGuild** now. The members of **Quiet Harbor Lanterns** keep their roles and records, and Hybridge changes nothing in the guild until an admin confirms it. Then everyone who isn't in **MyGuild** loses their guild roles and records.",
+            ..log_card(
+                "⚠️",
+                "Bridge account in another guild",
                 RED,
+                None,
+                &[
+                    ("Before", "Quiet Harbor Lanterns"),
+                    ("After", "MyGuild"),
+                    (
+                        "Effect",
+                        "The members of Quiet Harbor Lanterns keep their roles and records, and Hybridge changes nothing in the guild until an admin confirms it. Then everyone who isn't in MyGuild loses their guild roles and records.",
+                    ),
+                    (
+                        "What to do",
+                        "If MyGuild is your guild now, press Confirm guild.",
+                    ),
+                ],
+                15,
             )
         },
     }

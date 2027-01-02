@@ -27,78 +27,49 @@ fn in_guild_core() -> (Core, Instant) {
     settled_core()
 }
 
-fn outside_alert(reply: &str) -> Action {
-    alert(
-        AlertKind::OutsideGuild,
-        &format!(
-            "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite TIDEWATERRRRRRRR to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
-        ),
-        RED,
-    )
+// The alert about an account that was in a guild before. `guild` is the one to go back to.
+pub(super) fn outside_alert(account: &str, guild: Option<&str>, at: u64) -> Action {
+    let mut ways = format!(
+        "Invite the account in the game. Then press Accept in the log channel.\n```\n/g invite {account}\n```"
+    );
+    if let Some(guild) = guild {
+        ways.push_str(&format!(
+            "\nOr ask to join on Discord.\n```\n/join {guild}\n```\nIf the guild has to accept the request, accept it in the game.\n```\n/g accept {account}\n```"
+        ));
+    }
+    outside_with(&ways, at)
 }
+
+pub(super) fn outside_with(to_do: &str, at: u64) -> Action {
+    let facts = [
+        ("Effect", "Discord messages don't reach the game."),
+        ("What to do", to_do),
+    ];
+    let header = "Bridge account not in a guild";
+    bridge_alert(AlertKind::OutsideGuild, header, RED, &facts, at)
+}
+
+const ACCOUNT: &str = "TIDEWATERRRRRRRR";
+const HARBOR: Option<&str> = Some("Quiet Harbor Lanterns");
 
 #[test]
 fn the_accounts_own_leave_or_kick_puts_it_outside_a_guild_at_once() {
-    for (event, reply) in [
-        (line(LEFT), LEFT),
-        (
-            line(DISBANDED),
-            "[VIP+] TIDEWATERRRRRRRR disbanded the guild.",
-        ),
-        (
-            kicked(),
-            "You were kicked from the guild by [VIP] Alice for reason 'stinky?'.",
-        ),
-        (
-            line("You were kicked from the guild by [MVP+] Steve_K for reason 'spam'."),
-            "You were kicked from the guild by [MVP+] Steve\\_K for reason 'spam'.",
-        ),
-        (
-            line("You were kicked from the guild by Alice for reason 'rule 1: no spam'."),
-            "You were kicked from the guild by Alice for reason 'rule 1: no spam'.",
-        ),
+    for event in [
+        line(LEFT),
+        line(DISBANDED),
+        kicked(),
+        line("You were kicked from the guild by [MVP+] Steve_K for reason 'spam'."),
+        line("You were kicked from the guild by Alice for reason 'rule 1: no spam'."),
     ] {
         let (mut core, now) = in_guild_core();
+        let case = format!("{event:?}");
         assert_eq!(
             core.handle(event, now),
             [
-                outside_alert(reply),
+                outside_alert(ACCOUNT, HARBOR, 3),
                 Action::SetAccountState(AccountState::OutsideGuild),
             ],
-            "{reply}"
-        );
-    }
-}
-
-// An officer types the reason, so it must not ping or format anything in the alert.
-#[test]
-fn the_reason_of_the_accounts_own_kick_shows_as_typed_in_the_alert() {
-    for (reason, shown) in [
-        (
-            "**bold** _it_ ~~gone~~ ||spoiler||",
-            "\\*\\*bold\\*\\* \\_it\\_ \\~\\~gone\\~\\~ \\|\\|spoiler\\|\\|",
-        ),
-        ("`code` \\*", "\\`code\\` \\\\\\*"),
-        (
-            "<@123> <@&456> <#789> <t:1700000000:R>",
-            "\\<\\@123> \\<\\@&456> \\<#789> \\<t:1700000000:R>",
-        ),
-        ("@everyone @here", "\\@everyone \\@here"),
-        (
-            "[click](https://example.com)",
-            "\\[click](https://example.com)",
-        ),
-        // Each bracket before the end of the link takes an escape, because a link can hold brackets.
-        ("[VIP] Steve [a](b)", "\\[VIP] Steve \\[a](b)"),
-    ] {
-        let (mut core, now) = in_guild_core();
-        let kick = format!("You were kicked from the guild by Alice for reason '{reason}'.");
-        assert_eq!(
-            core.handle(line(&kick), now)[0],
-            outside_alert(&format!(
-                "You were kicked from the guild by Alice for reason '{shown}'."
-            )),
-            "{reason}"
+            "{case}"
         );
     }
 }
@@ -120,7 +91,10 @@ fn chat_with_the_words_of_a_leave_or_kick_keeps_the_account_in_its_guild() {
             "{text}: {actions:?}"
         );
     }
-    assert!(core.handle(line(LEFT), now).contains(&outside_alert(LEFT)));
+    assert!(
+        core.handle(line(LEFT), now)
+            .contains(&outside_alert(ACCOUNT, HARBOR, 3))
+    );
 }
 
 // From research of Hypixel's guild invitation, not captured.
@@ -234,10 +208,12 @@ fn after_a_list_from_before_the_kick_the_first_list_of_the_new_guild_gives_the_j
         assert_eq!(
             alerts_and_states(&listed),
             [
-                &alert(
+                &bridge_alert(
                     AlertKind::AccountJoined,
-                    "The bridge account joined MyGuild. Discord messages reach the game now.",
+                    "Bridge account joined a guild",
                     GREEN,
+                    &[("Guild", "MyGuild")],
+                    68,
                 ),
                 &Action::SetAccountState(AccountState::Speaking),
             ],

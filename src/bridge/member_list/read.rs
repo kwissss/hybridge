@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use super::{ListAnnouncement, ListWanted, MemberList};
-use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_ranks::Rank;
 use crate::bridge::guild_reads::{Answer, GuildRead};
 use crate::bridge::new_members::Joined;
@@ -109,7 +108,7 @@ impl Core {
             if let [reply] = answer.lines().as_slice()
                 && rejections::rejection(reply) == Some(Rejection::OutsideGuild)
             {
-                actions = self.account_listed(false, &OutsideText::from(*reply), now);
+                actions = self.account_listed(false, now);
             }
         } else if !self.member_list.cut_logged {
             self.member_list.cut_logged = true;
@@ -221,7 +220,7 @@ impl Core {
             return actions;
         }
         // After the list's guild name, which the join alert shows.
-        actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        actions.extend(self.account_listed(true, now));
         // After the reads that the account's standing sends, which a kick would delay.
         let checked = match std::mem::take(&mut self.bans.kick_missed) {
             true => self.member_list.members.keys().copied().collect(),

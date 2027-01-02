@@ -6,7 +6,9 @@ use tracing::Instrument;
 
 use super::Effects;
 use super::queue::{Ahead, Owed};
-use crate::bridge::{Card, Event, Post, PostOutcome, PostTag, Relayed, RelayedLines, Side};
+use crate::bridge::{
+    ButtonKind, Card, Event, Post, PostOutcome, PostTag, Relayed, RelayedLines, Side,
+};
 use crate::discord::post::{Poster, Sent};
 use crate::heads::Head;
 use crate::instruments::{Instruments, Queue};
@@ -59,10 +61,13 @@ impl Effects {
         channel: Option<NonZeroU64>,
         card: Card,
         role: Option<NonZeroU64>,
-        lost: Option<fn(String) -> Event>,
+        lost: Option<Event>,
         log: impl FnOnce(&str),
     ) {
-        let text = card.sections.join("\n");
+        let mut text = card.sections.join("\n");
+        for link in (card.buttons.iter()).filter(|button| button.kind == ButtonKind::Link) {
+            text.push_str(&format!("\n{}", link.id));
+        }
         let tagged = tag.map(|tag| {
             let failed = Event::Posted { tag, message: None };
             (tag, Owed::new(self.priority.clone(), failed))
@@ -74,7 +79,7 @@ impl Effects {
                 drop(tagged);
             });
         };
-        let owed = lost.map(|lost| Owed::new(self.priority.clone(), lost(text.clone())));
+        let owed = lost.map(|lost| Owed::new(self.priority.clone(), lost));
         self.post(|poster| {
             log(&text);
             let head = self.head(Some(&card));
@@ -167,5 +172,77 @@ pub(super) fn card_of(lines: &RelayedLines) -> Option<&Card> {
 pub(super) fn count_relayed(instruments: &Instruments, relayed: Vec<Relayed>) {
     for Relayed { chat, messages } in relayed {
         instruments.relayed(Side::Discord, chat, messages);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read, pipe};
+    use std::num::NonZeroU64;
+
+    use serde_json::Value;
+
+    use crate::bridge::{Action, AlertKind, Button, ButtonKind, Card};
+    use crate::effects::apply::tests::effects;
+    use crate::telemetry::test_spans::logging_to;
+
+    // The target of the one line that this alert logs, and its field with the text.
+    async fn logged(channel: Option<NonZeroU64>, kind: AlertKind, card: Card) -> [String; 2] {
+        let (mut read, stdout) = pipe().expect("a pipe opens");
+        let guard = logging_to(stdout);
+        let (effects, _queues) = effects();
+        let alert = Action::Alert {
+            tag: None,
+            channel,
+            failed_try: None,
+            card,
+            kind,
+            role: None,
+        };
+        effects.apply(alert, None).await;
+        // Its end closes the pipe, so the read ends.
+        drop(guard);
+        let mut line = String::new();
+        read.read_to_string(&mut line).expect("the line is text");
+        let line: Value = serde_json::from_str(&line).expect("one line of JSON");
+        let text = |value: &Value| value.as_str().expect("text").to_string();
+        [text(&line["target"]), text(&line["fields"]["alert"])]
+    }
+
+    #[tokio::test]
+    async fn the_log_line_of_an_alert_has_the_address_of_its_link_button() {
+        let address = "https://github.com/kwissss/hybridge/releases/tag/0.4.0";
+        let sections = || vec!["**New release**".into(), "**New version** · 0.4.0".into()];
+        let button = |id: &str, label, kind| Button {
+            id: id.into(),
+            label,
+            kind,
+            emoji: None,
+            disabled: false,
+        };
+        let buttons = [
+            button(address, "See what's new", ButtonKind::Link),
+            button("guild-confirm:MyGuild", "Confirm guild", ButtonKind::Red),
+        ];
+        for channel in [None, Some(NonZeroU64::MIN)] {
+            let card = Card::new(0, None, sections(), buttons.to_vec());
+            let [target, text] = logged(channel, AlertKind::NewRelease, card).await;
+            assert_eq!(target, "hybridge::effects::run");
+            assert_eq!(
+                text,
+                format!("**New release**\n**New version** · 0.4.0\n{address}")
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn the_login_link_goes_to_the_log_target_for_login_codes() {
+        let link = "https://www.microsoft.com/link?otc=ABCD1234";
+        let card = Card::new(0, None, vec![format!("**Link** · {link}")], Vec::new());
+        let logged = logged(None, AlertKind::LoginPrompt, card).await;
+        assert_eq!(
+            logged,
+            ["hybridge::login_code".into(), format!("**Link** · {link}")]
+        );
     }
 }

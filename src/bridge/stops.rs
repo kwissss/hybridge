@@ -1,42 +1,40 @@
 use std::time::SystemTime;
 
-use super::cards::{RED, alert, unix};
-use super::{Action, AlertKind};
+use super::cards::{RED, unix};
+use super::log_entry::LogEntry;
+use super::{Action, AlertKind, Mark};
 
-// A signal is the usual stop, so only a failure gets a reason. A stalled or stopped core posts
+// A signal is the usual stop, and any other reason is a failure. A stalled or stopped core posts
 // nothing, but the text is there for each reason.
 pub(super) fn stopping(reason: StopReason) -> Action {
     let why = match reason {
-        StopReason::Sigterm | StopReason::Sigint => {
-            return Action::alert(
-                AlertKind::Stopping,
-                alert("Hybridge is stopping.".into(), RED),
-            );
-        }
-        StopReason::Core => "the bridge's main task crashed",
-        StopReason::CoreStalled => "the bridge's main task was stuck for a minute",
-        StopReason::DiscordGateway => "Discord closed the connection for good",
-        StopReason::MinecraftThread => "the Hypixel client crashed",
-        StopReason::MinecraftStuck => "the Hypixel client didn't reconnect",
-        StopReason::TokenRefresh => "the refresh of the bridge account's login crashed",
-        StopReason::DiscordPosts => "posting to Discord crashed",
-        StopReason::DiscordEdits => "editing messages on Discord crashed",
-        StopReason::SlashCommands => "setting the slash commands crashed",
-        StopReason::RoleSync => "role sync crashed",
-        StopReason::DatabaseWriter => "saving to the database crashed",
-        StopReason::HealthServer => "the health check server failed",
-        StopReason::MetricsServer => "the metrics server failed",
+        StopReason::Sigterm | StopReason::Sigint => "The host stopped Hybridge.",
+        StopReason::Core => "The bridge's main task crashed.",
+        StopReason::CoreStalled => "The bridge's main task was stuck for a minute.",
+        StopReason::DiscordGateway => "Discord closed the connection for good.",
+        StopReason::MinecraftThread => "The Hypixel client crashed.",
+        StopReason::MinecraftStuck => "The Hypixel client didn't reconnect.",
+        StopReason::TokenRefresh => "The refresh of the bridge account's login crashed.",
+        StopReason::DiscordPosts => "Posting to Discord crashed.",
+        StopReason::DiscordEdits => "Editing messages on Discord crashed.",
+        StopReason::SlashCommands => "Setting the slash commands crashed.",
+        StopReason::RoleSync => "Role sync crashed.",
+        StopReason::DatabaseWriter => "Saving to the database crashed.",
+        StopReason::HealthServer => "The health check server failed.",
+        StopReason::MetricsServer => "The metrics server failed.",
     };
-    let text = format!("Hybridge is stopping, because {why}.");
-    Action::alert(AlertKind::Stopping, alert(text, RED))
+    let icon = match reason {
+        StopReason::Sigterm | StopReason::Sigint => Mark::Offline,
+        _ => Mark::Error,
+    };
+    let entry = LogEntry::new(icon, "Hybridge is stopping", RED).fact("Reason", why);
+    Action::alert(AlertKind::Stopping, entry)
 }
 
 pub(super) fn unexpected_stop(alive: SystemTime) -> Action {
-    let text = format!(
-        "Hybridge restarted after an unexpected stop. It was last alive at <t:{}:f>.",
-        unix(alive)
-    );
-    Action::alert(AlertKind::UnexpectedStop, alert(text, RED))
+    let entry = LogEntry::new(Mark::Error, "Restarted unexpectedly", RED)
+        .fact("Last running", format!("<t:{}:f>", unix(alive)));
+    Action::alert(AlertKind::UnexpectedStop, entry)
 }
 
 // Why the bridge stops: a signal, the part of the bridge that stopped, or a stuck core.

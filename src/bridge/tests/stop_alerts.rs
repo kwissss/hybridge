@@ -1,6 +1,6 @@
 use super::*;
 
-fn alerts(actions: Vec<Action>) -> Vec<Action> {
+pub(super) fn alerts(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
         .filter(|action| matches!(action, Action::Alert { .. }))
@@ -8,60 +8,60 @@ fn alerts(actions: Vec<Action>) -> Vec<Action> {
 }
 
 #[test]
-fn the_stopping_alert_names_a_failed_part() {
+fn the_stopping_alert_names_the_signal_or_the_failed_part() {
     let failed = |why: &str| {
-        let text = format!("Hybridge is stopping, because {why}.");
-        alert(AlertKind::Stopping, &text, RED)
+        let facts = [("Reason", why)];
+        bridge_alert(AlertKind::Stopping, "Hybridge is stopping", RED, &facts, 2)
     };
-    let signal = || alert(AlertKind::Stopping, "Hybridge is stopping.", RED);
+    let signal = || host_stop_alert(2);
     let reasons = [
         (StopReason::Sigterm, signal()),
         (StopReason::Sigint, signal()),
-        (StopReason::Core, failed("the bridge's main task crashed")),
+        (StopReason::Core, failed("The bridge's main task crashed.")),
         (
             StopReason::CoreStalled,
-            failed("the bridge's main task was stuck for a minute"),
+            failed("The bridge's main task was stuck for a minute."),
         ),
         (
             StopReason::DiscordGateway,
-            failed("Discord closed the connection for good"),
+            failed("Discord closed the connection for good."),
         ),
         (
             StopReason::MinecraftThread,
-            failed("the Hypixel client crashed"),
+            failed("The Hypixel client crashed."),
         ),
         (
             StopReason::MinecraftStuck,
-            failed("the Hypixel client didn't reconnect"),
+            failed("The Hypixel client didn't reconnect."),
         ),
         (
             StopReason::TokenRefresh,
-            failed("the refresh of the bridge account's login crashed"),
+            failed("The refresh of the bridge account's login crashed."),
         ),
         (
             StopReason::DiscordPosts,
-            failed("posting to Discord crashed"),
+            failed("Posting to Discord crashed."),
         ),
         (
             StopReason::DiscordEdits,
-            failed("editing messages on Discord crashed"),
+            failed("Editing messages on Discord crashed."),
         ),
         (
             StopReason::SlashCommands,
-            failed("setting the slash commands crashed"),
+            failed("Setting the slash commands crashed."),
         ),
-        (StopReason::RoleSync, failed("role sync crashed")),
+        (StopReason::RoleSync, failed("Role sync crashed.")),
         (
             StopReason::DatabaseWriter,
-            failed("saving to the database crashed"),
+            failed("Saving to the database crashed."),
         ),
         (
             StopReason::HealthServer,
-            failed("the health check server failed"),
+            failed("The health check server failed."),
         ),
         (
             StopReason::MetricsServer,
-            failed("the metrics server failed"),
+            failed("The metrics server failed."),
         ),
     ];
     for (reason, expected) in reasons {
@@ -103,10 +103,12 @@ fn a_start_after_a_run_without_a_stop_alerts_with_the_time_last_alive() {
     let alive = saved_downtimes(core.handle(Event::Tick, now + Duration::from_secs(300)));
     assert_eq!(
         restarted(alive),
-        [alert(
+        [bridge_alert(
             AlertKind::UnexpectedStop,
-            "Hybridge restarted after an unexpected stop. It was last alive at <t:1700000302:f>.",
-            RED
+            "Restarted unexpectedly",
+            RED,
+            &[("Last running", "<t:1700000302:f>")],
+            3_600,
         )]
     );
 }

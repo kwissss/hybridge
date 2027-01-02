@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use super::{ListAnnouncement, REFRESH};
+use super::{ListAnnouncement, MemberList, REFRESH};
 use crate::bridge::directory::{Announcement, Waiting};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_question::guild_alert;
@@ -137,6 +137,12 @@ impl GuildCheck {
     }
 }
 
+impl MemberList {
+    pub(in crate::bridge) fn kept_guild(&self) -> Option<&str> {
+        self.guild.kept.as_ref().map(|kept| kept.name.as_str())
+    }
+}
+
 impl Core {
     // Whether the bridge account is in a guild whose list doesn't count, or can be in one. The
     // kept members then keep their roles and records.
@@ -154,8 +160,7 @@ impl Core {
     }
 
     pub(in crate::bridge) fn kept_guild_name(&self) -> Option<&str> {
-        let kept = self.member_list.guild.kept.as_ref()?;
-        Some(&kept.name)
+        self.member_list.kept_guild()
     }
 
     // The guild of the last list that counted, whose members the bridge shows.
@@ -293,7 +298,7 @@ impl Core {
         check.unchecked = true;
         check.not_failed();
         let mut actions = self.list_not_counted(now);
-        actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        actions.extend(self.account_listed(true, now));
         if pending.is_empty() {
             actions.extend(self.ask_about_guild(guild));
             return actions;

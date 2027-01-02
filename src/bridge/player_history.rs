@@ -1,7 +1,9 @@
 use std::time::SystemTime;
 
-use super::cards::{RED, YELLOW, alert};
-use super::{Action, AlertKind, Core, Fetch, PlayerUuid, ProfileId};
+use super::cards::RED;
+use super::discord_text::OutsideText;
+use super::log_entry::LogEntry;
+use super::{Action, AlertKind, Core, Fetch, Mark, PlayerUuid, ProfileId};
 
 // What the player history keeps of a request that somebody caused. Who asked is not in it.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,35 +47,36 @@ pub enum PlayerHistoryNews {
 
 impl Core {
     pub(super) fn player_history_news(&mut self, news: PlayerHistoryNews) -> Vec<Action> {
-        let (kind, text, color) = match news {
+        let (kind, entry) = match news {
             PlayerHistoryNews::Off(err) => (
                 AlertKind::PlayerHistoryOff,
-                format!(
-                    "The player history is off until the next start: {err}. Everything else works."
-                ),
-                RED,
+                LogEntry::new(Mark::Error, "Player history off", RED)
+                    .fact("Error", OutsideText::from(err))
+                    .fact(
+                        "Effect",
+                        "The player history is off until the next start. Everything else works.",
+                    ),
             ),
             PlayerHistoryNews::NothingDeleted => (
                 AlertKind::PlayerHistoryGrows,
-                "The player history holds more than 30 days, and \
-                 `HYBRIDGE__PLAYER_HISTORY__KEEP` is not set, so Hybridge deletes nothing of it. \
-                 Set the variable to `7d` to delete the old data, or to `forever` to keep it."
-                    .into(),
-                YELLOW,
+                LogEntry::new(Mark::Warning, "Player history keeps too much", RED)
+                    .fact(
+                        "Effect",
+                        "The player history holds more than 30 days, and \
+                         `HYBRIDGE__PLAYER_HISTORY__KEEP` is not set, so Hybridge deletes nothing of it.",
+                    )
+                    .fact(
+                        "What to do",
+                        "Set the variable to `7d` to delete the old data, or to `forever` to keep it.",
+                    ),
             ),
             PlayerHistoryNews::OldestDeleted => (
                 AlertKind::PlayerHistoryShort,
-                "The volume of Hybridge has less than 64 MiB free, so new data about players \
-                 replaces the oldest. Free some space or make the volume larger."
-                    .into(),
-                YELLOW,
+                low_on_space(Mark::Warning, "so new data about players replaces the oldest"),
             ),
             PlayerHistoryNews::NothingStored => (
                 AlertKind::PlayerHistoryShort,
-                "The volume of Hybridge has less than 64 MiB free, so Hybridge stores no new data \
-                 about players. Free some space or make the volume larger."
-                    .into(),
-                RED,
+                low_on_space(Mark::Error, "so Hybridge stores no new data about players"),
             ),
             PlayerHistoryNews::Written(result) => {
                 let failed_before =
@@ -86,15 +89,28 @@ impl Core {
                 }
                 (
                     AlertKind::PlayerHistoryFailing,
-                    format!(
-                        "Cannot save to the player history, so new data about players is lost \
-                         until a write works again. Check the free disk space and the \
-                         permissions of player-history.db. SQLite says `{err}`."
-                    ),
-                    RED,
+                    LogEntry::new(Mark::Error, "Player history not saving", RED)
+                        .fact("Error", OutsideText::from(err))
+                        .fact(
+                            "Effect",
+                            "New data about players is lost until a write works again.",
+                        )
+                        .fact(
+                            "What to do",
+                            "Check the free disk space. Check the permissions of `player-history.db`.",
+                        ),
                 )
             }
         };
-        vec![Action::alert(kind, alert(text, color))]
+        vec![Action::alert(kind, entry)]
     }
+}
+
+fn low_on_space(icon: Mark, effect: &str) -> LogEntry {
+    LogEntry::new(icon, "Player history low on space", RED)
+        .fact(
+            "Effect",
+            format!("The volume of Hybridge has less than 64 MiB free, {effect}."),
+        )
+        .fact("What to do", "Free some space, or make the volume larger.")
 }

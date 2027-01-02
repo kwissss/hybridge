@@ -15,7 +15,7 @@
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
 - A metric about a decision of the core comes from an action, as `Action::RelayedToGame` and `Action::SetAccountState` do. The effects record it.
 - A fact that only a trace needs, such as the kind of a line or the earlier event that a span links to, goes into the trace note of the event, a `TraceNote`, and never into an action. `Core::handle_traced` gives the note back beside the actions, and `src/spans.rs` turns it into the attributes and links of the spans. A fact about an action that the trace names, such as the kind of an alert, stays on the action. A test of what members see calls `Core::handle` and compares the actions as they come.
-- An alert logs at the level that `AlertKind::level` gives it. ERROR is for a problem that a person must fix, such as a refused API key or reconnects that stopped. WARN is for a problem that the bridge recovers from or that touches one action, such as a disconnect. INFO is for good news and normal events, such as "Back online". The login prompt logs at WARN on the `LOGIN_CODE` target, whatever its level.
+- An alert logs at the level that `AlertKind::level` gives it. ERROR is for a problem that a person must fix, such as a refused API key or reconnects that stopped. WARN is for a problem that the bridge recovers from or that touches one action, such as a disconnect. INFO is for good news and normal events, such as "Bridge is online". The login prompt logs at WARN on the `LOGIN_CODE` target, whatever its level.
 - `AlertKind::pings_role` says whether an alert pings the alert role. Only an alert after which somebody must act pings it.
 
 ## Players

@@ -112,24 +112,21 @@ fn joined_and_listed(core: &mut Core, now: Instant) -> Vec<Action> {
     feed_online_list(core, now + Duration::from_secs(5))
 }
 
-fn joined_alert(text: &str) -> Action {
-    alert(AlertKind::AccountJoined, text, GREEN)
+fn joined_alert(guild: &str, at: u64) -> Action {
+    let facts = [("Guild", guild)];
+    let header = "Bridge account joined a guild";
+    bridge_alert(AlertKind::AccountJoined, header, GREEN, &facts, at)
 }
 
 #[test]
-fn the_first_join_tells_admins_that_discord_messages_reach_the_game() {
+fn the_first_join_tells_admins_the_guild() {
     let (mut core, now) = outside_core();
     let listed = joined_and_listed(&mut core, now);
     let alerts: Vec<Action> = listed
         .into_iter()
         .filter(|action| matches!(action, Action::Alert { .. }))
         .collect();
-    assert_eq!(
-        alerts,
-        [joined_alert(
-            "The bridge account joined Quiet Harbor Lanterns. Discord messages reach the game now."
-        )]
-    );
+    assert_eq!(alerts, [joined_alert("Quiet Harbor Lanterns", 7)]);
 }
 
 // After a restart the bridge does not know yet that the account is in no guild.
@@ -139,9 +136,7 @@ fn a_join_right_after_a_restart_tells_admins_too() {
     core.handle(line(INVITATION), now);
     let listed = joined_and_listed(&mut core, now);
     assert!(
-        listed.contains(&joined_alert(
-            "The bridge account joined Quiet Harbor Lanterns. Discord messages reach the game now."
-        )),
+        listed.contains(&joined_alert("Quiet Harbor Lanterns", 7)),
         "{listed:?}"
     );
 }
@@ -154,9 +149,7 @@ fn the_join_alert_waits_for_the_member_list() {
     sends_over_time(&mut core, joined, now);
     let later = now + Duration::from_secs(5);
     assert_eq!(core.handle(line(ONLINE_LINE_BACK), later), []);
-    assert!(feed_online_list(&mut core, later).contains(&joined_alert(
-        "The bridge account joined Quiet Harbor Lanterns. Discord messages reach the game now."
-    )));
+    assert!(feed_online_list(&mut core, later).contains(&joined_alert("Quiet Harbor Lanterns", 7)));
 }
 
 // An account that was already in a guild at the first start joined nothing.
@@ -223,9 +216,7 @@ fn both_join_lines_give_one_join_alert_with_the_member_list() {
             .collect();
         assert_eq!(
             listed,
-            [joined_alert(
-                "The bridge account joined MyGuild. Discord messages reach the game now."
-            )],
+            [joined_alert("MyGuild", 2)],
             "guild line first: {guild_line_first}"
         );
     }
