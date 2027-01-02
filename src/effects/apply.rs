@@ -34,6 +34,7 @@ pub(super) mod tests {
         ReactionEmoji, RelayedLines, SentLine, TraceNote,
     };
     use crate::discord::application::Application;
+    use crate::discord::gateway_members::GatewayMembers;
     use crate::discord::http::CurrentClient;
     use crate::discord::members::MemberFinder;
     use crate::discord::panel::PanelPoster;
@@ -86,7 +87,7 @@ pub(super) mod tests {
             readiness: Arc::default(),
             panel_poster: Arc::new(PanelPoster::new(client.clone(), application)),
             member_finder: Arc::new(MemberFinder::new(client.clone())),
-            role_jobs: role_sync::spawn(client, linked().0).0,
+            role_jobs: role_sync::spawn(client, Arc::new(GatewayMembers::new()), linked().0).0,
             store_jobs: mpsc::channel(1).0,
             player_history: mpsc::channel(1).0,
             logout: mpsc::channel(1).0,

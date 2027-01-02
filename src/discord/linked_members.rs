@@ -1,18 +1,17 @@
 use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
 
+use twilight_model::gateway::payload::incoming::MemberChunk;
+use twilight_model::gateway::payload::outgoing::RequestGuildMembers;
 use twilight_model::id::Id;
-use twilight_model::id::marker::GuildMarker;
-use twilight_model::oauth::ApplicationFlags;
+use twilight_model::id::marker::UserMarker;
 
-use super::http::{CurrentClient, Error};
-use super::members::{PAGE, application_flags, has_members_intent, list_members, member_count};
 use super::role_sync::{calls, role_answer};
 use crate::bridge::{MemberSync, NicknameResult, SyncOutcome};
-use crate::telemetry;
 
-// The linked members that one read of the Discord server's members found, for the role syncs
-// behind it. Without an entry here, a role sync reads its member itself.
+// The linked members that one read over the gateway found, for the role syncs behind it. Without an
+// entry here, a role sync reads its member itself.
 #[derive(Default)]
 pub struct LinkedMembers {
     server: Option<NonZeroU64>,
@@ -24,92 +23,16 @@ pub struct LinkedMember {
     pub nickname: Option<String>,
 }
 
-// What is kept when the application's flags rule out the list, which Discord would refuse without
-// the Server Members intent. An install without the intent is a supported setup, so it logs
-// nothing.
-pub fn before_read(flags: Result<ApplicationFlags, Error>) -> Option<LinkedMembers> {
-    match flags {
-        Ok(flags) if has_members_intent(flags) => None,
-        Ok(_) => Some(LinkedMembers::default()),
-        Err(err) => {
-            telemetry::warn_failed!(err, "cannot read the Discord application's flags");
-            Some(LinkedMembers::default())
-        }
-    }
-}
-
-// In traces of a server with more than 100,000 members, a page of the list took about as long as
-// this many reads of one member.
-const READS_OF_A_PAGE: u64 = 5;
-
-// Whether the list of a server with this many members takes no longer than one read for each linked
-// member. Without the number of members, the list could have any length.
-pub fn list_is_faster(on_server: Option<u64>, linked: usize) -> bool {
-    let Some(on_server) = on_server else {
-        return false;
-    };
-    // The last page is the first one that is not full, so a full page needs one more behind it.
-    let pages = on_server / u64::from(PAGE) + 1;
-    pages * READS_OF_A_PAGE <= linked as u64
-}
-
-async fn known_member_count(client: &CurrentClient, server: Id<GuildMarker>) -> Option<u64> {
-    member_count(client, server).await.unwrap_or_else(|err| {
-        telemetry::warn_failed!(err, "cannot count the Discord members for the role sync");
-        None
-    })
-}
-
 impl LinkedMembers {
-    // Discord lists every member, so this keeps only the ones that the syncs name.
-    pub async fn read(
-        client: &CurrentClient,
-        server: Option<NonZeroU64>,
-        members: &[NonZeroU64],
-    ) -> Self {
-        // Each role sync fails without a server too, and says so.
-        let Some(server) = server else {
-            return Self::default();
-        };
-        if let Some(kept) = before_read(application_flags(client).await) {
-            return kept;
-        }
-        let on_server = known_member_count(client, Id::from(server)).await;
-        if !list_is_faster(on_server, members.len()) {
-            return Self::default();
-        }
-        let members: HashSet<NonZeroU64> = members.iter().copied().collect();
-        let list = list_members(client, Id::from(server), |member| {
-            let id = member.user.id.into_nonzero();
-            members.contains(&id).then(|| {
-                let member = LinkedMember {
-                    roles: member.roles.into_iter().map(Id::into_nonzero).collect(),
-                    nickname: member.nick,
-                };
-                (id, member)
-            })
-        });
-        Self::from_list(server, list.await)
-    }
-
-    pub fn from_list(
-        server: NonZeroU64,
-        list: Result<Vec<(NonZeroU64, LinkedMember)>, Error>,
-    ) -> Self {
-        match list {
-            Ok(found) => Self {
-                server: Some(server),
-                found: found.into_iter().collect(),
-            },
-            Err(err) => {
-                telemetry::warn_failed!(err, "cannot list the Discord members for the role sync");
-                Self::default()
-            }
+    pub fn new(server: NonZeroU64, found: HashMap<NonZeroU64, LinkedMember>) -> Self {
+        Self {
+            server: Some(server),
+            found,
         }
     }
 
     // The answer to a role sync whose member is already as the sync wants. None when the sync must
-    // read the member: a change never rests on this list, because it can be old by now. For the
+    // read the member: a change never rests on this read, because it can be old by now. For the
     // same reason, each entry serves only one sync.
     pub fn answer(&mut self, sync: &MemberSync) -> Option<SyncOutcome> {
         if self.server != sync.server {
@@ -126,5 +49,117 @@ impl LinkedMembers {
             NicknameResult::Done
         };
         Some(role_answer(&sync.add, &sync.remove, &[], nickname))
+    }
+}
+
+// Discord drops the IDs of a request past this many without an error.
+const IDS_IN_A_REQUEST: usize = 100;
+
+// Discord ignores a nonce of more than 32 bytes, which a number never has.
+pub fn member_requests(
+    server: NonZeroU64,
+    members: &[NonZeroU64],
+    first_nonce: u64,
+) -> Vec<RequestGuildMembers> {
+    let server = Id::from(server);
+    (members.chunks(IDS_IN_A_REQUEST).zip(first_nonce..))
+        .map(|(members, nonce)| {
+            let members: Vec<Id<UserMarker>> = members.iter().copied().map(Id::from).collect();
+            RequestGuildMembers::builder(server)
+                .nonce(nonce.to_string())
+                .user_ids(members)
+                .expect("a request names at most 100 members")
+        })
+        .collect()
+}
+
+// How long a read waits for all its chunks. Discord answers within a second, and the other role
+// jobs wait behind the read.
+const READ_TIME: Duration = Duration::from_secs(10);
+
+#[derive(Debug, PartialEq)]
+pub enum ReadEnd {
+    Complete,
+    // The gateway was gone or the time was over, with this many members neither read nor named as
+    // missing from the server.
+    Early { unread: usize },
+}
+
+pub struct MemberRead {
+    server: NonZeroU64,
+    // The requests without their whole answer, by nonce, with the chunks that came.
+    open: HashMap<String, HashSet<u32>>,
+    // The members whom no chunk has named yet, also not in its `not_found`.
+    unread: HashSet<NonZeroU64>,
+    found: HashMap<NonZeroU64, LinkedMember>,
+    deadline: Instant,
+    gateway_gone: bool,
+}
+
+impl MemberRead {
+    pub fn new(
+        server: NonZeroU64,
+        members: &[NonZeroU64],
+        requests: &[RequestGuildMembers],
+        now: Instant,
+    ) -> Self {
+        let nonces = requests
+            .iter()
+            .filter_map(|request| request.d.nonce.clone());
+        Self {
+            server,
+            open: nonces.map(|nonce| (nonce, HashSet::new())).collect(),
+            unread: members.iter().copied().collect(),
+            found: HashMap::new(),
+            deadline: now + READ_TIME,
+            gateway_gone: false,
+        }
+    }
+
+    pub fn deadline(&self) -> Instant {
+        self.deadline
+    }
+
+    pub fn add(&mut self, chunk: MemberChunk) {
+        let Some(nonce) = chunk.nonce else {
+            return;
+        };
+        let Some(came) = self.open.get_mut(&nonce) else {
+            return;
+        };
+        came.insert(chunk.chunk_index);
+        if came.len() >= chunk.chunk_count as usize {
+            self.open.remove(&nonce);
+        }
+        for id in chunk.not_found {
+            self.unread.remove(&id.into_nonzero());
+        }
+        for member in chunk.members {
+            let id = member.user.id.into_nonzero();
+            self.unread.remove(&id);
+            let member = LinkedMember {
+                roles: member.roles.into_iter().map(Id::into_nonzero).collect(),
+                nickname: member.nick,
+            };
+            self.found.insert(id, member);
+        }
+    }
+
+    // No answer comes any more, also to a request that found no gateway.
+    pub fn gateway_gone(&mut self) {
+        self.gateway_gone = true;
+    }
+
+    pub fn end(&self, now: Instant) -> Option<ReadEnd> {
+        if self.open.is_empty() {
+            return Some(ReadEnd::Complete);
+        }
+        (self.gateway_gone || now >= self.deadline).then_some(ReadEnd::Early {
+            unread: self.unread.len(),
+        })
+    }
+
+    pub fn into_members(self) -> LinkedMembers {
+        LinkedMembers::new(self.server, self.found)
     }
 }

@@ -4,7 +4,7 @@ These are the rules for a change. How one feature asks or waits today, with its 
 
 ## Requests
 
-- A request to Discord goes through `discord::http::send`, or through `read_answer` or `read_list` when the bridge uses the answer. A request of the core to another service goes through `Api`. An adapter with a client of its own, such as `src/heads.rs`, records its requests with `telemetry::HttpRequest`, as `Api` does. So each request gets a span and a metric. The login requests to Microsoft and Minecraft, which azalea sends, are outside this rule.
+- A request to Discord goes through `discord::http::send`, or through `read_answer` or `read_list` when the bridge uses the answer. A request of the core to another service goes through `Api`. An adapter with a client of its own, such as `src/heads.rs`, records its requests with `telemetry::HttpRequest`, as `Api` does. So each request gets a span and a metric. The login requests to Microsoft and Minecraft, which azalea sends, are outside this rule. One request to Discord does not go through `discord::http`: the read of the linked members in `src/discord/gateway_members.rs` goes over the gateway, so it has the span `read_linked_members` of its action and no HTTP metric.
 - A log line that holds the login code, its link, or the login prompt has the `LOGIN_CODE` target, which the trace and log exports drop.
 - The core asks a service other than Discord through the fetch queue in `src/bridge/fetch_queue.rs`, which holds the rate policy of each API. A `Source` without a rate policy needs a limit in the module that asks.
 - In that queue, a slow or throttled service holds up no request to another one.
