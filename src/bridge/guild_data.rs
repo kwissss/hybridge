@@ -74,6 +74,8 @@ pub(super) struct GuildData {
     last: Option<GuildRead>,
     // When the last read failed. None after a good one.
     failed_at: Option<Instant>,
+    // Why it failed. None after a good one.
+    failure: Option<String>,
     // The Hypixel API's answer to a read is on its way.
     asking: bool,
     // What asked for the member list that is on its way, the first one when several did. None when
@@ -108,6 +110,10 @@ impl GuildData {
             Some(GuildRead { guild: None, .. }) => GuildDataState::NoGuild,
             None => GuildDataState::Failed,
         }
+    }
+
+    pub(super) fn failure(&self) -> Option<&str> {
+        self.failure.as_deref()
     }
 
     // A limit held the read back, and nobody waits for it any more.
@@ -190,6 +196,7 @@ impl Core {
         let Some(uuid) = self.account_uuid_with_lookups_on() else {
             self.guild_data.last = None;
             self.guild_data.failed_at = None;
+            self.guild_data.failure = None;
             self.guild_data.asking = false;
             return vec![];
         };
@@ -244,6 +251,7 @@ impl Core {
         let mut actions = Vec::new();
         self.guild_data.asking = false;
         self.guild_data.failed_at = read.is_err().then_some(now);
+        self.guild_data.failure = read.as_ref().err().cloned();
         let Ok(read) = read else {
             return actions;
         };

@@ -216,7 +216,6 @@ impl Core {
         (line.clone(), lines.join("\n"))
     }
 
-    // What the game says after the place that the rank needs.
     fn place_detail(&self, sources: &Sources) -> Option<String> {
         match &sources.reading {
             _ if !self.settings.coleweight() => Some(", Coleweight is off".into()),
@@ -226,7 +225,6 @@ impl Core {
         }
     }
 
-    // The conditions of the next rank on the card.
     fn condition_lines(
         &self,
         rule: &RankRule,

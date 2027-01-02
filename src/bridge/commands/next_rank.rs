@@ -37,7 +37,7 @@ const NO_KEY: &str =
     "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.";
 
 // Such as a member who joined after the read.
-const NOT_IN_GUILD_DATA: &str = "Hypixel's guild data doesn't have this player.";
+const NOT_IN_GUILD_DATA: &str = "Hypixel's guild data doesn't have this player. Try again later.";
 
 #[derive(Default)]
 pub(in crate::bridge) struct NextRanks {
@@ -137,7 +137,8 @@ impl Core {
             // A read that the pause after a failed one holds back did not give its value either.
             sources: Sources {
                 level: Err(unavailable(&Fetch::Profiles(uuid))),
-                no_guild_data: unavailable(&Fetch::Guild(uuid)),
+                no_guild_data: (self.guild_data.failure())
+                    .map_or_else(|| unavailable(&Fetch::Guild(uuid)), String::from),
                 reading: None,
                 missing: None,
             },

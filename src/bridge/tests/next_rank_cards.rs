@@ -36,7 +36,7 @@ fn a_player_without_a_skyblock_profile_does_not_meet_the_level_of_a_rank() {
 #[test]
 fn a_condition_that_the_guild_data_does_not_give_says_why() {
     let limited = "Hypixel limits the bridge right now. Try again in 4m.";
-    let missing = "Hypixel's guild data doesn't have this player.";
+    let missing = "Hypixel's guild data doesn't have this player. Try again later.";
     let elite = || rule("Elite", Some(50_000), Some(1), None);
     let without_alex = guild().replace(ALEX.as_str(), BOB.as_str());
     for (answer, why) in [
@@ -124,4 +124,23 @@ fn while_the_bridge_checks_its_guild_the_card_says_that_the_experience_waits_for
          ⚠️ 50,000 guild experience in 7 days (not checked). Hybridge is checking which guild \
          the bridge account is in. Try again in a minute."
     );
+}
+
+// The pause after the failed read sends no second one.
+#[test]
+fn a_second_question_still_says_that_hypixel_refuses_the_key() {
+    let elite = rule("Elite", Some(50_000), None, None);
+    let (mut core, now, _) = auto_rank_runs::logged_in(start(vec![member_start(), elite]));
+    let refused = |fetch: &Fetch| {
+        let body = r#"{"success":false,"cause":"Invalid API key"}"#;
+        fetched_with_limit(fetch.clone(), 403, body, None)
+    };
+    let text = "**Alex**'s next rank is **Elite**.\n\
+                ⚠️ 50,000 guild experience in 7 days (not checked). Hypixel refuses the bridge's \
+                API key. The person who hosts the bridge can replace it.";
+    let first = check(&mut core, asked("Alex"), &refused, now);
+    assert_eq!(answered(&first), text);
+    let later = now + Duration::from_secs(60);
+    let second = check(&mut core, asked("Alex"), &no_read, later);
+    assert_eq!(answered(&second), text);
 }
