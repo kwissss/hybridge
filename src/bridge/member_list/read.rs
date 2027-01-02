@@ -82,9 +82,12 @@ impl Core {
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
     fn member_list_failed(&mut self, before_leave: bool, now: Instant) -> Vec<Action> {
-        // After a lost connection, the next login reads the list again, and the lines that change the
-        // guild wait for that one.
-        if !before_leave && self.connections.minecraft() {
+        // The next login reads the list again. Until then, the read stays open, so the lines that
+        // change the guild and a run of automatic ranks wait for that list.
+        if !self.connections.minecraft() {
+            return self.list_announced(ListAnnouncement::Failed, now);
+        }
+        if !before_leave {
             self.guild_not_read();
         }
         self.member_list.reading = false;

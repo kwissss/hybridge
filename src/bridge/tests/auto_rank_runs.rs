@@ -105,6 +105,32 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
 }
 
 #[test]
+fn a_run_whose_read_a_disconnect_ended_goes_by_the_list_after_the_next_login() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, Some(200), None),
+    ];
+    let (mut core, now, _) = logged_in(only_alex_has_the_days(rules));
+    let at = |seconds| now + Duration::from_secs(seconds);
+    let sent = sends(core.handle(Event::Tick, now));
+    assert_eq!(sent, [Action::SendInGame("g members".into())]);
+    let ended = |actions: &[Action]| {
+        (actions.iter()).any(|action| matches!(action, Action::Save(Part::LastRankRun(Some(_)))))
+    };
+    let mut offline = core.handle(Event::Disconnected(Side::Minecraft), at(1));
+    offline.extend(core.handle(Event::Tick, at(2)));
+    assert!(!ended(&offline), "{offline:?}");
+    let back = core.handle(Event::Connected(Side::Minecraft), at(3));
+    let (later, listed) = read(&mut core, back, at(3));
+    assert!(ended(&listed), "{listed:?}");
+    let sent = sends_over_time(&mut core, listed, later);
+    assert!(
+        sent.contains(&Action::SendInGame(format!("g setrank {ALEX} Elite"))),
+        "{sent:?}"
+    );
+}
+
+#[test]
 fn a_promotion_to_a_rank_that_no_game_line_can_name_fails_at_once_and_sends_nothing() {
     let rules = vec![
         rule("Member", None, None, None),
