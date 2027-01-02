@@ -162,6 +162,14 @@ A guild can ask new players for a SkyBlock level and a Coleweight place, which a
 
 When Hybridge can't check a minimum, the answer says why, for example that the player's SkyBlock API is hidden. An officer also sees when the player is banned from the guild.
 
+## Join requests
+
+When a player asks to join the guild and auto-accept doesn't take them, the officer channel gets a card. It compares the player with the minimums of the guild, and [which values it shows](configuration.md) depends on them. Below the divider, it shows what needs more attention, such as earlier kicks and the waitlist. The button SkyCrypt opens the player's page on that site.
+
+Whoever may use `/accept` can press the buttons. Accept lets the player in, as `/accept` does. Deny closes the request only in Hybridge, and the log channel shows who pressed it. Hypixel and the player learn nothing of it, so the request runs out in the game after its 5 minutes.
+
+A denied card keeps no button but SkyCrypt. An officer who changes their mind can still use `/accept` while the request runs. Deny is no ban, so the player can ask again and gets a new card.
+
 ## Profiles
 
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
