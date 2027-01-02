@@ -225,11 +225,12 @@ fn deny_on_a_card_from_before_a_restart_replaces_its_message() {
             entry_at("Join request denied", "", RED, Some(STEVE), &facts, 3),
         ]
     );
-    assert_eq!(
-        core.handle(deny(CARD), now),
-        private("Deny", ENDED),
-        "the second press"
-    );
+    for (control, title) in [("join-deny:Steve", "Deny"), ("join-accept:Steve", "Accept")] {
+        assert_eq!(
+            core.handle(by_second_officer(control), now),
+            private(title, DENIED)
+        );
+    }
 }
 
 #[test]

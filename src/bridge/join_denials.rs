@@ -60,6 +60,7 @@ impl Core {
         let card = match self.join_cards.pressed(press.message, player) {
             Pressed::Posted(card) => card,
             Pressed::Ended => return already_ended(&press),
+            Pressed::Denied(denial) => return already_denied(&press, TITLE, denial),
             Pressed::Unknown => return self.deny_unknown_card(&press, player, denial),
         };
         match card.stage {
@@ -96,7 +97,11 @@ impl Core {
         };
         let card = Card::in_depth(color, uuid, vec![text], vec![skycrypt_button(player)]);
         if let Some(message) = press.message {
-            self.join_cards.remember_ended(message);
+            if joined {
+                self.join_cards.remember_ended(message);
+            } else {
+                self.join_cards.remember_denied(message, denial);
+            }
         }
         let entry = (!joined).then(|| denied_entry(player, uuid, denial));
         [respond(press, Response::UpdateCard(card))]
@@ -116,6 +121,7 @@ impl Core {
                 Stage::Denied(denial) => Some(already_denied(press, ACCEPT.title, denial)),
                 Stage::Open | Stage::Expired => None,
             },
+            Pressed::Denied(denial) => Some(already_denied(press, ACCEPT.title, denial)),
             Pressed::Ended | Pressed::Unknown => None,
         }
     }

@@ -128,6 +128,8 @@ pub(super) struct Posted {
 pub(super) enum Pressed<'a> {
     Posted(&'a Posted),
     Ended,
+    // From before a restart, and denied after it.
+    Denied(Denial),
     // From before a restart.
     Unknown,
 }
@@ -136,6 +138,7 @@ pub(super) enum Pressed<'a> {
 pub struct JoinCards {
     posted: Vec<Posted>,
     ended: Vec<MessageRef>,
+    denied: Vec<(MessageRef, Denial)>,
     // The cards that ended before Discord named their message, with the name of their player.
     ending: Vec<(PostTag, String)>,
 }
@@ -151,6 +154,9 @@ impl JoinCards {
             }
             if self.ended.contains(&message) {
                 return Pressed::Ended;
+            }
+            if let Some((_, denial)) = self.denied.iter().find(|(denied, _)| *denied == message) {
+                return Pressed::Denied(*denial);
             }
         }
         let unnamed = (self.posted.iter())
@@ -177,6 +183,10 @@ impl JoinCards {
 
     pub(super) fn remember_ended(&mut self, message: MessageRef) {
         self.ended.push(message);
+    }
+
+    pub(super) fn remember_denied(&mut self, message: MessageRef, denial: Denial) {
+        self.denied.push((message, denial));
     }
 }
 
