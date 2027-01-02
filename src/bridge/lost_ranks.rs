@@ -57,7 +57,7 @@ impl Core {
         };
         let place = match self.global_places.read(uuid, self.wall_time(now)) {
             PlaceRead::Known(place) => place,
-            PlaceRead::Failed | PlaceRead::Missing => return None,
+            PlaceRead::Unread(_) | PlaceRead::Missing => return None,
         };
         if meets_place(place, needed) {
             return Some(PlaceCheck::Met);

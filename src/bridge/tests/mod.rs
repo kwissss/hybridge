@@ -63,6 +63,7 @@ mod coleweight_next_rank_lines;
 mod coleweight_next_ranks;
 mod coleweight_previews;
 mod coleweight_ranks;
+mod coleweight_refusals;
 mod coleweight_rounds;
 mod coleweight_run_throttles;
 mod coleweight_top;

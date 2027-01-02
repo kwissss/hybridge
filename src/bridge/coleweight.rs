@@ -59,6 +59,16 @@ pub(super) enum Reading {
     // The player's SkyBlock API shows no mining experience or no collections, so the weight and
     // the place are wrong.
     Hidden,
+    // The service answered that it has no Coleweight for the player. It gives no cause, so this
+    // costs nobody a rank, as a hidden API can.
+    Refused,
+    Failed,
+}
+
+// Why the place of a player is not known.
+#[derive(Clone, Copy)]
+pub(super) enum Unread {
+    Refused,
     Failed,
 }
 
@@ -67,7 +77,16 @@ impl Reading {
     pub(super) fn place(&self) -> Option<u32> {
         match self {
             Reading::Good(read) => Some(read.place),
-            Reading::Hidden | Reading::Failed => None,
+            Reading::Hidden | Reading::Refused | Reading::Failed => None,
+        }
+    }
+
+    // None for a reading that says whether the player has a place.
+    pub(super) fn unread(&self) -> Option<Unread> {
+        match self {
+            Reading::Good(_) | Reading::Hidden => None,
+            Reading::Refused => Some(Unread::Refused),
+            Reading::Failed => Some(Unread::Failed),
         }
     }
 
@@ -76,17 +95,24 @@ impl Reading {
         match self {
             Reading::Good(read) => Ok(Some(read.clone())),
             Reading::Hidden => Ok(None),
+            Reading::Refused => Err("ninjune.dev has no Coleweight for this player.".into()),
             Reading::Failed => Err(no_answer()),
         }
     }
 
     fn of(body: &str) -> Self {
-        Self::read(body).unwrap_or(Reading::Failed)
+        let Ok(json) = serde_json::from_str(body) else {
+            return Reading::Failed;
+        };
+        // The service sends its errors with status 200 too, and each one lacks the fields of a
+        // Coleweight. The other codes stand for an outage or a throttle of Hypixel.
+        Self::read(&json).unwrap_or_else(|| match json["code"].as_u64() {
+            Some(101 | 404) if json["error"].is_string() => Reading::Refused,
+            _ => Reading::Failed,
+        })
     }
 
-    // The service sends its errors with status 200 too, and each one lacks these fields.
-    fn read(body: &str) -> Option<Self> {
-        let json: Value = serde_json::from_str(body).ok()?;
+    fn read(json: &Value) -> Option<Self> {
         let total = |category: &str| json[category]["total"].as_f64();
         let (experience, collections) = (total("experience")?, total("collection")?);
         let (powder, rest) = (total("powder")?, total("miscellaneous")?);
@@ -227,7 +253,7 @@ impl Core {
         let at = (self.coleweight_rounds.since())
             .or(self.auto_ranks.run_since())
             .unwrap_or(wall);
-        if self.global_places.answered(uuid, reading, at, now) && *reading != Reading::Failed {
+        if self.global_places.answered(uuid, reading, at, now) && reading.unread().is_none() {
             self.coleweight_rounds.read(uuid, wall, reading);
         }
         actions.extend(self.next_rank_place(uuid, reading, now));

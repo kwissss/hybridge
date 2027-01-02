@@ -345,6 +345,8 @@ The weight is the one of the profile that the answer names, and the Coleweight p
 
 A player whose SkyBlock API is hidden has no Coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
 
+ninjune.dev can also have no Coleweight for a player, for example when their SkyBlock profiles are gone. It gives no cause, so Hybridge only says that there is none.
+
 `nextrank` shows the Coleweight place that the next rank asks for, and the Coleweight that is missing for it. A member who lost the Coleweight place of their rank also sees how long they keep the rank.
 
 `nextrank` leaves the missing Coleweight out when Hybridge can't read the public leaderboard of ninjune.dev, and for a player below place 5,000, unless ninjune.dev lists exactly one profile for them, because the weight and the place may then belong to different profiles.

@@ -4,6 +4,7 @@ use super::coleweight_top::COLEWEIGHT_TOP;
 use super::player_commands::PlayerCommand;
 use super::{
     CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, Switch,
+    failure_card,
 };
 use crate::bridge::answer_style::{decimals, plural, thousands};
 use crate::bridge::asking::Asking;
@@ -130,6 +131,17 @@ impl Core {
                     "{}'s SkyBlock API is hidden, so there's no Coleweight.",
                     player.name.plain()
                 ),
+                Reading::Refused => {
+                    // The line names no domain, because Hypixel punishes advertising.
+                    let line = format!(
+                        "The Coleweight service has no Coleweight for {}.",
+                        player.name.plain()
+                    );
+                    let text = format!("ninjune.dev has no Coleweight for {}.", player.name);
+                    let card = failure_card(COLEWEIGHT.title, &text);
+                    actions.extend(self.answer(requester, CommandAnswer::new(line, card)));
+                    continue;
+                }
                 Reading::Failed => (self.switched_off(&COLEWEIGHT)).unwrap_or_else(no_answer),
             };
             actions.extend(self.lookup_failure(&COLEWEIGHT, requester, failure));

@@ -1,6 +1,6 @@
 use super::accounts::forcelink;
 use super::auto_ranks::profile;
-use super::coleweight::{asked, at_place, coleweight, hidden, throttled};
+use super::coleweight::{asked, at_place, coleweight, has_none, hidden, throttled};
 use super::lookups::{answered, profiles};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::player_links::press;
@@ -48,9 +48,11 @@ fn a_player_at_the_minimum_place_joins_the_queue() {
 fn a_player_without_the_place_cannot_join_the_queue() {
     let missed = "You're at Coleweight place 5,001, and the guild asks for the top 5,000. Press Join again once you reach it.";
     let turn_on = "Your SkyBlock API is hidden, so Hybridge can't check your Coleweight. Turn on Skills and Collections in the SkyBlock Menu under Settings, API Settings, then press Join again in a minute.";
+    let none = "Hybridge couldn't check your Coleweight, because ninjune.dev has none for you.";
     for (label, answer, text) in [
         ("missed", steve_at(5_001), missed),
         ("hidden", fetched(coleweight(STEVE), &hidden()), turn_on),
+        ("no Coleweight", has_none(STEVE), none),
         ("failed", answered(coleweight(STEVE), 502, ""), TRY_AGAIN),
         ("throttled", throttled(STEVE, None), TRY_AGAIN),
     ] {
