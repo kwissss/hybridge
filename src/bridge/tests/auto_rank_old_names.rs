@@ -180,12 +180,12 @@ fn an_old_name_under_a_rank_without_a_rule_brings_no_alert() {
 fn the_run_after_one_that_left_a_member_out_comes_a_day_later() {
     let mut runs = Runs::new(on(days_for_elite()), members_with(&[]));
     let ran = runs.run(0, members_with(&["OldDave"]));
-    assert_eq!(run_times(&ran), [Some(wall(2))]);
+    assert_eq!(run_times(&ran), [None, Some(wall(2))]);
     let day = runs.first + DAY;
     let early = runs.core.handle(Event::Tick, day - Duration::from_secs(1));
     assert_eq!(run_times(&early), []);
     let next = runs.core.handle(Event::Tick, day);
-    assert_eq!(run_times(&next), [Some(wall(86_402))]);
+    assert_eq!(run_times(&next), [None]);
 }
 
 #[test]

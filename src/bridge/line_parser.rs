@@ -434,7 +434,7 @@ fn parse_message(line: &str) -> Option<ChatLine> {
     })
 }
 
-fn skip_bracketed(text: &str) -> &str {
+pub(super) fn skip_bracketed(text: &str) -> &str {
     text.strip_prefix('[')
         .and_then(|inner| inner.split_once(']'))
         .map(|(_, rest)| rest.strip_prefix(' ').unwrap_or(rest))

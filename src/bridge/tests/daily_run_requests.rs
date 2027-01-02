@@ -91,7 +91,7 @@ fn two_days_of_automatic_ranks_send_no_request_to_the_hypixel_api() {
             for fetch in asked(&actions) {
                 next.extend(core.handle(fetched(fetch, &at_place(17_745)), at));
             }
-            runs += run_times(&actions).len();
+            runs += run_times(&actions).iter().flatten().count();
             all.append(&mut actions);
             actions = next;
         }
@@ -231,7 +231,7 @@ fn each_run_asks_for_a_fresh_member_list_however_new_the_guild_data_is() {
     core.handle(answer, now + SPACING);
     let due = now + Duration::from_secs(26);
     let started = core.handle(Event::Tick, due);
-    assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(30))))));
+    assert!(started.contains(&Action::Save(Part::LastRankRun(None))));
     let sent = sends_over_time(&mut core, started, due);
     assert_eq!(sent, [Action::SendInGame("g members".into())]);
     let alex_is_elite = list_of(vec![

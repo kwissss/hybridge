@@ -76,6 +76,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("relay.chat_color", "plus"),
         ("hypixel_news.status", "false"),
         ("hypixel_news.skyblock_updates", "false"),
+        ("hypixel_news.patch_notes", "false"),
         ("hypixel_news.new_mayor", "true"),
         ("hypixel_news.election_opens", "true"),
         ("hypixel_news.fishing_festival", "true"),

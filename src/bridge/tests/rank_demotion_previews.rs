@@ -2,6 +2,7 @@ use super::auto_rank_runs::{logged_in, on, read, read_list};
 use super::auto_ranks::{list_with_dave, rule};
 use super::coleweight::asked;
 use super::coleweight_ranks::{answer_reads, member_elite_officer, with_coleweight};
+use super::daily_run_requests::run_times;
 use super::joining_page::private_text;
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::purge::buttons;
@@ -88,14 +89,13 @@ fn turning_the_switch_on_shows_the_members_at_risk_and_confirm_gives_them_a_week
     );
     assert!(confirmed.contains(&Action::Save(Part::RanksAdopted(true))));
     // The run starts at once, and the places of the preview still count.
-    let started = (confirmed.iter()).find_map(|action| match action {
-        Action::Save(Part::LastRankRun(at)) => *at,
-        _ => None,
-    });
-    let started = started.expect("a run");
+    assert_eq!(run_times(&confirmed), [None]);
     let (later, listed) = read(&mut core, confirmed, at);
     let (_, reads, ran) = answer_reads(&mut core, listed, later, |uuid| answer(uuid, &BOTH));
     assert_eq!(reads, []);
+    let [Some(started)] = run_times(&ran)[..] else {
+        panic!("{ran:?}");
+    };
     let [(rows, removed)] = &graces(&ran)[..] else {
         panic!("{ran:?}");
     };

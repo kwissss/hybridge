@@ -120,8 +120,10 @@ pub(super) struct Competitions {
     refused: HashSet<u64>,
     // The lines in the send queue.
     queued: HashSet<u64>,
-    // What each card with buttons shows.
+    // What each card shows that can still get an edit.
     shown: HashMap<u64, Card>,
+    // The posts of results in which a head can still be missing.
+    results: Vec<(u64, MessageRef)>,
 }
 
 impl Competitions {
@@ -132,6 +134,7 @@ impl Competitions {
             refused: HashSet::new(),
             queued: HashSet::new(),
             shown: HashMap::new(),
+            results: Vec::new(),
         }
     }
 
@@ -204,6 +207,7 @@ impl Core {
         actions.extend(self.end_competitions(wall));
         actions.extend(self.post_competitions(wall));
         actions.extend(self.edit_competition_cards(wall));
+        actions.extend(self.edit_results());
         actions.extend(self.say_competitions(wall));
         actions
     }
