@@ -438,3 +438,16 @@ fn a_card_can_leave_out_the_divider_above_its_buttons() {
         assert_eq!(count.count(), dividers, "{undivided_buttons}");
     }
 }
+
+// Only a message with a heading has a divider above its buttons.
+#[test]
+fn a_notice_by_dm_shows_the_icon_and_the_link_button_also_after_a_press() {
+    let [notice, kept, denied] = render_samples::notice_dms();
+    for (name, card) in [
+        ("link_notice_dm", notice),
+        ("kept_link_dm", kept),
+        ("denied_request_dm", denied),
+    ] {
+        check_card(name, &card);
+    }
+}

@@ -2,11 +2,11 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::GREEN;
+use super::cards::{GREEN, RED};
 use super::commands::{self, Level, failure_card};
 use super::{
-    Action, Block, Card, Core, Link, MessageRef, Panel, PanelButton, PanelResponse, Part,
-    PlayerUuid, PostOutcome, Press, Requester, Response, Style,
+    Action, Button, ButtonKind, Card, Core, Link, MessageRef, Part, PlayerUuid, PostOutcome, Press,
+    Requester, Response,
 };
 
 // The buttons of a link notice, whose IDs hold the link that the notice is about, so they work
@@ -95,37 +95,40 @@ impl NoticeButton {
     }
 }
 
-fn button(action: NoticeAction, link: &Link) -> PanelButton {
-    let (name, label, style) = match action {
-        NoticeAction::Show => ("show", "Show", Style::Primary),
-        NoticeAction::Keep => ("keep", "Keep link", Style::Success),
-        NoticeAction::Unlink => ("unlink", "Unlink", Style::Secondary),
+fn button(action: NoticeAction, link: &Link) -> Button {
+    let (name, label, kind) = match action {
+        NoticeAction::Show => ("show", "Show", ButtonKind::Grey),
+        NoticeAction::Keep => ("keep", "Keep link", ButtonKind::Green),
+        NoticeAction::Unlink => ("unlink", "Unlink", ButtonKind::Red),
     };
-    PanelButton {
+    Button {
         id: format!("{PREFIX}{name}:{}:{}", link.discord, link.uuid),
-        label: label.into(),
-        style,
+        label,
+        kind,
+        emoji: None,
         disabled: false,
     }
 }
 
-fn panel(text: String, buttons: Vec<PanelButton>) -> Panel {
-    Panel {
-        color: GREEN,
-        blocks: vec![Block::Text(text), Block::Buttons(buttons)],
-    }
+fn answers(link: &Link) -> Vec<Button> {
+    vec![
+        button(NoticeAction::Keep, link),
+        button(NoticeAction::Unlink, link),
+    ]
 }
 
 // Everyone in the channel sees it, so it names neither the player nor the reason. It names the
 // member, because without Read Message History it goes as a post and not as a reply.
-fn channel_reply(link: &Link) -> Panel {
-    panel(
-        format!(
-            "<@{}>, I have a note for you about your Minecraft account.",
-            link.discord
-        ),
-        vec![button(NoticeAction::Show, link)],
-    )
+fn channel_reply(link: &Link) -> Card {
+    let text = format!(
+        "<@{}>, I have a note for you about your Minecraft account.",
+        link.discord
+    );
+    let buttons = vec![button(NoticeAction::Show, link)];
+    Card {
+        undivided_buttons: true,
+        ..Card::new(GREEN, None, vec![text], buttons)
+    }
 }
 
 impl Core {
@@ -134,7 +137,6 @@ impl Core {
     pub(super) fn link_notice(
         &mut self,
         member: NonZeroU64,
-        server: Option<NonZeroU64>,
         origin: MessageRef,
         now: Instant,
     ) -> Vec<Action> {
@@ -151,20 +153,12 @@ impl Core {
             self.link_notices.waiting.clone(),
         ))];
         if self.links.of_discord(member) == Some(&link) {
-            // A DM shows no server, so a link to the member's message says where it comes from.
-            let below = server.map(|server| {
-                format!(
-                    "-# Sent because of your message in https://discord.com/channels/{server}/{}/{}",
-                    origin.channel, origin.message
-                )
-            });
             let refused = (self.link_notices.refused_dms.get(&member))
                 .is_some_and(|at| now.duration_since(*at) < DM_RETRY);
             actions.push(Action::LinkNotice {
-                panel: self.private_notice(&link),
-                channel_panel: channel_reply(&link),
+                card: self.direct_message(GREEN, vec![self.notice_text(&link)], answers(&link)),
+                channel_card: channel_reply(&link),
                 link,
-                below,
                 dm: !refused,
                 channel: origin.channel,
                 message: Some(origin.message),
@@ -172,18 +166,25 @@ impl Core {
         }
         actions
     }
-    // The notice itself, which only the member sees.
-    fn private_notice(&self, link: &Link) -> Panel {
-        let player = self.link_name(link);
-        panel(
-            format!(
-                "### Link\nYou're now linked to **{player}**, because their Hypixel profile names your Discord account. Not you? Press Unlink."
-            ),
-            vec![
-                button(NoticeAction::Keep, link),
-                button(NoticeAction::Unlink, link),
-            ],
+
+    fn notice_text(&self, link: &Link) -> String {
+        let (player, guild) = (self.link_name(link), self.guild_in_dm());
+        format!(
+            "### You are now linked to {player} in {guild}\n\
+             Hybridge linked you, because {player}'s Hypixel profile names your Discord account.\n\
+             If this isn't your account, press Unlink."
         )
+    }
+
+    // The notice after a press of its button. Only the one in a DM has to say where it comes from.
+    fn answered_notice(&self, server: Option<NonZeroU64>, color: u32, text: String) -> Card {
+        if server.is_some() {
+            return Card::new(color, None, vec![text], Vec::new());
+        }
+        Card {
+            undivided_buttons: true,
+            ..self.direct_message(color, vec![text], Vec::new())
+        }
     }
 
     pub(super) fn notice_pressed(&mut self, press: Press, pressed: NoticeButton) -> Vec<Action> {
@@ -201,33 +202,36 @@ impl Core {
             );
             return vec![private(failure_card(title, &text))];
         }
-        let outdated = self.outdated(&link).map(|text| failure_card(title, &text));
-        let replace = |card| Action::Respond {
+        let outdated = self.outdated(&link);
+        let player = self.link_name(&link);
+        let replace = |color, text| Action::Respond {
             interaction: interaction.clone(),
-            response: Response::UpdateCard(card),
+            response: Response::UpdateCard(self.answered_notice(press.server, color, text)),
         };
         let mut actions = match (action, outdated) {
             (NoticeAction::Show, outdated) => {
-                let shown = match outdated {
-                    Some(card) => private(card),
-                    None => Action::PanelRespond {
-                        interaction: interaction.clone(),
-                        response: PanelResponse::Private(self.private_notice(&link)),
-                    },
-                };
+                let shown = private(match outdated {
+                    Some(text) => failure_card(title, &text),
+                    None => {
+                        let text = self.notice_text(&link);
+                        Card::new(GREEN, None, vec![text], answers(&link))
+                    }
+                });
                 if let Some(reply) = press.message {
                     self.notice_replies_deleted(&[reply.message]);
                 }
                 let delete = press.message.and_then(|reply| self.delete_reply(reply));
                 std::iter::once(shown).chain(delete).collect()
             }
-            (_, Some(card)) => vec![replace(card)],
+            (_, Some(text)) => vec![replace(RED, format!("**{title}**\n{text}"))],
             (NoticeAction::Keep, None) => {
-                let text = format!("The link to {} stays.", self.link_name(&link));
-                vec![replace(Card::titled(title, &text, GREEN))]
+                vec![replace(GREEN, format!("You kept the link to {player}."))]
             }
             (NoticeAction::Unlink, None) => {
-                let mut actions = vec![replace(self.removed_card(&link))];
+                let mut actions = vec![replace(
+                    RED,
+                    format!("{player} is no longer linked to your Discord account."),
+                )];
                 actions.extend(self.remove_link(&link));
                 actions
             }

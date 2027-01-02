@@ -8,6 +8,7 @@ use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::deleted_messages::forget_deleted;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::head_places::in_code;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
@@ -55,17 +56,34 @@ impl OfficerAction {
             _ => None,
         }
     }
+}
 
-    // The officer who asked hears it in a DM, because the reply to the command is long gone.
-    fn tell_officer(&self, text: String) -> Action {
-        Action::DirectMessage {
-            member: self.officer.asker.id,
-            card: Card::new(RED, self.player_uuid(), vec![text], Vec::new()),
-        }
-    }
+// A code mark would end the code, and an escape shows as typed there.
+fn command_in_code(command: &str) -> String {
+    format!("`{}`", in_code(command).replace('`', "'"))
 }
 
 impl Core {
+    // The officer who asked hears it in a DM, because the reply to the command is long gone.
+    fn tell_officer(
+        &self,
+        request: &OfficerAction,
+        expires: Instant,
+        end: &str,
+        text: &str,
+    ) -> Action {
+        let guild = self.guild_in_dm();
+        let requested = unix(self.wall_time(expires - APPROVAL_TIME));
+        let sections = vec![
+            format!("### Your request in {guild} {end}\n{text}"),
+            format!("-# Requested <t:{requested}:f>"),
+        ];
+        Action::DirectMessage {
+            member: request.officer.asker.id,
+            card: self.direct_message(RED, sections, Vec::new()),
+        }
+    }
+
     // Admins need no approval.
     pub(in crate::bridge) fn approval(&self, definition: &Definition, level: Level) -> Approval {
         let on = definition
@@ -201,11 +219,14 @@ impl Core {
         if !approved {
             let command = &request.command;
             let text = format!("<@{user}> denied {command}.");
-            let told = format!("<@{user}> denied your request for {command}.");
+            let told = format!(
+                "<@{user}> denied {}, so it didn't run.",
+                command_in_code(command.plain())
+            );
             let mut actions = vec![
                 update(&text, RED),
                 request.audit(&format!("Denied by <@{user}>."), RED),
-                request.tell_officer(told),
+                self.tell_officer(&request, expires, "was denied", &told),
             ];
             actions.extend(saved);
             return actions;
@@ -240,12 +261,15 @@ impl Core {
         }
         let mut actions: Vec<Action> = ended
             .into_iter()
-            .flat_map(|(request, _, _)| {
+            .flat_map(|(request, expires, _)| {
                 let told = format!(
-                    "Nobody approved your request for {} within 24 hours.",
-                    request.command
+                    "Nobody approved {} within 24 hours, so it didn't run.",
+                    command_in_code(request.command.plain())
                 );
-                [request.audit(ENDED, YELLOW), request.tell_officer(told)]
+                [
+                    request.audit(ENDED, YELLOW),
+                    self.tell_officer(&request, expires, "expired", &told),
+                ]
             })
             .collect();
         if posted {
@@ -303,6 +327,7 @@ impl Core {
         if kept.is_empty() {
             return vec![];
         }
+        let guild = self.kept_guild_in_dm();
         let mut actions = Vec::new();
         for request in kept {
             let name = request.command.trim_start_matches('/').split(' ').next();
@@ -310,9 +335,9 @@ impl Core {
                 .and_then(find)
                 .map_or("Approval", |command| command.title);
             let told = format!(
-                "The bridge restarted, so your request for {} ended and did not run. Run the \
-                 command again if it is still needed.",
-                OutsideText::from(&request.command)
+                "### Your request in {guild} ended\nThe bridge restarted, so {} didn't run. \
+                 If it's still needed, run it again.",
+                command_in_code(&request.command)
             );
             let ended = "The bridge restarted, so the request ended.";
             let entry = match request.player_uuid {
@@ -341,7 +366,7 @@ impl Core {
                 entry,
                 Action::DirectMessage {
                     member: request.officer,
-                    card: Card::new(RED, request.player_uuid, vec![told], Vec::new()),
+                    card: self.direct_message(RED, vec![told], Vec::new()),
                 },
             ]);
         }

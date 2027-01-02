@@ -1,0 +1,55 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 5763719,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "### You are now linked to \\_Steve\\_K\\_ in Moonlit\\_Harbor\nHybridge linked you, because \\_Steve\\_K\\_'s Hypixel profile names your Discord account.\nIf this isn't your account, press Unlink."
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "https://cdn.discordapp.com/icons/800/a.png"
+          }
+        }
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "link-notice:keep:9:000000000000005f53746576655f4b5f",
+            "label": "Keep link",
+            "style": 3
+          },
+          {
+            "type": 2,
+            "custom_id": "link-notice:unlink:9:000000000000005f53746576655f4b5f",
+            "label": "Unlink",
+            "style": 4
+          },
+          {
+            "type": 2,
+            "label": "Open the Discord server",
+            "style": 5,
+            "url": "https://discord.com/channels/800"
+          }
+        ]
+      }
+    ]
+  }
+]

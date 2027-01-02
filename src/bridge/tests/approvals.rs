@@ -1,10 +1,13 @@
-use super::head_emojis::{head, listed};
 use super::member_card_buttons::{card_line, officer_presses, steve_picked};
 use super::moderation::{OFFICER, button_interaction, officer_slash, press};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::*;
 
 const DEMOTED: &str = "[VIP] Steve was demoted from Officer to Member";
+
+const DENIED: &str = "### Your request in Quiet Harbor Lanterns was denied\n<@9> denied `/demote Steve`, so it didn't run.";
+
+const REQUESTED: &str = "-# Requested <t:1700000002:f>";
 
 pub(super) const SECOND_OFFICER: u64 = 9;
 
@@ -183,7 +186,8 @@ fn the_officer_who_asked_cannot_answer_their_own_request() {
     );
 }
 
-pub(super) fn told(text: &str) -> Action {
+// The officer hears it before the bridge knows the server.
+pub(super) fn told(sections: &[&str]) -> Action {
     Action::DirectMessage {
         member: OFFICER,
         card: Card {
@@ -193,7 +197,7 @@ pub(super) fn told(text: &str) -> Action {
             color: Some(RED),
             head: None,
             waits: None,
-            sections: vec![text.into()],
+            sections: sections.iter().map(|text| text.to_string()).collect(),
             buttons: Vec::new(),
         },
     }
@@ -262,7 +266,7 @@ fn a_denied_request_tells_the_officer_who_asked() {
                 Response::UpdateCard(answer("Demote", "<@9> denied /demote Steve.", RED))
             ),
             steve_entry("Demote", "Denied by <@9>.", RED, 2),
-            told("<@9> denied your request for /demote Steve."),
+            told(&[DENIED, REQUESTED]),
         ]
     );
     assert_eq!(
@@ -274,25 +278,6 @@ fn a_denied_request_tells_the_officer_who_asked() {
             "b8",
             Response::UpdateCard(answer("Approval", "This request ended.", RED))
         )]
-    );
-}
-
-#[test]
-fn the_denial_dm_shows_the_head_of_a_player_whom_the_directory_knew() {
-    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
-    core.handle(listed(&[(STEVE.as_str(), 77)]), now);
-    read_ranks(&mut core, now);
-    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
-    let denied = core.handle(
-        press_by("deny:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
-        now,
-    );
-    assert_eq!(
-        denied.last(),
-        Some(&told(&format!(
-            "{}<@9> denied your request for /demote Steve.",
-            head(STEVE, 77)
-        )))
     );
 }
 
@@ -324,7 +309,10 @@ fn a_request_ends_unanswered_after_24_hours() {
                 YELLOW,
                 86_402
             ),
-            told("Nobody approved your request for /demote Steve within 24 hours."),
+            told(&[
+                "### Your request in Quiet Harbor Lanterns expired\nNobody approved `/demote Steve` within 24 hours, so it didn't run.",
+                REQUESTED,
+            ]),
         ]
     );
     assert_eq!(core.handle(Event::Tick, end), []);

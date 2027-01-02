@@ -2,7 +2,16 @@ use super::link_notice_buttons::notice_button;
 use super::player_links::{directory_knows, link, press};
 use super::*;
 
-pub(super) const NOTICE: &str = "### Link\nYou're now linked to **PolarBlunk**, because their Hypixel profile names your Discord account. Not you? Press Unlink.";
+// Before Hypixel shows the guild.
+const NOTICE: &str = "### You are now linked to PolarBlunk in the guild\nHybridge linked you, because PolarBlunk's Hypixel profile names your Discord account.\nIf this isn't your account, press Unlink.";
+
+pub(super) fn notice_card() -> Card {
+    let buttons = vec![
+        notice_button("keep", "Keep link", ButtonKind::Green),
+        notice_button("unlink", "Unlink", ButtonKind::Red),
+    ];
+    Card::new(GREEN, None, vec![NOTICE.into()], buttons)
+}
 
 const REPLY: MessageRef = MessageRef {
     channel: GUILD_CHANNEL,
@@ -24,28 +33,17 @@ fn the_member_hears_about_the_link_once_when_they_next_speak() {
     let (mut core, now) = core_with_link_notice();
     let notice = Action::LinkNotice {
         link: link(9, "PolarBlunk"),
-        panel: Panel {
-            color: GREEN,
-            blocks: vec![
-                Block::Text(NOTICE.into()),
-                Block::Buttons(vec![
-                    notice_button("keep", "Keep link", Style::Success),
-                    notice_button("unlink", "Unlink", Style::Secondary),
-                ]),
-            ],
-        },
+        card: notice_card(),
         // Everyone in the channel sees it, so it names neither the player nor the reason.
-        channel_panel: Panel {
-            color: GREEN,
-            blocks: vec![
-                Block::Text("<@9>, I have a note for you about your Minecraft account.".into()),
-                Block::Buttons(vec![notice_button("show", "Show", Style::Primary)]),
-            ],
+        channel_card: Card {
+            undivided_buttons: true,
+            ..Card::new(
+                GREEN,
+                None,
+                vec!["<@9>, I have a note for you about your Minecraft account.".into()],
+                vec![notice_button("show", "Show", ButtonKind::Grey)],
+            )
         },
-        // The test messages come from server 77.
-        below: Some(
-            "-# Sent because of your message in https://discord.com/channels/77/42/1000".into(),
-        ),
         dm: true,
         channel: GUILD_CHANNEL,
         message: Some(MESSAGE_ID),

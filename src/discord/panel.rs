@@ -1,25 +1,20 @@
-use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use tracing::debug;
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_model::application::interaction::Interaction as DiscordInteraction;
-use twilight_model::channel::message::{AllowedMentions, MessageFlags};
+use twilight_model::channel::message::AllowedMentions;
 use twilight_model::gateway::payload::incoming::{GuildDelete, Ready};
 use twilight_model::guild::{PartialMember, Permissions};
-use twilight_model::http::interaction::{
-    InteractionResponse, InteractionResponseData, InteractionResponseType,
-};
+use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
 use super::application::Application;
-use super::http::{CurrentClient, read_answer_counted, send_counted};
-use super::panel_components::{components, form_data, panel_data, text};
-use super::post::{open_dm, outcome};
+use super::http::{CurrentClient, send_counted};
+use super::panel_components::{components, form_data, panel_data};
 use crate::bridge::{
-    BotAccess, ChannelPermission, Event, Interaction, Panel, PanelResponse, PostOutcome,
-    component_count,
+    BotAccess, ChannelPermission, Event, Interaction, Panel, PanelResponse, component_count,
 };
 use crate::telemetry;
 
@@ -175,12 +170,6 @@ fn access(
     access
 }
 
-pub enum Dm {
-    Sent,
-    Refused,
-    Failed,
-}
-
 // Panels need no heads, so they get a poster of their own.
 pub struct PanelPoster {
     client: Arc<CurrentClient>,
@@ -208,14 +197,6 @@ impl PanelPoster {
             PanelResponse::Update(panel) => (
                 InteractionResponseType::UpdateMessage,
                 panel_data(&panel),
-                Some(component_count(&panel)),
-            ),
-            PanelResponse::Private(panel) => (
-                InteractionResponseType::ChannelMessageWithSource,
-                InteractionResponseData {
-                    flags: Some(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::EPHEMERAL),
-                    ..panel_data(&panel)
-                },
                 Some(component_count(&panel)),
             ),
             PanelResponse::Form { id, title, fields } => (
@@ -246,80 +227,6 @@ impl PanelPoster {
         if let Err(err) = result {
             telemetry::warn_failed!(err, "cannot answer in a settings panel");
         }
-    }
-
-    // A member who blocks DMs from server members makes Discord refuse this, so the caller falls
-    // back.
-    pub async fn direct_message(
-        &self,
-        member: NonZeroU64,
-        panel: &Panel,
-        below: Option<&str>,
-    ) -> Dm {
-        let counted = component_count(panel) + usize::from(below.is_some());
-        let mut components = components(panel);
-        components.extend(below.map(text));
-        let sent = async {
-            let channel = open_dm(&self.client, member).await?;
-            // One try, because Discord may have taken a notice whose answer was lost, and another
-            // try would show it twice. A notice that reached no one goes out again with the
-            // member's next message, unless the bridge stops first.
-            send_counted(
-                &self.client,
-                self.client
-                    .create_message(channel)
-                    .flags(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::SUPPRESS_NOTIFICATIONS)
-                    .components(&components)
-                    .allowed_mentions(Some(&AllowedMentions::default())),
-                Some(counted),
-            )
-            .await
-        }
-        .await;
-        match sent {
-            Ok(()) => Dm::Sent,
-            Err(err) if err.status() == Some(403) => {
-                telemetry::log_error!(
-                    info,
-                    err,
-                    "Discord refuses a DM to a member, so the notice goes to the channel"
-                );
-                Dm::Refused
-            }
-            Err(err) => {
-                telemetry::warn_failed!(err, "cannot send a DM");
-                Dm::Failed
-            }
-        }
-    }
-
-    // Only `member` gets a ping, where the panel mentions them.
-    pub async fn reply(
-        &self,
-        member: NonZeroU64,
-        channel: NonZeroU64,
-        message: Option<NonZeroU64>,
-        panel: &Panel,
-    ) -> PostOutcome {
-        let components = components(panel);
-        let mentions = AllowedMentions {
-            users: vec![Id::from(member)],
-            ..AllowedMentions::default()
-        };
-        let mut request = self
-            .client
-            .create_message(Id::from(channel))
-            // twilight checks the components against the flags set before them.
-            .flags(MessageFlags::IS_COMPONENTS_V2)
-            .components(&components)
-            .allowed_mentions(Some(&mentions));
-        if let Some(message) = message {
-            request = request.reply(Id::from(message));
-        }
-        // One try, for the reason in `direct_message`.
-        let sent = read_answer_counted(&self.client, request, Some(component_count(panel))).await;
-        let sent = sent.map(|message| message.id);
-        outcome(channel, sent, "cannot reply with a link notice")
     }
 
     pub async fn edit(&self, interaction: &Interaction, panel: &Panel) {

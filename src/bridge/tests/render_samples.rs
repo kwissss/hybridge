@@ -211,3 +211,7 @@ pub(crate) fn offer_dms() -> (Card, Card) {
     });
     (offer.unwrap(), expired.unwrap())
 }
+
+pub(crate) fn notice_dms() -> [Card; 3] {
+    super::notice_dms::samples()
+}

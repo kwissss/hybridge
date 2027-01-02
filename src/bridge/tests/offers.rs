@@ -8,7 +8,7 @@ use super::*;
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // connected_core starts 2 seconds after the wall clock of settings(), and the offer lasts a day.
 pub(super) const OFFER_END: &str = "<t:1700086402:f>";
-const SERVER_ICON: &str = "https://cdn.discordapp.com/icons/800/a.png";
+pub(super) const SERVER_ICON: &str = "https://cdn.discordapp.com/icons/800/a.png";
 // From research of Hypixel's reply to an invite, not captured.
 pub(super) const INVITED: &str =
     "You invited [VIP] Steve to your guild. They have 5 minutes to accept.";
@@ -29,7 +29,7 @@ pub(super) fn server_access(can_post: bool) -> Event {
     })
 }
 
-fn open_server() -> Button {
+pub(super) fn open_server() -> Button {
     Button {
         id: "https://discord.com/channels/800".into(),
         label: "Open the Discord server",
