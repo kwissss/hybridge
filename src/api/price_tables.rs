@@ -34,6 +34,7 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         | Fetch::HypixelStatus
         | Fetch::HypixelMaintenance
         | Fetch::SkyBlockVersion
+        | Fetch::PatchNotes
         | Fetch::Election
         | Fetch::FireSales
         | Fetch::BingoEvent

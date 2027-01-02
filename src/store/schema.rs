@@ -279,4 +279,6 @@ pub(super) const MIGRATIONS: &[&str] = &["
     CREATE TABLE first_listed (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT;
 ", "
     CREATE TABLE told_release (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
+", "
+    CREATE TABLE last_patch_notes (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT;
 "];

@@ -148,6 +148,8 @@ kept_state! {
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.
     SkyBlockVersion skyblock_version: Option<String>,
+    // When the newest thread of patch notes that the bridge handled was posted.
+    LastPatchNotes last_patch_notes: Option<SystemTime>,
     // The bridge's own version that the last online notice or online line stood for.
     AnnouncedVersion announced_version: Option<String>,
     // The newest release that an alert told about.
