@@ -275,7 +275,8 @@ impl Core {
             Tone::Bad => RED,
         };
         let officer = line.officer.as_ref();
-        if let Some(card) = self.notification_in_parts(line.kind, &line.text, officer, waits, color)
+        if let Some(card) =
+            self.notification_in_parts(line.kind, &line.text, officer, waits.as_ref(), color)
         {
             return card;
         }

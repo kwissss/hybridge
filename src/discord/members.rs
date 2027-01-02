@@ -1,14 +1,13 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use twilight_http::Client;
 use twilight_model::guild::{Guild, Member};
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 use twilight_model::oauth::{Application, ApplicationFlags};
 
 use super::avatar;
-use super::http::{Error, read_answer, read_list};
+use super::http::{CurrentClient, Error, read_answer, read_list};
 use super::role_sync::known_server;
 use crate::bridge::{MemberSearch, NameSearch, ServerMember, ServerMemberRead};
 use crate::telemetry;
@@ -26,11 +25,11 @@ const MOST_LISTED: u64 = 10_000;
 
 // Finds Discord members by name and lists them, both for Link members.
 pub struct MemberFinder {
-    client: Arc<Client>,
+    client: Arc<CurrentClient>,
 }
 
 impl MemberFinder {
-    pub fn new(client: Arc<Client>) -> Self {
+    pub fn new(client: Arc<CurrentClient>) -> Self {
         Self { client }
     }
 
@@ -97,7 +96,7 @@ impl MemberFinder {
 // What `keep` makes of each member of the server. Discord lists the members by ID, a page at a
 // time, and only for a bot with the Server Members intent.
 pub(super) async fn list_members<T>(
-    client: &Client,
+    client: &CurrentClient,
     server: Id<GuildMarker>,
     keep: impl Fn(Member) -> Option<T>,
 ) -> Result<Vec<T>, Error> {
@@ -119,7 +118,7 @@ pub(super) async fn list_members<T>(
 }
 
 // One try, because the next call reads the flags again.
-pub(super) async fn application_flags(client: &Client) -> Result<ApplicationFlags, Error> {
+pub(super) async fn application_flags(client: &CurrentClient) -> Result<ApplicationFlags, Error> {
     flags_of(read_answer(client, client.current_user_application()).await?)
 }
 
@@ -158,7 +157,7 @@ pub(super) fn from_count(count: Result<Option<u64>, Error>) -> Option<ServerMemb
 
 // About how many members the server has, which Discord gives in one request.
 pub(super) async fn member_count(
-    client: &Client,
+    client: &CurrentClient,
     server: Id<GuildMarker>,
 ) -> Result<Option<u64>, Error> {
     let server: Guild = read_answer(client, client.guild(server).with_counts(true)).await?;

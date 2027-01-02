@@ -29,7 +29,7 @@ impl Core {
         kind: Notification,
         line: &str,
         officer: Option<&Credit>,
-        waits: Option<HeadWait>,
+        waits: Option<&HeadWait>,
         color: u32,
     ) -> Option<Card> {
         let parts = parts(kind, line)?;
@@ -44,7 +44,7 @@ impl Core {
                     let head = match waits {
                         _ if first => String::new(),
                         Some(HeadWait::Notification(_)) => awaited_head_place(),
-                        Some(HeadWait::Emoji(uuid)) => head_place(Some(uuid)),
+                        Some(HeadWait::Emoji(uuid)) => head_place(Some(*uuid)),
                         _ => String::new(),
                     };
                     format!("{head}**{}**", OutsideText::from(player))
@@ -61,7 +61,8 @@ impl Core {
             text += &format!(" by {}", OutsideText::from(&officer.label));
         }
         Some(Card {
-            waits: waits.filter(|waits| first || matches!(waits, HeadWait::Notification(_))),
+            waits: (waits.cloned())
+                .filter(|waits| first || matches!(waits, HeadWait::Notification(_))),
             ..Card::new(color, None, vec![text], Vec::new())
         })
     }

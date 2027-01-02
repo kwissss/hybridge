@@ -3,11 +3,13 @@ use std::time::{Duration, SystemTime};
 
 use crate::bridge::answer_style::{and_list, decimals, plural};
 use crate::bridge::auto_ranks::DAY;
+use crate::bridge::board_rows::{BoardRow, heads_of};
 use crate::bridge::bold::{bold, on_discord, without_bold};
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight_gains::Ranked;
 use crate::bridge::coleweight_rounds::TRY_AGAIN;
 use crate::bridge::full_standings::{Board, full_button};
+use crate::bridge::held_posts::HeadWait;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::{Action, Card, Core, PlayerUuid};
 
@@ -132,23 +134,31 @@ impl Core {
         actions
     }
 
-    pub(super) fn standing_row(&self, row: &Ranked) -> String {
+    pub(super) fn standing_row(&self, row: &Ranked) -> BoardRow {
         let name = self.shown_name(&row.uuid);
-        format!("{} **{name}** · {}", place(row), decimals(row.weight))
+        BoardRow {
+            place: place(row),
+            player: row.uuid,
+            text: format!("**{name}** · {}", decimals(row.weight)),
+        }
     }
 
     // The rows of the first members, of those with a gain.
-    pub(super) fn podium(&self, board: &[Ranked]) -> Vec<String> {
+    pub(super) fn podium(&self, board: &[Ranked]) -> Vec<BoardRow> {
         let first = with_gain(board).take(PODIUM);
         first.map(|row| self.standing_row(row)).collect()
     }
 
-    // The first rows, and a count of the others.
-    pub(super) fn standing_rows(&self, board: &[Ranked]) -> String {
+    // The first rows, and a count of the others, and the heads in them.
+    pub(super) fn standing_rows(&self, board: &[Ranked]) -> (String, HeadWait) {
         let rows = board.iter().take(SHOWN).map(|row| self.standing_row(row));
+        let rows: Vec<BoardRow> = rows.collect();
+        let heads = heads_of(&rows);
+        let rows = self.board_rows(&rows).into_iter();
         let more = board.len().saturating_sub(SHOWN);
         let more = (more > 0).then(|| format!("and {more} more."));
-        rows.chain(more).collect::<Vec<_>>().join("\n")
+        let text = rows.chain(more).collect::<Vec<_>>().join("\n");
+        (text, heads)
     }
 
     // The first ones as a line names them, such as "#1 Alex +20.25, #2 Bob +5.5". Empty while nobody
@@ -218,13 +228,16 @@ impl Core {
         };
         let gain = decimals(board[0].weight);
         let podium = self.podium(&board);
-        let next: Vec<String> = (board.iter().take(SHOWN).skip(podium.len()))
-            .map(|row| format!("-# {}", self.standing_row(row)))
+        let next: Vec<BoardRow> = (board.iter().take(SHOWN).skip(podium.len()))
+            .map(|row| self.standing_row(row))
+            .collect();
+        let small: Vec<String> = (self.board_rows(&next).iter())
+            .map(|row| format!("-# {row}"))
             .collect();
         let won = format!("{heading}\n{winners} won with {gain} Coleweight.");
-        let mut sections = vec![format!("{won}\n{}", podium.join("\n"))];
-        if !next.is_empty() {
-            sections.push(next.join("\n"));
+        let mut sections = vec![format!("{won}\n{}", self.board_rows(&podium).join("\n"))];
+        if !small.is_empty() {
+            sections.push(small.join("\n"));
         }
         let members = plural(board.len() as u64, "member");
         let total = decimals(board.iter().map(|row| row.weight).sum());
@@ -238,7 +251,11 @@ impl Core {
         };
         let left_out = board.len().saturating_sub(SHOWN);
         let button = full_button(Board::Competition(competition.id), left_out);
-        Card::in_depth(GREEN, winner, sections, button.into_iter().collect())
+        let rows: Vec<BoardRow> = podium.into_iter().chain(next).collect();
+        Card {
+            waits: Some(heads_of(&rows)),
+            ..Card::in_depth(GREEN, winner, sections, button.into_iter().collect())
+        }
     }
 }
 

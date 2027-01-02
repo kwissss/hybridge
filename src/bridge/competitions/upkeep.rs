@@ -41,6 +41,7 @@ impl Core {
         &mut self,
         messages: &[NonZeroU64],
     ) -> Vec<Action> {
+        (self.competitions.results).retain(|(_, result)| !messages.contains(&result.message));
         let changed = (self.competitions.all.iter_mut()).filter_map(|one| {
             forget_deleted([&mut one.card].into_iter(), messages).then_some(one.id)
         });
@@ -64,6 +65,7 @@ impl Core {
             actions.extend(card.map(|card| closed(competition, card, text, GREEN)));
         }
         self.competitions.shown.clear();
+        self.competitions.results.clear();
         self.competitions.refused.clear();
         let open: Vec<u64> = self.open_competitions().map(|one| one.id).collect();
         actions.extend(open.into_iter().filter_map(|id| {

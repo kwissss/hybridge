@@ -5,14 +5,13 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering::Relaxed;
 
 use tokio::sync::Mutex;
-use twilight_http::Client;
 use twilight_http::request::AuditLogReason;
 use twilight_model::channel::message::MessageFlags;
 use twilight_model::channel::message::component::Component;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
-use super::http::{Error, read_answer, read_list};
+use super::http::{CurrentClient, Error, read_answer, read_list};
 use super::post::{allowed_mentions, outcome};
 use super::retries::retried;
 use crate::bridge::{AsPlayer, PostOutcome};
@@ -50,7 +49,7 @@ type Webhook = (Id<WebhookMarker>, String);
 
 // The webhook that the bot owns in each bridge channel, which posts lines as the player.
 pub struct Webhooks {
-    client: Arc<Client>,
+    client: Arc<CurrentClient>,
     // The lock also keeps two posts from making two webhooks in one channel.
     known: Mutex<HashMap<NonZeroU64, Webhook>>,
     // Never used for posts, because the bridge reads its messages and would answer its own.
@@ -58,7 +57,7 @@ pub struct Webhooks {
 }
 
 impl Webhooks {
-    pub fn new(client: Arc<Client>, test_webhook: Option<NonZeroU64>) -> Self {
+    pub fn new(client: Arc<CurrentClient>, test_webhook: Option<NonZeroU64>) -> Self {
         Self {
             client,
             known: Mutex::new(HashMap::new()),

@@ -1,3 +1,4 @@
+use super::board_heads::plain_places;
 use super::coleweight_top::guild_of_13;
 use super::competition_standings::signed_up;
 use super::competition_world::{Shows, november};
@@ -56,7 +57,9 @@ pub(super) fn result_of(core: &mut Core, now: Instant) -> Card {
 // The private card of a press, or the card that replaces it.
 pub(super) fn pressed(core: &mut Core, button: &str, member: u64, now: Instant) -> Card {
     let turned = button.ends_with("prev") || button.ends_with("next");
-    match core.handle(press(button, member), now).remove(0) {
+    let mut actions = core.handle(press(button, member), now);
+    actions.retain(|action| !matches!(action, Action::UploadHeadEmoji { .. }));
+    match actions.remove(0) {
         Action::Respond {
             response: Response::PrivateCard(card),
             ..
@@ -74,16 +77,18 @@ fn button(card: &Card, label: &str) -> String {
     button.expect(label).id.clone()
 }
 
-fn rows(card: &Card) -> Vec<&str> {
-    card.sections[1].lines().collect()
+fn rows(card: &Card) -> Vec<String> {
+    let rows = card.sections[1].lines();
+    rows.map(plain_places).collect()
 }
 
 #[test]
 fn a_result_shows_the_podium_beside_the_winners_head_and_the_next_seven_in_small_text() {
     let (mut core, now) = ended_with(45);
     let card = result_of(&mut core, now);
+    let sections: Vec<String> = card.sections.iter().map(|one| plain_places(one)).collect();
     assert_eq!(
-        card.sections,
+        sections,
         [
             "## 🏆 Winter Rush\n**Player001** won with 200 Coleweight.\n\
              🥇 **Player001** · 200\n🥈 **Player002** · 199\n🥉 **Player003** · 198",

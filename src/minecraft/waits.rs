@@ -1,4 +1,5 @@
 use std::convert::Infallible;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use azalea::auto_reconnect::InternalReconnectAfter;
@@ -6,6 +7,7 @@ use azalea::prelude::*;
 use tokio::sync::{Notify, mpsc};
 use tracing::info;
 
+use super::Session;
 use crate::bridge::Event;
 
 pub(super) enum NextTry {
@@ -36,6 +38,7 @@ pub(super) async fn wait(events: &mpsc::Sender<Event>, try_now: &Notify, delay: 
 pub(super) async fn reconnects(
     events: &mpsc::Sender<Event>,
     try_now: &Notify,
+    session: &Mutex<Session>,
     mut waits: mpsc::Receiver<Ended>,
 ) -> Option<Infallible> {
     loop {
@@ -59,6 +62,15 @@ pub(super) async fn reconnects(
         }
         // The core gets it before the events of the try itself.
         let _ = events.send(Event::TryStarted).await;
+        {
+            let mut session = session
+                .lock()
+                .expect("no handler panics while it holds the lock");
+            // azalea ignores a try while the account is in the game, and no login would end it.
+            if session.since.is_none() {
+                session.try_limit.start(Instant::now());
+            }
+        }
         connect_again(&client);
     }
 }

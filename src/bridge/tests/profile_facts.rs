@@ -1,5 +1,5 @@
-// The lookups of Accessory Power, the highest damage, kills, the Mythological Ritual, and gifts. The profiles
-// are written by hand.
+// The lookups of Accessory Power, the highest damage, kills, the Mythological Ritual, gifts, and
+// Fairy Souls. The profiles are written by hand.
 use serde_json::{Value, json};
 
 use super::answer_ages::polarblunk_profiles;
@@ -184,6 +184,28 @@ fn gifts_shows_the_given_and_the_received_gifts() {
 }
 
 #[test]
+fn fairysouls_shows_the_count_or_says_that_there_are_none() {
+    let none = "PolarBlunk (Apple) has found no Fairy Souls.";
+    for (member, expected) in [
+        (
+            json!({"fairy_soul": {"total_collected": 240}}),
+            "**PolarBlunk** (Apple) has found **240** Fairy Souls.",
+        ),
+        (
+            json!({"fairy_soul": {"total_collected": 1}}),
+            "**PolarBlunk** (Apple) has found **1** Fairy Soul.",
+        ),
+        (json!({"fairy_soul": {"total_collected": 0}}), none),
+        (json!({"fairy_soul": {}}), none),
+        (json!({}), none),
+    ] {
+        for command in ["fairysouls", "fairysoul"] {
+            assert_answers(command, &member, expected);
+        }
+    }
+}
+
+#[test]
 fn kills_adds_up_the_levels_of_a_mob_and_shows_the_five_highest() {
     let none = "No kills found for PolarBlunk (Apple).";
     for (kills, expected) in [
@@ -254,6 +276,7 @@ fn asks_with_longest_values(player: &str, command: &str) -> Asked {
             "health": 51, "defense": 51, "walk_speed": 51, "strength": 51,
             "critical_damage": 51, "critical_chance": 51, "attack_speed": 51, "intelligence": 51,
         }}},
+        "fairy_soul": {"total_collected": 9_999_999},
         "player_stats": {
             "gifts": {"total_given": 9_999_999, "total_received": 9_999_999},
             "highest_damage": 999_900_000_000_u64,
@@ -317,5 +340,10 @@ pub(super) const FACT_ROWS: &[Row] = &[
         "gifts",
         |player| asks_with_longest_values(player, "!gifts"),
         &["{player} (Pomegranate) has given 9,999,999 gifts and received 9,999,999."],
+    ),
+    (
+        "fairysouls",
+        |player| asks_with_longest_values(player, "!fairysouls"),
+        &["{player} (Pomegranate) has found 9,999,999 Fairy Souls."],
     ),
 ];

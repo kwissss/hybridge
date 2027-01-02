@@ -4,6 +4,8 @@
 use std::collections::BTreeSet;
 
 use super::board_lines::longest_name;
+use super::boo::BOO_ROWS;
+use super::boop::BOOP_ROWS;
 use super::fire_sale::FIRE_SALE_ROWS;
 use super::guild_experience::GUILD_EXPERIENCE_ROWS;
 use super::jacob::JACOB_ROWS;
@@ -102,6 +104,8 @@ pub(super) fn rows() -> impl Iterator<Item = &'static Row> {
         .chain(GUILD_EXPERIENCE_ROWS)
         .chain(FIRE_SALE_ROWS)
         .chain(JACOB_ROWS)
+        .chain(BOOP_ROWS)
+        .chain(BOO_ROWS)
         .chain(ROWS)
 }
 
