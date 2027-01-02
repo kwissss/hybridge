@@ -1,5 +1,6 @@
 use super::invite_ranks::ranked_guild;
 use super::join_requests::{NOT_LINKED, REQUEST, request_post};
+use super::link_and_sign_up::link_first;
 use super::member_list::read_list;
 use super::panel::{PANEL, member_press, panel_of, panel_press, text};
 use super::player_links::{id, link, press};
@@ -29,7 +30,6 @@ undivided_buttons: false,
         sections: vec![
             "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
             format!("{bar}\n{waiting}"),
-            "-# You need a linked Minecraft account. Run /link first.".into(),
         ],
         buttons: sign_up_buttons(),
     }
@@ -238,9 +238,10 @@ fn linked_players_join_and_leave_the_queue() {
     let (mut core, now) = connected_core_with(open_waitlist());
     assert_eq!(
         core.handle(press("waitlist:join", 7), now),
-        [refused(
-            "You need a linked Minecraft account to join the waitlist. Run /link first."
-        )]
+        [Action::Respond {
+            interaction: interaction("b1"),
+            response: Response::PrivateCard(link_first("waitlist")),
+        }]
     );
     assert_eq!(
         core.handle(press("waitlist:join", 8), now),

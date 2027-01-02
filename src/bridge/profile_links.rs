@@ -7,6 +7,8 @@ use super::commands;
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
+use super::link_codes::CodeWanted;
+use super::linked_sign_ups::SignUpPlace;
 use super::lookups::ONLY_MEMBERS;
 use super::member_list::Membership;
 use super::questions::{Question, Read};
@@ -38,27 +40,39 @@ pub(super) struct ProfileLink {
 #[derive(Clone, Copy)]
 pub(super) enum Fallback {
     Reason,
-    ReasonAndCode,
+    // With the sign-up that the link finishes, also one by the code.
+    ReasonAndCode(Option<SignUpPlace>),
+}
+
+impl Fallback {
+    fn sign_up(self) -> Option<SignUpPlace> {
+        match self {
+            Fallback::Reason => None,
+            Fallback::ReasonAndCode(sign_up) => sign_up,
+        }
+    }
 }
 
 // The button has all that another try needs, so it works after a restart.
 pub(super) fn again_button(id: &str) -> Option<(Fallback, PlayerUuid)> {
-    let (fallback, uuid) = id.strip_prefix(AGAIN)?.split_once(':')?;
-    let fallback = match fallback {
-        "reason" => Fallback::Reason,
-        "code" => Fallback::ReasonAndCode,
+    let mut parts = id.strip_prefix(AGAIN)?.splitn(3, ':');
+    let (fallback, uuid, place) = (parts.next()?, parts.next()?, parts.next());
+    let fallback = match (fallback, place) {
+        ("reason", None) => Fallback::Reason,
+        ("code", None) => Fallback::ReasonAndCode(None),
+        ("code", Some(place)) => Fallback::ReasonAndCode(Some(SignUpPlace::parse(place)?)),
         _ => return None,
     };
     Some((fallback, PlayerUuid::parse(uuid)?))
 }
 
 fn try_again(fallback: Fallback, uuid: PlayerUuid) -> Button {
-    let fallback = match fallback {
-        Fallback::Reason => "reason",
-        Fallback::ReasonAndCode => "code",
-    };
     Button {
-        id: format!("{AGAIN}{fallback}:{uuid}"),
+        id: match fallback {
+            Fallback::Reason => format!("{AGAIN}reason:{uuid}"),
+            Fallback::ReasonAndCode(None) => format!("{AGAIN}code:{uuid}"),
+            Fallback::ReasonAndCode(Some(place)) => format!("{AGAIN}code:{uuid}:{place}"),
+        },
         label: "Try again",
         kind: ButtonKind::Grey,
         emoji: None,
@@ -229,14 +243,7 @@ impl Core {
             };
             let names = match &read.found {
                 Some(named) if named.eq_ignore_ascii_case(&link.username) => {
-                    actions.extend(self.linked_by_profile(
-                        link.member,
-                        &link.username,
-                        uuid,
-                        link.requester,
-                        &player,
-                        now,
-                    ));
+                    actions.extend(self.linked_by_profile(link, uuid, &player, now));
                     continue;
                 }
                 // This is the kept answer, and the new one decides.
@@ -306,8 +313,14 @@ impl Core {
         } = link;
         match fallback {
             Fallback::Reason => self.profile_link_failed(requester, why),
-            Fallback::ReasonAndCode => {
-                self.link_code_after(member, &username, Some(why), only_members, requester, now)
+            Fallback::ReasonAndCode(sign_up) => {
+                let wanted = CodeWanted {
+                    member,
+                    username,
+                    requester,
+                    sign_up,
+                };
+                self.link_code_after(wanted, Some(why), only_members, now)
             }
         }
     }
@@ -331,35 +344,32 @@ impl Core {
 
     fn linked_by_profile(
         &mut self,
-        member: NonZeroU64,
-        username: &str,
+        link: ProfileLink,
         uuid: PlayerUuid,
-        requester: Requester,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
         // The username in the profile can belong to somebody else by now, so only a code or an
         // admin takes the player from another member.
-        if (self.link_of_uuid(uuid)).is_some_and(|link| link.discord != member) {
-            return self.profile_link_taken(member, username, uuid, requester, player, now);
+        if (self.link_of_uuid(uuid)).is_some_and(|other| other.discord != link.member) {
+            return self.profile_link_taken(link, uuid, player, now);
         }
-        let link = Link {
-            discord: member,
+        let made = Link {
+            discord: link.member,
             uuid,
         };
-        let (linked, _) = self.make_link(link);
-        let card = self.linked_card(uuid, &OutsideText::from(player));
-        let mut actions = self.answer(requester, CommandAnswer::on_discord(card).private());
+        let (linked, _) = self.make_link(made.clone());
+        let sign_up = link.fallback.sign_up();
+        let name = OutsideText::from(player);
+        let mut actions = self.answer_link(&made, &name, sign_up, link.requester, now);
         actions.extend(linked);
         actions
     }
 
     fn profile_link_taken(
         &mut self,
-        member: NonZeroU64,
-        username: &str,
+        link: ProfileLink,
         uuid: PlayerUuid,
-        requester: Requester,
         player: &str,
         now: Instant,
     ) -> Vec<Action> {
@@ -372,11 +382,17 @@ impl Core {
             Membership::Unknown | Membership::MaybeRenamed => true,
             Membership::Outside => {
                 let card = self.refusal(format!("{taken} Ask an admin to change it."));
-                return self.profile_link_failed(requester, card);
+                return self.profile_link_failed(link.requester, card);
             }
         };
         let why = Some(self.refusal(format!("**{taken}**")));
-        self.link_code_after(member, username, why, only_members, requester, now)
+        let wanted = CodeWanted {
+            member: link.member,
+            username: link.username,
+            requester: link.requester,
+            sign_up: link.fallback.sign_up(),
+        };
+        self.link_code_after(wanted, why, only_members, now)
     }
 
     // Hypixel or Mojang gave no answer, or no key reads the player.
@@ -390,7 +406,7 @@ impl Core {
         let only_members = text == ONLY_MEMBERS;
         let why = match link.fallback {
             Fallback::Reason => self.refusal(text),
-            Fallback::ReasonAndCode => self.refusal(format!("**{text}**")),
+            Fallback::ReasonAndCode(_) => self.refusal(format!("**{text}**")),
         };
         self.not_linked_by_profile(link, why, only_members, now)
     }

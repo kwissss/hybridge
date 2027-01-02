@@ -71,8 +71,10 @@ fn the_commands_and_the_buttons_on_discord_need_a_link_and_the_guild() {
         "**Alex** is no longer signed up for **Winter Rush**."
     );
     assert_eq!(world.presses(&join, 7), signed);
-    let no_link = refused("You need a linked Minecraft account to sign up. Run /link first.");
-    assert_eq!(world.presses(&join, 9), no_link);
+    assert_eq!(
+        world.presses(&join, 9),
+        "Link your Minecraft account first."
+    );
     // Steve, who is member 8, leaves the guild.
     world.handle(line("[VIP] Steve left the guild!"));
     let outside = refused("Only guild members can sign up.");

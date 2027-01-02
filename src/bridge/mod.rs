@@ -126,6 +126,7 @@ mod link_message;
 mod link_notice;
 mod link_review;
 mod link_suggestions;
+mod linked_sign_ups;
 mod links;
 mod list_announcements;
 mod list_lookups;

@@ -124,10 +124,6 @@ impl Core {
             });
         }
         let heading = heading(competition);
-        let hint = match self.join_command() {
-            Some(join) => format!("Run /link first, or type `{join}` in guild chat."),
-            None => "Run /link first.".into(),
-        };
         let mut sections = vec![format!("{heading}\nWho gains the most Coleweight?")];
         let mut heads = None;
         let mut buttons = buttons(competition.id, takes_sign_ups);
@@ -145,9 +141,6 @@ impl Core {
         }
         sections.push(days);
         sections.push(signed_up_in_bold(competition.players().count()));
-        if takes_sign_ups {
-            sections.push(format!("-# You need a linked Minecraft account. {hint}"));
-        }
         Card {
             waits: heads,
             ..Card::new(GREEN, None, sections, buttons)

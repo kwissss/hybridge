@@ -243,8 +243,7 @@ fn comp_shows_the_next_competition_and_without_any_that_there_is_none() {
         shown,
         "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
          **Starts** · <t:1700092800:F>, <t:1700092800:R>\n**Ends** · <t:1700352000:F>\n\
-         Nobody has signed up yet.\n-# You need a linked Minecraft account. Run /link first, \
-         or type `!comp join` in guild chat."
+         Nobody has signed up yet."
     );
 }
 
@@ -268,7 +267,7 @@ fn the_card_of_a_running_competition_shows_the_first_three() {
     let mut world = signed_up("standings-live-card", &["Steve", "Alex", "Bob", "Carl"]);
     world.go_to(november(16, 0, 10));
     let started = world.posts.last().unwrap();
-    assert_eq!(started.sections.len(), 4);
+    assert_eq!(started.sections.len(), 3);
     world.forget();
     world.weigh(&[(ALEX, 102.0), (BOB, 105.5), (CARL, 101.0), (STEVE, 100.5)]);
     world.go_to(november(17, 0, 10));

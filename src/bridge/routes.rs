@@ -42,6 +42,7 @@ impl Core {
             return self.start_link(
                 press.user,
                 &press.username,
+                None,
                 Requester::press(press.interaction),
                 now,
             );

@@ -20,6 +20,7 @@ mod sign_ups;
 
 pub use offers::Offer;
 pub(super) use offers::offer_button;
+pub(super) use sign_ups::IN_GUILD;
 
 // Each player in line fills one cell, so a longer queue shows a full bar.
 const BAR_CELLS: usize = 10;
@@ -111,7 +112,6 @@ fn sign_up_card(count: usize) -> Card {
     let sections = vec![
         "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
         format!("{bar}\n{}", waiting_as(count, &format!("**{count}**"))),
-        "-# You need a linked Minecraft account. Run /link first.".into(),
     ];
     Card::new(GREEN, None, sections, sign_up_buttons())
 }

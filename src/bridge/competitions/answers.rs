@@ -8,6 +8,7 @@ use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::full_standings::{Board, Standings, full_button};
 use crate::bridge::in_game::GameLine;
+use crate::bridge::linked_sign_ups::{AfterLink, SignUpPlace, link_first};
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Press, Requester};
 
@@ -59,7 +60,8 @@ impl Core {
         };
         let target = self.sign_up_target(action, &invocation.caller, wall);
         let no_target = "There is no competition to sign up for.";
-        let (answer, saved) = self.sign_up(target, no_target, action, &invocation.caller, wall);
+        let signed = self.sign_up(target, no_target, action, &invocation.caller, wall);
+        let (answer, saved) = self.or_refusal(signed);
         let mut actions = self.answer(invocation.requester, answer);
         actions.extend(saved);
         actions
@@ -72,15 +74,58 @@ impl Core {
         action: SignUp,
         now: Instant,
     ) -> Vec<Action> {
-        let caller = Caller::Discord(press.user);
         let wall = self.wall_time(now);
-        let open = competition.filter(|id| {
-            (self.competitions.get(*id)).is_some_and(|competition| competition.open(wall))
+        let requester = Requester::press(press.interaction);
+        let joins = competition.filter(|id| {
+            action == SignUp::Join
+                && (self.competitions.get(*id)).is_some_and(|one| one.takes_sign_ups(wall))
         });
-        let (answer, saved) = self.sign_up(open, GONE, action, &caller, wall);
-        let mut actions = self.answer(Requester::press(press.interaction), answer.private());
+        if let Some(id) = joins.filter(|_| self.links.of_discord(press.user).is_none()) {
+            let card = link_first(SignUpPlace::Competition(id));
+            return self.answer(requester, CommandAnswer::on_discord(card).private());
+        }
+        let signed = self.sign_up_on_card(&Caller::Discord(press.user), competition, action, wall);
+        let (answer, saved) = self.or_refusal(signed);
+        let mut actions = self.answer(requester, answer.private());
         actions.extend(saved);
         actions
+    }
+
+    fn sign_up_on_card(
+        &mut self,
+        caller: &Caller,
+        competition: Option<u64>,
+        action: SignUp,
+        wall: SystemTime,
+    ) -> Result<(CommandAnswer, Option<Action>), String> {
+        let open =
+            competition.filter(|id| self.competitions.get(*id).is_some_and(|one| one.open(wall)));
+        self.sign_up(open, GONE, action, caller, wall)
+    }
+
+    // What a press on Join does, for a member with a new link. A caller from the game needs no member
+    // list.
+    pub(in crate::bridge) fn join_competition_after_link(
+        &mut self,
+        caller: &Caller,
+        id: u64,
+        now: Instant,
+    ) -> (AfterLink, Option<Action>) {
+        let wall = self.wall_time(now);
+        match self.sign_up_on_card(caller, Some(id), SignUp::Join, wall) {
+            Ok((answer, saved)) => (AfterLink::SignedUp(answer.card_text()), saved),
+            Err(refusal) => {
+                let refusal = OutsideText::from(&refusal).to_string();
+                (AfterLink::Refused(refusal), None)
+            }
+        }
+    }
+
+    fn or_refusal(
+        &self,
+        signed: Result<(CommandAnswer, Option<Action>), String>,
+    ) -> (CommandAnswer, Option<Action>) {
+        signed.unwrap_or_else(|refusal| (self.competition_refusal(refusal), None))
     }
 
     // The running one, or else the next one. No two overlap.
@@ -140,6 +185,7 @@ impl Core {
         }
     }
 
+    // The error is the refusal, as plain text.
     fn sign_up(
         &mut self,
         id: Option<u64>,
@@ -147,14 +193,9 @@ impl Core {
         action: SignUp,
         caller: &Caller,
         wall: SystemTime,
-    ) -> (CommandAnswer, Option<Action>) {
-        let Some(competition) = id.and_then(|id| self.competitions.get(id)) else {
-            return (self.competition_refusal(without.into()), None);
-        };
-        let uuid = match self.competitor(caller, action) {
-            Ok(uuid) => uuid,
-            Err(refusal) => return (self.competition_refusal(refusal), None),
-        };
+    ) -> Result<(CommandAnswer, Option<Action>), String> {
+        let competition = id.and_then(|id| self.competitions.get(id)).ok_or(without)?;
+        let uuid = self.competitor(caller, action)?;
         let (id, name) = (competition.id, competition.name_in_game());
         let player = self.shown_name(&uuid);
         let title = OutsideText::from(&competition.name);
@@ -164,17 +205,17 @@ impl Core {
         };
         let player = player.plain();
         if action == SignUp::Join && competition.removed_players.contains(&uuid) {
-            let removed = format!("{player} was removed from {name}. Ask an admin to change that.");
-            return (self.competition_refusal(removed), None);
+            return Err(format!(
+                "{player} was removed from {name}. Ask an admin to change that."
+            ));
         }
         let answer = match (action, competition.players().any(|player| *player == uuid)) {
             (SignUp::Join, false) if !competition.takes_sign_ups(wall) => {
                 let last = competition.sign_up_until.unwrap_or(competition.last);
-                let closed = format!(
+                return Err(format!(
                     "Sign-ups for {name} closed at the end of {} UTC.",
                     day(last)
-                );
-                return (self.competition_refusal(closed), None);
+                ));
             }
             (SignUp::Join, false) => {
                 let signed = format!("{player} signed up for {name}. It");
@@ -201,12 +242,12 @@ impl Core {
             (SignUp::Join, true) => {
                 let line = format!("{player} is already signed up for {name}.");
                 let card = card(GREEN, "is already signed up for", ".");
-                return (CommandAnswer::new(line, card), None);
+                return Ok((CommandAnswer::new(line, card), None));
             }
             (SignUp::Leave, false) => {
                 let line = format!("{player} isn't signed up for {name}.");
                 let card = card(GREEN, "isn't signed up for", ".");
-                return (CommandAnswer::new(line, card), None);
+                return Ok((CommandAnswer::new(line, card), None));
             }
         };
         let saved = self.competitions.change(id, |competition| {
@@ -215,7 +256,7 @@ impl Core {
                 SignUp::Leave => competition.sign_ups.remove(&uuid),
             };
         });
-        (answer, saved)
+        Ok((answer, saved))
     }
 
     // The full standings, or the answer without them.
