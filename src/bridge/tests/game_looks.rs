@@ -99,6 +99,12 @@ fn an_answer_has_the_head_and_no_title_and_its_results_in_bold() {
             "**Steve** has **500** chips.",
         ),
         (
+            ("dicestats", &[""]),
+            vec![],
+            GREEN,
+            "**Steve** has no dice rolls yet.",
+        ),
+        (
             ("bet", &["flip", "100"]),
             vec![(2, 0)],
             GREEN,
