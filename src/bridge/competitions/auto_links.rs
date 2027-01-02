@@ -164,8 +164,11 @@ impl Core {
             uuid,
         };
         let linked = self.make_auto_link(&link);
-        let (then, saved) =
-            self.join_competition_after_link(joined.member, joined.competition, now);
+        let (then, saved) = self.join_competition_after_link(
+            &Caller::Discord(joined.member),
+            joined.competition,
+            now,
+        );
         let sentence = format!(
             "{}{HEAD_GAP}Linked you to {}**{}**, because your Hypixel profile names this Discord account.",
             self.mark(Mark::Success),

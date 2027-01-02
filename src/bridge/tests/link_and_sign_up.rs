@@ -169,6 +169,22 @@ fn without_a_hypixel_key_the_button_gives_a_code_that_signs_up() {
     assert_eq!(signed_up(&world), [BOB]);
 }
 
+// Only guild chat takes a code, whatever the member list shows of the player yet.
+#[test]
+fn a_code_from_a_competition_signs_up_a_member_whom_the_list_lacks() {
+    let (mut world, place) = planned("link-code-unlisted");
+    world.settings = world.settings.clone().with_lookups(false);
+    world.start_again();
+    world.wait(5);
+    let given = world.handle(press(&link_first(&place).buttons[0].id, 9));
+    let code = code_in(answered(&given));
+    let typed = format!("Guild > [VIP] Dave [Member]: !link {code}");
+    let linked = world.handle(line(&typed));
+    let joined = BOB_JOINED.replace("Bob", "Dave");
+    assert_eq!(*answered(&linked), linked_and("Dave", &joined, GREEN));
+    assert_eq!(signed_up(&world), [player_links::uuid_for("Dave")]);
+}
+
 // Dave is outside the guild, and the competition can close while the form is open.
 #[test]
 fn a_refused_sign_up_keeps_the_link_and_gives_the_reason_after_it() {

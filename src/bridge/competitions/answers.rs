@@ -111,7 +111,8 @@ impl Core {
             let card = link_first(SignUpPlace::Competition(id));
             return self.answer(requester, CommandAnswer::on_discord(card).private());
         }
-        let signed = self.sign_up_on_card(member, competition, action, self.wall_time(now));
+        let caller = Caller::Discord(member);
+        let signed = self.sign_up_on_card(&caller, competition, action, self.wall_time(now));
         let (answer, saved) = self.or_refusal(signed);
         let mut actions = self.answer(requester, answer.private());
         actions.extend(saved);
@@ -120,25 +121,25 @@ impl Core {
 
     fn sign_up_on_card(
         &mut self,
-        member: NonZeroU64,
+        caller: &Caller,
         competition: Option<u64>,
         action: SignUp,
         wall: SystemTime,
     ) -> Result<(CommandAnswer, Option<Action>), String> {
         let open =
             competition.filter(|id| self.competitions.get(*id).is_some_and(|one| one.open(wall)));
-        self.sign_up(open, GONE, action, &Caller::Discord(member), wall)
+        self.sign_up(open, GONE, action, caller, wall)
     }
 
     // What a press on Join does, for a member with a new link.
     pub(in crate::bridge) fn join_competition_after_link(
         &mut self,
-        member: NonZeroU64,
+        caller: &Caller,
         id: u64,
         now: Instant,
     ) -> (AfterLink, Option<Action>) {
         let wall = self.wall_time(now);
-        match self.sign_up_on_card(member, Some(id), SignUp::Join, wall) {
+        match self.sign_up_on_card(caller, Some(id), SignUp::Join, wall) {
             Ok((answer, saved)) => (AfterLink::SignedUp(answer.card_text()), saved),
             Err(refusal) => {
                 let refusal = OutsideText::from(&refusal).to_string();

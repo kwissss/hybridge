@@ -10,7 +10,7 @@ use super::discord_text::OutsideText;
 use super::in_game::speaker;
 use super::linked_sign_ups::{AfterLink, SignUpPlace};
 use super::waitlist::IN_GUILD;
-use super::{Action, Card, CommandAnswer, Core, Requester};
+use super::{Action, Caller, Card, CommandAnswer, Core, Requester};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -186,7 +186,15 @@ impl Core {
                 let in_guild = AfterLink::Refused(IN_GUILD.into());
                 self.answer_linked_sign_up(&linked, in_guild, waiting)
             }
-            sign_up => self.answer_link(&link, &player, sign_up, waiting, now),
+            Some(SignUpPlace::Competition(id)) => {
+                let linked = self.linked_sentence(uuid, &player);
+                let caller = Caller::Game(Player { uuid, name: player });
+                let (then, saved) = self.join_competition_after_link(&caller, id, now);
+                let mut actions = self.answer_linked_sign_up(&linked, then, waiting);
+                actions.extend(saved);
+                actions
+            }
+            None => self.answer_link(&link, &player, None, waiting, now),
         });
         if replaced.iter().any(|old| old.discord != member) {
             actions.push(self.linked_entry(&link, &replaced, "Link code", ""));
