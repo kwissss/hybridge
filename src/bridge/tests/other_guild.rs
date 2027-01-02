@@ -333,7 +333,7 @@ fn question() -> Action {
             buttons: vec![Button {
                 id: CONFIRM.into(),
                 label: "Confirm guild",
-                danger: true,
+                kind: ButtonKind::Red,
                 emoji: None,
                 disabled: false,
             }],

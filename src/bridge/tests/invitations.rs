@@ -53,7 +53,7 @@ fn invitation_alert() -> Action {
             buttons: vec![Button {
                 id: "invitation-accept:Steve:Steve:MyGuild".into(),
                 label: "Accept",
-                danger: false,
+                kind: ButtonKind::Grey,
                 emoji: None,
                 disabled: false,
             }],
@@ -358,7 +358,7 @@ fn other_invitation_alert() -> Action {
             buttons: vec![Button {
                 id: "invitation-accept:Alex_2:Alex_2:Other Guild".into(),
                 label: "Accept",
-                danger: false,
+                kind: ButtonKind::Grey,
                 emoji: None,
                 disabled: false,
             }],

@@ -37,7 +37,7 @@ fn accept_button(player: &str) -> Button {
     Button {
         id: format!("join-accept:{player}"),
         label: "Accept",
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled: false,
     }

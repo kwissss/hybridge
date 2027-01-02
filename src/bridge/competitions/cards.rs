@@ -7,7 +7,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::full_standings::{Board, full_button};
 use crate::bridge::game_answers::AfterLine;
 use crate::bridge::posts::Owner;
-use crate::bridge::{Action, Button, Card, Chat, Core, MessageRef, Post, PostOutcome};
+use crate::bridge::{Action, Button, ButtonKind, Card, Chat, Core, MessageRef, Post, PostOutcome};
 
 use super::answers::SignUp;
 use super::{Competition, HOUR, Stage};
@@ -27,7 +27,7 @@ fn buttons(id: u64, takes_sign_ups: bool) -> Vec<Button> {
         .map(|(action, label)| Button {
             id: format!("{BUTTON}{id}:{action}"),
             label,
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: action == "join" && !takes_sign_ups,
         })

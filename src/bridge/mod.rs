@@ -297,9 +297,9 @@ use directory::Directory;
 use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
-    Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, GameMenu,
-    GameMenuItem, Interaction, LinkEncoder, MemberSearch, MentionNames, NameSearch, NamedMember,
-    NicknameRead, Press, PressKind, Reply, Side, SlashCommand, VoiceMessage,
+    Attachment, Autocomplete, Button, ButtonKind, ChatText, DiscordMessage, DiscordUser, Event,
+    GameMenu, GameMenuItem, Interaction, LinkEncoder, MemberSearch, MentionNames, NameSearch,
+    NamedMember, NicknameRead, Press, PressKind, Reply, Side, SlashCommand, VoiceMessage,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]

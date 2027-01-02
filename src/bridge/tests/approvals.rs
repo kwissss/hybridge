@@ -48,14 +48,14 @@ pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
                 Button {
                     id: format!("approve:{id}"),
                     label: "Approve",
-                    danger: true,
+                    kind: ButtonKind::Red,
                     emoji: None,
                     disabled: false,
                 },
                 Button {
                     id: format!("deny:{id}"),
                     label: "Deny",
-                    danger: false,
+                    kind: ButtonKind::Grey,
                     emoji: None,
                     disabled: false,
                 },

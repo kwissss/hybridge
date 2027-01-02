@@ -39,14 +39,14 @@ fn sign_up_buttons() -> Vec<Button> {
         Button {
             id: "waitlist:join".into(),
             label: "Join",
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: false,
         },
         Button {
             id: "waitlist:leave".into(),
             label: "Leave",
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: false,
         },

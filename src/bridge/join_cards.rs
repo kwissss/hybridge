@@ -14,7 +14,8 @@ use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
 use super::{
-    Action, Button, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag, Press, commands,
+    Action, Button, ButtonKind, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag, Press,
+    commands,
 };
 
 // Hypixel tells the player that the guild has 5 minutes to accept, and tells the guild nothing
@@ -38,7 +39,7 @@ fn button(prefix: &str, label: &'static str, player: &str) -> Button {
     Button {
         id: format!("{prefix}{player}"),
         label,
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled: false,
     }

@@ -91,7 +91,7 @@ fn an_unlinked_member_always_gets_the_link_hint() {
             buttons: vec![Button {
                 id: "link-code".into(),
                 label: "Get a link code",
-                danger: false,
+                kind: ButtonKind::Grey,
                 emoji: None,
                 disabled: false,
             }],

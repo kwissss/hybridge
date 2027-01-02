@@ -11,8 +11,8 @@ use super::requester::Caller;
 use super::setting::Settings;
 use super::standing_post::{StandingFeature, StandingPost};
 use super::{
-    Action, AlertKind, Button, Card, Core, MentionNames, MessageRef, Part, Press, Requester,
-    Response,
+    Action, AlertKind, Button, ButtonKind, Card, Core, MentionNames, MessageRef, Part, Press,
+    Requester, Response,
 };
 
 const LINK_MESSAGE: &str = "link-message:";
@@ -77,7 +77,7 @@ fn button(action: &str, label: &'static str) -> Button {
     Button {
         id: format!("{LINK_MESSAGE}{action}"),
         label,
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled: false,
     }

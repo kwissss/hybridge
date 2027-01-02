@@ -302,12 +302,37 @@ pub enum PressKind {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Button {
+    // What the core reads a press by, or the address of a link button.
     pub id: String,
     pub label: &'static str,
-    pub danger: bool,
+    pub kind: ButtonKind,
     pub emoji: Option<&'static str>,
     // A grey button, which Discord shows but does not let anyone press.
     pub disabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ButtonKind {
+    Grey,
+    // Says yes to a request.
+    Green,
+    // Refuses, or takes something away.
+    Red,
+    // Opens its address in the browser, and the bridge hears nothing of it. So it still works on a
+    // card that ended.
+    Link,
+}
+
+impl Button {
+    pub(super) fn link(label: &'static str, address: String) -> Self {
+        Self {
+            id: address,
+            label,
+            kind: ButtonKind::Link,
+            emoji: None,
+            disabled: false,
+        }
+    }
 }
 
 // A chat line as the game shows it: the text, and the colors that start at

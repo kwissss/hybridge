@@ -7,7 +7,10 @@ use super::disabled::notice;
 use super::discord_text::OutsideText;
 use super::member_list::ListWanted;
 use super::panel_view::Style;
-use super::{Action, AlertKind, Button, Card, Core, KeptGuild, Mark, PanelButton, Press, Response};
+use super::{
+    Action, AlertKind, Button, ButtonKind, Card, Core, KeptGuild, Mark, PanelButton, Press,
+    Response,
+};
 
 const GUILD_CONFIRM: &str = "guild-confirm:";
 const CONFIRM: &str = "Confirm guild";
@@ -25,7 +28,7 @@ pub(super) fn guild_alert(kept: &KeptGuild, new: &str) -> Action {
     let button = Button {
         id: format!("{GUILD_CONFIRM}{new}"),
         label: CONFIRM,
-        danger: true,
+        kind: ButtonKind::Red,
         emoji: None,
         disabled: false,
     };

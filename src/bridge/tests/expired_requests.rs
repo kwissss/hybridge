@@ -20,7 +20,7 @@ fn invite_button() -> Button {
     Button {
         id: "join-invite:Steve".into(),
         label: "Invite",
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled: false,
     }
