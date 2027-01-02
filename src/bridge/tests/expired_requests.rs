@@ -30,6 +30,7 @@ pub(super) fn expired_card(facts: &str, buttons: Vec<Button>) -> Card {
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(RED),
         head: Some(CardHead::Thumbnail(STEVE)),
         waits: None,

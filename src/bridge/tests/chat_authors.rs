@@ -150,6 +150,7 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
     let expected = Card {
         color: Some(GRAY),
         spaced: true,
+        undivided_buttons: false,
         sections: vec![
             format!("{}**Steve**", head(STEVE, 77)),
             "hi all".into(),
@@ -176,6 +177,7 @@ fn head_card_post(head: Option<CardHead>) -> Action {
         color: Some(GRAY),
         head,
         spaced: true,
+        undivided_buttons: false,
         sections: vec![
             "**Steve**".into(),
             "hi all".into(),

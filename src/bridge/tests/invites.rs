@@ -247,6 +247,7 @@ fn a_join_after_an_invite_from_the_bridge_names_the_officer() {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(GREEN),
             head: None,
             waits: None,

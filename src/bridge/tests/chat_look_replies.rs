@@ -144,6 +144,7 @@ fn card_instead(name: &str, text: &str, color: u32, tag: Option<&str>) -> Action
             buttons: Vec::new(),
             footnote: None,
             spaced: true,
+            undivided_buttons: false,
         }),
         pings: Vec::new(),
         relayed: vec![Relayed {

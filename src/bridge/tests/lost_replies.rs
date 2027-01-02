@@ -22,6 +22,7 @@ pub(super) fn lost_reply(id: u64, text: &str) -> Action {
             buttons: Vec::new(),
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
         },
     }
 }
