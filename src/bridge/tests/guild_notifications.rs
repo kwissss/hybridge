@@ -108,7 +108,8 @@ fn a_stored_notification_channel_has_no_effect() {
         &config.settings,
     )
     .with_hypixel_status(false)
-    .with_skyblock_updates(false);
+    .with_skyblock_updates(false)
+    .with_patch_notes(false);
     let mut core = core_from(settings);
     let joined = line("[VIP] Steve joined the guild!");
     assert_eq!(

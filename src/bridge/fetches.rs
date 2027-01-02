@@ -40,6 +40,8 @@ pub enum Fetch {
     HypixelMaintenance,
     // The SkyBlock skills resource, for the SkyBlock version in it.
     SkyBlockVersion,
+    // The feed of the patch notes section on Hypixel's forum, as RSS.
+    PatchNotes,
     // The mayor of SkyBlock, and the election while voting is open.
     Election,
     // The Fire Sales of SkyBlock that run or are announced.
@@ -109,6 +111,7 @@ impl Fetch {
             Fetch::HypixelStatus => "hypixel_status",
             Fetch::HypixelMaintenance => "hypixel_maintenance",
             Fetch::SkyBlockVersion => "skyblock_version",
+            Fetch::PatchNotes => "patch_notes",
             Fetch::Election => "election",
             Fetch::FireSales => "fire_sales",
             Fetch::ItemNames => "item_names",
@@ -151,6 +154,7 @@ impl Fetch {
             | Fetch::HypixelStatus
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
+            | Fetch::PatchNotes
             | Fetch::Election
             | Fetch::FireSales
             | Fetch::BingoEvent
@@ -181,6 +185,7 @@ impl Fetch {
             Fetch::HypixelStatus
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
+            | Fetch::PatchNotes
             | Fetch::Election
             | Fetch::FireSales
             | Fetch::BingoEvent => Source::News,
