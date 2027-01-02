@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.4.1](https://github.com/kwissss/hybridge/compare/0.4.0...0.4.1) (2027-01-02)
+
+
+### Features
+
+* **alerts:** ping a role when somebody must act ([#738](https://github.com/kwissss/hybridge/issues/738)) ([06fe9af](https://github.com/kwissss/hybridge/commit/06fe9af6ad50ecb4a6bd7555d7d8479af51e2ee5))
+* **alerts:** post each error of an outage once and count the failed tries ([#741](https://github.com/kwissss/hybridge/issues/741)) ([17d27cf](https://github.com/kwissss/hybridge/commit/17d27cf9f320fa5f299a3c492b530cf7e923f6ab))
+* **alerts:** tell the log channel about a new release ([#739](https://github.com/kwissss/hybridge/issues/739)) ([456367d](https://github.com/kwissss/hybridge/commit/456367de5be6e3eb29725ee36298940bdbacc5db))
+* **calc:** read a number with t as trillions ([a1690f6](https://github.com/kwissss/hybridge/commit/a1690f6c09d1eb03214edc7c784c89eb908cfeb5))
+* **commands:** add !fairysouls, which counts a player's Fairy Souls ([a1690f6](https://github.com/kwissss/hybridge/commit/a1690f6c09d1eb03214edc7c784c89eb908cfeb5))
+* **commands:** add !sb, !gexp, and !pb ([#715](https://github.com/kwissss/hybridge/issues/715)) ([d6d52c1](https://github.com/kwissss/hybridge/commit/d6d52c142ec672721f7e9d73a332b879bed8426a))
+* **commands:** add boo, the Halloween version of boop ([a1690f6](https://github.com/kwissss/hybridge/commit/a1690f6c09d1eb03214edc7c784c89eb908cfeb5))
+* **commands:** check a player against the guild's minimums with /requirements ([#736](https://github.com/kwissss/hybridge/issues/736)) ([524a6a9](https://github.com/kwissss/hybridge/commit/524a6a93b0a74551decf57384b84924a4e61b055))
+* **commands:** leave Discord accounts out of the online list ([#768](https://github.com/kwissss/hybridge/issues/768)) ([b297dce](https://github.com/kwissss/hybridge/commit/b297dce7065592071a7c526acb7d0ffb70533367))
+* **commands:** show Catacombs progress, the reached bestiary milestone, and networth without cosmetics ([#714](https://github.com/kwissss/hybridge/issues/714)) ([d0dbbe8](https://github.com/kwissss/hybridge/commit/d0dbbe8a63ecd3a568102093ee494152196253ff))
+* **commands:** show the gain of up to 7 days in ten stat commands ([#658](https://github.com/kwissss/hybridge/issues/658)) ([bbdcea1](https://github.com/kwissss/hybridge/commit/bbdcea142ce4f28dd185c7d55d150451fcc64a48))
+* **commands:** show the gain of up to 7 days in the other stat commands ([#659](https://github.com/kwissss/hybridge/issues/659)) ([19e891e](https://github.com/kwissss/hybridge/commit/19e891e5132f54116b0959c535126d1e18c8274e))
+* **commands:** take slayer nicknames and a floor after !catacombs ([a1690f6](https://github.com/kwissss/hybridge/commit/a1690f6c09d1eb03214edc7c784c89eb908cfeb5))
+* **competitions:** show heads in the standings, and the dates as facts ([#816](https://github.com/kwissss/hybridge/issues/816)) ([9f63d31](https://github.com/kwissss/hybridge/commit/9f63d31535e474f84075ebb6cc455f4a5fcb751c))
+* **guild-chat:** show both heads and plain sentences in guild notifications ([#822](https://github.com/kwissss/hybridge/issues/822)) ([87acd53](https://github.com/kwissss/hybridge/commit/87acd533f348543142f31305ba97447bbc7d2c22))
+* **guild-chat:** show both heads in mute notifications and the head in name changes ([#815](https://github.com/kwissss/hybridge/issues/815)) ([cca4b56](https://github.com/kwissss/hybridge/commit/cca4b562216818ee2d53e9da6e98d9acd9c0f943))
+* **news:** post new SkyBlock patch notes ([#808](https://github.com/kwissss/hybridge/issues/808)) ([8ce9b28](https://github.com/kwissss/hybridge/commit/8ce9b28a0c558723090f72edc2138ea797f04dc0))
+* **news:** shorten the posts about Hypixel's status, versions, and festivals ([#818](https://github.com/kwissss/hybridge/issues/818)) ([254e1e5](https://github.com/kwissss/hybridge/commit/254e1e5d2914b0769d558f4f61191ea33ec19884))
+* **news:** show the heads of the mayors in the posts and answers about elections ([#823](https://github.com/kwissss/hybridge/issues/823)) ([2279901](https://github.com/kwissss/hybridge/commit/2279901df2d6e93ffdb15ee842f3638c6b601609))
+* **purge:** list members whom the bridge has never seen ([#743](https://github.com/kwissss/hybridge/issues/743)) ([04156eb](https://github.com/kwissss/hybridge/commit/04156ebedc4ed87c30ea362b42aaed20a4bce35a))
+* **reconnect:** let /reconnect end the wait for the next try ([#733](https://github.com/kwissss/hybridge/issues/733)) ([2fa42ee](https://github.com/kwissss/hybridge/commit/2fa42ee3d5e02f49e603bd3f2092cd851f2c1cf3))
+* **relay:** keep deleted Discord messages out of the game ([#735](https://github.com/kwissss/hybridge/issues/735)) ([1c8482e](https://github.com/kwissss/hybridge/commit/1c8482e85948ba6b193320dec4cd4f81ba5669c5))
+* **relay:** let only linked members write in the game ([#732](https://github.com/kwissss/hybridge/issues/732)) ([77bd57c](https://github.com/kwissss/hybridge/commit/77bd57c4a79bf857c598f7882d9e2411cc6c4403))
+* **relay:** say why Hypixel refused a message ([#734](https://github.com/kwissss/hybridge/issues/734)) ([8fd273c](https://github.com/kwissss/hybridge/commit/8fd273c3e1ae365d1764f92e0d81dfa24c109ea4))
+* **relay:** show linked members by their Minecraft name in the game ([#731](https://github.com/kwissss/hybridge/issues/731)) ([83c6ffa](https://github.com/kwissss/hybridge/commit/83c6ffacea0d2d654caba50e9db350b674e7b685))
+* **status:** give the reconnect post an icon and shorten the update post ([#820](https://github.com/kwissss/hybridge/issues/820)) ([ac0db1f](https://github.com/kwissss/hybridge/commit/ac0db1f0a2ed52e37578dc52e421395e38936b98))
+* **store:** keep a history of the players that somebody looked up ([#652](https://github.com/kwissss/hybridge/issues/652)) ([f2a919d](https://github.com/kwissss/hybridge/commit/f2a919df1a5fb0dfd8205959a54a452a12cc4f4a))
+* **telemetry:** name the command in the trace of its event ([#814](https://github.com/kwissss/hybridge/issues/814)) ([ee4031b](https://github.com/kwissss/hybridge/commit/ee4031b50954e1ff8c0b370efca025cf8e01f74e))
+
+
+### Bug Fixes
+
+* **api:** bound the memory of a parsed answer ([#729](https://github.com/kwissss/hybridge/issues/729)) ([337a27b](https://github.com/kwissss/hybridge/commit/337a27b808b6f56c4e0714c52ea525f58378320a))
+* **auto-ranks:** run again after a restart during the daily run ([#807](https://github.com/kwissss/hybridge/issues/807)) ([ef64e02](https://github.com/kwissss/hybridge/commit/ef64e02341e6b37a35a6829ead1f2faa8364cb39))
+* **commands:** keep the end of !nextrank for a member who meets no condition ([#726](https://github.com/kwissss/hybridge/issues/726)) ([179100c](https://github.com/kwissss/hybridge/commit/179100c2539766837cbabe5a33c2c2826bfcfaa4))
+* **connection:** give up on a login to Hypixel that gets no answer ([9178070](https://github.com/kwissss/hybridge/commit/9178070a3b78e2dc4f30aba77195a299dc4eb4d7))
+* **connection:** post an alert when the address of Hypixel can't be looked up ([9178070](https://github.com/kwissss/hybridge/commit/9178070a3b78e2dc4f30aba77195a299dc4eb4d7))
+* **connection:** start the silence watch only once the bridge is in the game ([#821](https://github.com/kwissss/hybridge/issues/821)) ([4a288e2](https://github.com/kwissss/hybridge/commit/4a288e2f308a02df87647462e4e3d4073d1758b1))
+* **deps:** update azalea and the nightly toolchain ([#755](https://github.com/kwissss/hybridge/issues/755)) ([47f72c9](https://github.com/kwissss/hybridge/commit/47f72c9157930b32f16d9f883b4a35b6f47c5ce5))
+* **deps:** update rust crate zstd to 0.14.0 ([#746](https://github.com/kwissss/hybridge/issues/746)) ([c277cd7](https://github.com/kwissss/hybridge/commit/c277cd755659bfb547ab0b7cb57dd80eceffefbb))
+* **discord:** send over a new connection after a request timed out ([#813](https://github.com/kwissss/hybridge/issues/813)) ([8db8aa3](https://github.com/kwissss/hybridge/commit/8db8aa3bf51fd3e1aba98d75176f8d4c41815f75))
+* **logout:** remove a saved login that no longer works ([#724](https://github.com/kwissss/hybridge/issues/724)) ([fe8d3ec](https://github.com/kwissss/hybridge/commit/fe8d3ecdb8cf3a5a5b81644427269cb071593879))
+* **lookups:** limit the reads of a player whom the Guild key refuses as outside the guild ([#737](https://github.com/kwissss/hybridge/issues/737)) ([8d7e69b](https://github.com/kwissss/hybridge/commit/8d7e69b70ecc5224e01998d51a9c671c4abc6b94))
+* **members:** do not call a renamed member an outsider at a sign-up or in the link review ([#727](https://github.com/kwissss/hybridge/issues/727)) ([736aa24](https://github.com/kwissss/hybridge/commit/736aa24ab94f3bd5396b0d1b1dbfc17f9d98c7d1))
+* **purge:** take back a kick that still waits when its member logs in ([#725](https://github.com/kwissss/hybridge/issues/725)) ([9f2f9e6](https://github.com/kwissss/hybridge/commit/9f2f9e6ed1689345222ec9af3148e15dc8fd582e))
+* **relay:** keep old Discord messages out of the game after a lost gateway connection ([#817](https://github.com/kwissss/hybridge/issues/817)) ([5459a5b](https://github.com/kwissss/hybridge/commit/5459a5be127384b70edcad9d5958416422d022da))
+* **texts:** write Coleweight with a capital C ([#806](https://github.com/kwissss/hybridge/issues/806)) ([2a63c43](https://github.com/kwissss/hybridge/commit/2a63c4391951f702e487fc04d734c31dfb6ed444))
+
+
+### Performance Improvements
+
+* **role-sync:** read the linked members with one request to the gateway ([#824](https://github.com/kwissss/hybridge/issues/824)) ([ffc1ce5](https://github.com/kwissss/hybridge/commit/ffc1ce55cfe0bc9f185657522cd6761be98ee482))
+
 ## [0.4.0](https://github.com/kwissss/hybridge/compare/0.3.0...0.4.0) (2026-12-31)
 
 
