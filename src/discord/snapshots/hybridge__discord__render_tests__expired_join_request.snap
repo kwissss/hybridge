@@ -12,7 +12,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "## ⌛ Join request\nThe request from **Steve** expired."
+            "content": "### The request from [VIP] Steve expired\n**SkyBlock level** · 552\n**Skill average** · 55.7\n-# Not linked to a Discord account · Updated <t:1700000002:R>"
           }
         ],
         "accessory": {
@@ -28,15 +28,6 @@ expression: components
         "spacing": 1
       },
       {
-        "type": 10,
-        "content": "🔗 Not linked to a Discord account.\n✅ Not banned.\n📈 SkyBlock level 552.\nSkill average 55.7 · Catacombs 40 · Slayers 9/9/8/8/6/5\n-# Updated <t:1700000002:R>."
-      },
-      {
-        "type": 14,
-        "divider": true,
-        "spacing": 1
-      },
-      {
         "type": 1,
         "components": [
           {
@@ -44,6 +35,12 @@ expression: components
             "custom_id": "join-invite:Steve",
             "label": "Invite",
             "style": 2
+          },
+          {
+            "type": 2,
+            "label": "SkyCrypt",
+            "style": 5,
+            "url": "https://sky.shiiyu.moe/stats/Steve"
           }
         ]
       }

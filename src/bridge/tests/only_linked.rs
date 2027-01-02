@@ -32,7 +32,7 @@ fn hint_with(first: &str) -> Action {
         buttons: vec![Button {
             id: "link-code".into(),
             label: "Get a link code",
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: false,
         }],

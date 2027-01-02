@@ -10,10 +10,11 @@ use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::guild_commands::{EntryCommand, Outcome};
-use super::guild_minimums::{Check, NoLevel};
+use super::guild_minimums::Check;
 use super::in_game::GameLine;
 use super::join_cards::JoinCheck;
 use super::join_checks::{JoinChecks, Wanted, waits_until};
+use super::ranked_name::RankedName;
 use super::{Action, AlertKind, Chat, Core, PlayerUuid, PostTag};
 
 // The placeholder in the welcome template for the name of the player who joined.
@@ -48,16 +49,18 @@ pub struct Joining {
 
 pub(super) enum JoinFinding {
     // A join request at this time, which a banned player makes without an Accept button.
-    Request(Instant),
+    Request(RankedName, Instant),
     // The card of a request at this time, whose player Mojang could not name.
     Card(PostTag, Instant),
 }
 
 impl Core {
     // Bans, offers, links, and departures go by UUID.
-    pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        self.joining.finding.push(player, JoinFinding::Request(now));
-        self.find_uuid(player, now)
+    pub(super) fn join_requested(&mut self, player: RankedName, now: Instant) -> Vec<Action> {
+        let name = player.name.clone();
+        let request = JoinFinding::Request(player, now);
+        self.joining.finding.push(&name, request);
+        self.find_uuid(&name, now)
     }
 
     // Hypixel lets a player in without the bridge, such as through an officer's invite. Without
@@ -128,6 +131,7 @@ impl Core {
     // A failed check leaves the decision to the officers, with the reason.
     pub(super) fn join_request_checked(
         &mut self,
+        player: RankedName,
         found: Result<Player, Unknown>,
         requested: Instant,
         now: Instant,
@@ -145,9 +149,10 @@ impl Core {
                 let check = JoinCheck {
                     uuid: None,
                     ban,
-                    note: String::new(),
+                    same_account: None,
+                    not_taken: None,
                 };
-                return self.join_request_unnamed(&unknown.name, check, &text, requested, now);
+                return self.join_request_unnamed(player, check, &text, requested, now);
             }
         };
         // Mojang can name the player after an officer let them in.
@@ -155,13 +160,13 @@ impl Core {
             return vec![];
         }
         let decision = self.join_decision(uuid, now);
-        self.join_decided(name.plain(), uuid, decision, until, now)
+        self.join_decided(player.spelled(name.plain()), uuid, decision, until, now)
     }
 
     // Mojang could not name the player, and the text says why. The card waits for the UUID.
     fn join_request_unnamed(
         &mut self,
-        player: &str,
+        player: RankedName,
         check: JoinCheck,
         text: &str,
         requested: Instant,
@@ -175,10 +180,11 @@ impl Core {
         }
         let level = unknown(self.settings.lookups(), text);
         let coleweight = unknown(self.settings.coleweight(), text);
+        let name = player.name.clone();
         let actions = self.post_join_card(player, check, level, coleweight, now);
         if let Some(Action::Post { tag, .. }) = actions.last() {
             let card = JoinFinding::Card(*tag, requested);
-            self.joining.finding.push(player, card);
+            self.joining.finding.push(&name, card);
         }
         actions
     }
@@ -296,19 +302,19 @@ impl Core {
     pub(super) fn join_decision(&self, uuid: PlayerUuid, now: Instant) -> Decision {
         if let Some(ban) = self.bans.of(uuid) {
             return Decision::Officers(JoinCheck {
-                uuid: Some(uuid),
                 ban: Ok(Some(ban.reason.clone())),
-                note: String::new(),
+                ..JoinCheck::unbanned(uuid)
             });
         }
         let member = self.link_of_uuid(uuid).map(|link| link.discord);
         if let Some(ban) = member.and_then(|member| self.ban_of(member, now)) {
-            let player = self.shown_name(&ban.uuid);
-            let note = format!("Their Discord account is also linked to a ban of {player}.");
-            return Decision::Officers(JoinCheck::unbanned(uuid, note));
+            return Decision::Officers(JoinCheck {
+                same_account: Some(ban.uuid),
+                ..JoinCheck::unbanned(uuid)
+            });
         }
         if self.guild_refusal().is_some() {
-            return Decision::Officers(JoinCheck::unbanned(uuid, ""));
+            return Decision::Officers(JoinCheck::unbanned(uuid));
         }
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.holds_offer(uuid) {
@@ -320,28 +326,22 @@ impl Core {
             || !self.settings.auto_accept()
             || !self.can_run(Feature::AutoAccept)
         {
-            return Decision::Officers(JoinCheck::unbanned(uuid, ""));
+            return Decision::Officers(JoinCheck::unbanned(uuid));
         }
-        let checks = (self.settings.level_check(), self.settings.place_check());
-        let why = match checks {
-            _ if self.link_of_uuid(uuid).is_none() => "they have no linked Discord account",
-            (Check::CannotRun(NoLevel::NoKey), _) => {
-                "there's no Hypixel API key to check the SkyBlock level"
-            }
-            (Check::CannotRun(NoLevel::GuildKeyAlone), _) => {
-                "the Guild key reads only guild members and the API key is missing"
-            }
-            (_, Check::CannotRun(())) => {
-                "there's a minimum Coleweight place, but Coleweight is off"
-            }
-            _ => return Decision::Minimums,
-        };
-        Decision::not_taken(uuid, why)
+        // The card shows a missing link and a check that can't run.
+        let can_check = self.link_of_uuid(uuid).is_some()
+            && !matches!(self.settings.level_check(), Check::CannotRun(_))
+            && !matches!(self.settings.place_check(), Check::CannotRun(()));
+        if can_check {
+            Decision::Minimums
+        } else {
+            Decision::Officers(JoinCheck::unbanned(uuid))
+        }
     }
 
     pub(super) fn join_decided(
         &mut self,
-        player: &str,
+        player: RankedName,
         uuid: PlayerUuid,
         decision: Decision,
         until: Instant,
@@ -349,7 +349,7 @@ impl Core {
     ) -> Vec<Action> {
         match decision {
             Decision::Minimums => self.auto_accept_checks(player, uuid, until, now),
-            Decision::Accept(reason) => self.accept_on_own(player, uuid, reason, now),
+            Decision::Accept(reason) => self.accept_on_own(&player.name, uuid, reason, now),
             Decision::Officers(check) => self.join_request(player, check, until, now),
         }
     }
@@ -381,13 +381,6 @@ pub(super) enum Decision {
     // With the reason for the audit entry.
     Accept(String),
     Officers(JoinCheck),
-}
-
-impl Decision {
-    pub(super) fn not_taken(uuid: PlayerUuid, why: &str) -> Self {
-        let note = format!("Auto-accept didn't take this player, because {why}.");
-        Self::Officers(JoinCheck::unbanned(uuid, note))
-    }
 }
 
 // How the bridge found a banned player in the guild.

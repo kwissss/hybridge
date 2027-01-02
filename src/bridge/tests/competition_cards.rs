@@ -33,7 +33,7 @@ fn a_planned_competition_shows_its_dates_as_facts_and_its_count() {
             ]
         );
         let red: Vec<(&str, bool)> = (card.buttons.iter())
-            .map(|button| (button.label, button.danger))
+            .map(|button| (button.label, button.kind == ButtonKind::Red))
             .collect();
         assert_eq!(red, [("Join", false), ("Leave", true)]);
     }

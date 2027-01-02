@@ -9,7 +9,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::{OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::outage::Outage;
-use crate::bridge::{Action, Button, Card, Core, Logout, Press, Response};
+use crate::bridge::{Action, Button, ButtonKind, Card, Core, Logout, Press, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
@@ -48,14 +48,14 @@ impl Core {
             Button {
                 id: format!("{CONFIRM}{id}"),
                 label: "Confirm",
-                danger: true,
+                kind: ButtonKind::Red,
                 emoji: None,
                 disabled: false,
             },
             Button {
                 id: format!("{CANCEL}{id}"),
                 label: "Cancel",
-                danger: false,
+                kind: ButtonKind::Grey,
                 emoji: None,
                 disabled: false,
             },

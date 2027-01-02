@@ -104,6 +104,7 @@ mod item_search;
 mod join_card_facts;
 mod join_cards;
 mod join_checks;
+mod join_denials;
 mod join_links;
 mod joining;
 mod joining_page;
@@ -193,6 +194,7 @@ mod rank_reach;
 mod rank_records;
 mod rank_rule;
 mod rank_run;
+mod ranked_name;
 mod reactions;
 mod refused_commands;
 mod rejections;
@@ -201,6 +203,7 @@ mod repeat_endings;
 mod repeated_text;
 mod request_limits;
 mod requester;
+mod requirement_lines;
 mod role_answers;
 mod role_queue;
 mod role_records;
@@ -302,9 +305,9 @@ use directory::Directory;
 use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
-    Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, GameMenu,
-    GameMenuItem, Interaction, LinkEncoder, MemberSearch, MentionNames, NameSearch, NamedMember,
-    NicknameRead, Press, PressKind, Reply, Side, SlashCommand, VoiceMessage,
+    Attachment, Autocomplete, Button, ButtonKind, ChatText, DiscordMessage, DiscordUser, Event,
+    GameMenu, GameMenuItem, Interaction, LinkEncoder, MemberSearch, MentionNames, NameSearch,
+    NamedMember, NicknameRead, Press, PressKind, Reply, Side, SlashCommand, VoiceMessage,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]

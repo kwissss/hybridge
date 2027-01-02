@@ -19,8 +19,8 @@ use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
-    Art, AsPlayer, Button, Card, CardHead, ChatPost, HeadEmoji, HeadUpload, Mark, MessageRef,
-    PlayerUuid, PostOutcome, ReactionEmoji, RelayedLines,
+    Art, AsPlayer, Button, ButtonKind, Card, CardHead, ChatPost, HeadEmoji, HeadUpload, Mark,
+    MessageRef, PlayerUuid, PostOutcome, ReactionEmoji, RelayedLines,
 };
 use crate::heads::{Head, Heads, art};
 
@@ -136,21 +136,24 @@ pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
 }
 
 fn discord_button(button: &Button, enabled: bool) -> Component {
+    let link = button.kind == ButtonKind::Link;
     Component::Button(DiscordButton {
-        custom_id: Some(button.id.clone()),
-        disabled: !enabled || button.disabled,
+        custom_id: (!link).then(|| button.id.clone()),
+        // A link asks nothing of the bridge, so it stays on after the last edit of a card.
+        disabled: !(enabled || link) || button.disabled,
         emoji: button
             .emoji
             .map(|name| EmojiReactionType::Unicode { name: name.into() }),
         id: None,
         label: Some(button.label.into()),
         sku_id: None,
-        style: if button.danger {
-            ButtonStyle::Danger
-        } else {
-            ButtonStyle::Secondary
+        style: match button.kind {
+            ButtonKind::Grey => ButtonStyle::Secondary,
+            ButtonKind::Green => ButtonStyle::Success,
+            ButtonKind::Red => ButtonStyle::Danger,
+            ButtonKind::Link => ButtonStyle::Link,
         },
-        url: None,
+        url: link.then(|| button.id.clone()),
     })
 }
 

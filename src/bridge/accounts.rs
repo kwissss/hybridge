@@ -10,7 +10,9 @@ use super::link_codes::LinkCode;
 use super::mentions::mention;
 use super::profile_links::ProfileLink;
 use super::shown_name::ShownName;
-use super::{Action, Button, Card, CommandAnswer, Core, Part, PlayerLog, PlayerUuid, Requester};
+use super::{
+    Action, Button, ButtonKind, Card, CommandAnswer, Core, Part, PlayerLog, PlayerUuid, Requester,
+};
 
 // A Discord member paired with a Minecraft account.
 #[derive(Debug, Clone, PartialEq)]
@@ -110,14 +112,14 @@ impl Core {
                 Button {
                     id: LINK_CODE_BUTTON.into(),
                     label: "Link another account",
-                    danger: false,
+                    kind: ButtonKind::Grey,
                     emoji: None,
                     disabled: false,
                 },
                 Button {
                     id: UNLINK_BUTTON.into(),
                     label: "Unlink",
-                    danger: true,
+                    kind: ButtonKind::Red,
                     emoji: None,
                     disabled: false,
                 },
@@ -140,7 +142,7 @@ impl Core {
         let button = Button {
             id: LINK_CODE_BUTTON.into(),
             label: "Get a link code",
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: false,
         };

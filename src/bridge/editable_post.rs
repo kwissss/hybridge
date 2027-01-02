@@ -69,11 +69,16 @@ impl EditablePost {
         }
     }
 
-    pub(super) fn has_tag(&self, tag: PostTag) -> bool {
+    // None for a post from the store.
+    pub(super) fn tag(&self) -> Option<PostTag> {
         match self {
-            Self::OnItsWay { tag: own, .. } => *own == tag,
-            Self::Named { tag: own, .. } => *own == Some(tag),
+            Self::OnItsWay { tag, .. } => Some(*tag),
+            Self::Named { tag, .. } => *tag,
         }
+    }
+
+    pub(super) fn has_tag(&self, tag: PostTag) -> bool {
+        self.tag() == Some(tag)
     }
 
     pub(super) fn is_one_of(&self, messages: &[NonZeroU64]) -> bool {

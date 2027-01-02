@@ -84,7 +84,7 @@ fn a_request_card_ends_when_the_member_list_shows_that_its_player_joined() {
     let says_joined = |actions: Vec<Action>| {
         edits(actions).iter().any(|edit| {
             matches!(edit, Action::EditMessage { card, .. }
-                if card.sections[0].contains("**Steve** joined the guild."))
+                if card.sections[0].contains("[VIP] Steve joined the guild"))
         })
     };
     // The bridge asked for the list again after the reconnect.

@@ -47,7 +47,7 @@ impl Core {
                 actions.extend(self.account_rejected(rejection, &line, now));
                 actions
             }
-            Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
+            Some(ChatLine::JoinRequest(player)) => self.join_requested(player, now),
             Some(ChatLine::Invitation(invitation)) => self.account_invited(&[invitation]),
             Some(ChatLine::OfflineInvitations(invitations)) => self.account_invited(&invitations),
             Some(ChatLine::GuildNotification {

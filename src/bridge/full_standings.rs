@@ -6,7 +6,7 @@ use super::cards::GREEN;
 use super::coleweight_gains::{MONTH, WEEK};
 use super::components::{PAGE_ROWS, Paging};
 use super::private_pages::turn_buttons;
-use super::{Action, Button, Card, Core, Press, Requester, Response};
+use super::{Action, Button, ButtonKind, Card, Core, Press, Requester, Response};
 
 const BUTTON: &str = "standings:";
 
@@ -70,7 +70,7 @@ pub(super) fn full_button(board: Board, left_out: usize) -> Option<Button> {
     (left_out > 0).then(|| Button {
         id: format!("{BUTTON}{}", board.word()),
         label: "Full standings",
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled: false,
     })

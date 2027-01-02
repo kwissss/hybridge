@@ -5,7 +5,7 @@ use super::auto_ranks::{profile, rule};
 use super::bold_lines::last_post;
 use super::fun::steve_types;
 use super::help_cards::card_for;
-use super::join_requests::{NOT_BANNED, NOT_LINKED, polarblunk_request, request_card};
+use super::join_requests::{NOT_LINKED, polarblunk_request, request_card};
 use super::live_answers::{from_both, told};
 use super::lookups::prefix_from;
 use super::networth::{NO_PRICES, World, only_total};
@@ -95,10 +95,10 @@ fn a_profile_lookup_shows_data_from_5_minutes_on_in_the_bridge_channel_only() {
     }
 }
 
-// The first section of the facts on the card of a join request from PolarBlunk an hour after
+// The lines under the heading on the card of a join request from PolarBlunk an hour after
 // somebody looked them up, or without a lookup before when the read fails.
 #[test]
-fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave() {
+fn the_card_of_a_join_request_shows_the_time_of_the_read_beside_the_link() {
     let member = json!({ "leveling": { "experience": 1234 } });
     let no_profile = json!({ "success": true, "profiles": null }).to_string();
     for (status, profiles, expected) in [
@@ -106,24 +106,24 @@ fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave
             200,
             polarblunk_profiles(member),
             vec![
-                "📈 SkyBlock level 12.",
-                "Catacombs 0 · Slayers 0/0/0/0/0/0",
-                "-# Updated <t:1700000002:R>.",
+                "**SkyBlock level** · 12",
+                "-# Not linked to a Discord account · Updated <t:1700000002:R>",
             ],
         ),
         (
             200,
             no_profile,
             vec![
-                "📈 Couldn't check the SkyBlock level. PolarBlunk has no SkyBlock profile.",
-                "-# Updated <t:1700000002:R>.",
+                "**SkyBlock level** · no SkyBlock profile",
+                "-# Not linked to a Discord account · Updated <t:1700000002:R>",
             ],
         ),
         (
             503,
             String::new(),
             vec![
-                "📈 Couldn't check the SkyBlock level. The Hypixel API is not available. Try again later.",
+                "**SkyBlock level** · not checked. The Hypixel API is not available. Try again later.",
+                NOT_LINKED,
             ],
         ),
     ] {
@@ -155,11 +155,7 @@ fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave
             } => Some(card),
             _ => None,
         });
-        let facts: Vec<&str> = [NOT_LINKED, NOT_BANNED]
-            .into_iter()
-            .chain(expected)
-            .collect();
-        let expected = request_card("PolarBlunk", &facts, "", true);
+        let expected = request_card("PolarBlunk", &expected, "", true);
         assert_eq!(card.expect("a card").sections, expected.sections);
     }
 }

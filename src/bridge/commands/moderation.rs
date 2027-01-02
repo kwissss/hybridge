@@ -298,6 +298,9 @@ impl Core {
         player: String,
         now: Instant,
     ) -> Vec<Action> {
+        if let Some(denied) = self.accept_on_denied(&press, &player) {
+            return denied;
+        }
         let Press {
             interaction,
             user,

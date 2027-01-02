@@ -374,7 +374,7 @@ fn request_from(player: &str) -> Event {
     line(&join_requests::REQUEST.replace("Steve", player))
 }
 
-fn request_facts(actions: &[Action]) -> &str {
+fn request_text(actions: &[Action]) -> String {
     match actions.iter().find_map(|action| match action {
         Action::Post {
             post: Post::Card { card, .. },
@@ -382,28 +382,37 @@ fn request_facts(actions: &[Action]) -> &str {
         } => Some(card),
         _ => None,
     }) {
-        Some(card) => &card.sections[1],
+        Some(card) => card.sections.join("\n"),
         None => panic!("no join card: {actions:?}"),
     }
 }
 
 #[test]
-fn a_join_requests_facts_escape_the_name() {
-    let (mut core, now) = connected_core();
+fn a_join_request_escapes_the_name() {
+    let (settings, kept) = waitlist::open_waitlist();
+    let (mut core, now) = connected_core_with((
+        settings.with_lookups(false),
+        Kept {
+            waitlist: waitlist::state(&[8], None),
+            departures: vec![Departure {
+                uuid: STEVE,
+                at: wall(0),
+                kick: None,
+            }],
+            ..kept
+        },
+    ));
     core.handle(request_from("_Steve_K_"), now);
-    core.handle(steve_k_found(), now);
-    let profiles = fetched(Fetch::Profiles(STEVE), lookups::HYPIXEL_NO_PROFILES);
-    let facts = request_facts(&core.handle(profiles, now)).to_string();
-    assert!(
-        facts.ends_with(
-            "📈 Couldn't check the SkyBlock level. \\_Steve\\_K\\_ has no SkyBlock profile.\n\
-             -# Updated <t:1700000002:R>."
-        ),
-        "{facts}"
+    assert_eq!(
+        request_text(&core.handle(steve_k_found(), now)),
+        "### [VIP] \\_Steve\\_K\\_ wants to join the guild\n\
+         -# Linked to <@8>\n\
+         🚪 \\_Steve\\_K\\_ left the guild on <t:1700000000:f>.\n\
+         ⏳ \\_Steve\\_K\\_ is number 1 on the waitlist."
     );
     let (mut core, now) = core_with_ban(ban("griefing", None));
     core.handle(request_from("_Nobody_"), now);
-    let facts = request_facts(&core.handle(no_player("_nobody_"), now)).to_string();
+    let facts = request_text(&core.handle(no_player("_nobody_"), now));
     assert!(
         facts.contains("⚠️ Couldn't check the bans. No player is named \\_Nobody\\_."),
         "{facts}"

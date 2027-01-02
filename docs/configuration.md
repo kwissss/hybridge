@@ -139,7 +139,9 @@ With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Aut
 - The daily run can't give a rank whose place in the guild Hybridge doesn't know, because nobody holds it. The log channel then gets one alert, and opening the Automatic ranks page makes Hybridge read the ranks.
 - After a rename, Hypixel's member list can show the old name until the member logs in again. The daily run then leaves out that member, and the log channel gets one alert with the name. The first daily run after the list shows the new name checks them again.
 
-With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight), the card of a join request shows the player's Coleweight and its place on ninjune.dev, and the settings below work.
+With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight), the card of a join request can show the player's Coleweight and its place on ninjune.dev, and the settings below work.
+
+The card of a [join request](commands.md#join-requests) shows other values when the guild has a minimum, which is `joining.min_level` or `joining.max_coleweight_place`. With one or both, the card compares the player only with them, and Hybridge looks up only these values. Without one, the card shows the SkyBlock level, the Coleweight with its place, and the skill average. The level and the average need a Hypixel API key, and the Coleweight needs `coleweight.enabled`.
 
 - `joining.max_coleweight_place` is the lowest Coleweight place that auto-accept and the waitlist take, so `5000` takes the top 5,000. Auto-accept leaves a player to the officers when they are not in that top, their SkyBlock API is hidden, or no answer comes within 3 seconds.
 - On the Automatic ranks page, a rank can ask for a Coleweight place in the top 5,000, or in a smaller top such as the top 100. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read gets no promotion from that daily run.

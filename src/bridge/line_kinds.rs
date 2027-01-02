@@ -16,7 +16,7 @@ pub(super) fn line_kind(line: Option<&ClassifiedLine>) -> &'static str {
             ..
         }) => "officer_chat",
         Some(ChatLine::GuildNotification { kind, .. }) => notification_kind(kind),
-        Some(ChatLine::JoinRequest { .. }) => "join_request",
+        Some(ChatLine::JoinRequest(_)) => "join_request",
         Some(ChatLine::Invitation(_)) => "invitation",
         Some(ChatLine::OfflineInvitations(_)) => "offline_invitations",
         Some(ChatLine::Rejected(_)) => "rejected",

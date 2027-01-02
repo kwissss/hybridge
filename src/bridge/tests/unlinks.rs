@@ -129,17 +129,17 @@ fn unlink_with_the_prefix_on_discord_gets_the_link_hint() {
         ..Kept::default()
     });
     let actions = core.handle(discord("Alice", "!unlink"), now);
-    let button = |id: &str, label, danger| Button {
+    let button = |id: &str, label, kind| Button {
         id: id.into(),
         label,
-        danger,
+        kind,
         emoji: None,
         disabled: false,
     };
     let hint = Card {
         buttons: vec![
-            button("link-code", "Link another account", false),
-            button("unlink", "Unlink", true),
+            button("link-code", "Link another account", ButtonKind::Grey),
+            button("unlink", "Unlink", ButtonKind::Red),
         ],
         ..answer(
             "Link",

@@ -11,6 +11,7 @@ use super::competitions::cards::competition_button;
 use super::full_standings::standings_button;
 use super::guild_question::guild_button;
 use super::join_cards::{accept_button, invite_button};
+use super::join_denials::deny_button;
 use super::link_message::link_message_button;
 use super::link_notice::{NoticeButton, old_notice_button};
 use super::panel::is_panel_control;
@@ -54,6 +55,9 @@ impl Core {
         }
         if let Some(player) = accept_button(&id) {
             return self.accept_pressed(press, player.into(), now);
+        }
+        if let Some(player) = deny_button(&id) {
+            return self.deny_pressed(press, player, now);
         }
         if let Some(player) = invite_button(&id) {
             return self.join_invite_pressed(press, player.into(), now);

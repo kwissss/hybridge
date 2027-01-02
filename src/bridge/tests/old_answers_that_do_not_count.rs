@@ -49,7 +49,7 @@ fn a_join_request_fails_its_check_while_a_stat_command_gets_the_old_answer_of_th
             actions.extend(core.handle(failed(&profiles(STEVE)), now));
         }
         let shown = format!("{actions:?}");
-        let check = format!("Couldn't check the SkyBlock level. {UNAVAILABLE}");
+        let check = format!("(not checked). {UNAVAILABLE}");
         assert!(shown.contains(&check), "{shown}");
         // Without an accept.
         let level = format!("{LEVEL} (5h old)");

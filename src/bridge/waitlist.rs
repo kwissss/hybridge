@@ -8,8 +8,8 @@ use super::posts::Owner;
 use super::setting::Settings;
 use super::standing_post::{StandingFeature, StandingPost};
 use super::{
-    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, PostOutcome, Press,
-    Response,
+    Action, AlertKind, Button, ButtonKind, Card, Core, MessageRef, Part, PlayerUuid, PostOutcome,
+    Press, Response,
 };
 use offers::{End, Held};
 use sign_ups::{LEFT_FIRST, LevelChecks};
@@ -116,14 +116,14 @@ fn sign_up_buttons() -> Vec<Button> {
         Button {
             id: format!("{SIGN_UP}join"),
             label: "Join",
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: false,
         },
         Button {
             id: format!("{SIGN_UP}leave"),
             label: "Leave",
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: false,
         },

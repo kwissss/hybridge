@@ -24,7 +24,7 @@ fn an_invitation_shows_the_inviter_and_its_button_accepts_the_hinted_name() {
                 buttons: vec![Button {
                     id: "invitation-accept:Steve:Alex:MyGuild".into(),
                     label: "Accept",
-                    danger: false,
+                    kind: ButtonKind::Grey,
                     emoji: None,
                     disabled: false,
                 }],

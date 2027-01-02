@@ -282,7 +282,7 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
         actions.contains(&Action::Reply { channel: GUILD_CHANNEL, message: MESSAGE_ID, card: Card { buttons: vec![Button {
                 id: "link-code".into(),
                 label: "Get a link code",
-                danger: false,
+                kind: ButtonKind::Grey,
                 emoji: None,
                 disabled: false,
             }], ..answer(
@@ -337,14 +337,14 @@ fn a_linked_member_hears_about_their_link() {
                 Button {
                     id: "link-code".into(),
                     label: "Link another account",
-                    danger: false,
+                    kind: ButtonKind::Grey,
                     emoji: None,
                     disabled: false,
                 },
                 Button {
                     id: "unlink".into(),
                     label: "Unlink",
-                    danger: true,
+                    kind: ButtonKind::Red,
                     emoji: None,
                     disabled: false,
                 },

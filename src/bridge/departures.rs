@@ -138,7 +138,8 @@ impl Core {
             })
     }
 
-    pub(super) fn history(&self, uuid: PlayerUuid) -> Option<String> {
+    pub(super) fn history(&self, uuid: PlayerUuid, player: &str) -> Option<String> {
+        let player = OutsideText::from(player);
         let departures: Vec<&Departure> = self
             .departures
             .list
@@ -152,17 +153,17 @@ impl Core {
                 let when = format!("on <t:{}:f>", unix(departure.at));
                 let kicked = self.mark(Mark::Kicked);
                 match &departure.kick {
-                    None => format!("{} Left the guild {when}.", self.mark(Mark::Left)),
+                    None => format!("{} {player} left the guild {when}.", self.mark(Mark::Left)),
                     Some(Kick::Game { by: Some(by) }) => format!(
-                        "{kicked} Kicked {when} by **{}** in the game.",
+                        "{kicked} {} kicked {player} in the game {when}.",
                         self.shown_name(by)
                     ),
                     Some(Kick::Game { by: None }) => {
-                        format!("{kicked} Kicked {when} in the game.")
+                        format!("{kicked} {player} was kicked in the game {when}.")
                     }
                     Some(Kick::Discord { officer, reason }) => {
                         format!(
-                            "{kicked} Kicked {when} by <@{officer}>. Reason: {}",
+                            "{kicked} <@{officer}> kicked {player} {when}. Reason: {}",
                             OutsideText::from(reason)
                         )
                     }

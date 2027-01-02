@@ -4,7 +4,7 @@ use super::coleweight_joins::{
     GOOD_LINE, LINKED, accepts, least_5000, line_of_request, linked_steve, officers_decide, posts,
     seconds,
 };
-use super::join_requests::{CARD, JOINED, NOT_BANNED, edits};
+use super::join_requests::{CARD, JOINED, edits};
 use super::lookups::profiles;
 use super::player_links::MOJANG_STEVE;
 use super::*;
@@ -19,7 +19,10 @@ fn a_card_that_ends_leaves_out_what_never_came() {
     let [Action::EditMessage { card, .. }] = joined.as_slice() else {
         panic!("{joined:?}");
     };
-    assert_eq!(card.sections[1], format!("{LINKED}\n{NOT_BANNED}"));
+    assert_eq!(
+        card.sections,
+        [format!("### [VIP] Steve joined the guild\n{LINKED}")]
+    );
     let good = fetched(coleweight(STEVE), GOOD);
     assert_eq!(edits(core.handle(good, now + seconds(5))), []);
 }
@@ -43,14 +46,41 @@ fn the_card_of_an_expired_request_still_gets_a_late_answer() {
         panic!("{late:?}");
     };
     assert_eq!(
-        card.sections[0],
-        "## ⌛ Join request\nThe request from **Steve** expired."
+        card.sections,
+        [format!(
+            "### The request from [VIP] Steve expired\n{GOOD_LINE}\n{LINKED}"
+        )]
     );
-    assert_eq!(
-        card.sections[1],
-        format!("{LINKED}\n{NOT_BANNED}\n{GOOD_LINE}")
-    );
-    assert_eq!(card.buttons.len(), 1);
+    assert_eq!(card.buttons.len(), 2);
+}
+
+// The level takes more than the 3 seconds that the card waits.
+#[test]
+fn a_late_level_reaches_an_expired_card_but_not_a_joined_one() {
+    let level = || fetched(profiles(STEVE), &profile(STEVE, 20_000));
+    for joins in [true, false] {
+        let (mut core, now) = connected_core_with(linked_steve(settings()));
+        core.handle(line_of_request(), now);
+        let post = core.handle(Event::Tick, now + seconds(3));
+        core.handle(posted(&post, Some(CARD)), now + seconds(3));
+        if joins {
+            core.handle(line(JOINED), now + seconds(4));
+        } else {
+            core.handle(Event::Tick, now + seconds(303));
+        }
+        let late = edits(core.handle(level(), now + seconds(304)));
+        let shown: Vec<_> = (late.iter())
+            .map(|action| match action {
+                Action::EditMessage { card, .. } => &card.sections[..],
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        let expired = [
+            "### The request from [VIP] Steve expired\n**SkyBlock level** · 200\n-# Linked to <@8> · Updated <t:1700000306:R>".to_string(),
+        ];
+        let expected: &[&[String]] = if joins { &[] } else { &[&expired] };
+        assert_eq!(shown, expected, "joins: {joins}");
+    }
 }
 
 // An officer accepted the player in the game before the card went out. Without the join, each case

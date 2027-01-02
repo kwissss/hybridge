@@ -1,3 +1,4 @@
+use std::fmt::Display;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
@@ -7,14 +8,16 @@ use super::directory::{Player, Unknown};
 use super::discord_text::OutsideText;
 use super::editable_post::EditablePost;
 use super::guild_commands::Outcome;
-use super::join_card_facts::{COLEWEIGHT_WAITS, Facts, Lines, coleweight_line};
+use super::join_card_facts::{Denial, Facts};
 use super::join_checks::{FoundColeweight, FoundLevel, Wanted};
 use super::joining::JoinFinding;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
+use super::ranked_name::RankedName;
 use super::{
-    Action, Button, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag, Press, commands,
+    Action, Button, ButtonKind, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag, Press,
+    commands,
 };
 
 // Hypixel tells the player that the guild has 5 minutes to accept, and tells the guild nothing
@@ -22,6 +25,7 @@ use super::{
 const REQUEST_TIME: Duration = Duration::from_secs(5 * 60);
 const INVITE_BUTTON_TIME: Duration = Duration::from_secs(24 * 3600);
 const ACCEPT: &str = "join-accept:";
+pub(super) const DENY: &str = "join-deny:";
 const INVITE: &str = "join-invite:";
 
 // The player of the request that the Accept button accepts.
@@ -34,14 +38,28 @@ pub(super) fn invite_button(id: &str) -> Option<&str> {
     id.strip_prefix(INVITE)
 }
 
-fn button(prefix: &str, label: &'static str, player: &str) -> Button {
+fn button(prefix: &str, label: &'static str, kind: ButtonKind, player: &str) -> Button {
     Button {
         id: format!("{prefix}{player}"),
         label,
-        danger: false,
+        kind,
         emoji: None,
         disabled: false,
     }
+}
+
+// The bridge sends no request to the site.
+pub(super) fn skycrypt_button(player: &str) -> Button {
+    let address = format!("https://sky.shiiyu.moe/stats/{player}");
+    Button::link("SkyCrypt", address)
+}
+
+pub(super) fn joined_heading(player: impl Display) -> String {
+    format!("### {player} joined the guild")
+}
+
+pub(super) fn denied_heading(player: impl Display) -> String {
+    format!("### {player}'s request was denied")
 }
 
 // What the bridge found out about a join request before its SkyBlock level and Coleweight.
@@ -50,16 +68,19 @@ pub struct JoinCheck {
     pub uuid: Option<PlayerUuid>,
     // The reason of a ban, or why the bans could not be checked.
     pub ban: Result<Option<String>, String>,
-    // Why auto-accept did not take the player.
-    pub note: String,
+    // Another player, who is banned and used the same Discord account.
+    pub same_account: Option<PlayerUuid>,
+    // Why auto-accept did not take the player, when the card does not show it.
+    pub not_taken: Option<&'static str>,
 }
 
 impl JoinCheck {
-    pub fn unbanned(uuid: PlayerUuid, note: impl Into<String>) -> Self {
+    pub fn unbanned(uuid: PlayerUuid) -> Self {
         Self {
             uuid: Some(uuid),
             ban: Ok(None),
-            note: note.into(),
+            same_account: None,
+            not_taken: None,
         }
     }
 }
@@ -71,62 +92,136 @@ enum Shown {
     Expired,
     // Expired, with the Invite button.
     Invitable,
+    Denied(Denial),
+}
+
+// Where the request of a card that can still change stands.
+#[derive(Clone, Copy)]
+pub(super) enum Stage {
+    Open,
+    // The card has the Invite button.
+    Expired,
+    // Only a join changes it, until the request would have expired.
+    Denied(Denial),
 }
 
 // A card that changes with a late answer, once the player joins or the request expires, and
 // again when its Invite button goes away.
-struct Posted {
-    player: String,
-    uuid: Option<PlayerUuid>,
+pub(super) struct Posted {
+    pub(super) player: RankedName,
+    pub(super) uuid: Option<PlayerUuid>,
     facts: Facts,
     // A ban rules the Accept button out, also once the ban ends.
     accept: bool,
     // The end of the request, and then of the Invite button.
-    until: Instant,
-    // The request expired, and the card has the Invite button.
-    expired: bool,
+    pub(super) until: Instant,
+    pub(super) stage: Stage,
     // The card gets the Invite button once the request expires. A ban that the card shows or a
     // newer request from the player rules it out.
     invitable: bool,
     // The presses of the Invite button, by interaction ID, whose sent invite ends the button.
     invites: Vec<NonZeroU64>,
-    post: EditablePost,
+    pub(super) post: EditablePost,
+}
+
+// The card that a press belongs to.
+pub(super) enum Pressed<'a> {
+    Posted(&'a Posted),
+    Ended,
+    // From before a restart, and denied after it.
+    Denied(Denial),
+    // From before a restart.
+    Unknown,
 }
 
 #[derive(Default)]
 pub struct JoinCards {
     posted: Vec<Posted>,
+    ended: Vec<MessageRef>,
+    denied: Vec<(MessageRef, Denial)>,
+    // The cards that ended before Discord named their message, with the name of their player.
+    ending: Vec<(PostTag, String)>,
+}
+
+impl JoinCards {
+    // The button has only the name, and a player can have several cards.
+    pub(super) fn pressed(&self, message: Option<MessageRef>, player: &str) -> Pressed<'_> {
+        if let Some(message) = message {
+            if let Some(card) =
+                (self.posted.iter()).find(|card| card.post.message() == Some(message))
+            {
+                return Pressed::Posted(card);
+            }
+            if self.ended.contains(&message) {
+                return Pressed::Ended;
+            }
+            if let Some((_, denial)) = self.denied.iter().find(|(denied, _)| *denied == message) {
+                return Pressed::Denied(*denial);
+            }
+        }
+        let unnamed = (self.posted.iter())
+            .filter(|card| card.post.message().is_none() && card.player.name == player)
+            .max_by_key(|card| card.post.tag());
+        let ending = (self.ending.iter())
+            .filter(|(_, name)| name == player)
+            .map(|(tag, _)| *tag)
+            .max();
+        match unnamed {
+            Some(card) if card.post.tag() > ending => Pressed::Posted(card),
+            _ if ending.is_some() => Pressed::Ended,
+            _ => Pressed::Unknown,
+        }
+    }
+
+    pub(super) fn ended_named(&mut self, tag: PostTag, message: Option<MessageRef>) {
+        let waiting = self.ending.len();
+        self.ending.retain(|(ending, _)| *ending != tag);
+        if self.ending.len() < waiting {
+            self.ended.extend(message);
+        }
+    }
+
+    pub(super) fn remember_ended(&mut self, message: MessageRef) {
+        self.ended.push(message);
+    }
+
+    pub(super) fn remember_denied(&mut self, message: MessageRef, denial: Denial) {
+        self.denied.push((message, denial));
+    }
 }
 
 impl Core {
     fn join_card(&self, posted: &Posted, shown: Shown) -> Card {
-        let player = OutsideText::from(&posted.player);
-        let (mark, text, color, button) = match shown {
-            Shown::Open => (
-                self.mark(Mark::JoinRequest),
-                format!("**{player}** wants to join the guild."),
-                YELLOW,
-                posted.accept.then_some((ACCEPT, "Accept")),
-            ),
-            Shown::Joined => (
-                self.mark(Mark::Joined),
-                format!("**{player}** joined the guild."),
-                GREEN,
+        let player = &posted.player;
+        let button = |prefix, label, kind| self::button(prefix, label, kind, &player.name);
+        let (heading, color, mut buttons, denial) = match shown {
+            Shown::Open => {
+                let accept = posted
+                    .accept
+                    .then(|| button(ACCEPT, "Accept", ButtonKind::Green));
+                let deny = button(DENY, "Deny", ButtonKind::Red);
+                (
+                    format!("### {player} wants to join the guild"),
+                    YELLOW,
+                    accept.into_iter().chain([deny]).collect(),
+                    None,
+                )
+            }
+            Shown::Joined => (joined_heading(player), GREEN, vec![], None),
+            Shown::Denied(denial) => (denied_heading(player), RED, vec![], Some(denial)),
+            Shown::Expired | Shown::Invitable => (
+                format!("### The request from {player} expired"),
+                RED,
+                match shown {
+                    Shown::Invitable => vec![button(INVITE, "Invite", ButtonKind::Grey)],
+                    _ => vec![],
+                },
                 None,
             ),
-            Shown::Expired | Shown::Invitable => (
-                "⌛".into(),
-                format!("The request from **{player}** expired."),
-                RED,
-                matches!(shown, Shown::Invitable).then_some((INVITE, "Invite")),
-            ),
         };
-        let mut sections = vec![format!("## {mark} Join request\n{text}")];
-        sections.extend(posted.facts.sections(!matches!(shown, Shown::Open)));
-        let buttons = button
-            .map(|(prefix, label)| self::button(prefix, label, &posted.player))
-            .into_iter()
-            .collect();
+        buttons.push(skycrypt_button(&player.name));
+        let open = matches!(shown, Shown::Open);
+        let sections = posted.facts.sections(heading, open, denial);
         Card::in_depth(color, posted.uuid, sections, buttons)
     }
 
@@ -139,13 +234,13 @@ impl Core {
     // The card waits for the SkyBlock level and the Coleweight until this time at the latest.
     pub(super) fn join_request(
         &mut self,
-        player: &str,
+        player: RankedName,
         check: JoinCheck,
         until: Instant,
         now: Instant,
     ) -> Vec<Action> {
         match check.uuid {
-            Some(uuid) if self.join_card_channel(player).is_some() => {
+            Some(uuid) if self.join_card_channel(&player.name).is_some() => {
                 self.join_card_checks(player, uuid, check, until, now)
             }
             _ => vec![],
@@ -194,11 +289,12 @@ impl Core {
         let Some(ban) = self.bans.of(uuid) else {
             return vec![];
         };
-        let first = self.link_and_ban(Some(uuid), &Ok(Some(ban.reason.clone())));
-        self.edit_join_cards(|_, card| {
-            let changes = card.uuid == Some(uuid) && !card.expired && card.facts.first != first;
+        let reason = ban.reason.clone();
+        self.edit_join_cards(|core, card| {
+            let changes = card.uuid == Some(uuid)
+                && !matches!(card.stage, Stage::Expired)
+                && card.facts.banned(core, uuid, &reason);
             if changes {
-                card.facts.first.clone_from(&first);
                 card.accept = false;
                 card.invitable = false;
             }
@@ -208,13 +304,13 @@ impl Core {
 
     pub(super) fn post_join_card(
         &mut self,
-        player: &str,
+        player: RankedName,
         mut check: JoinCheck,
         level: Wanted<FoundLevel>,
         coleweight: Wanted<FoundColeweight>,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(channel) = self.join_card_channel(player) else {
+        let Some(channel) = self.join_card_channel(&player.name) else {
             return vec![];
         };
         let uuid = check.uuid;
@@ -223,32 +319,16 @@ impl Core {
             check.ban = Ok(Some(ban.reason.clone()));
         }
         let accept = !matches!(check.ban, Ok(Some(_)));
-        let mut rest: Vec<String> = uuid
-            .and_then(|uuid| self.history(uuid))
-            .into_iter()
-            .collect();
-        if !check.note.is_empty() {
-            rest.push(check.note);
-        }
-        let facts = Facts {
-            first: self.link_and_ban(uuid, &check.ban),
-            level: Lines::of(level, self.level_waits(), |level| {
-                self.level_lines(player, &level)
-            }),
-            coleweight: Lines::of(coleweight, COLEWEIGHT_WAITS.into(), |read| {
-                coleweight_line(&read)
-            }),
-            waitlist: self.waitlist_line(uuid),
-            rest,
-        };
+        let below = self.below_the_facts(&check, &player.name);
+        let facts = self.join_facts(uuid, &check.ban, level, coleweight, below);
         let mut actions = uuid.map_or_else(Vec::new, |uuid| self.requested_again(uuid));
         let mut posted = Posted {
-            player: player.into(),
+            player,
             uuid,
             facts,
             accept,
             until: now + REQUEST_TIME,
-            expired: false,
+            stage: Stage::Open,
             invitable: accept,
             invites: Vec::new(),
             post: EditablePost::new(PostTag::default()),
@@ -263,13 +343,31 @@ impl Core {
         actions
     }
 
+    // What needs more attention than the facts, with a line for each part.
+    fn below_the_facts(&self, check: &JoinCheck, player: &str) -> Vec<String> {
+        let mut lines = Vec::new();
+        if let Some(banned) = &check.same_account {
+            let mark = self.mark(Mark::Banned);
+            let banned = self.shown_name(banned);
+            lines.push(format!(
+                "{mark} **{banned}** is banned and used the same Discord account."
+            ));
+        }
+        lines.extend(check.uuid.and_then(|uuid| self.history(uuid, player)));
+        lines.extend(self.waitlist_line(check.uuid, player));
+        if let Some(why) = check.not_taken {
+            let mark = self.mark(Mark::Warning);
+            let player = OutsideText::from(player);
+            lines.push(format!(
+                "{mark} Hybridge didn't accept {player} automatically, because it {why}."
+            ));
+        }
+        lines
+    }
+
     pub(super) fn late_join_level(&mut self, uuid: PlayerUuid, level: &FoundLevel) -> Vec<Action> {
-        self.late_answer(uuid, |core, card| {
-            let waits = card.facts.level.waits;
-            if waits {
-                card.facts.level = Lines::found(core.level_lines(&card.player, level));
-            }
-            waits
+        self.edit_join_cards(|core, card| {
+            card.uuid == Some(uuid) && card.facts.late_level(core, level)
         })
     }
 
@@ -278,34 +376,25 @@ impl Core {
         uuid: PlayerUuid,
         read: &FoundColeweight,
     ) -> Vec<Action> {
-        self.late_answer(uuid, |_, card| {
-            let waits = card.facts.coleweight.waits;
-            if waits {
-                card.facts.coleweight = Lines::found(coleweight_line(read));
-            }
-            waits
+        self.edit_join_cards(|core, card| {
+            card.uuid == Some(uuid) && card.facts.late_coleweight(core, read)
         })
     }
 
-    fn late_answer(
+    pub(super) fn edit_join_cards(
         &mut self,
-        uuid: PlayerUuid,
-        add: impl Fn(&Self, &mut Posted) -> bool,
+        change: impl Fn(&Self, &mut Posted) -> bool,
     ) -> Vec<Action> {
-        self.edit_join_cards(|core, card| card.uuid == Some(uuid) && add(core, card))
-    }
-
-    fn edit_join_cards(&mut self, change: impl Fn(&Self, &mut Posted) -> bool) -> Vec<Action> {
         let mut posted = std::mem::take(&mut self.join_cards.posted);
         let mut actions = Vec::new();
         for card in &mut posted {
             if !change(self, card) {
                 continue;
             }
-            let shown = if card.expired {
-                Shown::Invitable
-            } else {
-                Shown::Open
+            let shown = match card.stage {
+                Stage::Open => Shown::Open,
+                Stage::Expired => Shown::Invitable,
+                Stage::Denied(denial) => Shown::Denied(denial),
             };
             actions.extend(card.post.edit(self.join_card(card, shown)));
         }
@@ -343,26 +432,43 @@ impl Core {
         for card in &mut self.join_cards.posted {
             card.invitable &= card.uuid != Some(uuid);
         }
-        self.end_join_requests(Shown::Expired, |_, card| card.expired && !card.invitable)
+        self.end_join_requests(Shown::Expired, |_, card| {
+            matches!(card.stage, Stage::Expired) && !card.invitable
+        })
     }
 
     pub(super) fn expire_join_requests(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = self.end_join_requests(Shown::Expired, |core, card| {
             let banned = card.uuid.is_some_and(|uuid| core.bans.of(uuid).is_some());
-            match card.expired {
-                true => banned || now >= card.until,
-                false => now >= card.until && (banned || !card.invitable),
+            match card.stage {
+                Stage::Expired => banned || now >= card.until,
+                Stage::Open => now >= card.until && (banned || !card.invitable),
+                Stage::Denied(_) => false,
             }
         });
+        self.end_denied_requests(now);
         actions.extend(self.edit_join_cards(|_, card| {
-            let expires = !card.expired && now >= card.until;
+            let expires = matches!(card.stage, Stage::Open) && now >= card.until;
             if expires {
-                card.expired = true;
+                card.stage = Stage::Expired;
                 card.until += INVITE_BUTTON_TIME;
             }
             expires
         }));
         actions
+    }
+
+    // The message already shows the denial, unless Discord has not named it yet.
+    fn end_denied_requests(&mut self, now: Instant) {
+        let (over, kept) = std::mem::take(&mut self.join_cards.posted)
+            .into_iter()
+            .partition(|card| matches!(card.stage, Stage::Denied(_)) && now >= card.until);
+        self.join_cards.posted = kept;
+        for card in over {
+            if let Stage::Denied(denial) = card.stage {
+                self.end_join_card(card, Shown::Denied(denial));
+            }
+        }
     }
 
     // The button is on a message that the officers share, so it runs /invite as whoever presses.
@@ -412,9 +518,19 @@ impl Core {
         self.join_cards.posted = open;
         let mut actions = Vec::new();
         for card in ended {
-            let last = self.join_card(&card, shown);
-            actions.extend(card.post.end(last, &mut self.posts));
+            actions.extend(self.end_join_card(card, shown));
         }
         actions
+    }
+
+    fn end_join_card(&mut self, card: Posted, shown: Shown) -> Option<Action> {
+        let last = self.join_card(&card, shown);
+        let cards = &mut self.join_cards;
+        match (card.post.message(), card.post.tag()) {
+            (Some(message), _) => cards.ended.push(message),
+            (None, Some(tag)) => cards.ending.push((tag, card.player.name)),
+            (None, None) => {}
+        }
+        card.post.end(last, &mut self.posts)
     }
 }

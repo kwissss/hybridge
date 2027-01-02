@@ -8,6 +8,7 @@ use super::join_cards::JoinCheck;
 use super::joining::Decision;
 use super::player_api::ActiveProfiles;
 use super::questions::{PlayerRead, Question, Read};
+use super::ranked_name::RankedName;
 use super::{Action, Cause, Core, PlayerUuid};
 
 // Officers see a request this long after it at the latest, and an answer that is still missing
@@ -19,8 +20,13 @@ pub(super) type FoundLevel = Result<Read<Option<Progress>>, String>;
 // None when the player's SkyBlock API is hidden.
 pub(super) type FoundColeweight = Result<Option<Coleweight>, String>;
 
+// Why auto-accept did not take a player. None when the card shows the reason, such as a missed
+// requirement. An answer that failed or came too late has a text, because the card asks again and
+// can then show a player who meets everything.
+type NotTaken = Option<&'static str>;
+
 // How the player meets a minimum, with no text when none counts, or why they are not taken.
-type Outcome = Result<Option<String>, String>;
+type Outcome = Result<Option<String>, NotTaken>;
 
 // What the bridge looks up about the player of a join request.
 pub(super) enum Wanted<T> {
@@ -76,7 +82,7 @@ impl<T> Wanted<T> {
 }
 
 struct Pending {
-    player: String,
+    player: RankedName,
     uuid: PlayerUuid,
     until: Instant,
     level: Wanted<FoundLevel>,
@@ -93,7 +99,7 @@ impl Pending {
 pub(super) struct JoinChecks {
     // They ask only for what a minimum needs.
     auto_accepts: Vec<Pending>,
-    // A card shows both parts.
+    // They ask for what the card shows.
     cards: Vec<(Pending, JoinCheck)>,
 }
 
@@ -116,13 +122,13 @@ pub(super) fn waits_until(requested: Instant) -> Instant {
 impl Core {
     pub(super) fn auto_accept_checks(
         &mut self,
-        player: &str,
+        player: RankedName,
         uuid: PlayerUuid,
         until: Instant,
         now: Instant,
     ) -> Vec<Action> {
         self.joining.checks.auto_accepts.push(Pending {
-            player: player.into(),
+            player,
             uuid,
             until,
             level: Wanted::NotLookedUp,
@@ -133,30 +139,35 @@ impl Core {
 
     pub(super) fn join_card_checks(
         &mut self,
-        player: &str,
+        player: RankedName,
         uuid: PlayerUuid,
         check: JoinCheck,
         until: Instant,
         now: Instant,
     ) -> Vec<Action> {
         let pending = Pending {
-            player: player.into(),
+            player,
             uuid,
             until,
-            level: Wanted::needed(self.settings.lookups()),
-            coleweight: Wanted::needed(self.settings.coleweight()),
+            level: Wanted::needed(self.settings.card_reads_level()),
+            coleweight: Wanted::needed(self.settings.card_reads_place()),
         };
         self.joining.checks.cards.push((pending, check));
         self.join_checks_tick(now)
     }
 
-    // An admin can set a minimum while an auto-accept waits. While its lookup can't run,
-    // `join_decision` leaves the request to the officers.
+    // An admin can set or remove a minimum while a request waits. While the lookup of a minimum
+    // can't run, `join_decision` leaves the request to the officers.
     fn mark_new_minimums(&mut self) {
         let settings = &self.settings;
         let level = settings.level_check() == Check::Runs;
         let place = settings.place_check() == Check::Runs;
         for check in &mut self.joining.checks.auto_accepts {
+            check.level.need_if(level);
+            check.coleweight.need_if(place);
+        }
+        let (level, place) = (settings.card_reads_level(), settings.card_reads_place());
+        for (check, _) in &mut self.joining.checks.cards {
             check.level.need_if(level);
             check.coleweight.need_if(place);
         }
@@ -185,10 +196,13 @@ impl Core {
                 } = self.joining.checks.auto_accepts.remove(index);
                 let decision = match (self.join_decision(uuid, now), outcome) {
                     (Decision::Minimums, Ok(reason)) => Decision::Accept(reason),
-                    (Decision::Minimums, Err(why)) => Decision::not_taken(uuid, &why),
+                    (Decision::Minimums, Err(not_taken)) => Decision::Officers(JoinCheck {
+                        not_taken,
+                        ..JoinCheck::unbanned(uuid)
+                    }),
                     (decision, _) => decision,
                 };
-                actions.extend(self.join_decided(&player, uuid, decision, until, now));
+                actions.extend(self.join_decided(player, uuid, decision, until, now));
             } else if let Some(index) = (self.joining.checks.cards.iter())
                 .position(|(pending, _)| now >= pending.until || !pending.missing())
             {
@@ -199,7 +213,7 @@ impl Core {
                     coleweight,
                     ..
                 } = pending;
-                actions.extend(self.post_join_card(&player, check, level, coleweight, now));
+                actions.extend(self.post_join_card(player, check, level, coleweight, now));
             } else {
                 return actions;
             }
@@ -207,7 +221,7 @@ impl Core {
     }
 
     // The first auto-accept that needs no more waiting.
-    fn auto_accept_ends(&self, now: Instant) -> Option<(usize, Result<String, String>)> {
+    fn auto_accept_ends(&self, now: Instant) -> Option<(usize, Result<String, NotTaken>)> {
         let mut pending = self.joining.checks.auto_accepts.iter().enumerate();
         pending.find_map(|(index, check)| Some((index, self.auto_accept_outcome(check, now)?)))
     }
@@ -218,14 +232,14 @@ impl Core {
         &self,
         pending: &Pending,
         now: Instant,
-    ) -> Option<Result<String, String>> {
+    ) -> Option<Result<String, NotTaken>> {
         let Some(link) = self.link_of_uuid(pending.uuid) else {
-            return Some(Err("they have no linked Discord account".into()));
+            return Some(Err(None));
         };
         let level = self.level_outcome(&pending.level);
         let place = self.place_outcome(&pending.coleweight);
         let late = match (&level, &place) {
-            (Some(Err(why)), _) | (_, Some(Err(why))) => return Some(Err(why.clone())),
+            (Some(Err(why)), _) | (_, Some(Err(why))) => return Some(Err(*why)),
             (Some(Ok(level)), Some(Ok(place))) => {
                 let member = link.discord;
                 return Some(Ok(match (level, place) {
@@ -238,11 +252,11 @@ impl Core {
                     (None, None) => format!("Linked to <@{member}>, and not banned."),
                 }));
             }
-            (None, None) => "the SkyBlock level and the Coleweight",
-            (None, _) => "the SkyBlock level",
-            (_, None) => "the Coleweight",
+            (None, None) => "didn't get the SkyBlock level and the Coleweight in time",
+            (None, _) => "didn't get the SkyBlock level in time",
+            (_, None) => "didn't get the Coleweight in time",
         };
-        (now >= pending.until).then(|| Err(format!("{late} didn't come in time")))
+        (now >= pending.until).then_some(Err(Some(late)))
     }
 
     fn level_outcome(&self, level: &Wanted<FoundLevel>) -> Option<Outcome> {
@@ -254,13 +268,8 @@ impl Core {
                 LevelAnswer::Met { level, min } => {
                     Ok(Some(format!("SkyBlock level {level} of at least {min}")))
                 }
-                LevelAnswer::Below { level, min } => Err(format!(
-                    "their SkyBlock level is {level}, below the minimum of {min}"
-                )),
-                LevelAnswer::NoProfile { .. } => Err("they have no SkyBlock profile".into()),
-                LevelAnswer::Failed { .. } => {
-                    Err("Hybridge couldn't check the SkyBlock level".into())
-                }
+                LevelAnswer::Below { .. } | LevelAnswer::NoProfile { .. } => Err(None),
+                LevelAnswer::Failed { .. } => Err(Some("couldn't check the SkyBlock level")),
             }
         })
     }
@@ -275,15 +284,8 @@ impl Core {
                 at(place),
                 top(lowest)
             ))),
-            PlaceAnswer::NotMet { place, lowest } => Err(format!(
-                "they're at Coleweight place {}, and the guild asks for {}",
-                at(place),
-                top(lowest)
-            )),
-            PlaceAnswer::HiddenApi { .. } => {
-                Err("their SkyBlock API is hidden, so their Coleweight place isn't known".into())
-            }
-            PlaceAnswer::Failed { .. } => Err("Hybridge couldn't check the Coleweight".into()),
+            PlaceAnswer::NotMet { .. } | PlaceAnswer::HiddenApi { .. } => Err(None),
+            PlaceAnswer::Failed { .. } => Err(Some("couldn't check the Coleweight")),
         })
     }
 

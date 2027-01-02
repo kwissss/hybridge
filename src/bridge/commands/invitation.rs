@@ -8,7 +8,7 @@ use crate::bridge::bridge_account::Accept;
 use crate::bridge::cards::YELLOW;
 use crate::bridge::chat_line::Invitation;
 use crate::bridge::officer_actions::{Asker, Via};
-use crate::bridge::{Action, AlertKind, Button, Card, Core, Press};
+use crate::bridge::{Action, AlertKind, Button, ButtonKind, Card, Core, Press};
 
 const INVITATION_ACCEPT: &str = "invitation-accept:";
 
@@ -51,7 +51,7 @@ pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
             invitation.guild.plain()
         ),
         label: "Accept",
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled: false,
     };

@@ -20,7 +20,7 @@ fn button(id: &str, label: &'static str) -> Button {
     Button {
         id: id.into(),
         label,
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled: false,
     }

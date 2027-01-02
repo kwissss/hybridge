@@ -2,7 +2,7 @@ use super::bans::ban;
 use super::escaped_officer_names::admin_slash;
 use super::invites::INVITED;
 use super::join_requests::{
-    CARD, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, edits, request_posted, without_key,
+    CARD, JOINED, NOT_LINKED, REQUEST, edits, request_posted, skycrypt, without_key,
 };
 use super::moderation::{audit_at, button_interaction, officer_slash, press, result};
 use super::*;
@@ -20,23 +20,22 @@ fn invite_button() -> Button {
     Button {
         id: "join-invite:Steve".into(),
         label: "Invite",
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled: false,
     }
 }
 
-pub(super) fn expired_card(facts: &str, buttons: Vec<Button>) -> Card {
+// With the lines under the heading, and the link after the buttons.
+pub(super) fn expired_card(facts: &str, mut buttons: Vec<Button>) -> Card {
+    buttons.push(skycrypt("Steve"));
     Card {
         footnote: None,
         spaced: false,
         color: Some(RED),
         head: Some(CardHead::Thumbnail(STEVE)),
         waits: None,
-        sections: vec![
-            "## ⌛ Join request\nThe request from **Steve** expired.".into(),
-            facts.into(),
-        ],
+        sections: vec![format!("### The request from [VIP] Steve expired\n{facts}")],
         buttons,
     }
 }
@@ -45,10 +44,7 @@ pub(super) fn expired_card(facts: &str, buttons: Vec<Button>) -> Card {
 pub(super) fn offers_invite(message: MessageRef) -> Action {
     Action::EditMessage {
         message,
-        card: expired_card(
-            &format!("{NOT_LINKED}\n{NOT_BANNED}"),
-            vec![invite_button()],
-        ),
+        card: expired_card(NOT_LINKED, vec![invite_button()]),
         enabled: true,
         pings: Vec::new(),
     }
@@ -58,7 +54,7 @@ pub(super) fn offers_invite(message: MessageRef) -> Action {
 pub(super) fn without_button(message: MessageRef) -> Action {
     Action::EditMessage {
         message,
-        card: expired_card(&format!("{NOT_LINKED}\n{NOT_BANNED}"), vec![]),
+        card: expired_card(NOT_LINKED, vec![]),
         enabled: false,
         pings: Vec::new(),
     }
@@ -203,10 +199,7 @@ fn a_join_ends_the_button() {
         message: CARD,
         card: Card {
             color: Some(GREEN),
-            sections: vec![
-                "## ✅ Join request\n**Steve** joined the guild.".into(),
-                format!("{NOT_LINKED}\n{NOT_BANNED}"),
-            ],
+            sections: vec![format!("### [VIP] Steve joined the guild\n{NOT_LINKED}")],
             ..expired_card("", vec![])
         },
         enabled: false,
@@ -258,16 +251,20 @@ fn the_card_of_a_banned_player_gets_no_button() {
         (
             "at the request",
             banned_at_the_request(),
-            "🚫 Banned: griefing",
+            "🚫 **Banned** · griefing",
         ),
-        ("since the request", banned_since(), "🚫 Banned: griefing"),
+        (
+            "since the request",
+            banned_since(),
+            "🚫 **Banned** · griefing",
+        ),
     ];
     for (label, (mut core, now), ban) in cases {
         assert_eq!(
             edits(core.handle(Event::Tick, now + EXPIRY)),
             [Action::EditMessage {
                 message: CARD,
-                card: expired_card(&format!("{NOT_LINKED}\n{ban}"), vec![]),
+                card: expired_card(&format!("{ban}\n{NOT_LINKED}"), vec![]),
                 enabled: false,
                 pings: Vec::new(),
             }],

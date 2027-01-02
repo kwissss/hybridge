@@ -2,7 +2,7 @@
 // unlink does not open the way into the game.
 use super::accounts::{forcelink, unlink_slash};
 use super::interaction_answers::slash_with;
-use super::join_requests::{NOT_BANNED, REQUEST, request_post};
+use super::join_requests::{REQUEST, request_post};
 use super::offers::offer;
 use super::player_links::{directory_knows, id, link, mojang, press};
 use super::rank_limits::slash_as;
@@ -336,7 +336,7 @@ fn an_account_that_was_linked_right_before_a_crash_stays_out() {
     }
 }
 
-const ALT_NOTE: &str = "Their Discord account is also linked to a ban of Alex.";
+const ALT_NOTE: &str = "🚫 **Alex** is banned and used the same Discord account.";
 
 fn accepts_steve(bridge: &mut Bridge, ms: u64) -> (bool, Vec<Action>) {
     let actions = untagged(bridge.handle(ms, line(REQUEST)));
@@ -364,7 +364,7 @@ fn an_alt_of_a_banned_member_waits_for_the_officers() {
     let mut bridge = auto_accepting_with(ban, WaitlistState::default());
     let (accepted, actions) = accepts_steve(&mut bridge, 5000);
     assert!(!accepted, "{actions:?}");
-    let facts = ["🔗 Linked to <@9>.", NOT_BANNED];
+    let facts = ["-# Linked to <@9>"];
     let card = known(request_post("Steve", &facts, ALT_NOTE, true), STEVE);
     assert!(actions.contains(&card), "{actions:?}");
 

@@ -12,8 +12,8 @@ use super::request_causes::logged;
 use super::waitlist_level::deferred;
 use super::*;
 
-const LEVEL_MET: &str = "✅ SkyBlock level 212, needs 200";
-const PLACE_MET: &str = "✅ Coleweight place #940, needs #1,000 or better";
+const LEVEL_MET: &str = "✅ SkyBlock level 200 (has **212**)";
+const PLACE_MET: &str = "✅ Top 1,000 in Coleweight (is **#940**)";
 const NOT_ALL: &str = "Hybridge can't check everything.";
 
 fn both() -> Settings {
@@ -109,7 +109,7 @@ fn a_player_sees_which_minimums_they_meet() {
             [
                 "Steve doesn't meet the minimums yet.",
                 LEVEL_MET,
-                "❌ Coleweight place #1,240, needs #1,000 or better",
+                "❌ Top 1,000 in Coleweight (is **#1,240**)",
             ],
         ),
         (
@@ -118,8 +118,8 @@ fn a_player_sees_which_minimums_they_meet() {
             RED,
             [
                 "Steve doesn't meet the minimums yet.",
-                "❌ SkyBlock level 199, needs 200",
-                "❌ Coleweight place #1,240, needs #1,000 or better",
+                "❌ SkyBlock level 200 (has **199**)",
+                "❌ Top 1,000 in Coleweight (is **#1,240**)",
             ],
         ),
     ] {
@@ -174,7 +174,7 @@ fn a_player_without_a_skyblock_profile_does_not_meet_a_minimum_level() {
         RED,
         &[
             "Steve doesn't meet the minimums yet.",
-            "❌ No SkyBlock profile, needs level 200",
+            "❌ SkyBlock level 200 (no SkyBlock profile)",
         ],
     );
     let only_level = settings().with_min_level(200);
@@ -183,19 +183,18 @@ fn a_player_without_a_skyblock_profile_does_not_meet_a_minimum_level() {
 
 #[test]
 fn a_check_that_cannot_run_says_why() {
-    let no_level = |why: &str| format!("⚠️ SkyBlock level not checked, needs 200. {why}");
-    let no_place =
-        |why: &str| format!("⚠️ Coleweight place not checked, needs #1,000 or better. {why}");
+    let no_level = |why: &str| format!("⚠️ SkyBlock level 200 (not checked). {why}");
+    let no_place = |why: &str| format!("⚠️ Top 1,000 in Coleweight (not checked). {why}");
     let no_key = "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
     let hidden_api = fetched(coleweight(STEVE), &hidden());
-    let not_met = "❌ Coleweight place #1,240, needs #1,000 or better";
+    let not_met = "❌ Top 1,000 in Coleweight (is **#1,240**)";
     for (label, settings, answers, level, at) in [
         (
             "a hidden API",
             both(),
             vec![level_of(212), hidden_api],
             LEVEL_MET.to_string(),
-            no_place("Steve's SkyBlock API is hidden."),
+            "⚠️ Top 1,000 in Coleweight (SkyBlock API is hidden)".into(),
         ),
         (
             "no API key",
@@ -244,7 +243,7 @@ fn the_guild_key_alone_checks_the_level_of_a_member_only() {
 
     let asked = core.handle(asks(9, "PolarBlunk"), now);
     assert_eq!(sent(&asked), []);
-    let why = format!("⚠️ SkyBlock level not checked, needs 200. {ONLY_MEMBERS}");
+    let why = format!("⚠️ SkyBlock level 200 (not checked). {ONLY_MEMBERS}");
     let expected = format!("{NOT_ALL}\n{why}");
     assert_eq!(card_text(&edit_of(&asked)), expected);
 }
@@ -350,7 +349,7 @@ fn an_old_read_shows_its_time() {
     let later = now + Duration::from_secs(1_800);
     let lines = [
         "Steve doesn't meet the minimums yet.",
-        "❌ SkyBlock level 199, needs 200",
+        "❌ SkyBlock level 200 (has **199**)",
         "-# Updated <t:1700000002:R>.",
     ];
     let answer = edit_of(&core.handle(asks(8, "Steve"), later));

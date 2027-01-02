@@ -1,10 +1,10 @@
-use twilight_model::channel::message::component::Component;
+use twilight_model::channel::message::component::{ButtonStyle, Component};
 
 use super::card;
 use super::panel_components::components;
 use super::post::allowed_mentions;
 use crate::bridge::tests::render_samples;
-use crate::bridge::{Card, CardHead, Panel, component_count};
+use crate::bridge::{Button, ButtonKind, Card, CardHead, Panel, component_count};
 use crate::heads::Head;
 
 // Discord's limits for a message with layout components, from its component reference.
@@ -13,6 +13,7 @@ const TEXT: usize = 4000;
 // twilight refuses a post with a longer text component.
 const TEXT_IN_A_COMPONENT: usize = 2000;
 const CUSTOM_ID: usize = 100;
+const URL: usize = 512;
 const BUTTON_LABEL: usize = 80;
 const BUTTONS_IN_A_ROW: usize = 5;
 const MENU_OPTIONS: usize = 25;
@@ -105,7 +106,10 @@ fn check_controls(components: &[Component]) {
                 check_controls(&row.components);
             }
             Component::Button(button) => {
-                check_custom_id(button.custom_id.as_deref().unwrap_or_default());
+                match &button.url {
+                    Some(url) => assert!(url.chars().count() <= URL, "{url:?}"),
+                    None => check_custom_id(button.custom_id.as_deref().unwrap_or_default()),
+                }
                 let label = button.label.as_deref().unwrap_or_default();
                 assert!(label.chars().count() <= BUTTON_LABEL, "label {label:?}");
             }
@@ -218,6 +222,52 @@ fn the_full_standings_show_a_page_with_the_paging_buttons() {
     );
 }
 
+// The last edit of a card turns off what the bridge would answer, and a link needs no answer.
+#[test]
+fn a_link_button_stays_on_when_the_other_buttons_go_off() {
+    let button = |id: &str, kind| Button {
+        id: id.into(),
+        label: "Test",
+        kind,
+        emoji: None,
+        disabled: false,
+    };
+    let buttons = vec![
+        button("grey", ButtonKind::Grey),
+        button("green", ButtonKind::Green),
+        button("red", ButtonKind::Red),
+        button("https://example.org", ButtonKind::Link),
+    ];
+    let card = Card::new(0, None, vec!["Text".into()], buttons);
+    let drawn = |enabled| {
+        let components = card::components(&card, &Head::Missing, enabled);
+        check_limits(&components);
+        let [Component::Container(container)] = &components[..] else {
+            panic!("{components:?}");
+        };
+        let Some(Component::ActionRow(row)) = container.components.last() else {
+            panic!("{container:?}");
+        };
+        let buttons = row.components.iter().map(|part| match part {
+            Component::Button(button) => {
+                let goes_to = button.url.clone().or(button.custom_id.clone());
+                (button.style, goes_to.unwrap(), button.disabled)
+            }
+            other => panic!("{other:?}"),
+        });
+        buttons.collect::<Vec<_>>()
+    };
+    for enabled in [true, false] {
+        let expected = [
+            (ButtonStyle::Secondary, "grey".to_string(), !enabled),
+            (ButtonStyle::Success, "green".into(), !enabled),
+            (ButtonStyle::Danger, "red".into(), !enabled),
+            (ButtonStyle::Link, "https://example.org".into(), false),
+        ];
+        assert_eq!(drawn(enabled), expected);
+    }
+}
+
 // The rows of a long section go out in several texts, and no row is cut or lost.
 #[test]
 fn a_long_section_keeps_each_row_whole() {
@@ -290,6 +340,14 @@ fn an_expired_join_request_shows_the_invite_button() {
     check_card(
         "expired_join_request",
         &render_samples::expired_join_request(),
+    );
+}
+
+#[test]
+fn a_denied_join_request_keeps_only_the_link() {
+    check_card(
+        "denied_join_request",
+        &render_samples::denied_join_request(),
     );
 }
 

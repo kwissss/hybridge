@@ -32,14 +32,14 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
                     Button {
                         id: "confirm:600".into(),
                         label: "Confirm",
-                        danger: true,
+                        kind: ButtonKind::Red,
                         emoji: None,
                         disabled: false,
                     },
                     Button {
                         id: "cancel:600".into(),
                         label: "Cancel",
-                        danger: false,
+                        kind: ButtonKind::Grey,
                         emoji: None,
                         disabled: false,
                     },

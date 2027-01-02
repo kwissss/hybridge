@@ -1,5 +1,6 @@
 use super::chat_line::{ChatLine, ClassifiedLine};
 use super::directory::{Player, valid_player_name};
+use super::ranked_name::RankedName;
 use super::{Core, Event, PlayerUuid};
 
 // A player as a trace or a log line names them, with at least one of the two. The name is no
@@ -51,7 +52,7 @@ impl Core {
     pub(super) fn player_of_line(&self, line: &ClassifiedLine) -> Option<NamedPlayer> {
         let name = match line.chat.as_ref()? {
             ChatLine::Message { name, .. }
-            | ChatLine::JoinRequest { player: name }
+            | ChatLine::JoinRequest(RankedName { name, .. })
             | ChatLine::GuildNotification {
                 player: Some(name), ..
             } => name,

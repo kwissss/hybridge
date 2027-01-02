@@ -27,14 +27,14 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                     Button {
                         id: "confirm:600".into(),
                         label: "Confirm",
-                        danger: true,
+                        kind: ButtonKind::Red,
                         emoji: None,
                         disabled: false,
                     },
                     Button {
                         id: "cancel:600".into(),
                         label: "Cancel",
-                        danger: false,
+                        kind: ButtonKind::Grey,
                         emoji: None,
                         disabled: false,
                     },

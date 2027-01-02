@@ -1,5 +1,5 @@
 use super::bans::{ban, banned_kick_audit, core_with_ban, steve, steve_a_member};
-use super::join_requests::{JOINED, NOT_BANNED, NOT_LINKED, REQUEST, request_post};
+use super::join_requests::{JOINED, NOT_LINKED, REQUEST, request_post};
 use super::members_page::{feed, officer_opens};
 use super::moderation::{KICKED, officer_slash};
 use super::*;
@@ -14,7 +14,12 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     assert_eq!(
         untagged(without_saves(core.handle(steve(), now))),
         [known(
-            request_post("Steve", &[NOT_LINKED, "🚫 Banned: griefing"], "", false),
+            request_post(
+                "Steve",
+                &["🚫 **Banned** · griefing", NOT_LINKED],
+                "",
+                false
+            ),
             STEVE
         )]
     );
@@ -26,10 +31,7 @@ fn a_banned_players_join_request_comes_without_an_accept_button() {
     core.handle(line(REQUEST), now);
     assert_eq!(
         untagged(without_saves(core.handle(steve(), now))),
-        [known(
-            request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
-            STEVE
-        )]
+        [known(request_post("Steve", &[NOT_LINKED], "", true), STEVE)]
     );
 }
 

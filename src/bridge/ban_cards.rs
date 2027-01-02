@@ -11,7 +11,9 @@ use super::member_list::Membership;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
-use super::{Action, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response};
+use super::{
+    Action, Button, ButtonKind, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
+};
 
 const KICK: &str = "ban-kick:";
 const TITLE: &str = "Banned player";
@@ -205,7 +207,7 @@ impl Core {
         let kick = Button {
             id: format!("{KICK}{}", ban.uuid),
             label: "Kick",
-            danger: true,
+            kind: ButtonKind::Red,
             emoji: None,
             disabled: false,
         };

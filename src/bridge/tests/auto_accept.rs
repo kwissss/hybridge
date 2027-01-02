@@ -1,7 +1,6 @@
 use super::invite_ranks::ranked_guild;
 use super::join_requests::{
-    HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, READ, REQUEST,
-    polarblunk_request, request_post,
+    HYPIXEL_POLARBLUNK, JOINED, NOT_LINKED, REQUEST, polarblunk_request, request_post,
 };
 use super::lookups::POLARBLUNK_LEVEL;
 use super::members_page::fetches;
@@ -68,26 +67,18 @@ fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
 
 #[test]
 fn a_request_that_fails_a_check_goes_to_the_officers() {
-    let no_link =
-        "Auto-accept didn't take this player, because they have no linked Discord account.";
     let cases = [
         (
             "auto-accept off",
             false,
             vec![],
-            vec![known(
-                request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
-                STEVE,
-            )],
+            vec![known(request_post("Steve", &[NOT_LINKED], "", true), STEVE)],
         ),
         (
             "no link",
             true,
             vec![],
-            vec![known(
-                request_post("Steve", &[NOT_LINKED, NOT_BANNED], no_link, true),
-                STEVE,
-            )],
+            vec![known(request_post("Steve", &[NOT_LINKED], "", true), STEVE)],
         ),
         (
             "linked",
@@ -127,13 +118,10 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
                 request_post(
                     "PolarBlunk",
                     &[
-                        "🔗 Linked to <@9>.",
-                        NOT_BANNED,
-                        "📈 SkyBlock level 539.",
-                        NO_STATS,
-                        READ,
+                        "❌ SkyBlock level 540 (has **539**)",
+                        "-# Linked to <@9> · Updated <t:1700000002:R>",
                     ],
-                    "Auto-accept didn't take this player, because their SkyBlock level is 539, below the minimum of 540.",
+                    "",
                     true,
                 ),
                 POLARBLUNK,
@@ -205,11 +193,10 @@ fn with_only_a_guild_key_the_officers_read_why_the_level_is_missing() {
             request_post(
                 "Steve",
                 &[
-                    "🔗 Linked to <@8>.",
-                    NOT_BANNED,
-                    "📈 Couldn't check the SkyBlock level. The bridge's Guild key reads only guild members. The person who hosts the bridge can set an API key too.",
+                    "⚠️ SkyBlock level 100 (not checked). The bridge's Guild key reads only guild members. The person who hosts the bridge can set an API key too.",
+                    "-# Linked to <@8>",
                 ],
-                "Auto-accept didn't take this player, because the Guild key reads only guild members and the API key is missing.",
+                "",
                 true
             ),
             STEVE
@@ -228,8 +215,11 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
         [known(
             request_post(
                 "Steve",
-                &["🔗 Linked to <@8>.", NOT_BANNED],
-                "Auto-accept didn't take this player, because there's no Hypixel API key to check the SkyBlock level.",
+                &[
+                    "⚠️ SkyBlock level 100 (not checked). Lookups need a Hypixel key. The person who hosts the bridge can set one.",
+                    "-# Linked to <@8>",
+                ],
+                "",
                 true
             ),
             STEVE
@@ -247,9 +237,8 @@ fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
         [request_post(
             "Steve",
             &[
+                "⚠️ SkyBlock level 100 (not checked). The Mojang API is not available. Try again later.",
                 NOT_LINKED,
-                NOT_BANNED,
-                "📈 Couldn't check the SkyBlock level. The Mojang API is not available. Try again later.",
             ],
             "",
             true
@@ -281,7 +270,7 @@ fn auto_accept_never_takes_a_banned_player() {
         [known(
             request_post(
                 "Steve",
-                &["🔗 Linked to <@8>.", "🚫 Banned: griefing",],
+                &["🚫 **Banned** · griefing", "-# Linked to <@8>"],
                 "",
                 false
             ),
@@ -395,7 +384,7 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
     assert_eq!(
         request,
         [known(
-            request_post("Steve", &["🔗 Linked to <@8>.", NOT_BANNED], "", true),
+            request_post("Steve", &["-# Linked to <@8>"], "", true),
             STEVE
         )]
     );

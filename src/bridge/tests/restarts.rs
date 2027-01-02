@@ -262,6 +262,10 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
             private("Accept", "Only officers can accept join requests.", RED),
         ),
         (
+            "join-deny:Steve",
+            private("Deny", "Only officers can deny join requests.", RED),
+        ),
+        (
             "approve:123",
             private(
                 "Approval",

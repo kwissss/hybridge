@@ -16,8 +16,8 @@ use crate::bridge::member_list::ListWanted;
 use crate::bridge::posts::Owner;
 use crate::bridge::send_queue::LineId;
 use crate::bridge::{
-    Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, PostOutcome, PostTag,
-    Press, Response, line_parser,
+    Action, AlertKind, Button, ButtonKind, Card, Core, MessageRef, PlayerUuid, Post, PostOutcome,
+    PostTag, Press, Response, line_parser,
 };
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -113,21 +113,21 @@ fn offer_buttons() -> Vec<Button> {
         Button {
             id: format!("{OFFER}invite"),
             label: "Send the invite again",
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: false,
         },
         Button {
             id: format!("{OFFER}later"),
             label: "Later",
-            danger: false,
+            kind: ButtonKind::Grey,
             emoji: None,
             disabled: false,
         },
         Button {
             id: format!("{OFFER}decline"),
             label: "No thanks",
-            danger: true,
+            kind: ButtonKind::Red,
             emoji: None,
             disabled: false,
         },

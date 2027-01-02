@@ -182,7 +182,7 @@ fn a_join_request_that_waits_for_the_same_read_does_not_get_the_failure() {
     let mut paused = core.handle(throttled(profiles(STEVE), 240), now);
     let shown = now + Duration::from_secs(3);
     paused.extend(core.handle(Event::Tick, shown));
-    let late = "the SkyBlock level didn't come in time";
+    let late = "it didn't get the SkyBlock level in time";
     assert!(format!("{paused:?}").contains(late), "{paused:?}");
     assert_eq!(answers(&mut core, paused, shown), [limited("4m")]);
 

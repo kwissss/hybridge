@@ -57,29 +57,41 @@ impl Settings {
     // An admin can change a minimum while the answer is on its way, so both judge by the settings
     // of now. An answer counts also when its check could no longer run.
     pub(super) fn judge_level<E>(&self, level: Result<Option<u64>, E>) -> LevelAnswer {
-        let min = self.min_level();
-        match level {
-            _ if min == 0 => LevelAnswer::NoMinimum,
-            Err(_) => LevelAnswer::Failed { min },
-            Ok(None) => LevelAnswer::NoProfile { min },
-            Ok(Some(level)) if level < u64::from(min) => LevelAnswer::Below { level, min },
-            Ok(Some(level)) => LevelAnswer::Met { level, min },
-        }
+        LevelAnswer::of(self.min_level(), level)
     }
 
     pub(super) fn judge_place<E>(&self, read: &Result<Option<Coleweight>, E>) -> PlaceAnswer {
-        let Some(lowest) = self.max_coleweight_place() else {
-            return PlaceAnswer::NoMinimum;
+        PlaceAnswer::of(self.max_coleweight_place(), read)
+    }
+}
+
+impl LevelAnswer {
+    // A minimum of 0 asks for nothing.
+    pub(super) fn of<E>(min: u16, level: Result<Option<u64>, E>) -> Self {
+        match level {
+            _ if min == 0 => Self::NoMinimum,
+            Err(_) => Self::Failed { min },
+            Ok(None) => Self::NoProfile { min },
+            Ok(Some(level)) if level < u64::from(min) => Self::Below { level, min },
+            Ok(Some(level)) => Self::Met { level, min },
+        }
+    }
+}
+
+impl PlaceAnswer {
+    pub(super) fn of<E>(lowest: Option<u32>, read: &Result<Option<Coleweight>, E>) -> Self {
+        let Some(lowest) = lowest else {
+            return Self::NoMinimum;
         };
         match read {
-            Err(_) => PlaceAnswer::Failed { lowest },
-            Ok(None) => PlaceAnswer::HiddenApi { lowest },
+            Err(_) => Self::Failed { lowest },
+            Ok(None) => Self::HiddenApi { lowest },
             Ok(Some(Coleweight { place, .. })) => match meets_place(Some(*place), lowest) {
-                true => PlaceAnswer::Met {
+                true => Self::Met {
                     place: *place,
                     lowest,
                 },
-                false => PlaceAnswer::NotMet {
+                false => Self::NotMet {
                     place: *place,
                     lowest,
                 },

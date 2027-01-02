@@ -4,6 +4,7 @@ use super::discord_text::OutsideText;
 use super::game_text::{self, Boundary, GameText};
 use super::guild_ranks::Rank;
 use super::line_parser::{account_joined, other_chat, parse};
+use super::ranked_name::RankedName;
 use super::rejections::Rejection;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -43,9 +44,7 @@ pub struct Invitation {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChatLine {
-    JoinRequest {
-        player: String,
-    },
+    JoinRequest(RankedName),
     // Another guild invites the bridge account.
     Invitation(Invitation),
     Message {
@@ -91,7 +90,7 @@ impl ChatLine {
     fn may_answer(&self) -> bool {
         match self {
             ChatLine::Rejected(_) | ChatLine::List(_) => true,
-            ChatLine::JoinRequest { .. }
+            ChatLine::JoinRequest(_)
             | ChatLine::Invitation(_)
             | ChatLine::Message { .. }
             | ChatLine::GuildNotification { .. }

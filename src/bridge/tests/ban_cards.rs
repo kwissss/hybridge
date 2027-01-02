@@ -10,7 +10,7 @@ pub(super) fn ban_card() -> Action {
                 buttons: vec![Button {
                     id: format!("ban-kick:{STEVE}"),
                     label: "Kick",
-                    danger: true,
+                    kind: ButtonKind::Red,
                     emoji: None,
                     disabled: false,
                 }],

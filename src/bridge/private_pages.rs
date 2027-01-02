@@ -2,9 +2,9 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::Button;
 use super::auto_ranks::DAY;
 use super::components::Paging;
+use super::{Button, ButtonKind};
 
 // The page that a member reads on a private card.
 struct Reading {
@@ -35,7 +35,7 @@ pub(super) fn turn_buttons(paging: &Paging, id: impl Fn(&str) -> String) -> Vec<
     let button = |action, label, disabled| Button {
         id: id(action),
         label,
-        danger: false,
+        kind: ButtonKind::Grey,
         emoji: None,
         disabled,
     };

@@ -3,7 +3,7 @@ use super::auto_ranks::profile;
 use super::coleweight::hidden;
 use super::coleweight::{asked, at_place, coleweight, turn_coleweight_off};
 use super::join_requests::JOINED;
-use super::join_requests::{NO_STATS, NOT_BANNED, REQUEST, request_post};
+use super::join_requests::{REQUEST, request_post};
 use super::lookups::answered;
 use super::lookups::profiles;
 use super::moderation::officer_slash;
@@ -123,15 +123,13 @@ fn cards(actions: Vec<Action>) -> Vec<Action> {
     posts
 }
 
-fn card(facts: &[&str], accept: bool) -> Action {
-    let facts = [&["🔗 Linked to <@8>."], facts].concat();
-    known(request_post("Steve", &facts, "", accept), STEVE)
+fn card(facts: &[&str], below: &str, accept: bool) -> Action {
+    known(request_post("Steve", facts, below, accept), STEVE)
 }
 
-const BANNED: &str = "🚫 Banned: griefing";
-const LEVEL_200: &str = "📈 SkyBlock level 200.";
-const READ: &str = "-# Updated <t:1700000003:R>.";
-const NOBODY_WAITS: &str = "⏳ Not on the waitlist.";
+const BANNED: &str = "🚫 **Banned** · griefing";
+const LEVEL_200: &str = "✅ SkyBlock level 200 (has **200**)";
+const READ: &str = "-# Linked to <@8> · Updated <t:1700000003:R>";
 
 #[test]
 fn the_officers_get_the_card_that_fits_the_change() {
@@ -139,12 +137,12 @@ fn the_officers_get_the_card_that_fits_the_change() {
         (
             "a ban",
             ban_steve,
-            card(&[BANNED, LEVEL_200, NO_STATS, READ, NOBODY_WAITS], false),
+            card(&[LEVEL_200, BANNED, READ], "", false),
         ),
         (
             "auto-accept off",
             turn_auto_accept_off,
-            card(&[NOT_BANNED, LEVEL_200, NO_STATS, READ, NOBODY_WAITS], true),
+            card(&[LEVEL_200, READ], "", true),
         ),
         (
             "a member joins the queue",
@@ -153,13 +151,8 @@ fn the_officers_get_the_card_that_fits_the_change() {
                 core.handle(fetched(profiles(ALEX), &profile(ALEX, 30_000)), now);
             },
             card(
-                &[
-                    NOT_BANNED,
-                    LEVEL_200,
-                    NO_STATS,
-                    READ,
-                    "⏳ Not on the waitlist, and 1 player is waiting.",
-                ],
+                &[LEVEL_200, READ],
+                "⏳ Steve isn't on the waitlist, but 1 player is waiting.",
                 true,
             ),
         ),
@@ -174,21 +167,15 @@ fn the_officers_get_the_card_that_fits_the_change() {
 #[test]
 fn a_ban_shows_on_the_card_of_a_player_whom_the_level_rules_out() {
     let too_low = fetched(profiles(STEVE), &profile(STEVE, 10_000));
-    let level_100 = [
-        BANNED,
-        "📈 SkyBlock level 100.",
-        NO_STATS,
-        READ,
-        NOBODY_WAITS,
-    ];
+    let level_100 = ["❌ SkyBlock level 200 (has **100**)", BANNED, READ];
     let no_level = [
+        "⏳ SkyBlock level 200 (still looking it up)",
         BANNED,
-        "📈 Still looking up the SkyBlock level.",
-        NOBODY_WAITS,
+        "-# Linked to <@8>",
     ];
     for (label, event, after, expected) in [
-        ("too low", too_low, 0, card(&level_100, false)),
-        ("too late", Event::Tick, 3, card(&no_level, false)),
+        ("too low", too_low, 0, card(&level_100, "", false)),
+        ("too late", Event::Tick, 3, card(&no_level, "", false)),
     ] {
         let (mut core, now) = level_waits();
         ban_steve(&mut core, now);
@@ -293,15 +280,8 @@ fn a_minimum_place_removed_while_the_coleweight_is_on_its_way_does_not_count() {
 fn the_officers_read_that_the_player_has_no_skyblock_profile() {
     let (mut core, now) = level_waits();
     let nothing = fetched(profiles(STEVE), r#"{"success":true,"profiles":null}"#);
-    let note = "Auto-accept didn't take this player, because they have no SkyBlock profile.";
-    let facts = [
-        "🔗 Linked to <@8>.",
-        NOT_BANNED,
-        "📈 Couldn't check the SkyBlock level. Steve has no SkyBlock profile.",
-        READ,
-        NOBODY_WAITS,
-    ];
-    let expected = known(request_post("Steve", &facts, note, true), STEVE);
+    let facts = ["❌ SkyBlock level 200 (no SkyBlock profile)", READ];
+    let expected = card(&facts, "", true);
     assert_eq!(cards(core.handle(nothing, now)), [expected]);
 }
 
@@ -387,9 +367,9 @@ fn a_minimum_added_while_the_other_answer_is_on_its_way_counts() {
 
 #[test]
 fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
-    let place = "⛏️ 727.59 Coleweight (Banana), place 100.";
-    let level_waits = "📈 Still looking up the SkyBlock level.";
-    let place_waits = "⛏️ Still looking up the Coleweight.";
+    let place = "✅ Top 5,000 in Coleweight (is **#100**)";
+    let level_waits = "⏳ SkyBlock level 200 (still looking it up)";
+    let place_waits = "⏳ Top 5,000 in Coleweight (still looking it up)";
     let cases = [
         (
             (0, Some(5_000)),
@@ -397,7 +377,7 @@ fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
             profiles(STEVE),
             place_100(STEVE),
             "the SkyBlock level",
-            vec![NOT_BANNED, level_waits, place, NOBODY_WAITS],
+            vec![level_waits, place, "-# Linked to <@8>"],
         ),
         (
             (200, None),
@@ -406,13 +386,10 @@ fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
             level_200(),
             "the Coleweight",
             vec![
-                NOT_BANNED,
                 LEVEL_200,
-                NO_STATS,
-                // It comes two seconds after the request.
-                "-# Updated <t:1700000005:R>.",
                 place_waits,
-                NOBODY_WAITS,
+                // The level comes two seconds after the request.
+                "-# Linked to <@8> · Updated <t:1700000005:R>",
             ],
         ),
     ];
@@ -432,10 +409,10 @@ fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
         assert!(added.contains(&Action::Fetch(asks)), "{late}: {added:?}");
         assert_eq!(cards(core.handle(answer, at(2_000))), [], "{late}");
         assert_eq!(cards(core.handle(Event::Tick, at(2_999))), [], "{late}");
-        let note =
-            format!("Auto-accept didn't take this player, because {late} didn't come in time.");
-        let facts = [vec!["🔗 Linked to <@8>."], facts].concat();
-        let expected = known(request_post("Steve", &facts, &note, true), STEVE);
+        let note = format!(
+            "⚠️ Hybridge didn't accept Steve automatically, because it didn't get {late} in time."
+        );
+        let expected = card(&facts, &note, true);
         assert_eq!(
             cards(core.handle(Event::Tick, at(3_000))),
             [expected],

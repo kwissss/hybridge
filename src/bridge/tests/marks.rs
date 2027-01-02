@@ -1,5 +1,6 @@
+use super::bans::ban;
 use super::head_emojis::listed;
-use super::join_requests::{JOINED, REQUEST};
+use super::join_requests::{NOT_LINKED, REQUEST};
 use super::member_card::{facts, page_open, picks};
 use super::member_list::read_list;
 use super::members_page::four_members;
@@ -19,15 +20,11 @@ const NEXT: &str = "<:setup_next:7000003>";
 const ONLINE: &str = "<:online:7000004>";
 const OFFLINE: &str = "<:offline:7000005>";
 const DISCONNECTED: &str = "<:disconnected:7000006>";
-const SUCCESS: &str = "<:success:7000007>";
 const WARNING: &str = "<:warning:7000008>";
 const ERROR_ID: u64 = 7_000_009;
 const BANNED: &str = "<:banned:7000010>";
-const LINK: &str = "<:link:7000011>";
-const REQUEST_MARK: &str = "<:request:7000012>";
-const JOINED_MARK: &str = "<:joined:7000014>";
 
-pub(super) const MARKS: [(&str, u64); 17] = [
+pub(super) const MARKS: [(&str, u64); 14] = [
     ("setup_done", DONE_ID),
     ("setup_todo", TODO_ID),
     ("setup_next", NEXT_ID),
@@ -39,9 +36,6 @@ pub(super) const MARKS: [(&str, u64); 17] = [
     ("error", ERROR_ID),
     ("banned", 7_000_010),
     ("link", 7_000_011),
-    ("request", 7_000_012),
-    ("level", 7_000_013),
-    ("joined", 7_000_014),
     ("kicked", 7_000_015),
     ("left", 7_000_016),
     ("blank", 7_000_039),
@@ -120,9 +114,6 @@ fn the_marks_that_the_app_lacks_are_uploaded_once_at_the_start() {
         Mark::Error,
         Mark::Banned,
         Mark::Link,
-        Mark::JoinRequest,
-        Mark::SkyBlockLevel,
-        Mark::Joined,
         Mark::Kicked,
         Mark::Left,
         Mark::Blank,
@@ -452,34 +443,24 @@ fn card_sections(actions: &[Action]) -> Vec<String> {
 #[test]
 fn a_join_request_shows_the_marks_of_its_facts() {
     let mut core = core_from((
-        settings().with_lookups(false),
+        settings().with_lookups(false).with_min_level(300),
         Kept {
             player_names: directory_knows(&["Steve"]),
+            bans: vec![ban("griefing", None)],
             ..Kept::default()
         },
     ));
     let now = Instant::now();
     list_marks(&mut core, now);
-    let post = core.handle(line(REQUEST), now);
-    let facts = format!("{LINK} Not linked to a Discord account.\n{SUCCESS} Not banned.");
+    let why = "Lookups need a Hypixel key. The person who hosts the bridge can set one.";
     assert_eq!(
-        card_sections(&post),
-        [
-            format!("## {REQUEST_MARK} Join request\n**Steve** wants to join the guild."),
-            facts.clone(),
-        ]
-    );
-    let message = MessageRef {
-        channel: OFFICER_CHANNEL,
-        message: NonZeroU64::new(70).unwrap(),
-    };
-    core.handle(posted(&post, Some(message)), now);
-    assert_eq!(
-        card_sections(&core.handle(line(JOINED), now)),
-        [
-            format!("## {JOINED_MARK} Join request\n**Steve** joined the guild."),
-            facts,
-        ]
+        card_sections(&core.handle(line(REQUEST), now)),
+        [format!(
+            "### [VIP] Steve wants to join the guild\n\
+            {WARNING} SkyBlock level 300 (not checked). {why}\n\
+            {BANNED} **Banned** · griefing\n\
+            {NOT_LINKED}"
+        )]
     );
 }
 
