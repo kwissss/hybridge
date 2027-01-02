@@ -99,13 +99,18 @@ fn link_button() -> Button {
     button("link", "Link my account")
 }
 
+// It answers in every message that holds it, also in a direct message.
+pub(super) fn progress_button() -> Button {
+    button("rank", "Check my progress")
+}
+
 fn open_card(progress: Progress) -> Card {
     let mut text =
         "Press **Link my account** to link your Minecraft account to Discord.".to_string();
     let mut buttons = vec![link_button()];
     if progress != Progress::Hidden {
         text.push_str("\n\nPress **Check my progress** to see what the guild asks for.");
-        buttons.push(button("rank", "Check my progress"));
+        buttons.push(progress_button());
     }
     if progress == Progress::NextRank {
         text.push_str(" If you're in the guild, you see what you need for the next rank. If you already have everything for that rank, you get it right away.");

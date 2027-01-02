@@ -106,9 +106,11 @@ fn a_member_whose_demotion_dm_has_no_id_does_not_count_as_one_without_a_dm() {
     answered.extend(guild.core.handle(Event::Tick, guild.now));
     assert_eq!(
         notices(&answered),
-        ["**Automatic ranks**\n\
-          These members have a week to meet the Coleweight place of their rank again:\n\
-          Carl (Elite), Steve (Officer, SkyBlock API hidden)"]
+        ["### Members who no longer meet their rank\n\
+          ---\n\
+          -# They lose the rank in 7 days\n\
+          **Carl** · Elite\n\
+          **Steve** · Officer · SkyBlock API hidden"]
     );
 }
 

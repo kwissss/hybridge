@@ -212,6 +212,12 @@ pub(crate) fn offer_dms() -> (Card, Card) {
     (offer.unwrap(), expired.unwrap())
 }
 
+// The officers' card after the daily rank check, and the direct messages before and after a member
+// loses a rank.
+pub(crate) fn rank_check() -> [Card; 3] {
+    super::rank_check_looks::samples()
+}
+
 pub(crate) fn notice_dms() -> [Card; 3] {
     super::notice_dms::samples()
 }

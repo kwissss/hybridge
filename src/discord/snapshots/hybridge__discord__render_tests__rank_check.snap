@@ -1,0 +1,43 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 16705372,
+    "components": [
+      {
+        "type": 10,
+        "content": "### Members who no longer meet their rank"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# They lose the rank in 7 days\n<:00000000000000000000005f426f625f:1174109840998400077> **\\_Bob\\_** · Elite\n<:ca410000ca410000ca410000ca410000:1174109840998400077> **Carl** · Elite"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# They moved to a lower rank\n<:da7eda7eda7eda7eda7eda7eda7eda7e:1174109840998400077> **Dave** · Elite → Member"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# Hybridge couldn't send Dave a DM."
+      }
+    ]
+  }
+]
