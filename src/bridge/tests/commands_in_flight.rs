@@ -2,9 +2,10 @@ use super::auto_accept::accept_audit;
 use super::bans::{ban, banned_kick_audit, steve};
 use super::boop::{BOOPED, slash_boop};
 use super::join_requests::{JOINED, polarblunk_request};
-use super::members_page::four_members;
-use super::moderation::KICKED;
-use super::panel::panel_press;
+use super::kicks::{confirmed_kick, steve_kick};
+use super::members_page::{feed, four_members, officer_opens};
+use super::moderation::{KICKED, modal_interaction, result};
+use super::panel::{panel_of, panel_press, text};
 use super::player_links::{MOJANG_POLARBLUNK, link};
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::purge_kicks::{ALEX_KICKED, kick_audit};
@@ -131,4 +132,50 @@ fn an_event_that_ends_no_command_names_no_send() {
     core.handle(slash_boop("alex"), now);
     let (_, note) = core.handle_traced(Event::Tick, now + Duration::from_secs(1));
     assert_eq!(note.ended, Vec::<Instant>::new());
+}
+
+fn answers(actions: &[Action]) -> Vec<&Action> {
+    (actions.iter())
+        .filter(|action| matches!(action, Action::EditResponse { .. }))
+        .collect()
+}
+
+#[test]
+fn a_read_from_before_a_reconnect_takes_no_line_of_the_new_member_list() {
+    let (mut core, now) = settled_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    let asked = core.handle(slash("online", 7, "t1"), now);
+    assert!(asked.contains(&Action::SendInGame("g online".into())));
+    let mut actions = core.handle(Event::Disconnected(Side::Minecraft), at(1));
+    actions.extend(core.handle(Event::Connected(Side::Minecraft), at(2)));
+    actions.extend(core.handle(Event::Tick, at(3)));
+    assert!(actions.contains(&Action::SendInGame("g members".into())));
+    actions.extend(feed(&mut core, four_members(), at(4)));
+    actions.extend(core.handle(Event::Tick, at(20)));
+    let no_answer = result(
+        interaction("t1"),
+        "Online Members",
+        "Hypixel did not answer.",
+        RED,
+    );
+    assert_eq!(answers(&actions), [&no_answer]);
+    let page = text(panel_of(&officer_opens(&mut core, at(21))));
+    assert!(page.contains("\n4 members · "), "{page}");
+}
+
+#[test]
+fn a_kick_that_went_out_right_before_a_disconnect_hears_at_once_that_no_answer_came() {
+    let (mut core, now) = confirmed_kick(false);
+    let at = |seconds| now + Duration::from_secs(seconds);
+    let no_answer = "Hypixel did not answer.";
+    let lost = core.handle(Event::Disconnected(Side::Minecraft), now);
+    let answer = result(modal_interaction(), "Kick", no_answer, YELLOW);
+    assert_eq!(answers(&lost), [&answer]);
+    let audit = steve_kick("Kick", no_answer, YELLOW, 3);
+    assert!(lost.contains(&audit), "{lost:?}");
+    let back = core.handle(Event::Connected(Side::Minecraft), at(1));
+    let mut after = sends_over_time(&mut core, back, at(1));
+    assert!(!after.contains(&Action::SendInGame(format!("g kick {STEVE} spam"))));
+    after.extend(core.handle(Event::Tick, at(20)));
+    assert_eq!(answers(&after), Vec::<&Action>::new());
 }

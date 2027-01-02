@@ -192,8 +192,6 @@ impl Core {
     // ahead of the lines that wait.
     pub(super) fn member_list_on_login(&mut self) {
         self.member_list.next_refresh = None;
-        // A read that the lost connection left without an answer would take the lines of the new list.
-        self.runner.forget_sent(read::G_MEMBERS);
         self.guild_unchecked();
         self.member_list_joined();
     }

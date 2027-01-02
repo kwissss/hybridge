@@ -214,12 +214,12 @@ impl Runner {
     }
 
     // With the time that each line went out.
-    fn expired(&mut self, now: Instant) -> Vec<(Instant, Work)> {
-        let (late, waiting): (VecDeque<Entry>, _) = std::mem::take(&mut self.entries)
+    fn unanswered(&mut self, which: impl Fn(Instant) -> bool) -> Vec<(Instant, Work)> {
+        let (unanswered, waiting): (VecDeque<Entry>, _) = std::mem::take(&mut self.entries)
             .into_iter()
-            .partition(|entry| (entry.sent_at()).is_some_and(|sent| now >= sent + REPLY_TIMEOUT));
+            .partition(|entry| entry.sent_at().is_some_and(&which));
         self.entries = waiting;
-        late.into_iter()
+        (unanswered.into_iter())
             .filter_map(|entry| Some((entry.sent_at()?, entry.work)))
             .collect()
     }
@@ -235,11 +235,6 @@ impl Runner {
             .partition(|entry| entry.sent.is_none() && which(entry));
         self.entries = rest;
         unsent
-    }
-
-    // The lines of this kind that a lost connection left without an answer.
-    pub(super) fn forget_sent(&mut self, kind: &str) {
-        (self.entries).retain(|entry| entry.sent.is_none() || entry.work.kind() != kind);
     }
 
     fn push(&mut self, queued: LineId, work: Work) {
@@ -419,8 +414,20 @@ impl Core {
     }
 
     pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
+        let late = self.runner.unanswered(|sent| now >= sent + REPLY_TIMEOUT);
+        self.settle_unanswered(late, now)
+    }
+
+    // Hypixel answers no line of a lost connection, and a command that waited on would take the
+    // lines of the next login's reads.
+    pub(super) fn in_flight_lost(&mut self, now: Instant) -> Vec<Action> {
+        let lost = self.runner.unanswered(|_| true);
+        self.settle_unanswered(lost, now)
+    }
+
+    fn settle_unanswered(&mut self, unanswered: Vec<(Instant, Work)>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (sent, work) in self.runner.expired(now) {
+        for (sent, work) in unanswered {
             actions.extend(work.settle(self, now).0);
             self.trace.ended.push(sent);
         }

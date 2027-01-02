@@ -40,6 +40,9 @@ pub struct BanCards {
     // Bans left to an officer that need a card, until the member list shows the player and a
     // channel can take the card.
     due: Vec<PlayerUuid>,
+    // The same, for a kick that went out before the connection ended. It can have run, which only
+    // the member list of the next login shows.
+    unanswered: Vec<PlayerUuid>,
 }
 
 impl BanCards {
@@ -51,6 +54,7 @@ impl BanCards {
             due: (bans.iter().filter(without_card))
                 .map(|ban| ban.uuid)
                 .collect(),
+            unanswered: Vec::new(),
             posted: kept
                 .into_iter()
                 .map(|BanCard { uuid, post }| Posted {
@@ -77,14 +81,24 @@ impl Core {
     // The action did not succeed in the game, and nobody cancelled, denied, or refused it on
     // Discord. If it was a kick, its player may be banned and stay in the guild.
     pub(super) fn left_open(&mut self, action: &OfficerAction) {
-        let kick = matches!(action.definition.limit, Some(DailyLimit::Kick));
-        let Some(uuid) = action.player_uuid().filter(|_| kick) else {
-            return;
-        };
-        let cards = &mut self.ban_cards;
-        if !cards.due.contains(&uuid) && !cards.posted.iter().any(|card| card.uuid == uuid) {
-            cards.due.push(uuid);
+        if let Some(uuid) = self.needs_ban_card(action) {
+            self.ban_cards.due.push(uuid);
         }
+    }
+
+    pub(super) fn left_unanswered(&mut self, action: &OfficerAction) {
+        if let Some(uuid) = self.needs_ban_card(action) {
+            self.ban_cards.unanswered.push(uuid);
+        }
+    }
+
+    fn needs_ban_card(&self, action: &OfficerAction) -> Option<PlayerUuid> {
+        let kick = matches!(action.definition.limit, Some(DailyLimit::Kick));
+        let uuid = action.player_uuid().filter(|_| kick)?;
+        let cards = &self.ban_cards;
+        let waits = cards.due.contains(&uuid) || cards.unanswered.contains(&uuid);
+        let has_card = waits || cards.posted.iter().any(|card| card.uuid == uuid);
+        (!has_card).then_some(uuid)
     }
 
     pub(super) fn ban_cards_tick(&mut self) -> Vec<Action> {
@@ -169,6 +183,10 @@ impl Core {
 
     fn post_due_ban_cards(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
+        if self.connections.minecraft() {
+            let unanswered = std::mem::take(&mut self.ban_cards.unanswered);
+            self.ban_cards.due.extend(unanswered);
+        }
         // Until a list counts, the kept members do not show who is in the guild.
         if self.guild_unconfirmed() || self.bridge_account.outside_guild() {
             return actions;

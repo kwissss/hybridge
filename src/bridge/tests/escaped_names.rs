@@ -85,7 +85,7 @@ fn the_purge_escapes_the_names_of_its_kicks() {
     let actions = core.handle(Event::Tick, now + Duration::from_secs(11));
     let shown = edited(&actions);
     assert!(
-        shown.ends_with("\n-# Hypixel did not kick \\_Alex\\_1\\_."),
+        shown.ends_with("\n-# Hypixel didn't confirm the kick of \\_Alex\\_1\\_."),
         "{shown}"
     );
 }

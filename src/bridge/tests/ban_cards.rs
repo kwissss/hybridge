@@ -68,6 +68,39 @@ fn a_kick_question_of_a_ban_that_nobody_answers_posts_one_ban_card() {
     }
 }
 
+// The kick can have run, which only the member list of the next login shows.
+#[test]
+fn a_kick_that_a_disconnect_left_without_an_answer_posts_a_ban_card_only_after_the_next_list() {
+    let only_account = vec![
+        line("                             -- Guild Master --"),
+        members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+    ];
+    for (label, list, cards) in [
+        ("gone", members_page::list_of(only_account), vec![]),
+        (
+            "still there",
+            members_page::four_members(),
+            vec![ban_card()],
+        ),
+    ] {
+        let (mut core, now) = steve_banned(ranked_kept());
+        let at = |seconds| now + Duration::from_secs(seconds);
+        core.handle(press("confirm:600", "b1"), now);
+        let kicked = core.handle(submit("Steve"), now);
+        assert_eq!(
+            sends(kicked),
+            [Action::SendInGame(format!("g kick {STEVE} griefing"))]
+        );
+        let mut offline = core.handle(Event::Disconnected(Side::Minecraft), at(1));
+        offline.extend(core.handle(Event::Tick, at(2)));
+        assert_eq!(posts(offline), [], "{label}");
+        core.handle(Event::Connected(Side::Minecraft), at(3));
+        core.handle(Event::Tick, at(4));
+        let listed = members_page::feed(&mut core, list, at(5));
+        assert_eq!(posts(listed), cards, "{label}");
+    }
+}
+
 pub(super) const CARD: MessageRef = MessageRef {
     channel: OFFICER_CHANNEL,
     message: NonZeroU64::new(5000).unwrap(),
@@ -304,13 +337,8 @@ fn a_kick_confirmed_while_the_bridge_is_offline_posts_one_ban_card() {
 // The officer confirmed the kick, and its line went out.
 #[test]
 fn a_confirmed_kick_that_does_not_go_through_posts_one_ban_card() {
-    let ways: [(&str, Duration, Event); 3] = [
+    let ways: [(&str, Duration, Event); 2] = [
         ("no answer", Duration::from_secs(60), Event::Tick),
-        (
-            "lost connection",
-            Duration::from_secs(1),
-            Event::Disconnected(Side::Minecraft),
-        ),
         (
             "refused by Hypixel",
             Duration::from_secs(1),
