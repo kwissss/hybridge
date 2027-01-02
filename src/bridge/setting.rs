@@ -323,6 +323,9 @@ settings! {
     SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
         "hypixel_news.skyblock_updates", "SkyBlock update news", News, None,
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");
+    PatchNotes patch_notes with_patch_notes: Flag(bool) = true,
+        "hypixel_news.patch_notes", "patch notes news", News, None,
+        on_button("Patch notes", "Posts new SkyBlock patch notes from the Hypixel forum.");
     NewMayor new_mayor with_new_mayor: Flag(bool) = false,
         "hypixel_news.new_mayor", "new mayor news", News, None,
         on_button("New mayor", "").in_group(SKYBLOCK_EVENTS);

@@ -48,7 +48,7 @@ pub(super) fn posts_and_lines(core: &mut Core, actions: Vec<Action>, now: Instan
     seen
 }
 
-fn fetches(actions: &[Action]) -> Vec<&Fetch> {
+pub(super) fn fetches(actions: &[Action]) -> Vec<&Fetch> {
     actions
         .iter()
         .filter_map(|action| match action {
@@ -63,7 +63,8 @@ fn the_bridge_reads_each_source_at_the_start_and_every_5_minutes() {
     let mut core = core_from((
         settings()
             .with_hypixel_status(true)
-            .with_skyblock_updates(true),
+            .with_skyblock_updates(true)
+            .with_patch_notes(true),
         Kept::default(),
     ));
     let start = Instant::now();
@@ -73,12 +74,14 @@ fn the_bridge_reads_each_source_at_the_start_and_every_5_minutes() {
         [
             &Fetch::HypixelStatus,
             &Fetch::HypixelMaintenance,
-            &Fetch::SkyBlockVersion
+            &Fetch::SkyBlockVersion,
+            &Fetch::PatchNotes
         ]
     );
     core.handle(fetched(Fetch::HypixelStatus, STATUS), start);
     core.handle(fetched(Fetch::HypixelMaintenance, MAINTENANCE), start);
     core.handle(fetched(Fetch::SkyBlockVersion, SKYBLOCK_VERSION), start);
+    core.handle(fetched(Fetch::PatchNotes, ""), start);
     let early = core.handle(Event::Tick, start + READ_INTERVAL - Duration::from_secs(1));
     assert!(fetches(&early).is_empty(), "{early:?}");
     let due = core.handle(Event::Tick, start + READ_INTERVAL);
@@ -87,34 +90,42 @@ fn the_bridge_reads_each_source_at_the_start_and_every_5_minutes() {
         [
             &Fetch::HypixelStatus,
             &Fetch::HypixelMaintenance,
-            &Fetch::SkyBlockVersion
+            &Fetch::SkyBlockVersion,
+            &Fetch::PatchNotes
         ]
     );
 }
 
 #[test]
 fn each_kind_of_news_has_a_setting_that_stops_its_reads() {
-    for (status, version, expected) in [
+    for (status, version, patch_notes, expected) in [
         (
             true,
             false,
+            false,
             vec![&Fetch::HypixelStatus, &Fetch::HypixelMaintenance],
         ),
-        (false, true, vec![&Fetch::SkyBlockVersion]),
-        (false, false, vec![]),
+        (false, true, false, vec![&Fetch::SkyBlockVersion]),
+        (false, false, true, vec![&Fetch::PatchNotes]),
+        (false, false, false, vec![]),
     ] {
         let mut core = core_from(
             settings()
                 .with_hypixel_status(status)
-                .with_skyblock_updates(version),
+                .with_skyblock_updates(version)
+                .with_patch_notes(patch_notes),
         );
         let actions = core.handle(Event::Tick, Instant::now());
-        assert_eq!(fetches(&actions), expected, "{status} {version}");
+        assert_eq!(
+            fetches(&actions),
+            expected,
+            "{status} {version} {patch_notes}"
+        );
     }
 }
 
 #[test]
-fn both_kinds_of_news_are_on_by_default() {
+fn all_kinds_of_news_are_on_by_default() {
     let mut core = core_from(Settings::default());
     let actions = core.handle(Event::Tick, Instant::now());
     assert_eq!(
@@ -122,7 +133,8 @@ fn both_kinds_of_news_are_on_by_default() {
         [
             &Fetch::HypixelStatus,
             &Fetch::HypixelMaintenance,
-            &Fetch::SkyBlockVersion
+            &Fetch::SkyBlockVersion,
+            &Fetch::PatchNotes
         ]
     );
 }
@@ -177,6 +189,25 @@ fn a_new_incident_and_each_new_update_post_once_in_guild_chat_and_on_discord() {
     let now = now + READ_INTERVAL;
     let actions = core.handle(fetched(Fetch::HypixelStatus, STATUS), now);
     assert_eq!(posts_and_lines(&mut core, actions, now), vec![]);
+}
+
+// The ID and the status of the incident hold what the core writes for Steve's head.
+#[test]
+fn an_incident_makes_no_head_place() {
+    let place = super::super::head_places::head_place(Some(STEVE));
+    let (mut core, now) = news_core(Kept::default());
+    let later = now + READ_INTERVAL;
+    core.handle(super::head_emojis::listed(&[(STEVE.as_str(), 77)]), now);
+    core.handle(fetched(Fetch::HypixelStatus, STATUS_BEFORE_INCIDENT), now);
+    let status = STATUS_INVESTIGATING
+        .replace("c2jh830qr3s7", &place)
+        .replace("\"investigating\"", &format!("\"{place}\""));
+    let actions = format!(
+        "{:?}",
+        core.handle(fetched(Fetch::HypixelStatus, &status), later)
+    );
+    assert!(actions.contains("View the incident"), "{actions}");
+    assert!(!actions.contains(&format!("<:{STEVE}")), "{actions}");
 }
 
 #[test]
@@ -343,7 +374,12 @@ fn a_new_version_older_than_a_day_is_only_stored() {
 
 #[test]
 fn the_news_page_says_what_each_setting_does_beside_its_value() {
-    let (mut core, now) = news_core(Kept::default());
+    let (mut core, now) = settled_core_with(
+        settings()
+            .with_hypixel_status(true)
+            .with_skyblock_updates(true)
+            .with_patch_notes(true),
+    );
     let opened = core.handle(
         super::panel::member_press("open:news", &[], &[ADMIN_ROLE], false, "t1"),
         now,
@@ -367,6 +403,10 @@ fn the_news_page_says_what_each_setting_does_beside_its_value() {
             "**SkyBlock updates**\nPosts each new SkyBlock version.",
             "hypixel_news.skyblock_updates",
         ),
+        section(
+            "**Patch notes**\nPosts new SkyBlock patch notes from the Hypixel forum.",
+            "hypixel_news.patch_notes",
+        ),
     ];
-    assert_eq!(panel.blocks[2..4], expected, "{panel:?}");
+    assert_eq!(panel.blocks[2..5], expected, "{panel:?}");
 }

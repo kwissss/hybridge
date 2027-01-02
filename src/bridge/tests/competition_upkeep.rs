@@ -61,7 +61,7 @@ fn a_move_to_another_server_closes_the_card_and_posts_it_there() {
     let [card] = &world.posts[..] else {
         panic!("{:?}", world.posts);
     };
-    assert_eq!(card.sections[1], "**1 member has signed up.**");
+    assert_eq!(card.sections[2], "**1** member has signed up.");
     assert_eq!(world.stored()[0].card.unwrap().message.get(), 102);
 }
 

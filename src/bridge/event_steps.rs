@@ -68,7 +68,11 @@ impl Core {
             actions.extend(self.competitions_tick(now));
         }
         actions.extend(self.coleweight_round_tick(now));
-        actions.extend(self.auto_ranks_tick(now));
+        // The stop failed the open read of the member list, so the run would take the old list, and
+        // at most one of its lines would go out.
+        if !stopping {
+            actions.extend(self.auto_ranks_tick(now));
+        }
         actions.extend(self.news_tick(now));
         actions.extend(self.unhandled.due(now));
 

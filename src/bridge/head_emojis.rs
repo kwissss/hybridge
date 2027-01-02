@@ -61,7 +61,7 @@ pub(super) struct Listed {
     // The marks and the heads of mayors that upload.
     pub(super) others_uploading: usize,
     // An upload that failed is not tried again until the next start.
-    failed: HashSet<PlayerUuid>,
+    pub(super) failed: HashSet<PlayerUuid>,
 }
 
 pub(super) struct Emoji {
@@ -82,6 +82,13 @@ pub(super) enum Ready {
 }
 
 impl HeadEmojis {
+    // The player has no head yet, and it is on the way.
+    pub(super) fn on_the_way(&self, uuid: PlayerUuid) -> bool {
+        self.listed.as_ref().is_some_and(|listed| {
+            listed.uploading.contains(&uuid) && !listed.heads.contains_key(&uuid)
+        })
+    }
+
     pub(super) fn new(art: Vec<HeadArt>) -> Self {
         Self {
             art: art.into_iter().map(|head| (head.emoji, head)).collect(),
@@ -186,6 +193,25 @@ impl Core {
         actions
     }
 
+    // The player's head emoji as a card's text shows it, if the app has it. Asks for no upload.
+    pub(super) fn head_shown(&self, uuid: PlayerUuid) -> Option<String> {
+        let listed = self.head_emojis.listed.as_ref()?;
+        if listed.making_room.values().any(|room| *room == uuid) {
+            return None;
+        }
+        let emoji = listed.heads.get(&uuid)?;
+        let name = emoji_name(uuid, emoji.name);
+        Some(format!("<:{name}:{}>", emoji.id))
+    }
+
+    // Like head_shown, for a card that takes the head, so it goes later when the limit is near.
+    pub(super) fn head_there(&mut self, uuid: PlayerUuid, now: Instant) -> Option<String> {
+        let head = self.head_shown(uuid)?;
+        let listed = self.head_emojis.listed.as_mut()?;
+        listed.heads.get_mut(&uuid)?.used = Some(now);
+        Some(head)
+    }
+
     // The player's head emoji as a card's text shows it, or its upload when a card needs it for
     // the first time or its check is due.
     pub(super) fn head_emoji(
@@ -195,16 +221,17 @@ impl Core {
         out: &mut Vec<Action>,
     ) -> Ready {
         let wall = self.wall_time(now);
+        let there = self.head_there(uuid, now);
         let Some(listed) = &mut self.head_emojis.listed else {
             return Ready::Without;
         };
         if listed.making_room.values().any(|room| *room == uuid) {
             return Ready::Without;
         }
-        if let Some(emoji) = listed.heads.get_mut(&uuid) {
-            emoji.used = Some(now);
-            let name = emoji_name(uuid, emoji.name);
-            let head = Ready::Head(format!("<:{name}:{}>", emoji.id));
+        if let Some(head) = there
+            && let Some(emoji) = listed.heads.get_mut(&uuid)
+        {
+            let head = Ready::Head(head);
             // The old head shows while its check runs, so no post waits for the check.
             if listed.uploading.contains(&uuid)
                 || wall

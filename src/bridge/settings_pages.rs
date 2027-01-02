@@ -162,9 +162,10 @@ pub(super) static NEWS: Page = Page {
                 core.settings.season_of_jerry(),
             ];
             format!(
-                "Hypixel news\nHypixel status {} · SkyBlock updates {} · {} of {} SkyBlock events on",
+                "Hypixel news\nHypixel status {} · SkyBlock updates {} · Patch notes {} · {} of {} SkyBlock events on",
                 core.shown(Key::HypixelStatus),
                 core.shown(Key::SkyBlockUpdates),
+                core.shown(Key::PatchNotes),
                 skyblock_events.iter().filter(|on| **on).count(),
                 skyblock_events.len(),
             )
