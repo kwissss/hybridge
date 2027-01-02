@@ -5,6 +5,7 @@ use super::invites::prefix_invite;
 use super::lost_replies::{TOO_OLD, lost_reply};
 use super::mute_sync::mute;
 use super::player_links::{id, link};
+use super::raw_lines::raw_settings;
 use super::*;
 
 // The example of an ID in Discord's documentation, with its time in Unix milliseconds.
@@ -238,4 +239,15 @@ fn a_resent_message_that_waits_names_the_event_that_queued_it() {
     let (actions, note) = core.handle_traced(Event::Tick, at(500));
     assert_eq!(actions, [gc("Alice: two")]);
     assert_eq!(note.sent.unwrap().queued, Some(at(10)));
+}
+
+#[test]
+fn an_old_raw_line_of_the_test_webhook_goes() {
+    let webhook = message("").user;
+    let settings = raw_settings().with_test_webhook(webhook);
+    let (mut core, now) = settled_core_with(settings);
+    assert_eq!(
+        sends(core.handle(resent(id_ago(60_000), "/raw g online"), now)),
+        [Action::SendInGame("g online".into())]
+    );
 }
