@@ -12,7 +12,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "## 🏆 Winter Rush\n**Player001** won with 200 coleweight.\n🥇 **Player001** · 200\n🥈 **Player002** · 199\n🥉 **Player003** · 198"
+            "content": "## 🏆 Winter Rush\n**Player001** won with 200 Coleweight.\n🥇 **Player001** · 200\n🥈 **Player002** · 199\n🥉 **Player003** · 198"
           }
         ],
         "accessory": {

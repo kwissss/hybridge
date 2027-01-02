@@ -69,7 +69,7 @@ fn the_coleweight_boards_name_five_members_with_the_longest_names() {
     });
     assert_eq!(
         in_game(&mut core, "!cw top", now),
-        "Top coleweight, #1 WWWWWWWWWWWWW_13 130,003.25, \
+        "Top Coleweight, #1 WWWWWWWWWWWWW_13 130,003.25, \
          #2 WWWWWWWWWWWWW_12 120,003, \
          #3 WWWWWWWWWWWWW_11 110,002.75, \
          #4 WWWWWWWWWWWWW_10 100,002.5, \
@@ -78,7 +78,7 @@ fn the_coleweight_boards_name_five_members_with_the_longest_names() {
     let later = now + Duration::from_secs(10);
     assert_eq!(
         in_game(&mut core, "!cw month", later),
-        "Top coleweight (30d), #1 WWWWWWWWWWWWW_13 +130,003.25 (29d), \
+        "Top Coleweight (30d), #1 WWWWWWWWWWWWW_13 +130,003.25 (29d), \
          #2 WWWWWWWWWWWWW_12 +120,003 (29d), \
          #3 WWWWWWWWWWWWW_11 +110,002.75 (29d), \
          #4 WWWWWWWWWWWWW_10 +100,002.5 (29d), \
@@ -150,7 +150,7 @@ fn the_result_of_a_competition_is_whole_with_any_name_also_on_the_second_try() {
 #[test]
 fn a_result_without_a_gain_is_whole_with_the_longest_name_also_on_the_second_try() {
     let name = "🎄".repeat(40);
-    let text = format!("{name} is over. Nobody who signed up gained coleweight.");
+    let text = format!("{name} is over. Nobody who signed up gained Coleweight.");
     assert_whole_twice(ended(&name, |_| 0.0, 125), &text, 18);
 }
 
@@ -244,7 +244,7 @@ const ANSWERS_WITH_A_CUT_NAME: &[AnswerRow] = &[
         "!comp",
         |_| {},
         |name| {
-            format!("Nobody who signed up for {name} has gained coleweight yet. It ends in 29d 1h.")
+            format!("Nobody who signed up for {name} has gained Coleweight yet. It ends in 29d 1h.")
         },
         39,
     ),
@@ -293,6 +293,6 @@ fn a_name_of_digits_stays_apart_from_its_coleweight() {
     });
     assert_eq!(
         in_game(&mut core, "!cw top", now),
-        "Top coleweight, #1 12346 at 727.59, #2 12347 at 2"
+        "Top Coleweight, #1 12346 at 727.59, #2 12347 at 2"
     );
 }

@@ -46,7 +46,7 @@ impl AutoRanks {
 
 impl Core {
     // Hypixel's API policy allows no timer to read the guild or its members, so the run reads only
-    // the member list in the game and the coleweight places.
+    // the member list in the game and the Coleweight places.
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = self.rank_graces_tick();
         actions.extend(self.grace_notice_tick(now));
@@ -55,7 +55,9 @@ impl Core {
             actions.extend(self.fetch_places(&missing, now));
         }
         if !self.settings.auto_ranks() {
-            self.auto_ranks.run = None;
+            if let Some(since) = self.auto_ranks.run_since() {
+                actions.push(self.end_rank_run(Some(since)));
+            }
             return actions;
         }
         if self.guild_unconfirmed() {
@@ -74,7 +76,7 @@ impl Core {
         }
         let rules = self.auto_ranks.rules.clone();
         if let Some(rank) = self.needs_condition(&rules) {
-            self.auto_ranks.run = None;
+            actions.push(self.end_rank_run(Some(since)));
             let text = format!(
                 "Automatic ranks skipped today's run. {rank} needs a condition. Set one on the \
                  Automatic ranks page."
@@ -102,7 +104,15 @@ impl Core {
         self.auto_ranks.last_run = Some(wall);
         self.places_run_started(wall);
         self.want_member_list(ListWanted::Fresh, now);
-        Some(Action::Save(Part::LastRankRun(Some(wall))))
+        // A run that is on counts as due in the store, so a restart during it starts it again.
+        Some(Action::Save(Part::LastRankRun(None)))
+    }
+
+    // The next run is due a day after this time.
+    fn end_rank_run(&mut self, last_run: Option<SystemTime>) -> Action {
+        self.auto_ranks.run = None;
+        self.auto_ranks.last_run = last_run;
+        Action::Save(Part::LastRankRun(last_run))
     }
 
     // Without a last run, such as after new rules, the run waits for nothing.
@@ -155,16 +165,13 @@ impl Core {
         result: RunResult,
         now: Instant,
     ) -> Vec<Action> {
-        self.auto_ranks.run = None;
         let RunResult {
             mut judgement,
             outcomes,
         } = result;
         if !judgement.complete() {
             // The next run is due a day after the last, so the stored time moves back.
-            let again = since.checked_sub(DAY - RUN_AGAIN);
-            self.auto_ranks.last_run = again;
-            let mut actions = vec![Action::Save(Part::LastRankRun(again))];
+            let mut actions = vec![self.end_rank_run(since.checked_sub(DAY - RUN_AGAIN))];
             if !std::mem::replace(&mut self.auto_ranks.missed, true) {
                 let why = (judgement.waiting).unwrap_or("Hybridge couldn't look up every member.");
                 actions.push(run_skipped(format!(
@@ -174,7 +181,7 @@ impl Core {
             return actions;
         }
         self.auto_ranks.missed = false;
-        let mut actions = Vec::new();
+        let mut actions = vec![self.end_rank_run(Some(since))];
         actions.extend(self.places_checked(&judgement.places_failed));
         actions.extend(self.names_left_out(&judgement.left_out));
         (judgement.promotions)

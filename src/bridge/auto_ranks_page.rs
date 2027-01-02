@@ -51,7 +51,7 @@ const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridg
 pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
 pub(super) const NO_KEY: &str = "Automatic ranks need a Hypixel key. Set one on the host.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
-const PLACE_OFF: &str = "Write a coleweight place from 1 to 5,000, such as 1000, or off.";
+const PLACE_OFF: &str = "Write a Coleweight place from 1 to 5,000, such as 1000, or off.";
 
 fn condition_field(label: &str, value: Option<u32>) -> FormField {
     FormField {

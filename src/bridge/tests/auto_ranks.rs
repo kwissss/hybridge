@@ -333,7 +333,7 @@ fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
     assert!(
         saved.starts_with(
             "## Automatic ranks\n**Automatic ranks**\nOnce a day, moves members up by their \
-             days in the guild and their coleweight place.\n"
+             days in the guild and their Coleweight place.\n"
         ),
         "{saved}"
     );

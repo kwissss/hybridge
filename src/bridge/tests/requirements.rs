@@ -216,10 +216,10 @@ fn a_check_that_cannot_run_says_why() {
             both(),
             vec![level_of(212), answered(coleweight(STEVE), 502, "")],
             LEVEL_MET.into(),
-            no_place("The coleweight service didn't answer. Try again later."),
+            no_place("The Coleweight service didn't answer. Try again later."),
         ),
         (
-            "coleweight is off",
+            "Coleweight is off",
             both().with_coleweight(false),
             vec![level_of(212)],
             LEVEL_MET.into(),

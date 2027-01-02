@@ -85,7 +85,7 @@ fn a_result_shows_the_podium_beside_the_winners_head_and_the_next_seven_in_small
     assert_eq!(
         card.sections,
         [
-            "## 🏆 Winter Rush\n**Player001** won with 200 coleweight.\n\
+            "## 🏆 Winter Rush\n**Player001** won with 200 Coleweight.\n\
              🥇 **Player001** · 200\n🥈 **Player002** · 199\n🥉 **Player003** · 198",
             "-# #4 **Player004** · 197\n-# #5 **Player005** · 196\n-# #6 **Player006** · 195\n\
              -# #7 **Player007** · 194\n-# #8 **Player008** · 193\n-# #9 **Player009** · 192\n\
@@ -115,7 +115,7 @@ fn the_full_standings_open_on_the_page_of_the_reader() {
     let card = pressed(&mut core, &full, READER, now);
     assert_eq!(
         card.sections[0],
-        "## 🏆 Winter Rush\nYou are **#34** with 167 coleweight."
+        "## 🏆 Winter Rush\nYou are **#34** with 167 Coleweight."
     );
     let shown = rows(&card);
     assert_eq!(shown.len(), 20);
@@ -195,7 +195,7 @@ fn a_shared_first_place_shows_no_head() {
     let card = world.posts.last().unwrap();
     assert_eq!(card.head, None);
     assert!(card.sections[0].ends_with(
-        "**Alex and Bob** won with 5 coleweight.\n\
+        "**Alex and Bob** won with 5 Coleweight.\n\
          🥇 **Alex** · 5\n🥇 **Bob** · 5\n🥉 **Carl** · 1"
     ));
 }
@@ -213,7 +213,7 @@ fn a_running_competition_shows_its_full_standings_too() {
     // The member with ID 7 is Alex.
     assert_eq!(
         world.presses(&button, 7),
-        "## 🏆 Winter Rush\nYou are **#2** with 1 coleweight.\n\
+        "## 🏆 Winter Rush\nYou are **#2** with 1 Coleweight.\n\
          🥇 **Bob** · 3\n🥈 **Alex** · 1 ← you\n-# The last daily read was <t:1700179200:R>."
     );
     world.in_game("Alex", "!comp leave");
@@ -269,7 +269,7 @@ fn a_running_competition_with_more_than_ten_members_has_the_button_once_somebody
     let none = card(0.0);
     assert_eq!(
         none.sections[1],
-        "Nobody who signed up has gained coleweight yet."
+        "Nobody who signed up has gained Coleweight yet."
     );
     assert_eq!(none.buttons, []);
 }
@@ -290,7 +290,7 @@ fn between_the_end_and_the_result_the_button_shows_no_old_standings() {
     world.go_to(november(19, 1, 0));
     let result = world.presses(&format!("standings:{id}"), 7);
     assert!(
-        result.contains("You are **#2** with 1 coleweight."),
+        result.contains("You are **#2** with 1 Coleweight."),
         "{result}"
     );
 }
@@ -304,7 +304,7 @@ fn a_member_without_a_gain_stands_below_the_podium() {
     assert_eq!(
         world.posts.last().unwrap().sections[..2],
         [
-            "## 🏆 Winter Rush\n**Alex** won with 1 coleweight.\n🥇 **Alex** · 1",
+            "## 🏆 Winter Rush\n**Alex** won with 1 Coleweight.\n🥇 **Alex** · 1",
             "-# #2 **Bob** · 0"
         ]
     );

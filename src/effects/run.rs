@@ -374,6 +374,14 @@ impl Effects {
             Action::LogUnreadRelease { status } => {
                 warn!(status, "GitHub gave no version for the latest release");
             }
+            Action::LogUnreadPatchNotes { status, warns } => {
+                const TEXT: &str = "Hypixel's forum gave no patch notes";
+                if warns {
+                    warn!(status, "{TEXT}");
+                } else {
+                    info!(status, "{TEXT}");
+                }
+            }
             Action::LogKeyRequest(request) => key_requests::write(request),
             Action::LogPlayer(log) => player_log::write(&log),
             Action::Respond {

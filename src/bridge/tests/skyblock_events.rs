@@ -247,6 +247,7 @@ fn the_chat_page_says_how_many_skyblock_events_are_on() {
     let (mut core, now) = settled_core_with(
         settings()
             .with_hypixel_status(true)
+            .with_patch_notes(true)
             .with_new_mayor(true)
             .with_season_of_jerry(true),
     );
@@ -255,7 +256,8 @@ fn the_chat_page_says_how_many_skyblock_events_are_on() {
         now,
     );
     let panel = super::panel::panel_of(&opened);
-    let summary = "Hypixel status on · SkyBlock updates off · 2 of 5 SkyBlock events on";
+    let summary =
+        "Hypixel status on · SkyBlock updates off · Patch notes on · 2 of 5 SkyBlock events on";
     assert!(
         (panel.blocks.iter())
             .any(|block| matches!(block, Block::Section { text, .. } if text.contains(summary))),

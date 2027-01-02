@@ -9,7 +9,7 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 61] = [
+const SCHEMA: [&str; 62] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_accounts (uuid TEXT NOT NULL, discord INTEGER NOT NULL, PRIMARY KEY (uuid, discord)) STRICT",
@@ -43,6 +43,7 @@ const SCHEMA: [&str; 61] = [
     "CREATE TABLE join_links (uuid TEXT NOT NULL PRIMARY KEY, username TEXT NOT NULL, until INTEGER NOT NULL) STRICT",
     "CREATE TABLE kept_guild ( id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL, new_guild TEXT, confirmed INTEGER NOT NULL ) STRICT",
     "CREATE TABLE kept_guild_members (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT) STRICT",
+    "CREATE TABLE last_patch_notes (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
     "CREATE TABLE last_seen (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT",
     "CREATE TABLE left_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
     "CREATE TABLE limit_uses ( officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
@@ -400,6 +401,7 @@ fn the_stored_words_stay_as_released() {
             "auto_ranks.demote_lost_place",
             "hypixel_news.status",
             "hypixel_news.skyblock_updates",
+            "hypixel_news.patch_notes",
             "hypixel_news.new_mayor",
             "hypixel_news.election_opens",
             "hypixel_news.fishing_festival",

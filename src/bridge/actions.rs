@@ -238,6 +238,11 @@ pub enum Action {
     LogUnreadRelease {
         status: u16,
     },
+    // Hypixel's forum gave no patch notes, with the status of its answer, if it gave one.
+    LogUnreadPatchNotes {
+        status: Option<u16>,
+        warns: bool,
+    },
     // Logged: a request that carries a Hypixel key goes out.
     LogKeyRequest(KeyRequest),
     // Logged, with the player in fields of the line.

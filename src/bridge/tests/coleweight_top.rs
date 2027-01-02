@@ -40,7 +40,7 @@ fn cw_top_names_the_first_members_by_weight_in_the_game() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
         in_game(&mut core, "!cw top", now),
-        "Top coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
+        "Top Coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
     );
 }
 
@@ -49,7 +49,7 @@ fn cwtop_is_a_short_name_of_cw_top() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
         in_game(&mut core, "!cwtop", now),
-        "Top coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
+        "Top Coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
     );
 }
 
@@ -129,11 +129,11 @@ fn help_names_the_switch_that_is_off() {
     );
     assert_eq!(
         line(leaderboards_on()),
-        "!coleweighttop [period]. Show the guild by coleweight, or by the gain of 7 or 30 days. The short name is !cwtop."
+        "!coleweighttop [period]. Show the guild by Coleweight, or by the gain of 7 or 30 days. The short name is !cwtop."
     );
 }
 
-// A guild of 13 whose members have 1 to 13 coleweight, from player_01 to player_13.
+// A guild of 13 whose members have 1 to 13 Coleweight, from player_01 to player_13.
 pub(super) fn guild_of_13(also: impl FnOnce(&[PlayerUuid], &mut Kept)) -> (Core, Instant) {
     guild_of_13_named(|index| format!("player_{index:02}"), also)
 }
@@ -235,7 +235,7 @@ fn the_full_standings_show_every_weight_and_the_place_of_the_reader() {
     let shown = pressed(&mut core, &buttons[0], now);
     assert_eq!(
         shown[0],
-        "**Coleweight top**\nYou are **#12** with 2 coleweight."
+        "**Coleweight top**\nYou are **#12** with 2 Coleweight."
     );
     let rows: Vec<&str> = shown[1].lines().collect();
     assert_eq!(rows.len(), 13);
@@ -304,7 +304,7 @@ fn the_button_of_an_old_card_says_why_there_are_no_standings() {
     assert_eq!(shown, [format!("**Coleweight top**\n{unread}")]);
     let (mut core, now) = settled_core_with(leaderboards_on());
     let shown = pressed(&mut core, "standings:weights", now);
-    let none = "There are no coleweights yet. Hybridge reads every member once a day.";
+    let none = "There are no Coleweights yet. Hybridge reads every member once a day.";
     assert_eq!(shown, [format!("**Coleweight top**\n{none}")]);
 }
 
@@ -336,12 +336,12 @@ fn before_the_member_list_is_read_the_boards_say_so() {
     };
     let not_read = "The bridge has not read the member list yet. Try again in a minute.";
     for (command, period, known) in [
-        ("!cw top", "", "Top coleweight, #1 Alex 105"),
-        ("!cw week", "week", "Top coleweight (7d), #1 Alex +5 (1d)"),
+        ("!cw top", "", "Top Coleweight, #1 Alex 105"),
+        ("!cw week", "week", "Top Coleweight (7d), #1 Alex +5 (1d)"),
         (
             "!cw month",
             "month",
-            "Top coleweight (30d), #1 Alex +5 (1d)",
+            "Top Coleweight (30d), #1 Alex +5 (1d)",
         ),
     ] {
         let (mut core, now) = ready_core_with((leaderboards_on(), kept()));

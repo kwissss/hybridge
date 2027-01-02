@@ -79,7 +79,7 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
     let place = rule.global_place.map(|lowest| {
         let shown = (prospects.place)
             .map_or_else(|| "unknown".into(), |place| bold(thousands(place.into())));
-        let place = format!("coleweight place {shown} (needs {}", top(lowest));
+        let place = format!("Coleweight place {shown} (needs {}", top(lowest));
         Condition {
             text: match detail {
                 Some(detail) => format!("{place}{detail})"),
@@ -235,7 +235,7 @@ impl Core {
             }
         };
         let text = |rank: &str, when: &str| {
-            format!("Without a coleweight place in {place}, they lose {rank} {when}.")
+            format!("Without a Coleweight place in {place}, they lose {rank} {when}.")
         };
         Some(Loss {
             game: text(rank.as_str(), &game),

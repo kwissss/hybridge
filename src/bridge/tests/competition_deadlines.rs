@@ -53,7 +53,7 @@ fn sign_ups_close_at_the_end_of_their_last_day() {
     ));
     world.go_to(november(16, 0, 5));
     assert!(world.lines.iter().any(|line| line
-        == "Winter Rush has started. Whoever gains the most coleweight by the end of 2023-11-18 \
+        == "Winter Rush has started. Whoever gains the most Coleweight by the end of 2023-11-18 \
             UTC wins. Sign up with !comp join by the end of 2023-11-16 UTC."));
     world.go_to(november(16, 23, 50));
     let line = world.in_game("Bob", "!comp join");
@@ -116,7 +116,7 @@ fn sign_ups_can_close_before_the_start() {
     world.forget();
     world.go_to(november(16, 0, 5));
     assert!(world.lines.iter().any(|line| line
-        == "Winter Rush has started. Whoever gains the most coleweight by the end of 2023-11-18 \
+        == "Winter Rush has started. Whoever gains the most Coleweight by the end of 2023-11-18 \
             UTC wins. Sign-ups are closed."));
 }
 

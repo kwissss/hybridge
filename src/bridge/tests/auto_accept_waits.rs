@@ -66,7 +66,7 @@ fn a_change_while_the_level_is_on_its_way_stops_auto_accept() {
     assert_eq!(wrong, [""; 0]);
 }
 
-// Steve asks to join, and the coleweight service has not sent his place yet.
+// Steve asks to join, and the Coleweight service has not sent his place yet.
 fn place_waits() -> (Core, Instant) {
     let (settings, kept) = open_waitlist();
     let settings = settings
@@ -197,7 +197,7 @@ fn a_ban_shows_on_the_card_of_a_player_whom_the_level_rules_out() {
     }
 }
 
-// With coleweight off, the waitlist takes Steve without his place.
+// With Coleweight off, the waitlist takes Steve without his place.
 #[test]
 fn an_offer_while_the_coleweight_is_on_its_way_lets_the_player_in() {
     for (label, offered) in [("control: no offer", false), ("an offer", true)] {
@@ -387,9 +387,9 @@ fn a_minimum_added_while_the_other_answer_is_on_its_way_counts() {
 
 #[test]
 fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
-    let place = "⛏️ 727.59 coleweight (Banana), place 100.";
+    let place = "⛏️ 727.59 Coleweight (Banana), place 100.";
     let level_waits = "📈 Still looking up the SkyBlock level.";
-    let place_waits = "⛏️ Still looking up the coleweight.";
+    let place_waits = "⛏️ Still looking up the Coleweight.";
     let cases = [
         (
             (0, Some(5_000)),
@@ -404,7 +404,7 @@ fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
             ("text:joining.max_coleweight_place", "5000"),
             coleweight(STEVE),
             level_200(),
-            "the coleweight",
+            "the Coleweight",
             vec![
                 NOT_BANNED,
                 LEVEL_200,

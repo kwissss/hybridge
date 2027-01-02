@@ -64,8 +64,8 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `!trees [player] [profile]`                                                                                                   | shows the Tree Gifts of each tree                                                                                                       |
 | `!forge [player] [profile]`                                                                                                   | shows what a player has in the [Forge](#mining), and when each item is ready                                                            |
 | `!fetchur`                                                                                                                    | shows which item Fetchur wants today, and when the next one comes                                                                       |
-| `coleweight [player]`                                                                                                         | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
-| `coleweighttop [period]`                                                                                                      | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
+| `coleweight [player]`                                                                                                         | shows a player's Coleweight, their place on the public leaderboard, and their percentile                                                |
+| `coleweighttop [period]`                                                                                                      | ranks the guild by Coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
 | `competition [action]`                                                                                                        | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
 | `online [rank] [count]`                                                                                                       | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `!seen <player>`                                                                                                              | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
@@ -160,7 +160,7 @@ An officer can set a notice for another player, by name or by tag, with the `pla
 
 ## Minimums
 
-A guild can ask new players for a SkyBlock level and a coleweight place, which an admin sets on the Joining page of `/config`. `/requirements` shows each minimum that is set beside the value of the player. Without a player, it checks your linked account.
+A guild can ask new players for a SkyBlock level and a Coleweight place, which an admin sets on the Joining page of `/config`. `/requirements` shows each minimum that is set beside the value of the player. Without a player, it checks your linked account.
 
 When Hybridge can't check a minimum, the answer says why, for example that the player's SkyBlock API is hidden. An officer also sees when the player is banned from the guild.
 
@@ -331,17 +331,17 @@ An admin turns the command off with the setting `commands.networth`, on the Comm
 
 ## Coleweight
 
-`coleweight` (or `cw`) answers with a player's coleweight, a weight for mining, and with their place and percentile on the public leaderboard of [ninjune.dev](https://ninjune.dev). The card on Discord also shows how much of the weight comes from mining experience, powder, collections, and the rest. The service of someone else at ninjune.dev works all of this out, and Hybridge shows it as it is.
+`coleweight` (or `cw`) answers with a player's Coleweight, a weight for mining, and with their place and percentile on the public leaderboard of [ninjune.dev](https://ninjune.dev). The card on Discord also shows how much of the weight comes from mining experience, powder, collections, and the rest. The service of someone else at ninjune.dev works all of this out, and Hybridge shows it as it is.
 
-The weight is the one of the profile that the answer names, and the coleweight place can come from another profile of the player. The answer in the game rounds a weight from 100 on to a whole number, and the card on Discord shows it in full. In the game and in a bridge channel, a percentile below 1% is left out, because the place alone says enough there. The card always shows it.
+The weight is the one of the profile that the answer names, and the Coleweight place can come from another profile of the player. The answer in the game rounds a weight from 100 on to a whole number, and the card on Discord shows it in full. In the game and in a bridge channel, a percentile below 1% is left out, because the place alone says enough there. The card always shows it.
 
-A player whose SkyBlock API is hidden has no coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
+A player whose SkyBlock API is hidden has no Coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
 
-`nextrank` shows the coleweight place that the next rank asks for, and the coleweight that is missing for it. A member who lost the coleweight place of their rank also sees how long they keep the rank.
+`nextrank` shows the Coleweight place that the next rank asks for, and the Coleweight that is missing for it. A member who lost the Coleweight place of their rank also sees how long they keep the rank.
 
-`nextrank` leaves the missing coleweight out when Hybridge can't read the public leaderboard of ninjune.dev, and for a player below place 5,000, unless ninjune.dev lists exactly one profile for them, because the weight and the place may then belong to different profiles.
+`nextrank` leaves the missing Coleweight out when Hybridge can't read the public leaderboard of ninjune.dev, and for a player below place 5,000, unless ninjune.dev lists exactly one profile for them, because the weight and the place may then belong to different profiles.
 
-`cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first five, and Discord the first ten with a "Full standings" button for the rest. Only `/coleweight` finds a player whose name is one of these words.
+`cw top` (or `/coleweighttop`) ranks the guild by Coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first five, and Discord the first ten with a "Full standings" button for the rest. Only `/coleweight` finds a player whose name is one of these words.
 
 While the leaderboards are on, `coleweight` also shows what a guild member gained in 7 days, and the purge list shows the 30 days. A member with less history shows the days behind the gain, such as `12.5 in 3 days`, or `+12.5 (3d)` in the line of `cw week`. A gain of 0 shows only on the card of `coleweight`, and its line in the game and in a bridge channel leaves it out. The gain counts every profile that the daily reads saw, so it can be higher than the weight that `coleweight` shows for one profile.
 
@@ -353,7 +353,7 @@ An admin turns all of this off with the setting `coleweight.enabled`, on the Com
 
 ## Competitions
 
-An admin plans a competition on the Competitions page of `/config`, with a name, a first day, a last day, and optionally a last day to sign up. It runs for whole days in UTC, and the last day counts in full. Whoever gains the most coleweight wins, and there are no prizes. Competitions need the [leaderboards](#coleweight).
+An admin plans a competition on the Competitions page of `/config`, with a name, a first day, a last day, and optionally a last day to sign up. It runs for whole days in UTC, and the last day counts in full. Whoever gains the most Coleweight wins, and there are no prizes. Competitions need the [leaderboards](#coleweight).
 
 `competition join` (or `comp join`) signs you up, and `competition leave` signs you off. You can sign up until the end, or until the last day to sign up when the admin set one, and your gain counts from the start. The buttons and the command on Discord need a linked account.
 

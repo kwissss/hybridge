@@ -240,7 +240,7 @@ fn a_banned_member_of_the_other_guild_is_kicked_only_after_the_confirmation() {
 }
 
 fn run_starts(actions: &[Action]) -> bool {
-    (actions.iter()).any(|action| matches!(action, Action::Save(Part::LastRankRun(Some(_)))))
+    (actions.iter()).any(|action| matches!(action, Action::Save(Part::LastRankRun(None))))
 }
 
 fn ranks_world(name: &str) -> World {

@@ -146,6 +146,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::LoginNotices, "notifications"),
         (Key::HypixelStatus, "news"),
         (Key::SkyBlockUpdates, "news"),
+        (Key::PatchNotes, "news"),
         (Key::NewMayor, "news"),
         (Key::ElectionOpens, "news"),
         (Key::FishingFestival, "news"),
