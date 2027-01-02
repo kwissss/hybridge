@@ -108,7 +108,10 @@ impl Core {
         let name = festival.name();
         let end = unix(day.start() + Festival::LENGTH);
         self.post_skyblock_event(
-            format!("### The {name} has started\nUntil <t:{end}:t>."),
+            format!(
+                "### {} {name} has started\nIt ends at <t:{end}:t>, <t:{end}:R>.",
+                festival.icon()
+            ),
             format!("The {name} has started. It lasts 1h."),
         )
     }
