@@ -82,8 +82,8 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
     assert!(
         actions.contains(&card_to(
             GUILD_CHANNEL,
-            notification(
-                "[MVP+] Alex was kicked from the guild by Alice (Discord)!",
+            guild_notifications::notification_text(
+                "**[MVP+] Alex** was kicked from the guild by Alice (Discord)!",
                 RED
             )
         )),

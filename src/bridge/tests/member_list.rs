@@ -1,4 +1,4 @@
-use super::guild_notifications::{LEVEL_UP, guild_news};
+use super::guild_notifications::{LEVEL_UP, notification_text};
 use super::marks::list_long_marks;
 use super::members_page::{feed, four_members, list_of, listed};
 use super::own_permissions::read_sent;
@@ -355,7 +355,7 @@ fn a_guild_level_up_while_the_member_list_is_read_is_posted_and_the_list_still_r
         without_saves(level_up),
         [card_to(
             GUILD_CHANNEL,
-            guild_news("The Guild has reached Level 12!")
+            notification_text("The guild has reached level **12**!", GREEN)
         )]
     );
     feed(&mut core, four_members(), now + Duration::from_secs(6));

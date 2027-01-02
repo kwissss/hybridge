@@ -159,8 +159,8 @@ fn promotions_name_the_officer_at_the_end() {
         actions.last(),
         Some(&card_to(
             GUILD_CHANNEL,
-            notification(
-                "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
+            guild_notifications::notification_text(
+                "**[VIP] Steve** was promoted from Member to Officer by Alice (Discord)",
                 GREEN
             )
         ))
@@ -288,8 +288,8 @@ fn setrank_runs_and_names_the_officer() {
             ]),
             card_to(
                 GUILD_CHANNEL,
-                notification(
-                    "[VIP] Steve was promoted from Member to Officer by Alice (Discord)",
+                guild_notifications::notification_text(
+                    "**[VIP] Steve** was promoted from Member to Officer by Alice (Discord)",
                     GREEN
                 )
             ),
@@ -311,7 +311,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
             vec!["everyone", "1h"],
             "g mute everyone 1h",
             "[MVP+] TIDEWATERRRRRRRR has muted the guild chat for 1h",
-            "Alice (Discord) has muted the guild chat for 1h",
+            "Alice (Discord) muted the guild chat for **1h**",
             RED,
         ),
         (
@@ -319,7 +319,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
             vec!["everyone"],
             "g unmute everyone",
             "[MVP+] TIDEWATERRRRRRRR has unmuted the guild chat!",
-            "Alice (Discord) has unmuted the guild chat!",
+            "Alice (Discord) unmuted the guild chat",
             GREEN,
         ),
     ];
@@ -339,7 +339,10 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
         );
         assert_eq!(
             actions.last(),
-            Some(&card_to(GUILD_CHANNEL, notification(notice, color))),
+            Some(&card_to(
+                GUILD_CHANNEL,
+                guild_notifications::notification_text(notice, color)
+            )),
             "{command}"
         );
     }
