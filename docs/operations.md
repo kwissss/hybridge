@@ -160,7 +160,7 @@ After a lost connection, Hybridge reconnects by itself. It waits longer after ea
 
 After a lost connection to Discord, Hybridge also gets the messages that it missed. One that is 15 seconds old or older doesn't go into the game, and no command in it runs. The author gets a reaction and a reply that asks them to send it again.
 
-While Hybridge is disconnected, the log channel gets the same error of a failed try only once. The alert at the end, "Connected to Hypixel", says from when to when Hybridge was offline, and how many tries failed. The logs have every failed try.
+While Hybridge is disconnected, the log channel gets the same error of a failed try only once. The alert at the end, "Connected to Hypixel", says from when to when Hybridge was offline, and how many tries failed. If Hypixel and Discord were not connected at the same time since the start, the alert is "Bridge is online" instead, without these details. The logs have every failed try.
 
 Hybridge posts the alert "Reconnecting stopped" and stops reconnecting in three cases:
 

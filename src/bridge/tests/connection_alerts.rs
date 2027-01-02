@@ -26,6 +26,79 @@ fn a_start_posts_one_alert_for_both_sides() {
     );
 }
 
+// Each step comes one second after the one before it.
+fn each_second<const N: usize>(steps: [(Event, Vec<Action>); N]) {
+    let mut core = core_from(settings());
+    let start = Instant::now();
+    for (step, (event, expected)) in steps.into_iter().enumerate() {
+        let now = start + Duration::from_secs(step as u64);
+        assert_eq!(
+            without_saves(without_sends(core.handle(event, now))),
+            expected,
+            "step {step}"
+        );
+    }
+}
+
+#[test]
+fn a_start_does_not_say_online_while_hypixel_is_down_again() {
+    each_second([
+        (Event::Connected(Side::Minecraft), vec![]),
+        (
+            Event::Disconnected(Side::Minecraft),
+            vec![disconnected_alert(None, 1)],
+        ),
+        (Event::Connected(Side::Discord), vec![]),
+        (
+            Event::Connected(Side::Minecraft),
+            vec![
+                back_online("Connected", 3),
+                Action::SetReadiness(true),
+                notice("-# 🟢\u{2002}Bridge is online."),
+            ],
+        ),
+        (
+            Event::Disconnected(Side::Minecraft),
+            vec![
+                disconnected_alert(None, 4),
+                Action::SetReadiness(false),
+                notice("-# ⚫\u{2002}Bridge is offline."),
+            ],
+        ),
+        (
+            Event::Connected(Side::Minecraft),
+            vec![
+                bridge_alert(
+                    AlertKind::Connected,
+                    "Connected to Hypixel",
+                    GREEN,
+                    &[("Offline", "<t:1700000004:T> to <t:1700000005:T>")],
+                    5,
+                ),
+                Action::SetReadiness(true),
+                notice("-# 🟢\u{2002}Bridge is online."),
+            ],
+        ),
+    ]);
+}
+
+#[test]
+fn a_start_does_not_say_online_while_discord_is_down_again() {
+    each_second([
+        (Event::Connected(Side::Discord), vec![]),
+        (Event::Disconnected(Side::Discord), vec![]),
+        (Event::Connected(Side::Minecraft), vec![]),
+        (
+            Event::Connected(Side::Discord),
+            vec![
+                back_online("Connected", 3),
+                Action::SetReadiness(true),
+                notice("-# 🟢\u{2002}Bridge is online."),
+            ],
+        ),
+    ]);
+}
+
 #[test]
 fn connection_changes_raise_alerts() {
     let mut core = core_from(settings());

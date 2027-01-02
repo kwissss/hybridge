@@ -49,9 +49,10 @@ pub(super) struct Connections {
     announced_online: bool,
     silence: SilenceWatch,
     pub(super) outage: Outage,
-    // The sides that were up since the start. The first connect of each waits for the other,
-    // and both get one alert.
+    // The sides that were up since the start. The first connect of each posts no alert of its own.
     came_up: Vec<Side>,
+    // The one alert for both sides, which waits until both are up at the same time.
+    start_alerted: bool,
 }
 
 impl Connections {
@@ -151,11 +152,10 @@ impl Connections {
             self.came_up.push(side);
         }
         let mut transition = Transition::default();
-        if first {
-            if self.came_up.len() == 2 {
-                transition.alert = Some(Action::alert(AlertKind::BackOnline, online(account)));
-            }
-        } else if !quiet {
+        if self.ready() && !self.start_alerted {
+            self.start_alerted = true;
+            transition.alert = Some(Action::alert(AlertKind::BackOnline, online(account)));
+        } else if !first && !quiet {
             let (kind, entry) = if up {
                 let offline = since.map(|since| offline(at - now.duration_since(since), at));
                 (
