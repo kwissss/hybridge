@@ -1,8 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::answer_style::thousands;
 use super::cards::{GREEN, RED, YELLOW};
+use super::coleweight::top;
 use super::commands::Invocation;
 use super::commands::next_rank::NEXT_RANK;
 use super::commands::requirements::REQUIREMENTS;
@@ -193,12 +193,8 @@ impl Core {
     fn progress_without_link(&self) -> Card {
         let level = self.settings.min_level();
         let level = (level > 0).then(|| format!("SkyBlock level {level}"));
-        let place = (self.settings.max_coleweight_place()).map(|lowest| {
-            format!(
-                "a place in the top {} in Coleweight",
-                thousands(lowest.into())
-            )
-        });
+        let place = (self.settings.max_coleweight_place())
+            .map(|lowest| format!("a place in {} in Coleweight", top(lowest)));
         let asked: Vec<String> = level.into_iter().chain(place).collect();
         let text = if asked.is_empty() {
             "Link your Minecraft account first.".into()

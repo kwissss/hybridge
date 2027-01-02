@@ -114,7 +114,6 @@ fn the_link_message_gets_one_edit_after_each_start() {
     }
 }
 
-// An admin sets a minimum on the Joining page.
 fn set_minimum(core: &mut Core, setting: &str, value: &str, now: Instant) -> Vec<Action> {
     let open = member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1");
     core.handle(open, now);

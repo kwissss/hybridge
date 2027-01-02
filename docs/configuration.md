@@ -114,7 +114,7 @@ The name goes sooner when the player gets a link or leaves the guild, when the a
 With `discord.link_channel`, Hybridge posts the link message in that channel. It has two buttons, and only the member who presses one sees the answer:
 
 - Link my account asks for the Minecraft name and links as [`/link <player>`](commands.md#commands) does. If the Hypixel profile can't link the member, the answer has a code for guild chat. There is no code when the profile names the member, but the player is outside the guild and linked to another member: an admin has to change that link. Without a Hypixel key, the press gives a code at once.
-- Check my progress shows a guild member what [`nextrank`](commands.md#commands) shows, and a linked player outside the guild what [`requirements`](commands.md#commands) shows. While automatic ranks can't run, everyone with a link sees the requirements. Without a link, the answer says what the guild asks for and has the button Link my account.
+- Check my progress does the same as [`nextrank`](commands.md#commands) for a guild member, which also promotes them, and the same as [`requirements`](commands.md#commands) for a linked player outside the guild. While automatic ranks can't run, it shows everyone with a link the requirements. Without a link, the answer has the button Link my account, and says what the guild asks for if it has a minimum.
 
 The button Check my progress is there while automatic ranks can run, or while the guild has a minimum SkyBlock level or a minimum Coleweight place. Hybridge updates the message when that changes.
 

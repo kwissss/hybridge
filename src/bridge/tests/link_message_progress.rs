@@ -195,7 +195,7 @@ fn a_member_gets_the_requirements_while_the_bridge_can_give_no_ranks() {
 }
 
 #[test]
-fn a_member_gets_the_requirements_until_an_admin_confirms_the_guild() {
+fn a_member_gets_the_requirements_while_no_admin_confirmed_the_guild() {
     let settings = (synced_settings().0)
         .with_auto_ranks(true)
         .with_min_level(200);
