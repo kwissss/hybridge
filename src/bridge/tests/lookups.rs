@@ -253,7 +253,7 @@ fn a_slash_lookup_in_a_bridge_channel_also_answers_in_game() {
         sends_over_time(&mut core, actions, now),
         [
             gc("Alice: /coleweight Steve"),
-            gc("Steve (Banana) has 728 coleweight (#17,745, top 13.33%)."),
+            gc("Steve (Banana) has 728 Coleweight (#17,745, top 13.33%)."),
         ]
     );
 

@@ -114,7 +114,7 @@ fn auto_accept_and_the_waitlist_judge_each_answer_alike() {
 
 #[test]
 fn the_waitlist_still_judges_a_place_that_comes_after_coleweight_goes_off() {
-    let missed = "You're at coleweight place 5,001, and the guild asks for the top 5,000. Press Join again once you reach it.";
+    let missed = "You're at Coleweight place 5,001, and the guild asks for the top 5,000. Press Join again once you reach it.";
     for (place, text, color) in [(5_000, JOINED, GREEN), (5_001, missed, RED)] {
         let (settings, kept) = open_waitlist();
         let settings = Minimum::Place.settings(settings);

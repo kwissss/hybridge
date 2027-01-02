@@ -108,7 +108,7 @@ pub(super) fn alerts(actions: &[Action]) -> Vec<&Action> {
 
 pub(super) fn unchecked(names: &str) -> Action {
     let text = format!(
-        "Automatic ranks couldn't check the coleweight of {names}, so they stay at their rank. The next daily run tries again."
+        "Automatic ranks couldn't check the Coleweight of {names}, so they stay at their rank. The next daily run tries again."
     );
     alert(AlertKind::AutoRanksUnchecked, &text, YELLOW)
 }
@@ -167,7 +167,7 @@ fn the_audit_of_a_promotion_names_the_place_that_the_rule_asks_for() {
     assert_eq!(promotions(&all), ["Alex Elite"]);
     let promoted = "[MVP+] Alex was promoted from Member to Elite";
     let replied = core.handle(line(promoted), at);
-    let reason = "From Member to Elite, whose rule asks for 200 days in the guild and coleweight place in the top 5,000.";
+    let reason = "From Member to Elite, whose rule asks for 200 days in the guild and Coleweight place in the top 5,000.";
     assert!(
         replied.iter().any(|action| matches!(action,
             Action::Audit { card, .. } if format!("{card:?}").contains(reason))),
@@ -348,7 +348,7 @@ fn while_coleweight_is_off_nobody_moves_to_a_rank_with_a_place_and_the_others_go
     let sent = sends_over_time(&mut core, listed, later);
     assert_eq!(promotions(&sent)[0], "Alex Elite");
     let problem =
-        "⚠️ **Nobody can move up to Officer** while coleweight is off on the Commands page.";
+        "⚠️ **Nobody can move up to Officer** while Coleweight is off on the Commands page.";
     let open = member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1");
     let opened = core.handle(open, later);
     let page = panel_of(&opened);

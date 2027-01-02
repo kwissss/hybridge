@@ -8,8 +8,8 @@ use super::fun::{alex_types, steve_types};
 use super::interaction_answers::slash_with;
 use super::*;
 
-const PLAIN: &str = "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%).";
-const BOLD: &str = "**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**).";
+const PLAIN: &str = "Alex (Apple) has 1,491 Coleweight (#6,560, top 4.93%).";
+const BOLD: &str = "**Alex** (Apple) has **1,491** Coleweight (**#6,560**, top **4.93%**).";
 
 fn on_profile(profile: &str) -> String {
     changed(|body| {
@@ -48,8 +48,8 @@ fn the_bridge_channel_shows_the_name_and_the_numbers_of_cw_in_bold() {
         (vec![(ALEX, 9, 0.0), (ALEX, 0, 0.0)], PLAIN, BOLD),
         (
             vec![(ALEX, 9, 0.0), (ALEX, 0, 12.5)],
-            "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%), +12.5 in 7 days.",
-            "**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 \
+            "Alex (Apple) has 1,491 Coleweight (#6,560, top 4.93%), +12.5 in 7 days.",
+            "**Alex** (Apple) has **1,491** Coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 \
              days.",
         ),
     ] {
@@ -109,12 +109,12 @@ fn cw_leaves_the_percentage_out_below_1_percent() {
         let mut actions = core.handle(alex_types("!cw"), now);
         actions.extend(core.handle(fetched(coleweight(ALEX), &body), now));
         let bold =
-            format!("**Alex** (Apple) has **1,491** coleweight ({bold}), **+12.5** in 7 days.");
+            format!("**Alex** (Apple) has **1,491** Coleweight ({bold}), **+12.5** in 7 days.");
         assert_eq!(
             last_shown(&mut core, actions, now),
             [
                 Some(Action::SendInGame(format!(
-                    "gc Alex (Apple) has 1,491 coleweight ({plain}), +12.5 in 7 days."
+                    "gc Alex (Apple) has 1,491 Coleweight ({plain}), +12.5 in 7 days."
                 ))),
                 Some(post_to(GUILD_CHANNEL, &bold))
             ]
@@ -142,29 +142,29 @@ fn a_line_of_cw_that_the_game_gets_changed_shows_without_bold() {
             "a filtered name",
             "ALEX",
             "Apple",
-            "[censored] (Apple) has 1,491 coleweight (#6,560, top 4.93%).",
-            "[censored] (Apple) has 1,491 coleweight (#6,560, top 4.93%).",
+            "[censored] (Apple) has 1,491 Coleweight (#6,560, top 4.93%).",
+            "[censored] (Apple) has 1,491 Coleweight (#6,560, top 4.93%).",
         ),
         (
             "a filtered profile",
             "apple",
             "Apple",
-            "Alex ([censored]) has 1,491 coleweight (#6,560, top 4.93%).",
-            "Alex ([censored]) has 1,491 coleweight (#6,560, top 4.93%).",
+            "Alex ([censored]) has 1,491 Coleweight (#6,560, top 4.93%).",
+            "Alex ([censored]) has 1,491 Coleweight (#6,560, top 4.93%).",
         ),
         (
             "a phrase over the name and the profile",
             "alex apple",
             "Apple",
-            "[censored]) has 1,491 coleweight (#6,560, top 4.93%).",
-            "[censored]) has 1,491 coleweight (#6,560, top 4.93%).",
+            "[censored]) has 1,491 Coleweight (#6,560, top 4.93%).",
+            "[censored]) has 1,491 Coleweight (#6,560, top 4.93%).",
         ),
         (
             "a rewrite for Hypixel",
             "badword",
             "ez",
-            "Alex (_ez) has 1,491 coleweight (#6,560, top 4.93%).",
-            "Alex (\\_ez) has 1,491 coleweight (#6,560, top 4.93%).",
+            "Alex (_ez) has 1,491 Coleweight (#6,560, top 4.93%).",
+            "Alex (\\_ez) has 1,491 Coleweight (#6,560, top 4.93%).",
         ),
         ("the length limit", "badword", &"a".repeat(300), &cut, &cut),
         ("no change", "badword", "Apple", PLAIN, BOLD),
@@ -197,8 +197,8 @@ fn shown_for_steve(body: &str) -> [Option<Action>; 2] {
 
 #[test]
 fn cw_shows_markdown_in_the_name_and_the_profile_as_typed_beside_the_bold() {
-    let game = "_Steve_ (*Apple*) has 1,491 coleweight (#6,560, top 4.93%).";
-    let discord = "**\\_Steve\\_** (\\*Apple\\*) has **1,491** coleweight (**#6,560**, top \
+    let game = "_Steve_ (*Apple*) has 1,491 Coleweight (#6,560, top 4.93%).";
+    let discord = "**\\_Steve\\_** (\\*Apple\\*) has **1,491** Coleweight (**#6,560**, top \
                    **4.93%**).";
     assert_eq!(
         shown_for_steve(&on_profile("*Apple*")),
@@ -208,8 +208,8 @@ fn cw_shows_markdown_in_the_name_and_the_profile_as_typed_beside_the_bold() {
 
 #[test]
 fn an_answer_without_bold_is_the_line_of_the_game_with_its_markdown_escaped() {
-    let game = "_Steve_'s SkyBlock API is hidden, so there's no coleweight.";
-    let discord = "\\_Steve\\_'s SkyBlock API is hidden, so there's no coleweight.";
+    let game = "_Steve_'s SkyBlock API is hidden, so there's no Coleweight.";
+    let discord = "\\_Steve\\_'s SkyBlock API is hidden, so there's no Coleweight.";
     assert_eq!(
         shown_for_steve(&hidden()),
         [Some(gc(game)), Some(post_to(GUILD_CHANNEL, discord))]

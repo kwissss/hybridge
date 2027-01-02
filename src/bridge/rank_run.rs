@@ -46,7 +46,7 @@ impl AutoRanks {
 
 impl Core {
     // Hypixel's API policy allows no timer to read the guild or its members, so the run reads only
-    // the member list in the game and the coleweight places.
+    // the member list in the game and the Coleweight places.
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = self.rank_graces_tick();
         actions.extend(self.grace_notice_tick(now));

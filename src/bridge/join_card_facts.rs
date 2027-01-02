@@ -8,19 +8,19 @@ use super::player_api::Profile;
 use super::waitlist::waiting;
 use super::{Core, Mark, PlayerUuid};
 
-pub(super) const COLEWEIGHT_WAITS: &str = "⛏️ Still looking up the coleweight.";
+pub(super) const COLEWEIGHT_WAITS: &str = "⛏️ Still looking up the Coleweight.";
 
 pub(super) fn coleweight_line(read: &FoundColeweight) -> String {
     match read {
         Ok(Some(read)) => format!(
-            "⛏️ {} coleweight ({}), place {}.",
+            "⛏️ {} Coleweight ({}), place {}.",
             decimals(read.weight),
             OutsideText::from(&read.profile),
             thousands(u64::from(read.place))
         ),
-        Ok(None) => "⛏️ No coleweight, because the SkyBlock API is hidden.".into(),
+        Ok(None) => "⛏️ No Coleweight, because the SkyBlock API is hidden.".into(),
         Err(text) => format!(
-            "⛏️ Couldn't check the coleweight. {}",
+            "⛏️ Couldn't check the Coleweight. {}",
             OutsideText::from(text)
         ),
     }

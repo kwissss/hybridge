@@ -116,7 +116,7 @@ impl Core {
             None => "Run /link first.".into(),
         };
         let mut sections = vec![
-            format!("{heading}\nWho gains the most coleweight?\n{days}"),
+            format!("{heading}\nWho gains the most Coleweight?\n{days}"),
             format!("**{}**", signed_up(competition.players().count())),
         ];
         let mut buttons = buttons(competition.id, takes_sign_ups);
@@ -146,7 +146,7 @@ impl Core {
         let sign_up = self.sign_up_hint(competition, wall);
         let told = |name: &str| {
             format!(
-                "{name} {begins}. Whoever gains the most coleweight by the end of {last} UTC \
+                "{name} {begins}. Whoever gains the most Coleweight by the end of {last} UTC \
                  wins. {sign_up}"
             )
         };

@@ -126,7 +126,7 @@ impl Core {
         now: Instant,
     ) -> Result<Vec<Action>, String> {
         if !self.settings.leaderboards() {
-            return Err("Turn on the coleweight leaderboards under Chat › Commands first.".into());
+            return Err("Turn on the Coleweight leaderboards under Chat › Commands first.".into());
         }
         if self.open_competitions().count() >= MOST {
             return Err(format!(

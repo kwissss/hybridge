@@ -63,9 +63,9 @@ fn a_player_who_joins_before_the_card_goes_out_gets_no_card_and_no_accept() {
     let least_level = || settings().with_auto_accept(true).with_min_level(200);
     for joins in [true, false] {
         for (label, settings, at, late) in [
-            ("the coleweight", officers_decide(), 2, weight()),
+            ("the Coleweight", officers_decide(), 2, weight()),
             (
-                "the coleweight after the limit",
+                "the Coleweight after the limit",
                 officers_decide(),
                 4,
                 weight(),

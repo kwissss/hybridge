@@ -87,7 +87,7 @@ impl<'a> Prospects<'a> {
 pub(super) struct Judgement {
     pub(super) promotions: Vec<Promotion>,
     pub(super) held: Vec<(ShownName, Rank)>,
-    // The members whose coleweight place the rules read: everybody on the ladder while a rule asks
+    // The members whose Coleweight place the rules read: everybody on the ladder while a rule asks
     // for a place.
     pub(super) places_wanted: usize,
     pub(super) places_missing: Vec<PlayerUuid>,
@@ -179,7 +179,7 @@ impl Core {
                 let why = if reach.account().is_some() && !reach.reaches_rank(&rule.rank) {
                     "because it is not below the bridge account's rank."
                 } else if rule.global_place.is_some() && !self.settings.coleweight() {
-                    "while coleweight is off on the Commands page."
+                    "while Coleweight is off on the Commands page."
                 } else {
                     return None;
                 };

@@ -31,7 +31,7 @@ pub enum SettingValue {
     Limit(Option<u16>),
     // A stay condition's number of days. None is off.
     Condition(Option<u32>),
-    // The stay condition's guild experience, the minimum coleweight place, or an amount of chips.
+    // The stay condition's guild experience, the minimum Coleweight place, or an amount of chips.
     // None is off.
     Experience(Option<u32>),
 }

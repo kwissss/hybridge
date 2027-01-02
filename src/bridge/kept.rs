@@ -167,7 +167,7 @@ kept_state! {
     DiceStats dice_stats: Vec<DiceCount> => RowChanges<DiceCount>,
     // The play money of each player who used it or was paid for time online.
     Chips chips: Vec<ChipAccount> => RowChanges<ChipAccount>,
-    // The last daily read of the coleweight leaderboards and what the reads measured, so a save
+    // The last daily read of the Coleweight leaderboards and what the reads measured, so a save
     // holds only one change.
     Coleweight coleweight: ColeweightHistory => ColeweightChange,
     // The open competitions, and those that ended in the last 365 days, so a save holds only the

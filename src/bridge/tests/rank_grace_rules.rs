@@ -119,7 +119,7 @@ fn each_switch_that_turns_off_ends_all_periods_and_on_again_adopts_the_ranks() {
         };
         assert!(written.is_empty(), "{switch}");
         assert_eq!(removed, &[STEVE, ALEX, BOB], "{switch}");
-        // With coleweight on again, nothing else changed the ranks.
+        // With Coleweight on again, nothing else changed the ranks.
         let mut on = press(&mut guild, area, switch);
         if switch.ends_with("demote_lost_place") {
             on = guild

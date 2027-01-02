@@ -386,7 +386,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         "coleweight",
         own_coleweight,
         &[
-            "{player} (Pomegranate) has 123,457 coleweight (#1,234,567, top 99.99%), +130,003.25 in 7 days.",
+            "{player} (Pomegranate) has 123,457 Coleweight (#1,234,567, top 99.99%), +130,003.25 in 7 days.",
         ],
     ),
 ];

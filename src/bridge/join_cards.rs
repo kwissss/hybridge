@@ -44,7 +44,7 @@ fn button(prefix: &str, label: &'static str, player: &str) -> Button {
     }
 }
 
-// What the bridge found out about a join request before its SkyBlock level and coleweight.
+// What the bridge found out about a join request before its SkyBlock level and Coleweight.
 pub struct JoinCheck {
     // None when Mojang could not name the player.
     pub uuid: Option<PlayerUuid>,
@@ -136,7 +136,7 @@ impl Core {
         channel.filter(|_| commands::valid_player_name(player))
     }
 
-    // The card waits for the SkyBlock level and the coleweight until this time at the latest.
+    // The card waits for the SkyBlock level and the Coleweight until this time at the latest.
     pub(super) fn join_request(
         &mut self,
         player: &str,
