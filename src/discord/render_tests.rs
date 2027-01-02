@@ -355,3 +355,58 @@ fn a_denied_join_request_keeps_only_the_link() {
 fn the_next_rank_marks_each_met_condition() {
     check_card("next_rank", &render_samples::next_rank());
 }
+
+#[test]
+fn small_text_below_a_divider_needs_no_second_divider_above_the_buttons() {
+    let button = || Button {
+        id: "test".into(),
+        label: "Test",
+        kind: ButtonKind::Grey,
+        emoji: None,
+        disabled: false,
+    };
+    let text = |text: &str| text.to_string();
+    let cases = [
+        ("small text", vec!["Text", "-# Small"], false, false),
+        (
+            "two small lines",
+            vec!["Text", "-# One\n-# Two"],
+            false,
+            false,
+        ),
+        ("normal text", vec!["Text", "More"], false, true),
+        (
+            "normal and small text",
+            vec!["Text", "More\n-# Small"],
+            false,
+            true,
+        ),
+        ("small text alone", vec!["-# Small"], false, true),
+        (
+            "small text above normal text",
+            vec!["-# Small", "Text"],
+            false,
+            true,
+        ),
+        (
+            "no divider above small text",
+            vec!["Text", "-# Small"],
+            true,
+            true,
+        ),
+    ];
+    for (name, sections, spaced, divided) in cases {
+        let sections = sections.into_iter().map(text).collect();
+        let mut card = Card::new(0, None, sections, vec![button()]);
+        card.spaced = spaced;
+        let drawn = drawn(&card);
+        let [Component::Container(container)] = &drawn[..] else {
+            panic!("{drawn:?}");
+        };
+        let [.., above, Component::ActionRow(_)] = &container.components[..] else {
+            panic!("{container:?}");
+        };
+        let separator = matches!(above, Component::Separator(_));
+        assert_eq!(separator, divided, "{name}");
+    }
+}

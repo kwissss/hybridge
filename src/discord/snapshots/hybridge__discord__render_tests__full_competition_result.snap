@@ -41,11 +41,6 @@ expression: components
         "content": "-# 2023-11-11 to 2023-11-12 UTC. 125 members took part and gained 17,250 together."
       },
       {
-        "type": 14,
-        "divider": true,
-        "spacing": 1
-      },
-      {
         "type": 1,
         "components": [
           {

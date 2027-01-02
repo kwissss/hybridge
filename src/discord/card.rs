@@ -49,7 +49,9 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
         }
     }
     if !card.buttons.is_empty() {
-        inner.push(divider());
+        if !ends_in_small_part(card) {
+            inner.push(divider());
+        }
         inner.extend(
             card.buttons
                 .chunks(BUTTONS_IN_A_ROW)
@@ -65,6 +67,14 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
         id: None,
         spoiler: None,
     })]
+}
+
+// Small text below a divider parts the buttons from the rest without a divider of their own.
+fn ends_in_small_part(card: &Card) -> bool {
+    match card.sections.as_slice() {
+        [_, .., last] if !card.spaced => last.split('\n').all(|line| line.starts_with("-# ")),
+        _ => false,
+    }
 }
 
 // A long text goes out in several components. It ends each one at the end of a line, or else of an
