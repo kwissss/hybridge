@@ -60,7 +60,6 @@ fn fits(sections: &[String]) -> bool {
     length <= TEXT
 }
 
-// What the officers' card says about the members who got no DM.
 fn no_dm_line(names: &[String]) -> Option<String> {
     let text = match names {
         [] => return None,
