@@ -4,8 +4,7 @@ use super::moderation::{officer_slash, slash_interaction};
 use super::*;
 
 // Captured on 2026-12-25.
-const COOLDOWN: &str = "This command is on cooldown!";
-const TOO_SOON: &str = "Someone was booped a moment ago. Try again in a few seconds.";
+pub(super) const COOLDOWN: &str = "This command is on cooldown!";
 const REPEATED_BOOP: &str = "Hypixel refuses two boops in a row. Try again in a few minutes.";
 
 const STEVE_BOOPS: &str = "Guild > [VIP] Steve [Member]: !boop alex";
@@ -24,7 +23,7 @@ fn edited(text: &str) -> Action {
 // The repeat line is captured for guild chat only. That Hypixel answers a repeated boop with it
 // is inferred.
 const REFUSALS: [(&str, &str, &str); 2] = [
-    ("captured: cooldown", COOLDOWN, TOO_SOON),
+    ("captured: cooldown", COOLDOWN, COOLDOWN),
     ("repeat", REPEAT, REPEATED_BOOP),
 ];
 
@@ -153,7 +152,7 @@ fn member_boops(member: u64, player: &str) -> Event {
 }
 
 fn refused() -> Action {
-    reply("t1", answer("Boop", TOO_SOON, RED), false)
+    reply("t1", answer("Boop", COOLDOWN, RED), false)
 }
 
 #[test]
@@ -173,7 +172,7 @@ fn a_boop_of_another_member_within_5_seconds_answers_at_once_and_does_not_go_out
             let said = format!("Guild > [VIP] Steve [Member]: !boop {player}");
             assert_eq!(
                 sends(core.handle(line(&said), at)),
-                [gc(TOO_SOON)],
+                [gc(COOLDOWN)],
                 "{label}, in the game"
             );
         }
@@ -211,7 +210,7 @@ fn the_5_seconds_count_from_when_the_boop_goes_out() {
 }
 
 // Reported by a player on 2026-12-29, with another mute ID.
-const HYPIXEL_MUTE: &str = "-----------------------------------------------------\n\
+pub(super) const HYPIXEL_MUTE: &str = "-----------------------------------------------------\n\
     You are currently muted for a Major Chat Infraction.\n\
     Your mute will expire in 1d 4h 52m 27s\n\n\
     Find out more here: www.hypixel.net/mutes\n\

@@ -25,7 +25,6 @@ pub(super) mod tests {
     use tokio::sync::mpsc;
     use tokio::sync::mpsc::error::TryRecvError;
     use tracing::Instrument;
-    use twilight_http::Client;
 
     use crate::api::Api;
     use crate::bridge::tests::STEVE;
@@ -35,6 +34,7 @@ pub(super) mod tests {
         ReactionEmoji, RelayedLines, SentLine, TraceNote,
     };
     use crate::discord::application::Application;
+    use crate::discord::http::CurrentClient;
     use crate::discord::members::MemberFinder;
     use crate::discord::panel::PanelPoster;
     use crate::discord::post::Poster;
@@ -60,7 +60,7 @@ pub(super) mod tests {
     // No test here runs a job that sends a request.
     pub(in crate::effects) fn effects() -> (Effects, Queues) {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        let client = Arc::new(Client::new("token".into()));
+        let client = Arc::new(CurrentClient::new("token".into()));
         let application = Arc::new(Application::new(client.clone()));
         let (to_minecraft, lines) = mpsc::channel(1);
         let (posts, queued_posts) = mpsc::channel(1);
@@ -387,18 +387,21 @@ pub(super) mod tests {
 
     #[test]
     fn the_span_of_a_chat_line_names_its_author_and_nothing_that_they_typed() {
-        for text in ["hello banana", "!level banana"] {
+        for (text, command) in [("hello banana", None), ("!level banana", Some("level"))] {
             let line = Event::ChatLine(ChatText {
                 text: format!("Guild > [VIP] Steve [Member]: {text}"),
                 colors: Vec::new(),
                 sender: None,
             });
             let (exported, spans) = exported("chat_line", line);
-            let expected = [
+            let mut expected: Vec<_> = (command.iter())
+                .map(|&command| ("hybridge.command", command))
+                .collect();
+            expected.extend([
                 ("hybridge.minecraft.line.kind", "guild_chat"),
                 ("hybridge.player.name", "Steve"),
                 ("hybridge.player.uuid", STEVE.as_str()),
-            ];
+            ]);
             assert_eq!(exported[1..], attributes(&expected), "{text}");
             assert_eq!(exported[0].0, "hybridge.actions");
             assert!(!spans.contains("banana"), "{text}: {spans}");
@@ -410,6 +413,7 @@ pub(super) mod tests {
         for (command, arguments) in [("nextrank", &["banana"][..]), ("kick", &["Alex", "banana"])] {
             let (exported, spans) = exported("slash_command", command_of(7, command, arguments));
             let expected = [
+                ("hybridge.command", command),
                 ("hybridge.discord.channel.id", "44"),
                 ("hybridge.discord.interaction.control", command),
                 ("hybridge.discord.interaction.id", "500"),

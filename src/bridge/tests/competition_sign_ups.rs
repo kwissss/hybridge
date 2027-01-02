@@ -44,7 +44,7 @@ fn a_member_signs_up_and_off_in_the_game_without_a_link() {
     };
     assert!(
         card.sections
-            .contains(&"**1 member has signed up.**".into())
+            .contains(&"**1** member has signed up.".into())
     );
     world.forget();
     let again = world.in_game("Bob", "!comp join");
@@ -62,13 +62,13 @@ fn the_commands_and_the_buttons_on_discord_need_a_link_and_the_guild() {
     let mut world = two_planned("sign-up-discord");
     let join = button(&world, WINTER, "join");
     let title = |text: &str| format!("**Competition**\n{text}");
-    let signed = title("Alex signed up for Winter Rush. It starts in 1d 1h.");
+    let signed = "**Alex** signed up for **Winter Rush**. It starts <t:1700092800:R>.";
     // Member 7 is Alex.
     assert_eq!(world.on_discord("join"), signed);
     let leave = button(&world, WINTER, "leave");
     assert_eq!(
         world.presses(&leave, 7),
-        title("Alex is no longer signed up for Winter Rush.")
+        "**Alex** is no longer signed up for **Winter Rush**."
     );
     assert_eq!(world.presses(&join, 7), signed);
     let no_link = title("You need a linked Minecraft account to sign up. Run /link first.");
@@ -173,7 +173,7 @@ fn a_member_behind_an_old_name_can_sign_off_on_discord_and_not_sign_up() {
     );
     assert_eq!(
         world.presses(&leave, 8),
-        title("Steve is no longer signed up for Winter Rush.")
+        "**Steve** is no longer signed up for **Winter Rush**."
     );
     let cannot_tell = title(
         "Hybridge can't tell yet whether you are in the guild. Log in to Hypixel, then try again \
