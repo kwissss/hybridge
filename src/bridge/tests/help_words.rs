@@ -37,7 +37,7 @@ const SKYBLOCK: &str = "SkyBlock commands are !level, !sb, !profiles, !skills, !
 const SKYBLOCK_2: &str = "SkyBlock commands are !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !dragons, !gifts, !chocolate, !pet, !dojo, !faction, !rift, and !fishing. For more, use !help skyblock 3.";
 const SKYBLOCK_3: &str = "SkyBlock commands are !minions, !garden, !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, and !forge. For more, use !help skyblock 4.";
 const SKYBLOCK_4: &str = "SkyBlock commands are !fetchur, !fairysouls, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, !bz, and !ah.";
-const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !gexp, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
+const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !gexp, !nextrank, !boop, !boo, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str =
     "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, and !calc.";
 const CATACOMBS: &str = "!catacombs [player] [class or floor] [profile]. Show a player's Catacombs level, one class level, or the runs of one floor. Short names are !cata, !dungeons, !dungeon, !catacomb, !ca, !classaverage, and !secrets.";

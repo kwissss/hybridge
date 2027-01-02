@@ -96,6 +96,7 @@ fn the_lookups_of_public_data_are_no_slash_commands() {
             "nextrank",
             "requirements",
             "boop",
+            "boo",
             "8ball",
             "coinflip",
             "dice",

@@ -291,6 +291,7 @@ fn the_stored_words_stay_as_released() {
             "firesale",
             "weather",
             "boop",
+            "boo",
             "8ball",
             "coinflip",
             "dice",

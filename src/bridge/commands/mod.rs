@@ -11,6 +11,7 @@ pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 mod bet;
 pub(super) mod bingo;
+mod boo;
 pub(super) mod boop;
 mod calc;
 mod calc_sum;
@@ -221,6 +222,7 @@ const COMMANDS: &[Definition] = &[
     fire_sale::FIRE_SALE,
     weather::WEATHER,
     boop::BOOP,
+    boo::BOO,
     eight_ball::EIGHT_BALL,
     coinflip::COINFLIP,
     dice::DICE,
