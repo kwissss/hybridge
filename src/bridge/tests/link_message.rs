@@ -30,6 +30,7 @@ fn card(color: u32, text: &str, buttons: Vec<Button>) -> Card {
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(color),
         head: None,
         waits: None,

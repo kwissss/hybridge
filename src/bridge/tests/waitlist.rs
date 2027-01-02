@@ -22,6 +22,7 @@ pub(super) const TWO: &str = "🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜";
 pub(super) fn sign_up(bar: &str, waiting: &str) -> Card {
     Card { footnote: None,
 spaced: false,
+undivided_buttons: false,
         color: Some(GREEN),
         head: None,
         waits: None,
@@ -139,6 +140,7 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
             card: Card {
                 footnote: None,
                 spaced: false,
+                undivided_buttons: false,
                 color: Some(RED),
                 head: None,
                 waits: None,

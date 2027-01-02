@@ -31,6 +31,7 @@ pub(super) fn card(color: u32, section: &str) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(color),
             head: None,
             waits: None,

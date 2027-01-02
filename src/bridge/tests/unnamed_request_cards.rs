@@ -72,6 +72,7 @@ fn a_request_card_ends_as_joined_once_a_later_lookup_names_its_player() {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(GREEN),
             head: Some(CardHead::Thumbnail(STEVE)),
             waits: None,
