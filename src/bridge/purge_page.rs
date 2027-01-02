@@ -396,7 +396,7 @@ impl Core {
         };
         if !run.failed.is_empty() {
             text.push_str(&format!(
-                "\n-# Hypixel did not kick {}.",
+                "\n-# Hypixel didn't confirm the kick of {}.",
                 names(&run.failed)
             ));
         }

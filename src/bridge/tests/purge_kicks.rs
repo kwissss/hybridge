@@ -164,7 +164,7 @@ fn a_kick_without_an_answer_is_audited_and_the_next_one_follows() {
     let panel = edited_panel(&actions);
     assert_eq!(
         text(panel).rsplit_once("\n").map(|(_, end)| end),
-        Some("-# Hypixel did not kick Alex.")
+        Some("-# Hypixel didn't confirm the kick of Alex.")
     );
     assert!(text(panel).contains("Kicked 1 of 2 members."));
 }
@@ -230,7 +230,7 @@ fn the_kicks_stop_when_their_panel_closes() {
     assert!(
         text(panel_of(&opened)).ends_with(
             "Stopped, because the panel closed. Kicked 1 of 3 members.\n\
-             -# Hypixel did not kick Alex."
+             -# Hypixel didn't confirm the kick of Alex."
         ),
         "{opened:?}"
     );

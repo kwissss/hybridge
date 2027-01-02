@@ -264,7 +264,7 @@ fn a_kick_that_waits_when_the_panel_closes_is_still_judged_again() {
             vec![],
             Some(
                 "Stopped, because the panel closed. Kicked 0 of 3 members.\n\
-                 -# Hypixel did not kick Alex.\n-# No longer on the list: Bob.",
+                 -# Hypixel didn't confirm the kick of Alex.\n-# No longer on the list: Bob.",
             ),
         ),
     ] {
