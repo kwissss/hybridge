@@ -55,8 +55,7 @@ impl LinkedMembers {
 // Discord drops the IDs of a request past this many without an error.
 const IDS_IN_A_REQUEST: usize = 100;
 
-// The requests that ask the gateway for exactly these members. Discord ignores a nonce of more than
-// 32 bytes, which a number never has.
+// Discord ignores a nonce of more than 32 bytes, which a number never has.
 pub fn member_requests(
     server: NonZeroU64,
     members: &[NonZeroU64],
@@ -86,12 +85,11 @@ pub enum ReadEnd {
     Early { unread: usize },
 }
 
-// Collects the chunks that answer the requests of one read.
 pub struct MemberRead {
     server: NonZeroU64,
     // The requests without their whole answer, by nonce, with the chunks that came.
     open: HashMap<String, HashSet<u32>>,
-    // The members whom no chunk has named yet.
+    // The members whom no chunk has named yet, also not in its `not_found`.
     unread: HashSet<NonZeroU64>,
     found: HashMap<NonZeroU64, LinkedMember>,
     deadline: Instant,

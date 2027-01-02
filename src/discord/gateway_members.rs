@@ -9,12 +9,13 @@ use twilight_model::gateway::payload::incoming::MemberChunk;
 
 use super::linked_members::{LinkedMembers, MemberRead, ReadEnd, member_requests};
 
-// A read of the linked members gets one chunk for each 100 of them. The members of a chunk that
-// does not fit are read over HTTP.
+// A read of the linked members gets about one chunk for each 100 of them, so it never falls this far
+// behind. If it did, the oldest chunk would be lost, and the read would end early.
 const CHUNKS: usize = 64;
 
 // What the gateway loop shares with the role worker, so that the worker can ask the gateway for
-// members. No method of the loop waits.
+// members. What the loop calls never waits, because the shard sends its heartbeats only while it is
+// polled.
 pub struct GatewayMembers {
     // None while the gateway is not connected. The sender itself does not tell, because twilight
     // keeps a command until the gateway is back.

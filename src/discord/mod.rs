@@ -100,7 +100,8 @@ pub async fn run_gateway(
             shard = shard_with(intents);
             continue;
         };
-        // These members stay out of the cache, which needs only the bot's own member.
+        // The members of a chunk and a joined member stay out of the cache, which needs only the
+        // bot's own member.
         let item = match item {
             Ok(GatewayEvent::MemberChunk(chunk)) => {
                 members.hand_over(chunk);
