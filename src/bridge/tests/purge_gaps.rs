@@ -155,12 +155,14 @@ fn a_crash_during_a_gap_alerts_with_the_last_time_alive_and_keeps_the_gap() {
         ]
     );
     let (mut core, now, started) = restarted(alive, 2);
-    let text =
-        "Hybridge restarted after an unexpected stop. It was last alive at <t:1700086410:f>.";
-    assert!(
-        started.contains(&alert(AlertKind::UnexpectedStop, text, RED)),
-        "{started:?}"
+    let alert = bridge_alert(
+        AlertKind::UnexpectedStop,
+        "Restarted unexpectedly",
+        RED,
+        &[("Last running", "<t:1700086410:f>")],
+        2 * DAY,
     );
+    assert!(started.contains(&alert), "{started:?}");
     let back = reconnected(&mut core, after(now, 8 * DAY));
     assert_eq!(reviewed(&mut core, back), ONLY_BOB);
 }

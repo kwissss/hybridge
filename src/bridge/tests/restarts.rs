@@ -1,9 +1,7 @@
 use std::path::PathBuf;
 
 use super::accounts::{forcelink, unlink_slash};
-use super::moderation::{
-    deferred_privately, officer_slash, refusal_card, result, slash_interaction,
-};
+use super::moderation::{deferred_privately, officer_slash, result, slash_interaction};
 use super::player_links::mojang;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::roles::{
@@ -260,7 +258,7 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
         ),
         (
             "join-accept:Steve",
-            Response::PrivateCard(refusal_card("Only officers can accept join requests.")),
+            Response::PrivateCard(refused_card("Only officers can accept join requests.")),
         ),
         (
             "join-deny:Steve",
@@ -268,23 +266,23 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
         ),
         (
             "approve:123",
-            Response::PrivateCard(refusal_card(
+            Response::PrivateCard(refused_card(
                 "Only officers and admins can answer this request.",
             )),
         ),
         (
             "deny:123",
-            Response::PrivateCard(refusal_card(
+            Response::PrivateCard(refused_card(
                 "Only officers and admins can answer this request.",
             )),
         ),
         (
             "confirm:600:kick",
-            Response::UpdateCard(refusal_card("This question expired. Run `/kick` again.")),
+            Response::UpdateCard(refused_card("This question expired. Run `/kick` again.")),
         ),
         (
             "confirm:600",
-            Response::UpdateCard(refusal_card(
+            Response::UpdateCard(refused_card(
                 "This question expired. Run the command again.",
             )),
         ),

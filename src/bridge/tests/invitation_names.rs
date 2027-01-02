@@ -1,5 +1,7 @@
 use super::invitation_cards::{invitation_alert, invited_by, open_card};
 use super::invitations::{OUTSIDE_GUILD, admin_press, was_in_a_guild};
+use super::invitations::{admin_accepted, setup_accepted};
+
 use super::moderation::{button_interaction, result_refused};
 use super::player_links::directory_knows;
 use super::*;
@@ -31,11 +33,7 @@ fn the_first_invitation_is_accepted_with_the_hinted_name() {
     let (mut core, now) = ready_core();
     let actions = core.handle(line(OTHER_NAME), now);
     assert!(
-        actions.contains(&alert(
-            AlertKind::InvitationAccepted,
-            "The bridge account accepts Alex's invitation to join MyGuild.",
-            YELLOW
-        )),
+        actions.contains(&setup_accepted("Alex", "MyGuild")),
         "{actions:?}"
     );
     assert_eq!(
@@ -79,14 +77,7 @@ fn the_accepted_invitations_entry_names_the_inviter_and_the_guild() {
     sends_over_time(&mut core, pressed, now);
     let answered = core.handle(line(ACCOUNT_JOINED), now);
     assert!(
-        answered.contains(&entry_at(
-            "Invitation accepted",
-            ACCOUNT_JOINED,
-            GREEN,
-            None,
-            &[("Inviter", "Alex"), ("Guild", "MyGuild"), ("By", "<@7>")],
-            2
-        )),
+        answered.contains(&admin_accepted("Alex", 2)),
         "{answered:?}"
     );
 }

@@ -1,4 +1,4 @@
-// A UUID that staff type in place of a player's name.
+// A UUID in place of a player's name, which staff type or a button holds.
 use std::num::NonZeroU64;
 use std::time::Instant;
 
@@ -6,6 +6,7 @@ use super::commands::moderation::PassedCommand;
 use super::commands::{Definition, Kind};
 use super::directory::{Missing, Player};
 use super::fetches::unavailable;
+use super::profile_links::ProfileLink;
 use super::shown_name::ShownName;
 use super::{Action, Core, Fetch, PlayerUuid, Requester};
 
@@ -16,6 +17,8 @@ pub(super) enum UuidCommand {
         officer: NonZeroU64,
         requester: Requester,
     },
+    // A press on "Try again", by any member.
+    Link(ProfileLink),
 }
 
 impl UuidCommand {
@@ -38,6 +41,8 @@ impl UuidCommand {
                 let (wait, requester) = requester.waits(true);
                 (wait, UuidCommand::Unban { officer, requester })
             }
+            // The gate of the link made it wait already.
+            UuidCommand::Link(link) => (None, UuidCommand::Link(link)),
         }
     }
 }
@@ -96,6 +101,10 @@ impl Core {
                 (UuidCommand::Unban { officer, requester }, found) => {
                     self.unban_found(officer, requester, found.map_err(Into::into))
                 }
+                (UuidCommand::Link(link), Ok(player)) => {
+                    self.profile_link_found(link, Ok(player), now)
+                }
+                (UuidCommand::Link(link), Err(text)) => self.profile_link_unread(link, &text, now),
             })
             .collect()
     }

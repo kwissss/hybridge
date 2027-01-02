@@ -294,23 +294,22 @@ impl ProfileAnswer {
         &self,
         profile: &MemberProfile,
         counts: &[Count],
-        settings: &Settings,
+        core: &Core,
         wall: SystemTime,
     ) -> CommandAnswer {
-        (self.answer)(profile, counts, settings, wall)
-            .unwrap_or_else(|text| failure(self.definition, text))
+        (self.answer)(profile, counts, &core.settings, wall)
+            .unwrap_or_else(|text| core.failure(self.definition, text))
             .read_at(profile.age)
     }
 }
 
-// The text comes plain, and the card escapes the names in it.
-pub(super) fn failure(definition: &Definition, text: String) -> CommandAnswer {
-    let shown = OutsideText::from(&text).to_string();
-    let card = commands::failure_card(definition.title, &shown);
-    CommandAnswer::new(text, card)
-}
-
 impl Core {
+    // The text comes plain, and the card escapes the names in it.
+    pub(super) fn failure(&self, definition: &Definition, text: String) -> CommandAnswer {
+        let shown = OutsideText::from(&text).to_string();
+        CommandAnswer::new(text, self.command_refusal(definition, shown))
+    }
+
     pub(super) fn start_lookup(
         &mut self,
         mut lookup: Lookup,
@@ -362,7 +361,7 @@ impl Core {
         line: impl Fn([Count; N]) -> Answer,
     ) -> Vec<Action> {
         let answer = line_with_gains(counts, age, &self.settings, line)
-            .unwrap_or_else(|text| failure(definition, text));
+            .unwrap_or_else(|text| self.failure(definition, text));
         let answer = match detail {
             Some(detail) => answer.with_detail(detail),
             None => answer,
@@ -410,7 +409,7 @@ impl Core {
         };
         self.with_earlier(now_shown, earlier, now, move |core, counts, now| {
             let wall = core.wall_time(now);
-            let answer = shown.text(&profile, counts, &core.settings, wall);
+            let answer = shown.text(&profile, counts, core, wall);
             core.answer(requester, answer)
         })
     }
@@ -421,7 +420,7 @@ impl Core {
         requester: Requester,
         text: String,
     ) -> Vec<Action> {
-        self.answer(requester, failure(definition, text))
+        self.answer(requester, self.failure(definition, text))
     }
 
     // For the lookups that show what Hypixel counts over all the player's profiles.
@@ -469,7 +468,7 @@ impl Core {
                 // It shows no other data, so only the age of the profiles counts.
                 Err(text) => {
                     let age = self.data_age(read_at, now);
-                    let answer = failure(asked.lookup.definition, text).read_at(age);
+                    let answer = self.failure(asked.lookup.definition, text).read_at(age);
                     self.answer(asked.requester, answer)
                 }
             });

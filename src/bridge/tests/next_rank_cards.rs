@@ -107,7 +107,7 @@ fn a_name_with_underscores_is_bold_on_the_card() {
     };
     assert_eq!(
         answered(&check(&mut core, asked("_Alex_"), &mojang, now)),
-        "❌ **\\_Alex\\_** isn't in the guild."
+        "❌\u{2002}**\\_Alex\\_** isn't in the guild."
     );
 }
 

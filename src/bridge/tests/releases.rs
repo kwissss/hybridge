@@ -2,7 +2,6 @@ use super::panel::panel_press;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
-const OUT: &str = "Hybridge 0.4.0 is out. [View the release](https://github.com/kwissss/hybridge/releases/tag/0.4.0)";
 
 fn reading() -> Settings {
     settings().with_version("0.3.0").with_update_check(true)
@@ -44,8 +43,8 @@ fn failed_read() -> Event {
     })
 }
 
-// The text of each alert about a release, and each version that the store keeps as told.
-fn shown(actions: Vec<Action>) -> (Vec<String>, Vec<Option<String>>) {
+// Each alert about a release, without the time in its small line, and each version that the store keeps as told.
+fn shown(actions: Vec<Action>) -> (Vec<Card>, Vec<Option<String>>) {
     let (mut alerts, mut stored) = (vec![], vec![]);
     for action in actions {
         match action {
@@ -53,11 +52,13 @@ fn shown(actions: Vec<Action>) -> (Vec<String>, Vec<Option<String>>) {
                 channel,
                 kind: AlertKind::NewRelease,
                 role,
-                card,
+                mut card,
                 ..
             } => {
                 assert_eq!((channel, role), (Some(LOG_CHANNEL), None));
-                alerts.push(card.sections.join("\n"));
+                let small = card.sections.pop().unwrap_or_default();
+                assert!(small.starts_with("-# <t:17"), "{small}");
+                alerts.push(card);
             }
             Action::Save(Part::ToldRelease(version)) => stored.push(version),
             _ => {}
@@ -66,11 +67,25 @@ fn shown(actions: Vec<Action>) -> (Vec<String>, Vec<Option<String>>) {
     (alerts, stored)
 }
 
-fn one_alert() -> (Vec<String>, Vec<Option<String>>) {
-    (vec![OUT.into()], vec![Some("0.4.0".into())])
+fn release_card(version: &str) -> Card {
+    let facts = [("New version", version), ("Your version", "0.3.0")];
+    let mut card = log_card("📰", "New release", GREEN, None, &facts, 0);
+    card.sections.pop();
+    card.buttons = vec![Button {
+        id: format!("https://github.com/kwissss/hybridge/releases/tag/{version}"),
+        label: "See what's new",
+        kind: ButtonKind::Link,
+        emoji: None,
+        disabled: false,
+    }];
+    card
 }
 
-fn nothing() -> (Vec<String>, Vec<Option<String>>) {
+fn one_alert() -> (Vec<Card>, Vec<Option<String>>) {
+    (vec![release_card("0.4.0")], vec![Some("0.4.0".into())])
+}
+
+fn nothing() -> (Vec<Card>, Vec<Option<String>>) {
     (vec![], vec![])
 }
 
@@ -130,12 +145,7 @@ fn a_release_gives_one_alert_and_the_next_one_gives_its_own() {
     assert_eq!(shown(core.handle(answer("0.4.0"), now + DAY)), nothing());
     core.handle(Event::Tick, now + DAY * 2);
     let (alerts, stored) = shown(core.handle(answer("0.10.0"), now + DAY * 2));
-    assert_eq!(
-        alerts,
-        [
-            "Hybridge 0.10.0 is out. [View the release](https://github.com/kwissss/hybridge/releases/tag/0.10.0)"
-        ]
-    );
+    assert_eq!(alerts, [release_card("0.10.0")]);
     assert_eq!(stored, [Some("0.10.0".into())]);
 }
 

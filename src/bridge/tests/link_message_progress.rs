@@ -19,7 +19,7 @@ const NEXT_RANK: &str = "nextrank";
 const REQUIREMENTS: &str = "requirements";
 
 // The guild asks for level 200, and Elite for 201. Member 7 is Alex, and member 8 is Bob.
-fn with_links(steve: &str) -> (Settings, Kept) {
+pub(super) fn with_links(steve: &str) -> (Settings, Kept) {
     let (settings, kept) = start(vec![member_start(), rule("Elite", None, None, Some(201))]);
     let names = [
         (ALEX, "Alex", 1_699_000_000),
@@ -47,7 +47,10 @@ fn member_list() -> Vec<Event> {
 
 // The list shows Alex and OldSteve, and Mojang gives this answer about a name that the bridge does
 // not know.
-fn listed((settings, kept): (Settings, Kept), unknown: fn(&str) -> Event) -> (Core, Instant) {
+pub(super) fn listed(
+    (settings, kept): (Settings, Kept),
+    unknown: fn(&str) -> Event,
+) -> (Core, Instant) {
     let (mut core, now, mut actions) =
         logged_in_with((settings, kept), &GUILD_MASTER, member_list());
     actions.extend(core.handle(Event::Tick, now));
@@ -64,7 +67,7 @@ fn unlisted((settings, kept): (Settings, Kept)) -> (Core, Instant) {
 }
 
 // Everybody has level 200.
-fn level_200(fetch: &Fetch) -> Event {
+pub(super) fn level_200(fetch: &Fetch) -> Event {
     let body = match fetch {
         Fetch::Profiles(uuid) => profile(*uuid, 20_000),
         _ => guild(),
@@ -72,7 +75,7 @@ fn level_200(fetch: &Fetch) -> Event {
     fetched(fetch.clone(), &body)
 }
 
-fn last_card(actions: &[Action]) -> Card {
+pub(super) fn last_card(actions: &[Action]) -> Card {
     let mut cards = actions.iter().filter_map(|action| match action {
         Action::EditResponse { card, .. }
         | Action::Respond {
@@ -84,7 +87,7 @@ fn last_card(actions: &[Action]) -> Card {
     cards.next_back().expect("an answer")
 }
 
-fn typed(name: &str, member: u64, (mut core, now): (Core, Instant)) -> Card {
+pub(super) fn typed(name: &str, member: u64, (mut core, now): (Core, Instant)) -> Card {
     last_card(&check(
         &mut core,
         slash(name, member, "t1"),

@@ -1,3 +1,4 @@
+use super::link_answers::{code_in, linked_card, linked_hint, unlinked_hint};
 use super::link_message_form::form;
 use super::next_rank_promotions::failed;
 use super::player_links::{link, mojang, press};
@@ -30,11 +31,7 @@ pub(super) fn code_of(actions: &[Action]) -> String {
     else {
         panic!("{actions:?}");
     };
-    let start = card_text(card)
-        .find("!link ")
-        .expect("the reply names the command")
-        + 6;
-    card_text(card)[start..start + 6].to_string()
+    code_in(card)
 }
 
 #[test]
@@ -52,7 +49,7 @@ fn a_code_in_guild_chat_links_the_accounts() {
     assert!(
         actions.contains(&Action::EditResponse {
             interaction: interaction("t1"),
-            card: answer("Link", "You are linked to Steve.", GREEN)
+            card: linked_card("**Steve**")
         }),
         "{actions:?}"
     );
@@ -152,7 +149,7 @@ fn a_code_from_an_author_whom_mojang_cannot_name_answers_the_member_so() {
     assert!(
         actions.contains(&Action::EditResponse {
             interaction: interaction("t1"),
-            card: answer("Link", "No player is named Steve.", RED)
+            card: refused_card("No player is named Steve.")
         }),
         "{actions:?}"
     );
@@ -172,7 +169,7 @@ fn a_code_links_without_a_line_in_the_game_while_game_commands_are_off() {
     assert!(
         actions.contains(&Action::EditResponse {
             interaction: interaction("t1"),
-            card: answer("Link", "You are linked to Steve.", GREEN)
+            card: linked_card("**Steve**")
         }),
         "{actions:?}"
     );
@@ -202,7 +199,7 @@ fn an_author_whom_mojang_cannot_name_hears_it_only_on_discord_while_game_command
     assert!(
         actions.contains(&Action::EditResponse {
             interaction: interaction("t1"),
-            card: answer("Link", "No player is named Steve.", RED)
+            card: refused_card("No player is named Steve.")
         }),
         "{actions:?}"
     );
@@ -279,17 +276,11 @@ fn a_link_attempt_without_a_code_or_from_discord_explains_the_way() {
     let (mut core, now) = ready_core();
     let actions = core.handle(discord("Alice", "!link"), now);
     assert!(
-        actions.contains(&Action::Reply { channel: GUILD_CHANNEL, message: MESSAGE_ID, card: Card { buttons: vec![Button {
-                id: "link-code".into(),
-                label: "Get a link code",
-                kind: ButtonKind::Grey,
-                emoji: None,
-                disabled: false,
-            }], ..answer(
-                "Link",
-                "To link, run /link here, then type `!link <code>` in guild chat. Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name.",
-                YELLOW
-            ) } }),
+        actions.contains(&Action::Reply {
+            channel: GUILD_CHANNEL,
+            message: MESSAGE_ID,
+            card: unlinked_hint(),
+        }),
         "{actions:?}"
     );
     let (mut core, now) = ready_core_with(knows_steve());
@@ -333,44 +324,15 @@ fn a_linked_member_hears_about_their_link() {
     core.handle(Event::Connected(Side::Discord), now);
     let actions = core.handle(discord("Alice", "!link"), now);
     assert!(
-        actions.contains(&Action::Reply { channel: GUILD_CHANNEL, message: MESSAGE_ID, card: Card { buttons: vec![
-                Button {
-                    id: "link-code".into(),
-                    label: "Link another account",
-                    kind: ButtonKind::Grey,
-                    emoji: None,
-                    disabled: false,
-                },
-                Button {
-                    id: "unlink".into(),
-                    label: "Unlink",
-                    kind: ButtonKind::Red,
-                    emoji: None,
-                    disabled: false,
-                },
-            ], ..answer(
-                "Link",
-                "You are linked to PolarBlunk. Run /link to link another account, or /unlink to remove the link.",
-                GREEN
-            ) } }),
+        actions.contains(&Action::Reply {
+            channel: GUILD_CHANNEL,
+            message: MESSAGE_ID,
+            card: linked_hint("**PolarBlunk**"),
+        }),
         "{actions:?}"
     );
-    let reply = core.handle(link_slash(9, "t1", &[""]), now);
-    let [
-        Action::Respond {
-            response: Response::Card(card) | Response::PrivateCard(card),
-            ..
-        },
-    ] = reply.as_slice()
-    else {
-        panic!("{reply:?}");
-    };
-    assert!(
-        card_text(card).starts_with(
-            "You're linked to PolarBlunk. To link another account instead, type `!link "
-        )
-    );
-    assert!(card_text(card).ends_with("in guild chat within 10 minutes."));
+    let asked = core.handle(link_slash(9, "t1", &[""]), now);
+    assert_eq!(asked, [reply("t1", linked_hint("**PolarBlunk**"), true)]);
 }
 
 #[test]
@@ -382,7 +344,7 @@ fn with_only_a_guild_key_the_hint_names_only_guild_chat() {
         matches!(
             reply.as_slice(),
             [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }]
-                if card_text(card).ends_with("to link your Minecraft account.")
+                if shown_text(card).starts_with("**Type this in the game to link your account:**")
         ),
         "{reply:?}"
     );
@@ -402,9 +364,8 @@ fn without_an_api_key_the_hint_names_only_guild_chat() {
         panic!("{reply:?}");
     };
     assert!(
-        card_text(card).ends_with("to link your Minecraft account."),
-        "{}",
-        card_text(card)
+        shown_text(card).starts_with("**Type this in the game to link your account:**"),
+        "{card:?}"
     );
 }
 
@@ -469,12 +430,12 @@ fn only_admins_force_link_and_only_valid_names() {
         (
             "an officer",
             forcelink(3, &[OFFICER_ROLE], "7", "Steve"),
-            answer("Not allowed", "Only admins can use /forcelink.", RED),
+            refused_card("Only admins can use `/forcelink`."),
         ),
         (
             "a bad name",
             forcelink(3, &[ADMIN_ROLE], "7", "no spaces"),
-            answer("Force link", "That is not a valid player name.", RED),
+            refused_card("That is not a valid player name."),
         ),
     ];
     for (name, event, card) in cases {

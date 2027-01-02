@@ -204,7 +204,7 @@ fn a_long_throttle_ends_a_run_and_its_round_together() {
     }
     assert_eq!(saved_places(&ended).len(), 1);
     let names = "Alex, Bob, Carl, Steve";
-    assert!(ended.contains(&unchecked(names)), "{ended:?}");
+    assert!(ended.contains(&unchecked(names, 211)), "{ended:?}");
 
     let mut after = ended;
     for second in 3..=400 {

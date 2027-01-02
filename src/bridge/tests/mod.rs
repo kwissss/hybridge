@@ -205,6 +205,7 @@ mod level_with_overflow;
 mod limbo;
 mod limited_commands;
 mod line_kinds;
+mod link_answers;
 mod link_members;
 mod link_members_large_server;
 mod link_members_without_intent;
@@ -293,6 +294,7 @@ mod officer_inactivity;
 mod officer_lines;
 mod officer_replies;
 mod offline_joins;
+mod offline_times;
 mod old_answers;
 mod old_answers_from_two_reads;
 mod old_answers_on_full_lines;
@@ -313,6 +315,7 @@ mod other_guild_lists;
 mod other_guild_logins;
 mod outages;
 mod outbox;
+mod outside_alerts;
 mod outside_refusals;
 mod own_permissions;
 mod page_marks;
@@ -359,6 +362,7 @@ mod purge_waiting_kicks;
 mod queries;
 mod query_facts;
 mod queued_sends;
+mod rank_check_looks;
 mod rank_demotion_previews;
 mod rank_demotion_reads;
 mod rank_demotions;
@@ -415,6 +419,7 @@ mod setting_entries;
 mod setting_forms;
 mod settings;
 mod setup;
+mod shared_refusals;
 mod short_names;
 mod sign_up_posts;
 mod silent_connection;
@@ -422,9 +427,11 @@ mod skyblock_events;
 mod skyblock_lookups;
 mod staff_summary;
 mod starting_cores;
+mod still_away;
 mod stop_alerts;
 mod suggestions;
 mod sync_reasons;
+mod sync_run_entries;
 mod sync_runs;
 mod taken_links;
 mod throttled_reads;
@@ -467,10 +474,12 @@ use discord_inputs::{
     slash_with_roles, user,
 };
 use expected_cards::{
-    alert, answer, audited, banned_alert, card_text, card_to, chat_post, entry_at, entry_refusals,
-    entry_texts, facts_of, facts_section, join_card, known, limit_alert, line_card_to, log_entry,
-    login_card, notice, notification, refusal_at, reply, said_card, sectioned, status_card,
-    steve_joined, titled, unchecked_alert, untitled, whole_text,
+    GAP, answer, banned_alert, bridge_alert, card_text, card_to, chat_post, disconnected_alert,
+    entry_refusals, entry_texts, facts_of, facts_section, host_stop_alert, join_card, key_alert,
+    known, limit_alert, line_card_to, log_alert, log_card, log_entry, login_card, muted_alert,
+    not_connected, not_posted, not_updatable, notice, notification, problem_alert, refusal_at,
+    refused_card, reply, said_card, sectioned, shown_text, status_card, steve_joined, titled,
+    too_soon, unchecked_alert, unmuted_alert, untitled, whole_text, without_tries,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,

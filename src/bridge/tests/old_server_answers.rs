@@ -349,7 +349,7 @@ fn a_sync_run_goes_on_when_the_guild_channel_is_deleted_during_a_sync() {
     assert_eq!(sync.member, role(8));
     let ended = core.handle(confirmed(second), now);
     assert!(
-        format!("{ended:?}").contains("Synced the roles of 2 members."),
+        format!("{ended:?}").contains("**Members checked** · 2"),
         "{ended:?}"
     );
 }

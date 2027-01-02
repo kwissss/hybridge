@@ -76,10 +76,7 @@ fn sign_ups_close_at_the_end_of_their_last_day() {
     assert_eq!(buttons, [("Join", true), ("Leave", false)]);
     assert_eq!(world.in_game("Carl", "!comp join"), CLOSED);
     let join = format!("competition:{}:join", world.stored()[0].id);
-    assert_eq!(
-        world.presses(&join, 8),
-        format!("**Competition**\n{CLOSED}")
-    );
+    assert_eq!(world.presses(&join, 8), format!("❌\u{2002}{CLOSED}"));
     assert_eq!(
         world.in_game("Bob", "!comp join"),
         "Bob is already signed up for Winter Rush."
@@ -176,7 +173,7 @@ fn the_page_takes_and_shows_the_last_day_to_sign_up() {
     assert_eq!(
         audits(&planned),
         [format!(
-            "Competition Winter Rush · Members › Competitions\n**Before:** none\n**After:** {days}"
+            "Competition Winter Rush · Members › Competitions\n**Before** · none\n**After** · {days}"
         )]
     );
     assert!(text(panel_of(&planned)).contains(&format!("-# {days} · nobody signed up yet")));
@@ -205,8 +202,8 @@ fn the_page_takes_and_shows_the_last_day_to_sign_up() {
     assert_eq!(
         audits(&opened),
         [
-            "Competition Winter Rush · Members › Competitions\n**Before:** 2023-11-16 to \
-             2023-11-19 UTC, sign-ups until 2023-11-15\n**After:** 2023-11-16 to 2023-11-19 UTC"
+            "Competition Winter Rush · Members › Competitions\n**Before** · 2023-11-16 to \
+             2023-11-19 UTC, sign-ups until 2023-11-15\n**After** · 2023-11-16 to 2023-11-19 UTC"
         ]
     );
     world.wait(5);
@@ -227,12 +224,12 @@ fn after_sign_ups_close_an_undone_removal_brings_back_only_an_old_sign_up() {
     };
     let alex = audited("Alex");
     assert!(
-        alex.ends_with("**Before:** Alex removed\n**After:** Alex signed up"),
+        alex.ends_with("**Before** · Alex removed\n**After** · Alex signed up"),
         "{alex}"
     );
     let bob = audited("Bob");
     assert!(
-        bob.ends_with("**Before:** Bob removed\n**After:** Bob not signed up"),
+        bob.ends_with("**Before** · Bob removed\n**After** · Bob not signed up"),
         "{bob}"
     );
     assert_eq!(signed_up(&world, WINTER), [ALEX]);

@@ -5,8 +5,7 @@ use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::moderation::{
-    bold, officer_slash, press, refusal_card, refused_officer, result_refused, said,
-    slash_interaction, submit,
+    bold, officer_slash, press, refused_officer, result_refused, said, slash_interaction, submit,
 };
 use super::next_rank_old_names::{cannot_tell, list_shows_old_steve};
 use super::panel::{PANEL, member_press};
@@ -88,7 +87,7 @@ fn each_entry_point_gets_the_same_refusal_over_the_limit() {
             [
                 Action::Respond {
                     interaction: answered,
-                    response: Response::PrivateCard(refusal_card(&text)),
+                    response: Response::PrivateCard(refused_card(&text)),
                 },
                 refusal_at(command, &text, None, 2),
                 limit_alert(command, &format!("0 {noun}"), None, 2),
@@ -135,7 +134,7 @@ fn each_entry_point_posts_the_same_approval_request() {
         assert_eq!(
             response,
             &Response::PrivateCard(said(
-                "⏳ Another officer must approve this. The request is in <#43>.",
+                "⏳\u{2002}Another officer must approve this. The request is in <#43>.",
                 YELLOW
             )),
             "{label}"

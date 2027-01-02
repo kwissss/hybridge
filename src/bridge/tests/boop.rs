@@ -141,16 +141,19 @@ fn a_boop_that_cannot_go_out_answers_at_once() {
             gc("Name a player, for example !boop PolarBlunk."),
         ]
     );
-    let refused = |text: &str| reply("t1", answer("Boop", text, RED), false);
     assert_eq!(
         core.handle(slash_boop("no such name"), now),
-        [refused("That is not a valid player name.")]
+        [reply(
+            "t1",
+            refused_card("That is not a valid player name."),
+            false
+        )]
     );
     let mut core = core_from(settings());
     core.handle(Event::Connected(Side::Discord), now);
     assert_eq!(
         core.handle(slash_boop("alex"), now),
-        [refused("The bridge is not connected to Hypixel.")]
+        [reply("t1", not_connected("boop"), false)]
     );
 }
 
@@ -286,11 +289,7 @@ fn a_queued_boop_that_waits_15_seconds_while_connected_fails() {
     }
     let failed = Action::EditResponse {
         interaction: interaction("t1"),
-        card: answer(
-            "Boop",
-            "The bridge took too long to send it. Try again.",
-            RED,
-        ),
+        card: refused_card("The bridge took too long to send it. Try again."),
     };
     assert!(!early.contains(&failed), "{early:?}");
     let actions = core.handle(Event::Tick, at(15));

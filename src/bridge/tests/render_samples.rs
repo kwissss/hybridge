@@ -8,6 +8,7 @@ use super::logout::admin_slash;
 use super::marks::list_marks;
 use super::member_card::page_open_with;
 use super::member_list::{full_guild, full_guild_core};
+use super::motd::{after, answer_steps, feed, motd_list, submit};
 use super::nickname_previews::{edit_of, nickname_core, read_answered, turn_on};
 use super::panel::{open, panel_press};
 use super::panel_lists::{members_list, purge_list};
@@ -179,6 +180,56 @@ fn ended_request(end: impl FnOnce(&mut Core, Instant) -> Vec<Action>) -> Card {
         .expect("the edit of the join request card")
 }
 
+// The entry about the longest MOTD that changes to another one, until Hypixel refuses the last line
+// with a long reply. `fill` is a character of each line.
+pub(crate) fn longest_motd_entry(fill: &str) -> Card {
+    let lines = |start: &str| -> Vec<String> {
+        (1..=9)
+            .map(|number| format!("{start}{number}{}", fill.repeat(242 - start.len() - 1)))
+            .collect()
+    };
+    let (old, new) = (lines("Old"), lines("New"));
+    let listed: Vec<&str> = old.iter().map(String::as_str).collect();
+    let (mut core, now) = settled_core();
+    submit(&mut core, &listed, &new.join("\n"), now);
+    feed(&mut core, &motd_list(&listed), after(now, 1));
+    let mut replies: Vec<String> = (new[..8].iter().zip(1..))
+        .map(|(line, number)| format!("Set line #{number} to '{line}'!"))
+        .collect();
+    replies.push("The Guild MOTD can only be 9 lines! ".repeat(7));
+    let replies: Vec<&str> = replies.iter().map(String::as_str).collect();
+    let (sent, actions) = answer_steps(&mut core, &replies, after(now, 1));
+    assert_eq!(sent.len(), 9);
+    audit_card(actions)
+}
+
+// The entry about 25 admin roles that change to 25 others, as many as Discord's menu takes.
+pub(crate) fn longest_setting_entry() -> Card {
+    let ids = |start: u64| -> Vec<String> {
+        (start..start + 25)
+            .map(|id| (1_300_000_000_000_000_000 + id).to_string())
+            .collect()
+    };
+    let (mut core, now) = settled_core();
+    open(&mut core, now);
+    let mut last = Vec::new();
+    for (roles, token) in [(ids(0), "b1"), (ids(100), "b2")] {
+        let roles: Vec<&str> = roles.iter().map(String::as_str).collect();
+        last = core.handle(panel_press("set:discord.join_roles", &roles, token), now);
+    }
+    audit_card(last)
+}
+
+fn audit_card(actions: Vec<Action>) -> Card {
+    actions
+        .into_iter()
+        .find_map(|action| match action {
+            Action::Audit { card, .. } => Some(card),
+            _ => None,
+        })
+        .expect("an entry")
+}
+
 fn requested() -> (Card, Core, Instant) {
     let (mut core, now) = connected_core();
     core.handle(account_login("TIDEWATERRRRRRRR"), now);
@@ -221,6 +272,16 @@ pub(crate) fn offer_dms() -> (Card, Card) {
     (offer.unwrap(), expired.unwrap())
 }
 
+// The officers' card after the daily rank check, and the direct messages before and after a member
+// loses a rank.
+pub(crate) fn rank_check() -> [Card; 3] {
+    super::rank_check_looks::samples()
+}
+
 pub(crate) fn notice_dms() -> [Card; 3] {
     super::notice_dms::samples()
+}
+
+pub(crate) fn inactivity_cards() -> [Card; 3] {
+    super::still_away::samples()
 }

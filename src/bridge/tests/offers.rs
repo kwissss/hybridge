@@ -129,15 +129,45 @@ pub(super) fn saved_offers(queue: &[u64], offers: Vec<Offer>) -> Action {
     }))
 }
 
-pub(super) fn audit(text: &str, color: u32) -> Action {
-    audited(titled("Waitlist", text, color, &[]))
+// The member with the ID 8 or 9 got an offer, or theirs ended, `at` seconds after the tests' wall
+// start.
+pub(super) fn slot_offered(player: (&str, PlayerUuid), member: u64, at: u64) -> Action {
+    let member = format!("<@{member}>");
+    let until = format!("<t:{}:f>", 1_700_000_000 + 86_400 + at);
+    let facts = [
+        ("Player", player.0),
+        ("Member", member.as_str()),
+        ("Until", until.as_str()),
+    ];
+    log_entry("🚪", "Slot offered", GREEN, Some(player.1), &facts, at)
 }
 
-pub(super) fn ended(how: &str) -> Action {
-    audit(
-        &format!("The offer of <@8> (Steve) ended, because {how}."),
-        YELLOW,
-    )
+pub(super) fn offer_ended(player: &str, member: u64, why: &str, at: u64) -> Action {
+    let member = format!("<@{member}>");
+    let facts = [("Player", player), ("Member", &member), ("Reason", why)];
+    log_entry("🚪", "Offer ended", YELLOW, Some(STEVE), &facts, at)
+}
+
+pub(super) fn ended(why: &str, at: u64) -> Action {
+    offer_ended("Steve", 8, why, at)
+}
+
+pub(super) fn invite_failed(player: &str, why: &str, at: u64) -> Action {
+    let facts = [("Player", player), ("Until", OFFER_END), ("Reason", why)];
+    let header = "Invite for an offer failed";
+    let card = log_card("❌", header, RED, Some(STEVE), &facts, at);
+    log_alert(AlertKind::OfferInviteFailed, card)
+}
+
+pub(super) fn not_delivered(player: &str, at: u64) -> Action {
+    let facts = [
+        ("Player", player),
+        ("Member", "<@8>"),
+        ("Until", OFFER_END),
+        ("What to do", "Tell the member that they have a slot."),
+    ];
+    let card = log_card("❌", "Offer not delivered", RED, Some(STEVE), &facts, at);
+    log_alert(AlertKind::OfferDmFailed, card)
 }
 
 // The captured /g info of the test guild, with a guild that has room for one more.
@@ -205,10 +235,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
         untagged(dm),
         [
             offer_dm(),
-            audit(
-                &format!("Offered <@8> (Steve) a slot until {OFFER_END}."),
-                GREEN
-            ),
+            slot_offered(("Steve", STEVE), 8, 2),
             // The offer takes the UUID of the link.
             saved_offers(&[9], vec![offer(DAY, None)]),
             edited(ONE, "**1** player is waiting."),
@@ -246,13 +273,7 @@ fn an_invite_without_an_answer_alerts_the_officers() {
     let (mut core, now) = core_with_offer();
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(13)),
-        [alert(
-            AlertKind::OfferInviteFailed,
-            &format!(
-                "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. Hypixel did not answer."
-            ),
-            YELLOW
-        )]
+        [invite_failed("Steve", "Hypixel did not answer.", 15)]
     );
 }
 
@@ -264,13 +285,7 @@ fn an_offer_to_a_player_without_a_known_name_alerts_the_officers_and_invites_nob
     core.handle(Event::Connected(Side::Discord), now);
     feed_online_list(&mut core, now);
     let offered = feed(&mut core, info("Members: 124/125"), now);
-    let failed = alert(
-        AlertKind::OfferInviteFailed,
-        &format!(
-            "Hybridge couldn't invite {STEVE}, who keeps their waitlist slot until {OFFER_END}. That is not a valid player name."
-        ),
-        RED,
-    );
+    let failed = invite_failed(STEVE.as_str(), "That is not a valid player name.", 2);
     assert!(offered.contains(&failed), "{offered:?}");
     let sent = sends_over_time(&mut core, offered, now);
     assert!(
@@ -339,23 +354,15 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
     let later = now + Duration::from_secs(1);
     assert_eq!(
         core.handle(line("Your guild is full!"), later),
-        [alert(
-            AlertKind::OfferInviteFailed,
-            &format!(
-                "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. The guild is full. Make room before the next invite."
-            ),
-            RED
+        [invite_failed(
+            "Steve",
+            "The guild is full. Make room before the next invite.",
+            3
         )]
     );
     assert_eq!(
         core.handle(posted(&dm, None), later),
-        [alert(
-            AlertKind::OfferDmFailed,
-            &format!(
-                "Hybridge couldn't DM <@8> about their waitlist offer. Tell them Steve has a slot until {OFFER_END}."
-            ),
-            RED
-        )]
+        [not_delivered("Steve", 3)]
     );
 }
 
@@ -408,10 +415,7 @@ fn a_banned_player_gets_no_offer() {
     feed_online_list(&mut core, now);
     let actions = feed(&mut core, info("Members: 124/125"), now);
     assert!(
-        actions.contains(&audit(
-            &format!("Offered <@9> (Alex) a slot until {OFFER_END}."),
-            GREEN
-        )),
+        actions.contains(&slot_offered(("Alex", ALEX), 9, 2)),
         "{actions:?}"
     );
 }
@@ -466,10 +470,7 @@ fn a_queued_player_whose_listed_name_waits_for_mojang_gets_no_offer() {
     core.handle(guild_info_packet(), later);
     let actions = feed(&mut core, info("Members: 124/125"), later);
     assert!(
-        actions.contains(&audit(
-            "Offered <@9> (Alex) a slot until <t:1700086407:f>.",
-            GREEN
-        )),
+        actions.contains(&slot_offered(("Alex", ALEX), 9, 7)),
         "{actions:?}"
     );
 }
@@ -521,10 +522,7 @@ fn a_failed_lookup_of_a_listed_name_is_asked_again_with_a_new_member_list() {
     let last = later + Duration::from_secs(6);
     let actions = feed(&mut core, info("Members: 124/125"), last);
     assert!(
-        actions.contains(&audit(
-            "Offered <@9> (Alex) a slot until <t:1700090009:f>.",
-            GREEN
-        )),
+        actions.contains(&slot_offered(("Alex", ALEX), 9, 3609)),
         "{actions:?}"
     );
 }
@@ -550,10 +548,7 @@ fn a_listed_name_that_no_player_has_holds_no_offer() {
     core.handle(guild_info_packet(), later);
     let actions = feed(&mut core, info("Members: 124/125"), later);
     assert!(
-        actions.contains(&audit(
-            "Offered <@8> (Steve) a slot until <t:1700086408:f>.",
-            GREEN
-        )),
+        actions.contains(&slot_offered(("Steve", STEVE), 8, 8)),
         "{actions:?}"
     );
 }

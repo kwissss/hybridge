@@ -2,13 +2,12 @@ use std::time::{Duration, Instant};
 
 use super::{
     Argument, Category, Definition, GameHelp, Invocation, Kind, Level, OPTIONAL_PLAYER_OR_MENTION,
-    Run, failure_card,
+    Run,
 };
-use crate::bridge::cards::GREEN;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange, OfficerNotice};
 use crate::bridge::mentions::mention;
-use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Link, Requester};
+use crate::bridge::{Action, Caller, CommandAnswer, Core, Link, Requester};
 
 pub const INACTIVITY: Definition = Definition {
     category: Some(Category::Guild),
@@ -73,11 +72,11 @@ fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
         // Without a lookup, because every member can ask.
         if link.is_none() || core.link_of_player(&player) != link.as_ref() {
             let refusal = Err("Only officers can set another player's notice.".into());
-            return answer(core, invocation.requester, INACTIVITY.title, refusal);
+            return answer(core, invocation.requester, refusal);
         }
     }
     let changed = core.set_inactivity(link, None, &length, &reason, now);
-    answer(core, invocation.requester, INACTIVITY.title, changed)
+    answer(core, invocation.requester, changed)
 }
 
 fn set_for(core: &mut Core, player: &str, notice: OfficerNotice, now: Instant) -> Vec<Action> {
@@ -85,9 +84,10 @@ fn set_for(core: &mut Core, player: &str, notice: OfficerNotice, now: Instant) -
         return core.find_notice_player(player, notice, now);
     };
     let Some(link) = core.links.of_discord(member) else {
-        let text =
-            format!("<@{member}> has no linked Minecraft account. Link it with /forcelink first.");
-        let card = CommandAnswer::on_discord(failure_card(INACTIVITY.title, &text));
+        let text = format!(
+            "<@{member}> has no linked Minecraft account. Link it with `/forcelink` first."
+        );
+        let card = CommandAnswer::on_discord(core.refusal(text));
         return core.answer(notice.requester, card.private());
     };
     let player = core.player_of_link(link);
@@ -105,16 +105,15 @@ pub(super) fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
 pub(in crate::bridge) fn answer(
     core: &mut Core,
     requester: Requester,
-    title: &str,
     changed: Result<NoticeChange, String>,
 ) -> Vec<Action> {
     let (answer, actions) = match changed {
         Ok(changed) => (
-            CommandAnswer::new(changed.line, Card::titled(title, &changed.text, GREEN)),
+            CommandAnswer::new(changed.line, changed.card),
             changed.actions,
         ),
         Err(text) => {
-            let card = failure_card(title, &OutsideText::from(&text).to_string());
+            let card = core.refusal(OutsideText::from(&text).to_string());
             (CommandAnswer::new(text, card), Vec::new())
         }
     };

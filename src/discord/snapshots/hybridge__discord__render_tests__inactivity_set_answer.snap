@@ -1,0 +1,36 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 5763719,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "✅ **Your inactivity notice is set.**\nIt ends on <t:1701209602:f>, <t:1701209602:R>.\n**Reason** · off to the sea"
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "attachment://head.png"
+          }
+        }
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# If you come back earlier, end it with `/back`."
+      }
+    ]
+  }
+]

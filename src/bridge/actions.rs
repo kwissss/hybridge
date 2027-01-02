@@ -2,10 +2,10 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, GainQuestion, Interaction, KeyRequest,
-    Link, LostMessage, Mark, Mayor, MemberSync, MessageRef, NetworthQuestion, Panel, Part,
-    PlayerHistoryEntry, PlayerLog, PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome,
-    SeenReaction, StopReason,
+    AlertKind, Art, Card, Change, Chat, ChatPost, FailedTry, Fetch, GainQuestion, Interaction,
+    KeyRequest, Link, LostMessage, Mark, Mayor, MemberSync, MessageRef, NetworthQuestion, Panel,
+    Part, PlayerHistoryEntry, PlayerLog, PlayerUuid, Post, PostTag, ReactionEmoji,
+    ReactionLineOutcome, SeenReaction, StopReason,
 };
 
 // What a /logout is for.
@@ -103,9 +103,10 @@ pub enum Action {
     },
     // Posted in the log channel, and logged. Without a log channel, only logged. Discord pings the
     // role, which the card names. With a tag, Event::Posted carries it back, without a message when
-    // nothing was posted.
+    // nothing was posted. With a failed try, Event::AlertLost carries that back when the post is lost.
     Alert {
         tag: Option<PostTag>,
+        failed_try: Option<FailedTry>,
         channel: Option<NonZeroU64>,
         kind: AlertKind,
         role: Option<NonZeroU64>,
@@ -328,17 +329,27 @@ pub enum AccountState {
 impl Action {
     // Core::handle addresses it to the log channel.
     pub(super) fn alert(kind: AlertKind, card: impl Into<Card>) -> Action {
-        Self::alert_with(None, kind, card)
+        Self::alert_with(None, None, kind, card)
     }
 
     // The owner of the tag gets the message of the alert.
     pub(super) fn tagged_alert(tag: PostTag, kind: AlertKind, card: impl Into<Card>) -> Action {
-        Self::alert_with(Some(tag), kind, card)
+        Self::alert_with(Some(tag), None, kind, card)
     }
 
-    fn alert_with(tag: Option<PostTag>, kind: AlertKind, card: impl Into<Card>) -> Action {
+    pub(super) fn try_alert(failed: FailedTry, kind: AlertKind, card: impl Into<Card>) -> Action {
+        Self::alert_with(None, Some(failed), kind, card)
+    }
+
+    fn alert_with(
+        tag: Option<PostTag>,
+        failed_try: Option<FailedTry>,
+        kind: AlertKind,
+        card: impl Into<Card>,
+    ) -> Action {
         Action::Alert {
             tag,
+            failed_try,
             channel: None,
             kind,
             role: None,

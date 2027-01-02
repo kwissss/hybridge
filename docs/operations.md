@@ -32,7 +32,7 @@ Hybridge never deletes these copies, and each one holds the login of the bridge 
 
 The [releases](https://github.com/kwissss/hybridge/releases) list each version and its changes. Read them before an update.
 
-When a new version is out, Hybridge posts one alert with a link to it in the log channel. It looks for one on GitHub at the start and then every 24 hours, and it never updates itself. To turn this off, set `HYBRIDGE__UPDATES__CHECK` to `false`.
+When a new version is out, Hybridge posts the alert "New release" in the log channel once. Its button "See what's new" opens the release on GitHub. Hybridge looks for one at the start and then every 24 hours, and it never updates itself. To turn this off, set `HYBRIDGE__UPDATES__CHECK` to `false`.
 
 With Docker Compose, change the version of `image` in `compose.yaml`, and then run:
 
@@ -51,7 +51,9 @@ helm upgrade hybridge oci://ghcr.io/kwissss/charts/hybridge --reset-then-reuse-v
 
 Hybridge backs up the database once a day, at midnight UTC. If the day has no backup yet, it makes one at the start. The backups are in `/config/backups`, with the date in the name, for example `hybridge-2026-12-24.db`.
 
-Hybridge keeps the last 7 backups. To change the number, set `HYBRIDGE__BACKUPS__KEEP`. With `0`, Hybridge makes no backups and deletes none. If a backup fails, Hybridge posts an alert in the log channel and tries again the next day or after a restart.
+Hybridge keeps the last 7 backups. To change the number, set `HYBRIDGE__BACKUPS__KEEP`. With `0`, Hybridge makes no backups and deletes none.
+
+If a backup fails, Hybridge posts the alert "Database backup failed" in the log channel and tries again the next day or after a restart. Once a backup works again, another alert says when the first one failed.
 
 These backups are on the same volume as the database, so they are lost with it. Copy the database to another host too. The image of Hybridge has no shell and no `sqlite3`, so the steps below use a helper container.
 
@@ -158,9 +160,9 @@ After a lost connection, Hybridge reconnects by itself. It waits longer after ea
 
 After a lost connection to Discord, Hybridge also gets the messages that it missed. One that is 15 seconds old or older doesn't go into the game, and no command in it runs. The author gets a reaction and a reply that asks them to send it again.
 
-While Hybridge is disconnected, the log channel gets the same error of a failed try only once. The alert at the end says how many tries failed, such as "Connected to Hypixel as Steve after 4 failed tries." The logs have every failed try.
+While Hybridge is disconnected, the log channel gets the same error of a failed try only once. The alert at the end, "Connected to Hypixel", says from when to when Hybridge was offline, and how many tries failed. The logs have every failed try.
 
-Hybridge stops reconnecting in three cases:
+Hybridge posts the alert "Reconnecting stopped" and stops reconnecting in three cases:
 
 - Hypixel banned or blocked the bridge account. Use `/reconnect` after the ban or the block ends.
 - The bridge account logged in from somewhere else. End the other login, then use `/reconnect`.
@@ -180,7 +182,7 @@ Hybridge writes its logs to stdout as JSON lines. They repeat each alert of the 
 
 - `ERROR` is a problem that a person must fix, such as a refused API key.
 - `WARN` is a problem that Hybridge recovers from or that touches one action, such as a disconnect.
-- `INFO` is a normal event, such as "Back online".
+- `INFO` is a normal event, such as "Bridge is online".
 
 The variable `RUST_LOG` sets what Hybridge logs. Start its value with `info,opentelemetry_sdk=warn,azalea_registry::holder::tags=error`, and add one of these after a comma:
 

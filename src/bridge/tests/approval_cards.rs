@@ -5,7 +5,7 @@ use super::approvals::{
 };
 use super::ban_cards::{edits, posts};
 use super::escaped_officer_names::ranked_steve_k;
-use super::moderation::{KICKED, OFFICER, officer_slash, refusal_card};
+use super::moderation::{KICKED, OFFICER, officer_slash};
 use super::*;
 
 const DEMOTED: &str = "[VIP] Steve was demoted from Officer to Member";
@@ -171,7 +171,7 @@ fn answers(core: &mut Core, button: &str, id: u64, now: Instant) -> Vec<Action> 
 }
 
 fn is_over() -> Action {
-    let over = refusal_card("This request already ended.");
+    let over = refused_card("This request already ended.");
     pressed("b9", Response::PrivateCard(over))
 }
 
@@ -481,7 +481,7 @@ fn a_press_while_the_bridge_is_offline_leaves_the_request_open() {
     let (mut core, now, id) = open(with_approval(), &DEMOTE);
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let pressed_offline = answers(&mut core, "approve", id, now);
-    let offline = refusal_card("The bridge is not connected to Hypixel.");
+    let offline = refused_card("The bridge is not connected to Hypixel.");
     assert_eq!(
         pressed_offline[0],
         pressed("b9", Response::PrivateCard(offline))

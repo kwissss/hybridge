@@ -5,7 +5,8 @@ use super::chat_line::Invitation;
 use super::commands::accept::ACCEPT;
 use super::commands::guild;
 use super::discord_text::OutsideText;
-use super::{Action, AlertKind, Core, YELLOW, alert};
+use super::log_entry::LogEntry;
+use super::{Action, AlertKind, Core, Mark, YELLOW};
 
 enum Invited {
     Ignore,
@@ -28,6 +29,12 @@ impl BridgeAccount {
     }
 }
 
+pub(super) fn accepted(invitation: &Invitation, color: u32) -> LogEntry {
+    LogEntry::new(Mark::Joined, "Invitation accepted", color)
+        .fact("Guild", &invitation.guild)
+        .fact("Inviter", OutsideText::from(&invitation.inviter.name))
+}
+
 impl Core {
     // An invitation of the account, which ends at `until`, or the invitations that came while it was
     // offline, without a time.
@@ -39,7 +46,6 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for invitation in invitations {
-            let Invitation { inviter, guild, .. } = invitation;
             let line = self.guild_line(&ACCEPT, &invitation.accept_as, None, "");
             let Ok(line) = line else {
                 continue;
@@ -52,15 +58,8 @@ impl Core {
                 Invited::Accept => {
                     self.bridge_account.accepting = true;
                     self.send_queue.push(guild::of(&ACCEPT).kind, line);
-                    let text = format!(
-                        "The bridge account accepts {}'s invitation to join {}.",
-                        OutsideText::from(&inviter.name),
-                        guild
-                    );
-                    actions.push(Action::alert(
-                        AlertKind::InvitationAccepted,
-                        alert(text, YELLOW),
-                    ));
+                    let entry = accepted(invitation, YELLOW).fact("By", "Setup");
+                    actions.push(Action::alert(AlertKind::InvitationAccepted, entry));
                 }
             }
         }

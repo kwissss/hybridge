@@ -135,10 +135,8 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
                 id: NonZeroU64::new(500).unwrap(),
                 token: token.into(),
             },
-            response: Response::PrivateCard(answer(
-                "Not allowed",
+            response: Response::PrivateCard(refused_card(
                 "This bridge belongs to another Discord server.",
-                RED,
             )),
         }]
     };
@@ -339,7 +337,7 @@ fn moving_to_another_server_asks_first_and_forgets_the_server() {
     assert_eq!(entries, [Some(LOG_CHANNEL)]);
     assert_eq!(
         audits(&moved),
-        ["Discord server · Bridge\n**Before:** 800\n**After:** none"]
+        ["Discord server · Bridge\n**Before** · 800\n**After** · none"]
     );
     for action in [
         Action::Save(Part::BridgeServer(None)),

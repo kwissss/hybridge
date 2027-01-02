@@ -221,14 +221,7 @@ fn an_invalid_api_key_alerts_admins() {
         answered(profiles(POLARBLUNK), 403, HYPIXEL_INVALID_KEY),
         now,
     );
-    assert_eq!(
-        refused,
-        [alert(
-            AlertKind::ApiKeyRefused,
-            "The Hypixel API refuses the API key, so lookups fail. Hypixel says: Invalid API key",
-            RED
-        )]
-    );
+    assert_eq!(refused, [key_alert("API key", 3)]);
     assert_eq!(answers(&mut core, actions, now), [gc(API_KEY_REFUSED)]);
 }
 

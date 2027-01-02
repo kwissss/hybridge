@@ -4,7 +4,7 @@ use super::invites::INVITED;
 use super::join_requests::{
     CARD, JOINED, NOT_LINKED, REQUEST, edits, request_posted, skycrypt, without_key,
 };
-use super::moderation::{button_interaction, officer_slash, press, refusal_card, result};
+use super::moderation::{button_interaction, officer_slash, press, result};
 use super::*;
 
 pub(super) const EXPIRY: Duration = Duration::from_secs(300);
@@ -134,7 +134,7 @@ fn a_member_without_the_permission_cannot_invite_with_the_button() {
         [
             Action::Respond {
                 interaction: button_interaction("b1"),
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card("Only officers can use `/invite`.")),
             },
             refusal_at("/invite Steve", text, Some(STEVE), 302),
         ]

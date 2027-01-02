@@ -443,7 +443,7 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
     );
     assert_eq!(
         audits(&actions),
-        ["Longest inactivity notice · Members › Member list\n**Before:** 30d\n**After:** 14d"]
+        ["Longest inactivity notice · Members › Member list\n**Before** · 30d\n**After** · 14d"]
     );
     assert!(
         actions.iter().any(|action| matches!(

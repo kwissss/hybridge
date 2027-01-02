@@ -39,8 +39,8 @@ fn an_admin_removes_a_player_who_cannot_sign_up_again() {
     assert_eq!(
         audits(&removed),
         [
-            "Competition Winter Rush · Members › Competitions\n**Before:** Alex signed up\n\
-             **After:** Alex removed"
+            "Competition Winter Rush · Members › Competitions\n**Before** · Alex signed up\n\
+             **After** · Alex removed"
         ]
     );
     let shown = panel_of(&removed);
@@ -65,7 +65,7 @@ fn an_admin_removes_a_player_who_cannot_sign_up_again() {
     assert_eq!(world.in_game("Alex", "!comp join"), REFUSED);
     let id = world.stored()[0].id;
     let pressed = world.presses(&format!("competition:{id}:join"), 7);
-    assert_eq!(pressed, format!("**Competition**\n{REFUSED}"));
+    assert_eq!(pressed, format!("❌\u{2002}{REFUSED}"));
     world.go_to(november(19, 0, 5));
     assert_eq!(world.stored()[0].standings, [(BOB, 1.0)]);
 }
@@ -88,8 +88,8 @@ fn an_admin_lets_a_removed_player_back() {
     assert_eq!(
         audits(&back),
         [
-            "Competition Winter Rush · Members › Competitions\n**Before:** Alex removed\n\
-             **After:** Alex signed up"
+            "Competition Winter Rush · Members › Competitions\n**Before** · Alex removed\n\
+             **After** · Alex signed up"
         ]
     );
     let opened = world.open(PAGE);
@@ -121,8 +121,8 @@ fn an_admin_removes_a_guild_member_who_is_not_signed_up() {
     assert_eq!(
         audits(&removed),
         [
-            "Competition Winter Rush · Members › Competitions\n**Before:** Alex not signed up\n\
-             **After:** Alex removed"
+            "Competition Winter Rush · Members › Competitions\n**Before** · Alex not signed up\n\
+             **After** · Alex removed"
         ]
     );
     assert_eq!(world.in_game("Alex", "!comp join"), REFUSED);

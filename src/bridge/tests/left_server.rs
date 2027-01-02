@@ -341,7 +341,7 @@ fn a_running_sync_run_ends_at_the_removal_and_starts_over_at_the_return() {
     let removed = left(&mut core, now);
     none_of(&removed);
     assert!(
-        format!("{removed:?}").contains("2 members not reached keep their old roles"),
+        format!("{removed:?}").contains("**Not reached** · 2"),
         "{removed:?}"
     );
     let first = role_jobs(core.handle(bot_has_role_sync_permissions(), now));

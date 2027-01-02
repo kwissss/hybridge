@@ -10,8 +10,8 @@ use super::online::ONLINE;
 use super::profile_lookups::PROFILE;
 use super::skills::SKILLS;
 use super::{
-    Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, all,
-    failure_card, find, has_slash, officer_prefix, typed, works_in_game,
+    Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, all, find,
+    has_slash, officer_prefix, typed, works_in_game,
 };
 use crate::bridge::answer_pages::page_number;
 use crate::bridge::answer_style::{and_list, or_list};
@@ -152,19 +152,19 @@ impl Core {
     }
 
     // The setting that turns off what the topic names, while it is off, with the title of the topic.
-    fn help_switch(&self, topic: &Topic) -> Option<(Key, &'static str)> {
+    fn help_switch(&self, topic: &Topic) -> Option<Key> {
         let off = |definition: &Definition| definition.off_key(&self.settings);
         match topic {
             Topic::Category(category, _) if !category.is_on(&self.settings) => {
-                Some((category.commands().find_map(off)?, category.name()))
+                category.commands().find_map(off)
             }
-            Topic::Command(definition) => Some((off(definition)?, definition.title)),
+            Topic::Command(definition) => off(definition),
             _ => None,
         }
     }
 
     fn help_line(&self, topic: &Topic) -> String {
-        if let Some((key, _)) = self.help_switch(topic) {
+        if let Some(key) = self.help_switch(topic) {
             return Self::off_in_game(key);
         }
         let prefix = self.settings.command_prefix();
@@ -224,8 +224,8 @@ impl Core {
     // The ID names the card in its buttons.
     fn help_card(&self, topic: &Topic, id: Option<NonZeroU64>) -> Card {
         let settings = &self.settings;
-        if let Some((key, title)) = self.help_switch(topic) {
-            return failure_card(title, &self.off_on_discord(key));
+        if let Some(key) = self.help_switch(topic) {
+            return self.refusal(self.off_on_discord(key));
         }
         let card = |title: &str, text: &str| Card::titled(title, text.trim_end(), GREEN);
         match topic {
@@ -239,7 +239,7 @@ impl Core {
                 "Config",
                 &format!("`/{CONFIG} [area]` · For officers and admins\nOpen the settings panel"),
             ),
-            Topic::Unknown => failure_card(HELP.title, &format!("{UNKNOWN} Try /{}.", HELP.name)),
+            Topic::Unknown => self.refusal(format!("{UNKNOWN} Try `/{}`.", HELP.name)),
         }
     }
 }

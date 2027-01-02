@@ -185,7 +185,7 @@ fn no_answer_names_the_daily_while_it_is_off() {
     let later = now + Duration::from_secs(6);
     assert_eq!(
         core.handle(slash_with(OTHER_CHANNEL, "daily", &[]), later),
-        [reply("t1", answer("Daily chips", text, RED), true)]
+        [reply("t1", refused_card(text), true)]
     );
 }
 
@@ -442,14 +442,7 @@ fn a_member_without_a_link_has_no_chips() {
 
 #[test]
 fn the_commands_do_nothing_until_an_admin_turns_chips_on() {
-    for (name, title) in [
-        ("balance", "Balance"),
-        ("daily", "Daily chips"),
-        ("baltop", "Most chips"),
-        ("pay", "Pay"),
-        ("bet", "Bet"),
-        ("slots", "Slots"),
-    ] {
+    for name in ["balance", "daily", "baltop", "pay", "bet", "slots"] {
         let (mut core, now) = settled_core_with((settings(), knows_steve()));
         let actions = core.handle(steve_types(&format!("!{name}")), now);
         assert_eq!(sends_over_time(&mut core, actions, now), [], "{name}");
@@ -457,7 +450,7 @@ fn the_commands_do_nothing_until_an_admin_turns_chips_on() {
         let text = "Chips are off. An admin can turn them on in /config.";
         assert_eq!(
             core.handle(slash_with(OTHER_CHANNEL, name, &[""]), later),
-            [reply("t1", answer(title, text, RED), true)]
+            [reply("t1", refused_card(text), true)]
         );
     }
 }

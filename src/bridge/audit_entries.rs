@@ -2,6 +2,7 @@ use std::fmt::Display;
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
+use super::account_invitations::accepted;
 use super::accounts::Link;
 use super::cards::{GREEN, RED, YELLOW, unix};
 use super::commands::approvals::Approval;
@@ -14,7 +15,7 @@ use super::log_entry::LogEntry;
 use super::mentions::mention;
 use super::officer_actions::{OfficerAction, Work};
 use super::typed_uuids::typed_uuid;
-use super::{Action, Card, Core, Mark, PlayerUuid, Rank};
+use super::{Action, Core, Mark, PlayerUuid, Rank};
 
 // A guild command or a ban as the log channel names it. As an `EntryCommand`, it is one that the
 // bridge runs on its own and only audits, such as an auto-accept, for a valid player.
@@ -249,18 +250,9 @@ impl OfficerAction {
         ranks: &GuildRanks,
         at: SystemTime,
     ) -> Action {
-        if let (Some(invitation), Outcome::Answered(reply)) = (&self.invitation, &outcome) {
-            let facts = [
-                (
-                    "Inviter",
-                    OutsideText::from(&invitation.inviter.name).to_string(),
-                ),
-                ("Guild", invitation.guild.to_string()),
-                ("By", format!("<@{}>", self.officer.asker.id)),
-            ];
-            let reply = OutsideText::from(reply).to_string();
-            let title = "Invitation accepted";
-            return Action::audit(Card::entry(GREEN, None, title, &reply, &facts, ""));
+        if let (Some(invitation), Outcome::Answered(_)) = (&self.invitation, &outcome) {
+            let by = format!("<@{}>", self.officer.asker.id);
+            return Action::audit(accepted(invitation, GREEN).fact("By", by));
         }
         let entry = CommandEntry {
             until: self.length.map(|length| at + length),

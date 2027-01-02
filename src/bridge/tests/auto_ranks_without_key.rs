@@ -108,7 +108,7 @@ fn nextrank_without_a_key_says_what_is_missing_and_promotes_nobody() {
         let mut actions = core.handle(asked(player), now);
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(5)));
         assert_eq!(promotions(&actions), Vec::<&str>::new());
-        assert_eq!(whole_text(&answer_card(actions)), format!("❌ {text}"));
+        assert_eq!(answer_card(actions), refused_card(text));
     }
 }
 
@@ -202,7 +202,9 @@ fn without_a_key_the_switch_for_demotions_still_turns_off() {
     let pressed = core.handle(panel_press(SWITCH, &[], "b1"), now);
     assert_eq!(
         audits(&pressed),
-        ["Demotions for a lost place · Members › Automatic ranks\n**Before:** on\n**After:** off"]
+        [
+            "Demotions for a lost place · Members › Automatic ranks\n**Before** · on\n**After** · off"
+        ]
     );
 }
 

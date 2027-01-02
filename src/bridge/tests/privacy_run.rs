@@ -6,6 +6,9 @@ pub(super) const CONFIRM: &str = "confirm_message_privacy:account";
 pub(super) const STARTED: &str = "Started. The result shows here within a minute.";
 pub(super) const GOES_BACK: &str =
     "The bridge account goes back to Limbo, so try again in a minute.";
+pub(super) const GOES_BACK_WITHOUT_LOBBY: &str = "The bridge account goes back to Limbo, so try again in a minute. If it happens again, use /privacy in the game on that account.";
+pub(super) const BY_HAND: &str =
+    "The bridge account goes back to Limbo. Use /privacy in the game on that account instead.";
 
 pub(super) struct Run {
     pub(super) core: Core,
@@ -92,7 +95,7 @@ impl Run {
 
 pub(super) const NOTHING: [&str; 0] = [];
 
-// What leaves for the game, and the texts of the private reply and of the audit card.
+// What leaves for the game, the text of the private reply, and the header and the facts of the entry.
 fn seen(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
@@ -108,17 +111,47 @@ fn seen(actions: &[Action]) -> Vec<String> {
             } => Some(format!("reply: {}", card_text(card))),
             Action::EditResponse { card, .. } => Some(format!("result: {}", card_text(card))),
             Action::Audit { card, .. } => {
-                let text = card_text(card);
-                let result = text.rsplit_once("\n-# ").map_or("", |(result, _)| result);
-                Some(format!("audit: {result}"))
+                Some(format!("audit: {}\n{}", card.sections[0], card.sections[1]))
             }
             _ => None,
         })
         .collect()
 }
 
-pub(super) fn done(result: &str) -> [String; 2] {
-    [format!("result: {result}"), format!("audit: {result}")]
+// A run that stopped: the reply, and the entry with the reason and the step of the admin.
+pub(super) fn done(saw: &str, next: &str) -> [String; 2] {
+    let to_do = match next {
+        GOES_BACK => "Try again in a minute.",
+        GOES_BACK_WITHOUT_LOBBY => {
+            "Try again in a minute. If it happens again, use `/privacy` in the game on the bridge account."
+        }
+        BY_HAND => "Use `/privacy` in the game on the bridge account.",
+        _ => next,
+    };
+    let facts = [("By", "<@7>"), ("Reason", saw), ("What to do", to_do)];
+    let header = "Message privacy not set to None";
+    [format!("result: {saw} {next}"), audit("❌", header, &facts)]
+}
+
+// A run that got to None, from this value.
+pub(super) fn set_to_none(first: &str) -> [String; 2] {
+    let (result, header, facts) = match first {
+        "None" => (
+            "It was None already. Nothing was clicked.".into(),
+            "Message privacy already None",
+            vec![("Result", "Nothing was clicked."), ("By", "<@7>")],
+        ),
+        _ => (
+            format!("Private Message Privacy was {first} and is now None."),
+            "Message privacy changed",
+            vec![("Before", first), ("After", "None"), ("By", "<@7>")],
+        ),
+    };
+    [format!("result: {result}"), audit("🌉", header, &facts)]
+}
+
+fn audit(icon: &str, header: &str, facts: &[(&str, &str)]) -> String {
+    format!("audit: {icon}{GAP}**{header}**\n{}", facts_section(facts))
 }
 
 // The text lines of the item, captured on 2026-12-30 with the value None.

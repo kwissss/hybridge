@@ -6,7 +6,7 @@ use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::auto_rank_checks::ReadValues;
 use crate::bridge::auto_ranks::Climb;
-use crate::bridge::cards::{GREEN, RED, hypixel_read};
+use crate::bridge::cards::{GREEN, hypixel_read};
 use crate::bridge::coleweight::{OwnWeight, Reading, meets_place};
 use crate::bridge::directory::Player;
 use crate::bridge::fetches::{Fetch, unavailable};
@@ -15,7 +15,7 @@ use crate::bridge::member_list::Membership;
 use crate::bridge::player_api::ActiveProfiles;
 use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::requester::Caller;
-use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, Mark, PlayerUuid, Requester};
+use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
     aliases: &["nr"],
@@ -316,8 +316,7 @@ impl Core {
     }
 
     fn next_rank_refusal(&mut self, requester: Requester, line: String, text: &str) -> Vec<Action> {
-        let text = format!("{} {text}", self.mark(Mark::Error));
-        let card = Card::new(RED, None, vec![text], Vec::new());
+        let card = self.refusal(text);
         self.answer(requester, CommandAnswer::new(line, card))
     }
 }

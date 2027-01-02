@@ -79,27 +79,41 @@ fn ends_in_small_part(card: &Card) -> bool {
     }
 }
 
+const FENCE: &str = "```";
+
 // A long text goes out in several components. It ends each one at the end of a line, or else of an
-// item of a list. A code block stays whole, because a cut would part its fences.
+// item of a list. A code block stays whole and under its label, because a cut would part its fences.
 fn texts(content: &str) -> Vec<Component> {
-    if content.contains("```") {
-        return vec![text(content)];
-    }
     let mut texts = Vec::new();
     let mut rest = content;
     while let Some((most, _)) = rest.char_indices().nth(TEXT) {
         let fits = &rest[..most];
-        let (end, next) = (fits.rfind('\n').map(|end| (end, end + 1)))
-            .or_else(|| {
-                let comma = fits.rfind(", ").map(|end| (end + 1, end + 2));
-                comma.max(fits.rfind(DOT).map(|end| (end, end + DOT.len())))
-            })
-            .filter(|(end, _)| *end > 0)
-            .unwrap_or((most, most));
+        let in_block = |at: usize| rest[..at].matches(FENCE).count() % 2 == 1;
+        let ends_line =
+            |at: &usize| *at > 0 && !in_block(*at) && !rest[at + 1..].starts_with(FENCE);
+        let mut lines = fits.rmatch_indices('\n').map(|(at, _)| at);
+        let last = |mark: &str| {
+            let mut found = fits.rmatch_indices(mark).map(|(at, _)| at);
+            found.find(|at| !in_block(*at))
+        };
+        let comma = last(", ").map(|end| (end + 1, end + 2));
+        let dot = last(DOT).map(|end| (end, end + DOT.len()));
+        let (end, next) = (lines.find(ends_line).map(|end| (end, end + 1)))
+            .or_else(|| comma.max(dot).filter(|(end, _)| *end > 0))
+            .unwrap_or_else(|| match in_block(most) {
+                true => {
+                    let mut lines = rest[most..].match_indices('\n').map(|(at, _)| most + at);
+                    let end = lines.find(ends_line).unwrap_or(rest.len());
+                    (end, rest.len().min(end + 1))
+                }
+                false => (most, most),
+            });
         texts.push(text(&rest[..end]));
         rest = &rest[next..];
     }
-    texts.push(text(rest));
+    if !rest.is_empty() || texts.is_empty() {
+        texts.push(text(rest));
+    }
     texts
 }
 

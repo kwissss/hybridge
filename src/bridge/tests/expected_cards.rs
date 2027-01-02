@@ -9,25 +9,6 @@ pub(super) fn notice(text: &str) -> Action {
     card_to(GUILD_CHANNEL, card)
 }
 
-pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {
-    Action::Alert {
-        tag: None,
-        channel: Some(LOG_CHANNEL),
-        kind,
-        role: None,
-        card: Card {
-            footnote: None,
-            spaced: false,
-            undivided_buttons: false,
-            color: Some(color),
-            head: None,
-            waits: None,
-            sections: vec![text.into()],
-            buttons: Vec::new(),
-        },
-    }
-}
-
 pub(super) fn audited(card: Card) -> Action {
     Action::Audit {
         channel: Some(LOG_CHANNEL),
@@ -54,16 +35,12 @@ pub(super) fn log_card(
         Some(uuid) => format!("-# {uuid} · {time}"),
         None => format!("-# {time}"),
     };
-    Card::new(
-        color,
-        None,
-        vec![
-            format!("{icon}{GAP}**{header}**"),
-            facts_section(facts),
-            small,
-        ],
-        Vec::new(),
-    )
+    let header = format!("{icon}{GAP}**{header}**");
+    let sections = match facts {
+        [] => vec![header, small],
+        _ => vec![header, facts_section(facts), small],
+    };
+    Card::new(color, None, sections, Vec::new())
 }
 
 pub(super) fn log_entry(
@@ -80,11 +57,118 @@ pub(super) fn log_entry(
 pub(super) fn log_alert(kind: AlertKind, card: Card) -> Action {
     Action::Alert {
         tag: None,
+        failed_try: None,
         channel: Some(LOG_CHANNEL),
         kind,
         role: None,
         card,
     }
+}
+
+// An alert about the bridge itself, `at` seconds after the tests' wall start.
+pub(super) fn bridge_alert(
+    kind: AlertKind,
+    header: &str,
+    color: u32,
+    facts: &[(&str, &str)],
+    at: u64,
+) -> Action {
+    let icon = match kind {
+        AlertKind::AccountJoined | AlertKind::InvitationAccepted => "✅",
+        AlertKind::BackOnline | AlertKind::Connected => "🟢",
+        AlertKind::BackupWorks | AlertKind::DatabaseWorks | AlertKind::Speaking => "✅",
+        AlertKind::GuildChatTurnedOn => "🗨️",
+        AlertKind::GuildMaster
+        | AlertKind::LoggingOut
+        | AlertKind::LoginExpired
+        | AlertKind::LoginPrompt
+        | AlertKind::OtherGuild
+        | AlertKind::PlayerHistoryGrows
+        | AlertKind::Reconnecting => "⚠️",
+        AlertKind::NewRelease => "📰",
+        _ => "❌",
+    };
+    log_alert(kind, log_card(icon, header, color, None, facts, at))
+}
+
+// The alerts without the failed try that the core keeps back during an outage.
+pub(super) fn without_tries(mut actions: Vec<Action>) -> Vec<Action> {
+    for action in &mut actions {
+        if let Action::Alert { failed_try, .. } = action {
+            *failed_try = None;
+        }
+    }
+    actions
+}
+
+// An alert that says only why something happened.
+pub(super) fn problem_alert(error: &str, at: u64) -> Action {
+    let facts = [("Error", error)];
+    bridge_alert(
+        AlertKind::Problem,
+        "Problem with the bridge",
+        RED,
+        &facts,
+        at,
+    )
+}
+
+pub(super) fn disconnected_alert(account: Option<&str>, at: u64) -> Action {
+    let facts: Vec<_> = account
+        .map(|account| ("Account", account))
+        .into_iter()
+        .collect();
+    bridge_alert(
+        AlertKind::Disconnected,
+        "Disconnected from Hypixel",
+        RED,
+        &facts,
+        at,
+    )
+}
+
+pub(super) fn muted_alert(reply: &str, at: u64) -> Action {
+    let facts = [
+        ("Effect", "Discord messages don't reach the game."),
+        ("Hypixel says", reply),
+    ];
+    bridge_alert(AlertKind::Muted, "Bridge account muted", RED, &facts, at)
+}
+
+pub(super) fn unmuted_alert(at: u64) -> Action {
+    let facts = [("Effect", "Discord messages reach the game again.")];
+    let header = "Bridge account no longer muted";
+    bridge_alert(AlertKind::Speaking, header, GREEN, &facts, at)
+}
+
+// Hypixel refuses the key with this name as invalid.
+pub(super) fn key_alert(name: &str, at: u64) -> Action {
+    let reason =
+        format!("Hypixel refuses the {name}, so lookups fail. Hypixel says: Invalid API key");
+    let to_do = match name {
+        "API key" => {
+            "Get a new key. Set it as `HYBRIDGE__HYPIXEL__API_KEY` on the host. Restart Hybridge."
+        }
+        "Guild key" => {
+            "Ask the guild owner for a new Guild key. Set it as `HYBRIDGE__HYPIXEL__GUILD_KEY` on the host. Restart Hybridge."
+        }
+        _ => panic!("{name}"),
+    };
+    let facts = [("Reason", reason.as_str()), ("What to do", to_do)];
+    bridge_alert(
+        AlertKind::ApiKeyRefused,
+        "Hypixel key refused",
+        RED,
+        &facts,
+        at,
+    )
+}
+
+// The bridge stops after a signal.
+pub(super) fn host_stop_alert(at: u64) -> Action {
+    let facts = [("Reason", "The host stopped Hybridge.")];
+    let card = log_card("⚫", "Hybridge is stopping", RED, None, &facts, at);
+    log_alert(AlertKind::Stopping, card)
 }
 
 // The entry about a command of the officer with the ID 7 that Hypixel or Hybridge refused.
@@ -140,41 +224,26 @@ pub(super) fn unchecked_alert(player: &str, error: &str) -> Action {
     log_alert(AlertKind::BanCheckFailed, card)
 }
 
-// An audit entry in one section beside the player's head: the title, the text, a labeled line
-// for each fact, and the footer with the player's UUID and the time, `at` seconds after the
-// tests' wall start.
-pub(super) fn entry_at(
-    title: &str,
-    text: &str,
-    color: u32,
-    player: Option<PlayerUuid>,
-    facts: &[(&str, &str)],
+// The link message or the sign-up message that Discord did not take.
+pub(super) fn not_posted(kind: AlertKind, header: &str, channel: u64, at: u64) -> Action {
+    let channel = format!("<#{channel}>");
+    let to_do = "Check that the bot can view and post in that channel.";
+    let facts = [("Channel", channel.as_str()), ("What to do", to_do)];
+    log_alert(kind, log_card("❌", header, RED, None, &facts, at))
+}
+
+// The same message once it is up without an ID.
+pub(super) fn not_updatable(
+    kind: AlertKind,
+    icon: &str,
+    header: &str,
+    channel: u64,
     at: u64,
 ) -> Action {
-    let mut lines = vec![format!("**{title}**")];
-    if !text.is_empty() {
-        lines.push(text.into());
-    }
-    lines.extend(
-        facts
-            .iter()
-            .map(|(label, value)| format!("**{label}:** {value}")),
-    );
-    let time = format!("<t:{}:f>", 1_700_000_000 + at);
-    lines.push(match player {
-        Some(uuid) => format!("-# {uuid} · {time}"),
-        None => format!("-# {time}"),
-    });
-    audited(Card {
-        footnote: None,
-        spaced: false,
-        undivided_buttons: false,
-        color: Some(color),
-        head: player.map(CardHead::Thumbnail),
-        waits: None,
-        sections: vec![lines.join("\n")],
-        buttons: Vec::new(),
-    })
+    let channel = format!("<#{channel}>");
+    let to_do = "Delete the message. Hybridge posts a new one at the next restart.";
+    let facts = [("Channel", channel.as_str()), ("What to do", to_do)];
+    log_alert(kind, log_card(icon, header, YELLOW, None, &facts, at))
 }
 
 pub(super) fn card_to(channel: NonZeroU64, card: Card) -> Action {
@@ -412,4 +481,26 @@ pub(super) fn status_card(uptime: &str, waiting: &str) -> Card {
 
 pub(super) fn answer(title: &str, text: &str, color: u32) -> Card {
     titled(title, text, color, &[])
+}
+
+// An answer without a title, one text for each section.
+pub(super) fn refused_card(text: &str) -> Card {
+    sectioned(&[&format!("❌\u{2002}{text}")], RED)
+}
+
+pub(super) fn too_soon(command: &str) -> Card {
+    let text = format!("⏳\u{2002}Wait a few seconds before you use `/{command}` again.");
+    sectioned(&[&text], YELLOW)
+}
+
+pub(super) fn not_connected(command: &str) -> Card {
+    let text =
+        format!("❌\u{2002}Hybridge isn't connected to Hypixel, so `/{command}` didn't run.");
+    let again = "-# Run it again once the bridge is back online.";
+    sectioned(&[&text, again], RED)
+}
+
+// The text of a card without its dividers.
+pub(super) fn shown_text(card: &Card) -> String {
+    card.sections.join("\n")
 }

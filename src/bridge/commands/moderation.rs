@@ -142,7 +142,8 @@ impl Core {
             reply,
         } = command;
         let audit = self.refused_command(definition, &arguments, known, officer.asker.id, text);
-        let answer = self.answer_officer(reply, self.refusal(text));
+        let card = self.command_refusal(definition, text);
+        let answer = self.answer_officer(reply, card);
         answer.into_iter().chain([audit]).collect()
     }
 
@@ -273,7 +274,7 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        let card = self.refusal(text);
+        let card = self.command_refusal(leave.definition, text);
         let answer = self.answer_officer(reply, card);
         answer
             .into_iter()
@@ -338,7 +339,7 @@ impl Core {
             return vec![
                 Action::Respond {
                     interaction,
-                    response: Response::PrivateCard(self.refusal(text)),
+                    response: Response::PrivateCard(self.command_refusal(definition, text)),
                 },
                 self.refused_command(definition, &arguments, uuid, user, text),
             ];

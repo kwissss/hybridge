@@ -102,11 +102,7 @@ fn an_unlinked_member_always_gets_the_link_button() {
 
 #[test]
 fn a_second_press_at_once_after_a_failed_read_sends_no_request() {
-    let wait = answer(
-        "Next rank",
-        "Wait a few seconds before you use /nextrank again.",
-        RED,
-    );
+    let wait = too_soon("nextrank");
     let (mut core, now) = ready(alex_asks(200));
     let checked = check(&mut core, press(RANK, 7), &failed, now);
     assert_eq!(fetches(&checked), [&Fetch::Profiles(ALEX)]);

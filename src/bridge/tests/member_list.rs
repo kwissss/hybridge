@@ -113,11 +113,7 @@ fn list_before_the_first_member_list_waits_for_it() {
         actions,
         [reply(
             "t0",
-            answer(
-                "Guild Members",
-                "The bridge has not read the member list yet. Try again in a minute.",
-                RED
-            ),
+            refused_card("The bridge has not read the member list yet. Try again in a minute."),
             true
         ),]
     );

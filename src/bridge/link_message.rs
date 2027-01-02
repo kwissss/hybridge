@@ -15,8 +15,8 @@ use super::requester::Caller;
 use super::setting::Settings;
 use super::standing_post::{StandingFeature, StandingPost};
 use super::{
-    Action, AlertKind, Button, ButtonKind, Card, Core, MentionNames, MessageRef, Part, PlayerUuid,
-    Press, Requester, Response,
+    Action, AlertKind, Button, ButtonKind, Card, Core, Mark, MentionNames, MessageRef, Part,
+    PlayerUuid, Press, Requester, Response,
 };
 
 const LINK_MESSAGE: &str = "link-message:";
@@ -51,9 +51,13 @@ impl LinkMessage {
 }
 
 impl StandingFeature for LinkMessage {
-    const NAME: &'static str = "link message";
-    const NOT_POSTED: AlertKind = AlertKind::LinkMessageNotPosted;
-    const WITHOUT_ID: AlertKind = AlertKind::LinkMessageWithoutId;
+    const ICON: Mark = Mark::Link;
+    const NOT_POSTED: (AlertKind, &'static str) =
+        (AlertKind::LinkMessageNotPosted, "Link message not posted");
+    const WITHOUT_ID: (AlertKind, &'static str) = (
+        AlertKind::LinkMessageWithoutId,
+        "Link message can't be updated",
+    );
 
     fn standing(core: &mut Core) -> &mut StandingPost {
         &mut core.link_message.post
@@ -95,8 +99,13 @@ fn button(action: &str, label: &'static str) -> Button {
     }
 }
 
-fn link_button() -> Button {
+pub(super) fn link_button() -> Button {
     button("link", "Link my account")
+}
+
+// It answers in every message that holds it, also in a direct message.
+pub(super) fn progress_button() -> Button {
+    button("rank", "Check my progress")
 }
 
 fn open_card(progress: Progress) -> Card {
@@ -105,7 +114,7 @@ fn open_card(progress: Progress) -> Card {
     let mut buttons = vec![link_button()];
     if progress != Progress::Hidden {
         text.push_str("\n\nPress **Check my progress** to see what the guild asks for.");
-        buttons.push(button("rank", "Check my progress"));
+        buttons.push(progress_button());
     }
     if progress == Progress::NextRank {
         text.push_str(" If you're in the guild, you see what you need for the next rank. If you already have everything for that rank, you get it right away.");

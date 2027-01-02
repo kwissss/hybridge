@@ -8,8 +8,8 @@ use super::join_requests::JOINED;
 use super::members_page::fetches;
 use super::mentions::mentions;
 use super::moderation::{
-    OFFICER, deferred_privately, officer_slash, refusal_card, refused_officer, result,
-    result_refused, said, slash_interaction,
+    OFFICER, deferred_privately, officer_slash, refused_officer, result, result_refused, said,
+    slash_interaction,
 };
 use super::player_links::{MOJANG_STEVE, link};
 use super::*;
@@ -346,7 +346,7 @@ fn an_officers_command_with_a_mention_of_a_member_without_a_link_says_so() {
         assert_eq!(
             core.handle(prefix("!invite <@8> Member", &names, &[OFFICER_ROLE]), now),
             [
-                in_channel(refusal_card(&text(who))),
+                in_channel(refused_card(&text(who))),
                 refusal_at("/invite <@8> Member", &text(who), None, 2),
             ]
         );
@@ -360,7 +360,7 @@ fn a_member_who_may_not_invite_hears_that_first() {
     assert_eq!(
         core.handle(prefix("!invite <@8>", &[(8, "Zed")], &[]), now),
         [
-            in_channel(refusal_card(text)),
+            in_channel(refused_card("Only officers can use `/invite`.")),
             refusal_at("/invite <@8>", text, None, 2),
         ]
     );

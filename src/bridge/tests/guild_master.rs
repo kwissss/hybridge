@@ -12,12 +12,16 @@ const ACCOUNT: &str = "[VIP+] TIDEWATERRRRRRRR";
 const STEVE: &str = "[MVP+] Steve";
 const G_MEMBERS: &str = "g members";
 
+// Without the small line, which has the time.
 fn guild_master_alert() -> Action {
-    alert(
-        AlertKind::GuildMaster,
-        "The bridge account is now the Guild Master. Whoever controls the account controls the guild. Give the rank to a player you trust.",
-        RED,
-    )
+    let facts = [
+        ("Effect", "Whoever controls the account controls the guild."),
+        ("What to do", "Give the rank to a player you trust."),
+    ];
+    let header = "Bridge account is Guild Master";
+    let mut card = log_card("⚠️", header, RED, None, &facts, 0);
+    card.sections.pop();
+    log_alert(AlertKind::GuildMaster, card)
 }
 
 // The first member is the Guild Master.
@@ -51,14 +55,16 @@ fn list(guild: &str, master: bool) -> Vec<Event> {
 
 fn alerts(actions: Vec<Action>) -> Vec<Action> {
     (actions.into_iter())
-        .filter(|action| {
-            matches!(
-                action,
-                Action::Alert {
-                    kind: AlertKind::GuildMaster,
-                    ..
-                }
-            )
+        .filter_map(|mut action| match &mut action {
+            Action::Alert {
+                kind: AlertKind::GuildMaster,
+                card,
+                ..
+            } => {
+                card.sections.pop();
+                Some(action)
+            }
+            _ => None,
         })
         .collect()
 }

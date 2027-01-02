@@ -30,12 +30,14 @@ fn alerts(actions: &[Action]) -> Vec<&Action> {
         .collect()
 }
 
-fn refused_alert() -> Action {
-    alert(
-        AlertKind::RoleNotTaken,
-        "Discord refused to take <@&33> from <@7>. Remove it by hand.",
-        YELLOW,
-    )
+fn refused_alert(role: &str, at: u64) -> Action {
+    let facts = [
+        ("Member", "<@7>"),
+        ("Role", role),
+        ("What to do", "Remove the role by hand."),
+    ];
+    let card = log_card("❌", "Role not taken away", RED, None, &facts, at);
+    log_alert(AlertKind::RoleNotTaken, card)
 }
 
 // Steve unlinked, and Discord refused to take the officer role from him.
@@ -75,12 +77,30 @@ fn a_refused_removal_goes_again_after_that_role_moves() {
 #[test]
 fn a_refused_removal_posts_one_alert_for_each_try() {
     let (mut core, now, answered) = after_a_refusal();
-    assert_eq!(alerts(&answered), [&refused_alert()]);
+    assert_eq!(alerts(&answered), [&refused_alert("<@&33>", 2)]);
     let same = core.handle(bot_role_at(20, &POSITIONS), now);
     assert_eq!(alerts(&same), [] as [&Action; 0]);
     let moved = role_jobs(core.handle(bot_role_at(21, &POSITIONS), now));
     let again = core.handle(refuses_officer(&moved[0]), now);
-    assert_eq!(alerts(&again), [&refused_alert()]);
+    assert_eq!(alerts(&again), [&refused_alert("<@&33>", 2)]);
+}
+
+#[test]
+fn an_alert_names_each_role_that_was_not_taken() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    let listed = role_jobs(read_members(&mut core, now));
+    core.handle(confirmed(&listed[0]), now);
+    let unlinked = role_jobs(core.handle(unlink_slash(7, "", &[]), now));
+    let refused = role_answer(&unlinked[0], |_| RoleResult::Refused);
+    let facts = [
+        ("Member", "<@7>"),
+        ("Role", "<@&31>, <@&32>, <@&33>, <@&34>"),
+        ("What to do", "Remove the roles by hand."),
+    ];
+    let card = log_card("❌", "Role not taken away", RED, None, &facts, 2);
+    let alert = log_alert(AlertKind::RoleNotTaken, card);
+    assert_eq!(alerts(&core.handle(refused, now)), [&alert]);
 }
 
 #[test]
@@ -106,7 +126,7 @@ fn a_refused_removal_in_a_run_posts_no_alert() {
     let ended = core.handle(refused, now);
     assert_eq!(alerts(&ended), [] as [&Action; 0]);
     assert!(
-        format!("{ended:?}").contains("Discord refused to change <@&31> for Steve."),
+        format!("{ended:?}").contains("**Refused by Discord** · <@&31> for <@7> (Steve)"),
         "{ended:?}"
     );
 }
@@ -124,11 +144,7 @@ fn a_refused_removal_of_a_run_that_starts_over_posts_an_alert() {
         VERIFIED => RoleResult::Refused,
         _ => RoleResult::Done,
     });
-    let alert = alert(
-        AlertKind::RoleNotTaken,
-        "Discord refused to take <@&31> from <@7>. Remove it by hand.",
-        YELLOW,
-    );
+    let alert = refused_alert("<@&31>", 2);
     assert_eq!(alerts(&core.handle(refused, now)), [&alert]);
 }
 
@@ -147,7 +163,7 @@ fn a_refused_removal_of_a_member_who_linked_again_posts_an_alert() {
     let again = role_jobs(core.handle(unlink_slash(7, "", &[]), now));
     assert!(removed(&again, OFFICER), "{again:?}");
     let answered = core.handle(refuses_officer(&again[0]), now);
-    assert_eq!(alerts(&answered), [&refused_alert()]);
+    assert_eq!(alerts(&answered), [&refused_alert("<@&33>", 2)]);
 }
 
 // Discord refuses this role and changes the others.
@@ -162,7 +178,8 @@ fn refuses(job: &Action, refused: u64) -> Event {
 }
 
 fn names_a_refusal(actions: &[Action]) -> bool {
-    format!("{actions:?}").contains("Discord refused to")
+    let text = format!("{actions:?}");
+    text.contains("Refused by Discord") || text.contains("Role not taken away")
 }
 
 fn set_verified(core: &mut Core, now: Instant, ids: &[&str]) -> Vec<Action> {
@@ -207,7 +224,7 @@ fn the_summary_of_a_replaced_run_leaves_out_a_role_that_is_set_again() {
     let alex = role_jobs(core.handle(refuses(&steve[0], VERIFIED), now));
     let ended = core.handle(confirmed(&alex[0]), now);
     assert!(
-        format!("{ended:?}").contains("Discord refused to change <@&31> for Steve."),
+        format!("{ended:?}").contains("**Refused by Discord** · <@&31> for <@7> (Steve)"),
         "{ended:?}"
     );
 }
@@ -239,7 +256,7 @@ fn the_summary_of_an_ended_run_leaves_out_the_role_of_a_new_rank() {
     let demoted = role_jobs(core.handle(line(demoted), now));
     let ended = core.handle(refuses(&run[0], PLAIN), now);
     assert!(
-        format!("{ended:?}").contains("Synced the roles of 1 member."),
+        format!("{ended:?}").contains("**Members checked** · 1"),
         "{ended:?}"
     );
     assert!(!names_a_refusal(&ended), "{ended:?}");

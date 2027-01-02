@@ -1,9 +1,7 @@
 use super::accounts::forcelink;
 use super::invites::{INVITED, in_channel, named, prefix_invite};
-use super::moderation::{
-    OFFICER, deferred_privately, refusal_card, result, said, slash_interaction,
-};
-use super::panel::{AVATAR, open, panel_of, panel_press, text};
+use super::moderation::{OFFICER, deferred_privately, result, said, slash_interaction};
+use super::panel::{open, panel_of, panel_press, text};
 use super::setting_entries::audits;
 use super::*;
 
@@ -93,7 +91,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card("Only officers can use `/invite`.")),
             },
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
@@ -101,7 +99,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
     assert_eq!(
         core.handle(prefix_invite("Steve", &[HELPER_ROLE]), now),
         [
-            in_channel(refusal_card(text)),
+            in_channel(refused_card("Only officers can use `/invite`.")),
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
     );
@@ -136,24 +134,14 @@ fn each_change_on_the_page_is_saved_and_audited() {
         saved(&given),
         [&Part::RolePermissions(vec![helper(&["invite"], None)])]
     );
-    let entry = Card {
-        footnote: None,
-        spaced: false,
-        undivided_buttons: false,
-        color: Some(YELLOW),
-        head: Some(CardHead::Picture(AVATAR.into())),
-        waits: None,
-        sections: vec![
-            "**Setting changed**\n\
-            Commands for <@&30> · Staff › Permissions\n\
-            **Before:** none\n\
-            **After:** /invite\n\
-            -# By <@7> · <t:1700000002:f>"
-                .into(),
-        ],
-        buttons: Vec::new(),
-    };
-    assert!(given.contains(&audited(entry)), "{given:?}");
+    let facts = [
+        ("Setting", "Commands for <@&30> · Staff › Permissions"),
+        ("Before", "none"),
+        ("After", "/invite"),
+        ("By", "<@7>"),
+    ];
+    let entry = log_entry("🎚️", "Setting changed", YELLOW, None, &facts, 2);
+    assert!(given.contains(&entry), "{given:?}");
     let shown = text(panel_of(&given));
     assert!(
         shown.contains("<@&30> · /invite · no rank ceiling"),
@@ -170,7 +158,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
     assert_eq!(
         audits(&ceiling),
         [
-            "Highest rank that <@&30> may give · Staff › Permissions\n**Before:** none\n**After:** Member"
+            "Highest rank that <@&30> may give · Staff › Permissions\n**Before** · none\n**After** · Member"
         ]
     );
     let taken = core.handle(panel_press("permissions:command:invite", &[], "t6"), now);
@@ -180,14 +168,14 @@ fn each_change_on_the_page_is_saved_and_audited() {
     );
     assert_eq!(
         audits(&taken),
-        ["Commands for <@&30> · Staff › Permissions\n**Before:** /invite\n**After:** none"]
+        ["Commands for <@&30> · Staff › Permissions\n**Before** · /invite\n**After** · none"]
     );
     let cleared = core.handle(panel_press("permissions:rank", &["none"], "t7"), now);
     assert_eq!(saved(&cleared), [&Part::RolePermissions(vec![])]);
     assert_eq!(
         audits(&cleared),
         [
-            "Highest rank that <@&30> may give · Staff › Permissions\n**Before:** Member\n**After:** none"
+            "Highest rank that <@&30> may give · Staff › Permissions\n**Before** · Member\n**After** · none"
         ]
     );
     let shown = text(panel_of(&cleared));
@@ -296,7 +284,7 @@ fn an_officer_role_loses_a_command_that_an_admin_turns_off_and_gets_it_back() {
     assert_eq!(
         audits(&off),
         [
-            "Commands for <@&21> · Staff › Permissions\n**Before:** every moderation command\n**After:** every moderation command but /invite"
+            "Commands for <@&21> · Staff › Permissions\n**Before** · every moderation command\n**After** · every moderation command but /invite"
         ]
     );
     let text = "Your roles can't use /invite.";
@@ -305,7 +293,7 @@ fn an_officer_role_loses_a_command_that_an_admin_turns_off_and_gets_it_back() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card("Your roles can't use `/invite`.")),
             },
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
@@ -390,7 +378,7 @@ fn a_role_given_forcelink_on_the_page_force_links() {
         core.handle(forcelink(3, &[HELPER_ROLE], "7", "Steve"), now),
         [reply(
             "t9",
-            answer("Not allowed", "Only admins can use /forcelink.", RED),
+            refused_card("Only admins can use `/forcelink`."),
             true
         )]
     );

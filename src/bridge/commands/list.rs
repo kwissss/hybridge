@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::grouped_names::{Group, members_card};
-use super::{Category, Definition, Invocation, Level, Run, failure_card};
+use super::{Category, Definition, Invocation, Level, Run};
 use crate::bridge::answer_style::plural;
 use crate::bridge::last_seen::Presence;
 use crate::bridge::{Action, CommandAnswer, Core, Mark};
@@ -24,7 +24,7 @@ pub(super) const NOT_READ: &str =
 // The list that the bridge keeps, so the command adds no request to Hypixel.
 fn list(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     if !core.member_list_known() {
-        let card = failure_card(LIST.title, NOT_READ);
+        let card = core.refusal(NOT_READ);
         return core.answer(
             invocation.requester,
             CommandAnswer::on_discord(card).private(),

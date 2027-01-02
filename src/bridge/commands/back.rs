@@ -32,13 +32,13 @@ fn back(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         match core.links.of_discord(member) {
             Some(link) => player = Some(AskedPlayer::Known(core.player_of_link(link))),
             None if invocation.level >= Level::Officer => {
-                return core.refuse_unlinked(BACK.title, member, invocation.requester);
+                return core.refuse_unlinked(member, invocation.requester);
             }
             // The level refuses it.
             None => {}
         }
     }
-    let officer = &invocation.display_name;
+    let officer = (&invocation.caller, invocation.display_name.as_str());
     let changed = core.end_inactivity(link, player, invocation.level, officer, now);
-    answer(core, invocation.requester, BACK.title, changed)
+    answer(core, invocation.requester, changed)
 }

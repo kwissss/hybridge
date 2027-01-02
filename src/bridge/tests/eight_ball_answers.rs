@@ -169,7 +169,7 @@ fn an_admin_adds_changes_and_removes_answers_on_the_commands_page() {
     assert_eq!(saved(&actions), [Some("ask Bob, he knows|yes!")]);
     assert_eq!(
         audits(&actions),
-        ["8ball answers · Chat › Commands\n**Added:** 2\n**Removed:** 0"]
+        ["8ball answers · Chat › Commands\n**Added** · 2\n**Removed** · 0"]
     );
     let asked = |core: &mut Core, seconds| {
         shown_card(&asked_with_slash(core, now + Duration::from_secs(seconds)))
@@ -203,7 +203,7 @@ fn an_admin_adds_changes_and_removes_answers_on_the_commands_page() {
     assert_eq!(saved(&actions), [Some("yes!|Yes!")]);
     assert_eq!(
         audits(&actions),
-        ["8ball answers · Chat › Commands\n**Added:** 1\n**Removed:** 1"]
+        ["8ball answers · Chat › Commands\n**Added** · 1\n**Removed** · 1"]
     );
     assert_eq!(asked(&mut core, 20), "Alice, yes!");
 
@@ -211,7 +211,7 @@ fn an_admin_adds_changes_and_removes_answers_on_the_commands_page() {
     assert_eq!(saved(&actions), [None]);
     assert_eq!(
         audits(&actions),
-        ["8ball answers · Chat › Commands\n**Added:** 0\n**Removed:** 2"]
+        ["8ball answers · Chat › Commands\n**Added** · 0\n**Removed** · 2"]
     );
     assert_eq!(asked(&mut core, 40), "Alice, RNGesus says yes.");
 }

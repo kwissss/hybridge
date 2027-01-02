@@ -4,20 +4,21 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::cards::{RED, YELLOW, alert};
+use super::cards::{RED, YELLOW};
 use super::editable_post::EditablePost;
 use super::link_message::LinkMessage;
+use super::log_entry::LogEntry;
 use super::posts::Owner;
 use super::setting::Settings;
 use super::waitlist::Waitlist;
-use super::{Action, AlertKind, Card, Core, MessageRef, Post, PostOutcome};
+use super::{Action, AlertKind, Card, Core, Mark, MessageRef, Post, PostOutcome};
 
 // What a feature adds to the lifecycle of its post.
 pub(super) trait StandingFeature {
-    // The post as the alerts name it, such as "link message".
-    const NAME: &'static str;
-    const NOT_POSTED: AlertKind;
-    const WITHOUT_ID: AlertKind;
+    const ICON: Mark;
+    // Each alert about the post, with its header.
+    const NOT_POSTED: (AlertKind, &'static str);
+    const WITHOUT_ID: (AlertKind, &'static str);
 
     fn standing(core: &mut Core) -> &mut StandingPost;
 
@@ -156,17 +157,24 @@ impl Core {
             return F::save(self, now);
         }
         standing.placed = None;
-        let name = F::NAME;
-        if outcome == PostOutcome::WithoutId {
-            let text = format!(
-                "The {name} in <#{channel}> is up, but Hybridge can't update it. You can delete it, because a new one comes at the next restart."
-            );
-            return vec![Action::alert(F::WITHOUT_ID, alert(text, YELLOW))];
-        }
-        let text = format!(
-            "Hybridge could not post the {name} in <#{channel}>. Check that the bot can view and post in that channel."
-        );
-        vec![Action::alert(F::NOT_POSTED, alert(text, RED))]
+        let ((kind, header), icon, color, to_do) = match outcome {
+            PostOutcome::WithoutId => (
+                F::WITHOUT_ID,
+                F::ICON,
+                YELLOW,
+                "Delete the message. Hybridge posts a new one at the next restart.",
+            ),
+            _ => (
+                F::NOT_POSTED,
+                Mark::Error,
+                RED,
+                "Check that the bot can view and post in that channel.",
+            ),
+        };
+        let entry = LogEntry::new(icon, header, color)
+            .fact("Channel", format!("<#{channel}>"))
+            .fact("What to do", to_do);
+        vec![Action::alert(kind, entry)]
     }
 
     pub(super) fn standing_access<F: StandingFeature>(&mut self, now: Instant) -> Vec<Action> {

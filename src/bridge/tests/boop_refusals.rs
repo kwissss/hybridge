@@ -16,7 +16,7 @@ fn boop(player: &str) -> Action {
 fn edited(text: &str) -> Action {
     Action::EditResponse {
         interaction: interaction("t1"),
-        card: answer("Boop", text, RED),
+        card: refused_card(text),
     }
 }
 
@@ -152,7 +152,7 @@ fn member_boops(member: u64, player: &str) -> Event {
 }
 
 fn refused() -> Action {
-    reply("t1", answer("Boop", COOLDOWN, RED), false)
+    reply("t1", refused_card(COOLDOWN), false)
 }
 
 #[test]
@@ -227,10 +227,9 @@ fn a_hypixel_mute_answers_the_slash_command_at_once_and_still_alerts() {
         core.handle(line(HYPIXEL_MUTE), at(100)),
         [
             edited(ACCOUNT_MUTED),
-            alert(
-                AlertKind::Muted,
-                "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: You are currently muted for a Major Chat Infraction.\nYour mute will expire in 1d 4h 52m 27s\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678",
-                RED,
+            muted_alert(
+                "You are currently muted for a Major Chat Infraction.\nYour mute will expire in 1d 4h 52m 27s\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678",
+                3,
             ),
             Action::SetAccountState(AccountState::Muted),
         ]

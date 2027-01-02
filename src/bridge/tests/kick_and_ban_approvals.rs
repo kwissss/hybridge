@@ -26,7 +26,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                     token: "m1".into(),
                 },
                 response: Response::UpdateCard(said(
-                    "⏳ Another officer must approve this. The request is in <#43>.",
+                    "⏳\u{2002}Another officer must approve this. The request is in <#43>.",
                     YELLOW
                 )),
             },

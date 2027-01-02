@@ -141,8 +141,6 @@ pub(super) mod unmute;
 mod weather;
 mod weather_islands;
 
-use std::num::NonZeroU64;
-
 use super::cards::RED;
 pub use super::directory::valid_player_name;
 use super::{CONFIG, Card};
@@ -363,16 +361,4 @@ pub fn officer_prefix(definition: &Definition) -> bool {
 
 pub fn failure_card(title: &str, text: &str) -> Card {
     Card::titled(title, text, RED)
-}
-
-// The audit entry of an answer to the question about the guild.
-pub fn audit_entry(
-    title: &str,
-    member: NonZeroU64,
-    command: &str,
-    reply: &str,
-    color: u32,
-) -> Card {
-    let facts = [("By", format!("<@{member}>")), ("Command", command.into())];
-    Card::entry(color, None, title, reply, &facts, "")
 }

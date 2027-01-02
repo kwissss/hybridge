@@ -10,11 +10,13 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::editable_post::EditablePost;
 use crate::bridge::guild_commands::Outcome;
+use crate::bridge::head_emojis::HEAD_GAP;
 use crate::bridge::head_places::in_code;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
-use crate::bridge::officer_answers::{HOURGLASS, HypixelAnswer, answer_card};
+use crate::bridge::officer_answers::{HypixelAnswer, answer_card};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
+use crate::bridge::refusals::HOURGLASS;
 use crate::bridge::runner::STOPPED;
 use crate::bridge::{Action, Core, MessageRef, Part, PlayerUuid, Post, Press, Response};
 
@@ -165,7 +167,7 @@ impl Core {
         };
         self.moderation.approvals.open.insert(id, open);
         let text = format!(
-            "{HOURGLASS} Another officer must approve this. The request is in <#{channel}>."
+            "{HOURGLASS}{HEAD_GAP}Another officer must approve this. The request is in <#{channel}>."
         );
         let (answer, _) = self.answer_in_place(reply, answer_card(text, YELLOW));
         answer.into_iter().chain([post]).collect()

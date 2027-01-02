@@ -364,7 +364,7 @@ fn for_5_minutes_after_a_failed_read_the_week_answers_without_a_new_one() {
                 ]
             );
         } else {
-            assert_eq!(*card, answer("Top Members", missing, RED));
+            assert_eq!(*card, refused_card(missing));
         }
         let later = top(&mut core, "week", "t3", now + 6 * MINUTE);
         assert_eq!(
@@ -404,11 +404,7 @@ fn a_failed_read_says_so_or_shows_the_last_good_one_with_a_note() {
     let failed = guild_fails(&mut core, now);
     assert_eq!(
         shown(&failed, "t1"),
-        answer(
-            "Top Members",
-            "The Hypixel API didn't answer, so the guild data is missing.",
-            RED
-        )
+        refused_card("The Hypixel API didn't answer, so the guild data is missing.")
     );
     let later = now + 5 * MINUTE;
     top(&mut core, "week", "t2", later);
@@ -432,7 +428,7 @@ fn the_week_says_what_it_needs_and_asks_no_api() {
     let refused = |text: &str| {
         [Action::Respond {
             interaction: interaction("t1"),
-            response: Response::PrivateCard(answer("Top Members", text, RED)),
+            response: Response::PrivateCard(refused_card(text)),
         }]
     };
     let (mut core, now) = settled_core_with(settings().with_lookups(false));
@@ -448,7 +444,10 @@ fn the_week_says_what_it_needs_and_asks_no_api() {
             .into_iter()
             .filter(|action| matches!(action, Action::Respond { .. } | Action::Fetch(_)))
             .collect::<Vec<_>>(),
-        refused("The bridge is not connected to Hypixel.")
+        [Action::Respond {
+            interaction: interaction("t1"),
+            response: Response::PrivateCard(not_connected("top")),
+        }]
     );
     let (mut core, now) = week_core();
     core.handle(line(super::account_leaves::KICKED), now);

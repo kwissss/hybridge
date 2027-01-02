@@ -1,5 +1,5 @@
 use super::approvals::{SECOND_OFFICER, name_check, press_by, pressed};
-use super::moderation::{KICKED, officer_slash, press, refusal_card, submit};
+use super::moderation::{KICKED, officer_slash, press, submit};
 use super::*;
 
 // The card of Steve, whom an officer banned this many seconds after the wall start.
@@ -195,7 +195,7 @@ fn the_kick_button_of_a_ban_card_is_refused_as_slash_kick_is() {
     let roles = [OFFICER_ROLE, UNRANKED].map(|role| NonZeroU64::new(role).unwrap());
     let officers = settings().with_officer_roles(roles.to_vec());
     let cases = [
-        (settings(), 99, "Only officers can use /kick."),
+        (settings(), 99, "Only officers can use `/kick`."),
         (
             officers,
             UNRANKED,
@@ -210,7 +210,7 @@ fn the_kick_button_of_a_ban_card_is_refused_as_slash_kick_is() {
     for (settings, role, text) in cases {
         let (mut core, now) = card_posted((settings, ranked_kept()));
         let press = press_by(&format!("ban-kick:{STEVE}"), SECOND_OFFICER, role, "b9");
-        let refusal = Response::PrivateCard(refusal_card(text));
+        let refusal = Response::PrivateCard(refused_card(text));
         assert_eq!(core.handle(press, now)[0], pressed("b9", refusal), "{text}");
     }
 }
@@ -396,7 +396,7 @@ fn a_press_on_a_ban_card_that_ended_kicks_nobody() {
         core.handle(pressed_kick("b1"), now),
         [pressed(
             "b1",
-            Response::PrivateCard(refusal_card(
+            Response::PrivateCard(refused_card(
                 "This card ended. If the player is still in the guild, use `/kick`."
             ))
         )]

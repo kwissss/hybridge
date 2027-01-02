@@ -3,17 +3,18 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::blank_marks::BlankMarkPost;
-use super::cards::{RED, alert, chat_line_head, unix};
+use super::cards::{RED, chat_line_head, unix};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, Look, Shape};
 use super::directory::valid_player_name;
 use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
+use super::log_entry::LogEntry;
 use super::posts::Owner;
 use super::reactions::PlayerLine;
 use super::{
-    Action, AlertKind, Card, Chat, ChatLook, Core, PlayerUuid, Post, PostOutcome, Relayed,
+    Action, AlertKind, Card, Chat, ChatLook, Core, Mark, PlayerUuid, Post, PostOutcome, Relayed,
 };
 
 // Hypixel shows players without a rank in gray.
@@ -386,19 +387,23 @@ impl Core {
         line.look = line.look.instead_of_webhook();
         let mut actions = vec![self.post_chat(line)];
         if !alerted {
-            let text = match refusal {
-                WebhookRefusal::NoPermission => format!(
-                    "Hybridge needs the Manage Webhooks permission in <#{channel}> to post chat \
-                     lines as the player, so it posts them as cards for now. Give the bot \
-                     Manage Webhooks in that channel, or pick another chat look on the Chat look \
-                     page of /config."
+            let (effect, to_do) = match refusal {
+                WebhookRefusal::NoPermission => (
+                    "Hybridge posts chat lines as cards for now, and not as the player.",
+                    "Give the bot Manage Webhooks in that channel. Or pick another chat look on \
+                     the Chat look page in `/config`.",
                 ),
-                WebhookRefusal::ChannelFull => format!(
-                    "<#{channel}> has no room for another webhook, so chat lines show there as \
-                     cards for now. Delete a webhook in that channel, then wait up to an hour."
+                WebhookRefusal::ChannelFull => (
+                    "Chat lines show as cards for now, because the channel has no room for \
+                     another webhook.",
+                    "Delete a webhook in that channel. Then wait up to an hour.",
                 ),
             };
-            actions.push(Action::alert(AlertKind::WebhookRefused, alert(text, RED)));
+            let entry = LogEntry::new(Mark::Error, "Chat look not possible", RED)
+                .fact("Channel", format!("<#{channel}>"))
+                .fact("Effect", effect)
+                .fact("What to do", to_do);
+            actions.push(Action::alert(AlertKind::WebhookRefused, entry));
         }
         actions
     }

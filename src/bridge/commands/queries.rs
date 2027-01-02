@@ -96,7 +96,7 @@ impl GuildRead for MemberQuery {
     }
 
     fn failed(self: Box<Self>, core: &mut Core, reason: &str, _: Instant) -> Vec<Action> {
-        let card = commands::failure_card(self.definition.title, reason);
+        let card = core.command_refusal(self.definition, reason);
         (*self).answer(core, card)
     }
 }
@@ -146,11 +146,11 @@ impl Core {
         argument: Option<String>,
         requester: Requester,
     ) -> Vec<Action> {
-        let refused = |text: &str| {
-            CommandAnswer::on_discord(commands::failure_card(definition.title, text)).private()
+        let refused = |core: &Core, text: &str| {
+            CommandAnswer::on_discord(core.command_refusal(definition, text)).private()
         };
         if !self.connections.minecraft() {
-            return self.answer(requester, refused(NOT_CONNECTED));
+            return self.answer(requester, refused(self, NOT_CONNECTED));
         }
         let Run::Query(query) = &definition.run else {
             return vec![];
@@ -161,7 +161,7 @@ impl Core {
             let player = argument.unwrap_or_default();
             // The name goes into a guild command, so a space would add arguments.
             if !commands::valid_player_name(&player) {
-                return self.answer(requester, refused(INVALID_NAME));
+                return self.answer(requester, refused(self, INVALID_NAME));
             }
             GameLine::checked(format!("{} {player}", query.line))
         };

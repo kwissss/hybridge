@@ -31,10 +31,8 @@ fn the_confirmation_in_a_players_chat_counts_for_nothing() {
         assert_eq!(run.menu(2, "None"), NOTHING, "{line}");
         run.line(&line);
         let seen = run.wait(5000);
-        let result = format!(
-            "Hypixel didn't confirm the click in 5 seconds. The menu showed None last. {GOES_BACK}"
-        );
-        assert_eq!(seen[1..3], done(&result), "{line}");
+        let saw = "Hypixel didn't confirm the click in 5 seconds. The menu showed None last.";
+        assert_eq!(seen[1..3], done(saw, GOES_BACK), "{line}");
     }
 }
 
@@ -108,7 +106,7 @@ fn a_member_whose_command_waits_15_seconds_learns_that_it_took_too_long() {
             "click 37 in 1",
             "click 37 in 2",
             "click 37 in 3",
-            "result: The bridge took too long to send it. Try again."
+            "result: ❌\u{2002}The bridge took too long to send it. Try again."
         ]
     );
 }

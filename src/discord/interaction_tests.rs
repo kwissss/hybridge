@@ -7,7 +7,7 @@ use twilight_model::gateway::payload::incoming::{GuildCreate, Ready};
 use twilight_model::id::Id;
 
 use super::slash_commands::commands;
-use super::{panel, press, slash_command};
+use super::{avatar, panel, press, slash_command};
 use crate::bridge::{DiscordUser, Event, Interaction, MessageRef, Press, PressKind, SlashCommand};
 
 const SERVER: u64 = 800;
@@ -124,7 +124,7 @@ fn a_slash_command_in_a_dm_has_no_server_roles_or_manager() {
 }
 
 #[test]
-fn a_button_press_names_its_control_and_the_members_avatar() {
+fn a_button_press_names_its_control_and_the_member() {
     let data = json!({ "custom_id": "confirm:600", "component_type": 2 });
     let pressed = interaction(3, data, Some(("Ali", "0")));
     assert_eq!(
@@ -139,7 +139,6 @@ fn a_button_press_names_its_control_and_the_members_avatar() {
             user: id(7),
             username: "alice".into(),
             name: "Ali".into(),
-            avatar: "https://cdn.discordapp.com/avatars/7/a_1269e74af4df7417b13759eae50c83dc.png?size=128".into(),
             roles: vec![id(ROLE)],
             manager: false,
             server: Some(id(SERVER)),
@@ -177,9 +176,8 @@ fn a_button_press_names_the_message_that_the_button_is_on() {
     );
 }
 
-// A user without an avatar gets Discord's own picture from the ID: (ID >> 22) % 6.
 #[test]
-fn a_pick_in_a_dm_has_its_values_and_the_default_avatar() {
+fn a_pick_in_a_dm_has_its_values() {
     let data = json!({
         "custom_id": "cfg:900:set:discord.guild_channel",
         "component_type": 8,
@@ -188,11 +186,25 @@ fn a_pick_in_a_dm_has_its_values_and_the_default_avatar() {
     let picked = press(&interaction(3, data, None)).expect("a press");
     assert_eq!(picked.values, ["777"]);
     assert_eq!(picked.name, "Alice A.");
-    assert_eq!(
-        picked.avatar,
-        "https://cdn.discordapp.com/embed/avatars/3.png"
-    );
     assert_eq!((picked.server, picked.manager), (None, false));
+}
+
+// A user without an avatar gets Discord's own picture from the ID: (ID >> 22) % 6.
+#[test]
+fn a_users_avatar_is_their_own_or_discords_default() {
+    let own =
+        "https://cdn.discordapp.com/avatars/7/a_1269e74af4df7417b13759eae50c83dc.png?size=128";
+    let cases = [
+        (user(7, Some("a_1269e74af4df7417b13759eae50c83dc")), own),
+        (
+            user(7 | (3 << 22), None),
+            "https://cdn.discordapp.com/embed/avatars/3.png",
+        ),
+    ];
+    for (user, url) in cases {
+        let user = serde_json::from_value(user).expect("a user");
+        assert_eq!(avatar(&user), url);
+    }
 }
 
 #[test]

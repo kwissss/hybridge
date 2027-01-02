@@ -1,4 +1,6 @@
-use super::motd::{after, answer_steps, audit_fields, edited, feed, motd_list, page_text, submit};
+use super::motd::{
+    after, answer_steps, changed, edited, feed, motd_entry, motd_list, not_saved, page_text, submit,
+};
 use super::*;
 
 #[test]
@@ -91,15 +93,12 @@ fn one_audit_entry_shows_the_motd_before_and_after() {
     feed(&mut core, &motd_list(&["Welcome!"]), after(now, 1));
     let (_, actions) = answer_steps(&mut core, &["Set line #2 to 'Be nice'!"], after(now, 1));
     assert_eq!(
-        audit_fields(&actions),
-        (
-            GREEN,
-            vec![
-                ("Member".into(), "<@7>".into()),
-                ("Before".into(), "```\n1. Welcome!\n```".into()),
-                ("After".into(), "```\n1. Welcome!\n2. Be nice\n```".into()),
-            ]
-        )
+        motd_entry(&actions),
+        changed(&[
+            ("Before", "```\n1. Welcome!\n```"),
+            ("After", "```\n1. Welcome!\n2. Be nice\n```"),
+            ("By", "<@7>"),
+        ])
     );
 }
 
@@ -120,7 +119,15 @@ fn a_step_without_an_answer_stops_the_save() {
         ),
         "{shown}"
     );
-    assert_eq!(audit_fields(&actions).0, YELLOW);
+    assert_eq!(
+        motd_entry(&actions),
+        not_saved(&[
+            ("Before", "```\n1. Welcome!\n```"),
+            ("After", "```\n1. Welcome!\n```"),
+            ("By", "<@7>"),
+            ("Reason", "Hypixel did not answer."),
+        ])
+    );
 }
 
 #[test]
@@ -152,16 +159,13 @@ fn a_refusal_partway_lists_the_lines_that_did_not_save() {
         "{shown}"
     );
     assert_eq!(
-        audit_fields(&actions),
-        (
-            RED,
-            vec![
-                ("Member".into(), "<@7>".into()),
-                ("Before".into(), "```\n1. Welcome!\n```".into()),
-                ("After".into(), "```\n1. Welcome!\n2. Be nice\n```".into()),
-                ("Reply".into(), refused.into()),
-            ]
-        )
+        motd_entry(&actions),
+        not_saved(&[
+            ("Before", "```\n1. Welcome!\n```"),
+            ("After", "```\n1. Welcome!\n2. Be nice\n```"),
+            ("By", "<@7>"),
+            ("Reason", refused),
+        ])
     );
 }
 
@@ -191,7 +195,7 @@ fn a_motd_line_that_reads_as_a_notification_is_listed_and_saved() {
         let page = page_text(edited(&actions));
         assert!(page.contains("✅ Saved the MOTD."), "{text}: {page}");
         let before = ("Before".into(), format!("```\n1. {text}\n2. Be nice\n```"));
-        assert!(audit_fields(&actions).1.contains(&before), "{actions:?}");
+        assert!(motd_entry(&actions).2.contains(&before), "{actions:?}");
         assert!(
             !(actions.iter()).any(|action| matches!(action, Action::PostCard { .. })),
             "{actions:?}"

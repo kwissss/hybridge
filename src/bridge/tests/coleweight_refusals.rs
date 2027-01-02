@@ -1,5 +1,5 @@
 // The daily run of automatic ranks, when ninjune.dev answers that it has no Coleweight for a member.
-use super::auto_rank_runs::{read, read_list};
+use super::auto_rank_runs::{MISSED, read, read_list, skipped};
 use super::auto_ranks::{list_with_dave, rule};
 use super::coleweight::{GOOD, asked, coleweight, has_none};
 use super::coleweight_ranks::{
@@ -13,6 +13,12 @@ use super::*;
 use Read::{Fails, Hidden, NoColeweight, Place};
 
 const NOBODY: [&str; 0] = [];
+
+// When the last answer of the last run came, which is 3 seconds before its end. The first run
+// starts at 2.
+fn last_answer(guild: &Guild) -> u64 {
+    2 + (guild.now - guild.first).as_secs() - 3
+}
 
 fn silent() -> Vec<&'static Action> {
     vec![]
@@ -28,7 +34,11 @@ fn a_member_without_a_coleweight_stays_at_their_rank_without_a_grace_period() {
         let ran = guild.run(held_before.into(), &carl_at(NoColeweight));
         assert_eq!(graces(&ran), none(), "{held_before}");
         assert_eq!(promotions(&ran), NOBODY, "{held_before}");
-        assert_eq!(alerts(&ran), [&no_coleweight("Carl")], "{held_before}");
+        assert_eq!(
+            alerts(&ran),
+            [&no_coleweight("Carl", last_answer(&guild))],
+            "{held_before}"
+        );
     }
 }
 
@@ -87,7 +97,10 @@ fn a_run_names_members_without_a_coleweight_apart_from_failed_reads() {
         CARL => has_none(CARL),
         uuid => fetched(coleweight(uuid), GOOD),
     });
-    assert_eq!(alerts(&all), [&unchecked("Bob"), &no_coleweight("Carl")]);
+    assert_eq!(
+        alerts(&all),
+        [&unchecked("Bob", 16), &no_coleweight("Carl", 16)]
+    );
 }
 
 #[test]
@@ -97,7 +110,10 @@ fn a_later_run_names_only_members_whom_no_alert_named() {
     let second = guild.run(1, &carl_at(NoColeweight));
     assert_eq!(alerts(&second), silent());
     let both = [(CARL, NoColeweight), (BOB, NoColeweight)];
-    assert_eq!(alerts(&guild.run(2, &both)), [&no_coleweight("Bob")]);
+    assert_eq!(
+        alerts(&guild.run(2, &both)),
+        [&no_coleweight("Bob", last_answer(&guild))]
+    );
     assert_eq!(alerts(&guild.run(3, &both)), silent());
 }
 
@@ -110,7 +126,7 @@ fn a_member_whom_the_alert_only_counted_is_not_named_by_the_next_run() {
     ];
     let (mut core, now, all) = big_guild_run(&twelve, has_none);
     let named = "Adam, Beth, Cody, Dora, Emma, Finn, Gwen, Hugo, Iris, Jack, and 2 more";
-    assert!(all.contains(&no_coleweight(named)), "{all:?}");
+    assert!(all.contains(&no_coleweight(named, 32)), "{all:?}");
     let start = now + DAY + HOUR;
     let started = core.handle(Event::Tick, start);
     let list = name_changes::members_with_dots(&twelve, false);
@@ -125,7 +141,7 @@ fn a_failed_read_does_not_make_a_later_run_name_the_member_again() {
     let mut guild = Guild::new(member_elite_officer());
     guild.run(0, &carl_at(NoColeweight));
     let failed = guild.run(1, &carl_at(Fails));
-    assert_eq!(alerts(&failed), [&unchecked("Carl")]);
+    assert_eq!(alerts(&failed), [&unchecked("Carl", last_answer(&guild))]);
     let after = guild.run(2, &carl_at(NoColeweight));
     assert_eq!(alerts(&after), silent());
 }
@@ -135,7 +151,10 @@ fn a_later_outage_still_posts_its_alert() {
     let mut guild = Guild::new(member_elite_officer());
     guild.run(0, &carl_at(NoColeweight));
     let outage = [(CARL, NoColeweight), (BOB, Fails)];
-    assert_eq!(alerts(&guild.run(1, &outage)), [&unchecked("Bob")]);
+    assert_eq!(
+        alerts(&guild.run(1, &outage)),
+        [&unchecked("Bob", last_answer(&guild))]
+    );
 }
 
 #[test]
@@ -148,12 +167,20 @@ fn a_run_names_a_member_again_after_a_good_read_a_hidden_api_or_a_rank_without_a
     ] {
         let mut guild = Guild::new(rules());
         let first = guild.run(0, &carl_at(NoColeweight));
-        assert_eq!(alerts(&first), [&no_coleweight("Carl")], "{label}");
+        assert_eq!(
+            alerts(&first),
+            [&no_coleweight("Carl", last_answer(&guild))],
+            "{label}"
+        );
         guild.carl = rank;
         guild.run(1, &carl_at(read));
         guild.carl = "Elite";
         let back = guild.run(2, &carl_at(NoColeweight));
-        assert_eq!(alerts(&back), [&no_coleweight("Carl")], "{label}");
+        assert_eq!(
+            alerts(&back),
+            [&no_coleweight("Carl", last_answer(&guild))],
+            "{label}"
+        );
     }
 }
 
@@ -170,7 +197,10 @@ fn a_run_names_a_member_again_who_left_and_came_back() {
     let found = fetched(Fetch::UuidOfName("carl".into()), &name);
     guild.core.handle(found, guild.now);
     let back = guild.run(2, &carl_at(NoColeweight));
-    assert!(back.contains(&no_coleweight("Carl")), "{back:?}");
+    assert!(
+        back.contains(&no_coleweight("Carl", last_answer(&guild))),
+        "{back:?}"
+    );
 }
 
 // Mojang doesn't answer about Dave, so the second run reads no place and comes again in an hour.
@@ -189,16 +219,10 @@ fn a_run_that_missed_data_names_nobody_and_forgets_nobody() {
     let (later, _) = read_list(&mut core, started, second, list_with_dave());
     let dave = Fetch::UuidOfName("dave".into());
     let missed = core.handle(answered(dave, 500, ""), later + Duration::from_secs(6));
-    let skipped = alert(
-        AlertKind::AutoRanksSkipped,
-        "Automatic ranks skipped this run. Hybridge couldn't look up every member. It tries again \
-         in an hour.",
-        YELLOW,
-    );
-    assert_eq!(alerts(&missed), [&skipped]);
+    assert_eq!(alerts(&missed), [&skipped(&MISSED, 86_422)]);
     let third = second + HOUR;
     let started = core.handle(Event::Tick, third);
     let (later, listed) = read(&mut core, started, third);
     let (_, _, all) = answer_reads(&mut core, listed, later, without(&[BOB, CARL]));
-    assert_eq!(alerts(&all), [&no_coleweight("Bob")]);
+    assert_eq!(alerts(&all), [&no_coleweight("Bob", 90_022)]);
 }
