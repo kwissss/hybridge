@@ -153,6 +153,11 @@ impl Core {
             && kept.is_some_and(|kept| kept.name != name)
     }
 
+    pub(in crate::bridge) fn kept_guild_name(&self) -> Option<&str> {
+        let kept = self.member_list.guild.kept.as_ref()?;
+        Some(&kept.name)
+    }
+
     // The kept guild and the one that the bridge asks about, until an admin confirms it.
     pub(in crate::bridge) fn guild_asked_about(&self) -> Option<(&str, &str)> {
         let kept = self.member_list.guild.kept.as_ref()?;

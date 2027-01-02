@@ -149,7 +149,7 @@ fn edits(actions: Vec<Action>) -> Vec<Action> {
 fn an_edit_goes_only_to_a_channel_the_bot_can_view_and_post_in() {
     use super::waitlist::{ONE, edited, sign_up_access};
     let cases = [
-        (true, vec![edited(ONE, "1 player is waiting.")]),
+        (true, vec![edited(ONE, "**1** player is waiting.")]),
         (false, vec![]),
     ];
     for (can_post, expected) in cases {
@@ -163,22 +163,13 @@ fn an_edit_goes_only_to_a_channel_the_bot_can_view_and_post_in() {
 // The bot's access lists the channels of the server, and a DM is none of them.
 #[test]
 fn an_offer_card_in_a_dm_is_edited_without_access_to_the_sign_up_channel() {
-    use super::offers::{DAY, core_with_offer_dm, dm_ref, offer_buttons, offer_card};
+    use super::offers::{DAY, core_with_offer_dm, dm_ref, expired_dm, server_access};
     let (mut core, now, dm) = core_with_offer_dm();
     core.handle(posted(&dm, Some(dm_ref())), now);
-    core.handle(super::waitlist::sign_up_access(false), now);
+    core.handle(server_access(false), now);
     assert_eq!(
         edits(core.handle(Event::Tick, now + DAY)),
-        [Action::EditMessage {
-            message: dm_ref(),
-            card: offer_card(
-                "The offer ended after 24 hours. Press Join on the sign-up message to wait again.",
-                RED,
-                offer_buttons()
-            ),
-            enabled: false,
-            pings: Vec::new(),
-        }]
+        [expired_dm("Quiet Harbor Lanterns")]
     );
 }
 
@@ -191,7 +182,7 @@ fn the_sign_up_card_shows_the_current_count_once_the_access_comes_back() {
     core.handle(super::player_links::press("waitlist:leave", 8), now);
     assert_eq!(
         edits(core.handle(sign_up_access(true), now)),
-        [edited(ONE, "1 player is waiting.")]
+        [edited(ONE, "**1** player is waiting.")]
     );
     assert_eq!(edits(core.handle(sign_up_access(true), now)), []);
 }
@@ -201,7 +192,7 @@ fn the_sign_up_card_shows_the_current_count_once_the_access_comes_back() {
 #[test]
 fn the_sign_up_card_is_edited_once_at_the_first_access_after_a_start() {
     use super::waitlist::{TWO, edited, sign_up_access};
-    let current = || edited(TWO, "2 players are waiting.");
+    let current = || edited(TWO, "**2** players are waiting.");
     let (mut core, now) = connected_core_with(super::offers::queued(&[8, 9]));
     assert_eq!(edits(core.handle(sign_up_access(true), now)), [current()]);
     assert_eq!(edits(core.handle(sign_up_access(true), now)), []);

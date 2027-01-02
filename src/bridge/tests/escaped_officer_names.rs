@@ -305,7 +305,7 @@ fn a_denied_or_unanswered_request_escapes_the_command() {
     );
     assert_eq!(
         card_text(&denied[2]),
-        "<@9> denied your request for /demote \\_Steve\\_K\\_."
+        "### Your request in Quiet Harbor Lanterns was denied\n<@9> denied `/demote _Steve_K_`, so it didn't run."
     );
     core.handle(officer_slash("demote", &["_Steve_K_"], "t2"), now);
     let ended = core.handle(Event::Tick, now + Duration::from_secs(86_400));
@@ -315,7 +315,7 @@ fn a_denied_or_unanswered_request_escapes_the_command() {
         .expect("a DM");
     assert_eq!(
         card_text(told),
-        "Nobody approved your request for /demote \\_Steve\\_K\\_ within 24 hours."
+        "### Your request in Quiet Harbor Lanterns expired\nNobody approved `/demote _Steve_K_` within 24 hours, so it didn't run."
     );
 }
 
@@ -350,10 +350,7 @@ fn a_request_that_a_restart_ends_escapes_the_command() {
     );
     assert_eq!(
         card_text(&actions[2]),
-        format!(
-            "The bridge restarted, so your request for {command} ended and did not run. \
-             Run the command again if it is still needed."
-        )
+        "### Your request in the guild ended\nThe bridge restarted, so `/kick _Steve_K_ spam` didn't run. If it's still needed, run it again."
     );
 }
 

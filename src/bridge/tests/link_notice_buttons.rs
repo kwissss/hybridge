@@ -1,4 +1,4 @@
-use super::link_notices::{NOTICE, core_with_link_notice, forcelink_steve};
+use super::link_notices::{core_with_link_notice, forcelink_steve, notice_card};
 use super::player_links::{link, press};
 use super::*;
 
@@ -14,13 +14,22 @@ fn control(action: &str) -> String {
     format!("link-notice:{action}:9:{POLARBLUNK}")
 }
 
-pub(super) fn notice_button(action: &str, label: &str, style: Style) -> PanelButton {
-    PanelButton {
+pub(super) fn notice_button(action: &str, label: &'static str, kind: ButtonKind) -> Button {
+    Button {
         id: control(action),
-        label: label.into(),
-        style,
+        label,
+        kind,
+        emoji: None,
         disabled: false,
     }
+}
+
+pub(super) fn press_in_dm(core: &mut Core, action: &str, now: Instant) -> Vec<Action> {
+    let mut event = press(&control(action), 9);
+    if let Event::Press(press) = &mut event {
+        press.server = None;
+    }
+    core.handle(event, now)
 }
 
 fn press_notice(core: &mut Core, action: &str, user: u64, now: Instant) -> Vec<Action> {
@@ -83,20 +92,15 @@ fn replaced(title: &str, text: &str, color: u32) -> Action {
     }
 }
 
-fn private_notice() -> Action {
-    Action::PanelRespond {
+fn closed(text: &str, color: u32) -> Action {
+    Action::Respond {
         interaction: interaction("b1"),
-        response: PanelResponse::Private(Panel {
-            color: GREEN,
-            blocks: vec![
-                Block::Text(NOTICE.into()),
-                Block::Buttons(vec![
-                    notice_button("keep", "Keep link", Style::Success),
-                    notice_button("unlink", "Unlink", Style::Secondary),
-                ]),
-            ],
-        }),
+        response: Response::UpdateCard(Card::new(color, None, vec![text.into()], Vec::new())),
     }
+}
+
+fn private_notice() -> Action {
+    reply("b1", notice_card(), true)
 }
 
 #[test]
@@ -146,7 +150,7 @@ fn keep_link_keeps_the_link_and_closes_the_notice() {
     let (mut core, now) = noticed();
     assert_eq!(
         press_notice(&mut core, "keep", 9, now),
-        [replaced("Link", "The link to PolarBlunk stays.", GREEN)]
+        [closed("You kept the link to PolarBlunk.", GREEN)]
     );
 }
 
@@ -178,10 +182,9 @@ fn unlink_removes_the_link_and_closes_the_notice_also_after_a_restart() {
         let actions = press_notice(&mut core, "unlink", 9, now);
         assert_eq!(
             actions.first(),
-            Some(&replaced(
-                "Unlink",
-                "The link to PolarBlunk is removed.",
-                GREEN
+            Some(&closed(
+                "PolarBlunk is no longer linked to your Discord account.",
+                RED
             ))
         );
         assert!(

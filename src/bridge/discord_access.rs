@@ -22,7 +22,7 @@ pub struct BotAccess {
     pub channels: HashMap<NonZeroU64, bool>,
     // Whether the bot has each channel permission in each channel.
     pub channel_permissions: HashMap<(NonZeroU64, ChannelPermission), bool>,
-    // The URL of the server's icon, which the overview shows.
+    // The URL of the server's icon, which the overview and the direct messages show.
     pub icon: Option<String>,
 }
 

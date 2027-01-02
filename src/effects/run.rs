@@ -10,7 +10,7 @@ use crate::bridge::{
     Action, AlertKind, AlertLevel, Event, HeadUpload, HypixelKey, MemberSearch, NameSearch,
     PanelResponse, PostOutcome, Response, ServerMemberRead, Side,
 };
-use crate::discord::panel::Dm;
+use crate::discord::link_notice::Dm;
 use crate::discord::role_sync::{QueuedJob, RoleJob};
 use crate::minecraft::{MenuInput, ToMinecraft};
 use crate::store::StoreJob;
@@ -264,9 +264,8 @@ impl Effects {
             }
             Action::LinkNotice {
                 link,
-                panel,
-                channel_panel,
-                below,
+                card,
+                channel_card,
                 dm,
                 channel,
                 message,
@@ -277,22 +276,18 @@ impl Effects {
                     reply: PostOutcome::Failed,
                 };
                 let owed = Owed::new(self.priority.clone(), failed);
-                let panel_poster = self.panel_poster.clone();
+                let poster = self.poster.clone();
                 self.queue(|| async move {
                     let mut refused = false;
                     if dm {
-                        let to = link.discord;
-                        match panel_poster
-                            .direct_message(to, &panel, below.as_deref())
-                            .await
-                        {
+                        match poster.link_notice(link.discord, &card).await {
                             Dm::Sent => return owed.pay(None),
                             Dm::Refused => refused = true,
                             Dm::Failed => {}
                         }
                     }
-                    let reply = panel_poster
-                        .reply(link.discord, channel, message, &channel_panel)
+                    let reply = poster
+                        .link_notice_reply(link.discord, channel, message, &channel_card)
                         .await;
                     let failed = Event::DirectMessageFailed {
                         link,

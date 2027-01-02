@@ -2,12 +2,13 @@ use super::head_emojis::{head, listed};
 use super::join_requests::{REQUEST, request_post};
 use super::player_links::{id, uuid_for};
 use super::queries::INFO;
-use super::waitlist::{ONE, edited, open_waitlist, sign_up_ref, state};
+use super::waitlist::{ONE, edited, open_waitlist, sign_up_access, sign_up_ref, state};
 use super::*;
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // connected_core starts 2 seconds after the wall clock of settings(), and the offer lasts a day.
 pub(super) const OFFER_END: &str = "<t:1700086402:f>";
+pub(super) const SERVER_ICON: &str = "https://cdn.discordapp.com/icons/800/a.png";
 // From research of Hypixel's reply to an invite, not captured.
 pub(super) const INVITED: &str =
     "You invited [VIP] Steve to your guild. They have 5 minutes to accept.";
@@ -19,69 +20,96 @@ pub(super) fn dm_ref() -> MessageRef {
     }
 }
 
-pub(super) fn offer_buttons() -> Vec<Button> {
+// The access of the server with an icon, where the bot can post in the sign-up channel or not.
+pub(super) fn server_access(can_post: bool) -> Event {
+    bot_access(BotAccess {
+        channels: [(id(super::waitlist::SIGN_UP_CHANNEL), can_post)].into(),
+        icon: Some(SERVER_ICON.into()),
+        ..BotAccess::default()
+    })
+}
+
+pub(super) fn open_server() -> Button {
+    Button {
+        id: "https://discord.com/channels/800".into(),
+        label: "Open the Discord server",
+        kind: ButtonKind::Link,
+        emoji: None,
+        disabled: false,
+    }
+}
+
+fn offer_buttons() -> Vec<Button> {
+    let button = |id: &str, label, kind| Button {
+        id: id.into(),
+        label,
+        kind,
+        emoji: None,
+        disabled: false,
+    };
     vec![
-        Button {
-            id: "offer:invite".into(),
-            label: "Send the invite again",
-            kind: ButtonKind::Grey,
-            emoji: None,
-            disabled: false,
-        },
-        Button {
-            id: "offer:later".into(),
-            label: "Later",
-            kind: ButtonKind::Grey,
-            emoji: None,
-            disabled: false,
-        },
-        Button {
-            id: "offer:decline".into(),
-            label: "No thanks",
-            kind: ButtonKind::Red,
-            emoji: None,
-            disabled: false,
-        },
+        button("offer:invite", "Send the invite again", ButtonKind::Grey),
+        button("offer:later", "Later", ButtonKind::Grey),
+        button("offer:decline", "No thanks", ButtonKind::Red),
+        open_server(),
     ]
 }
 
 fn offer_dm() -> Action {
-    offer_dm_with("")
+    offer_dm_with("", Some(SERVER_ICON))
 }
 
-// The heading's marks come before the head.
-fn offer_dm_with(head: &str) -> Action {
+fn offer_dm_with(head: &str, icon: Option<&str>) -> Action {
     untagged_post(Post::Dm {
         member: id(8),
-        card: Card { footnote: None,
-spaced: false,
-undivided_buttons: false,
+        card: Card {
+            footnote: None,
+            spaced: false,
+            undivided_buttons: false,
             color: Some(GREEN),
-            head: None,
+            head: icon.map(|icon| CardHead::Picture(icon.into())),
             waits: None,
             sections: vec![
+                "### 🎟️ A slot in Quiet Harbor Lanterns is yours\nIt is free for you until <t:1700086402:f>, <t:1700086402:R>.".into(),
                 format!(
-                    "## {head}🎟️ A slot is yours\nA slot in **Quiet Harbor Lanterns** is free for you until {OFFER_END}."
+                    "Hybridge invited {head}**Steve**. Accept it in the game within 5 minutes of logging in, or run `/guild join Quiet Harbor Lanterns`."
                 ),
-                "Hybridge invited **Steve**. Accept it in the game within 5 minutes of logging in, or run `/guild join Quiet Harbor Lanterns`.".into(),
-                "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it.".into(),
+                "-# Press Later to go back to the end of the waitlist, or No thanks to leave it.".into(),
             ],
             buttons: offer_buttons(),
         },
     })
 }
 
-// The offer DM after the offer ended, with Steve's head by the UUID that the offer found.
-pub(super) fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
+// The DM once the offer ended, with only the link button.
+pub(super) fn ended_dm(heading: &str, text: &str, color: u32) -> Card {
     Card {
         footnote: None,
         spaced: false,
         undivided_buttons: false,
         color: Some(color),
-        head: None,
+        head: Some(CardHead::Picture(SERVER_ICON.into())),
         waits: None,
-        sections: vec![format!("## 🎟️ Waitlist offer\n{text}")],
-        buttons,
+        sections: vec![format!("### 🎟️ {heading}\n{text}")],
+        buttons: vec![open_server()],
+    }
+}
+
+pub(super) fn expired_dm(guild: &str) -> Action {
+    last_edit(ended_dm(
+        &format!("Your slot in {guild} expired"),
+        "You didn't join within 24 hours. If you still want to join, press Join on the sign-up message.",
+        RED,
+    ))
+}
+
+// The adapter turns off the buttons of a last edit, and a link button stays on.
+pub(super) fn last_edit(card: Card) -> Action {
+    Action::EditMessage {
+        message: dm_ref(),
+        card,
+        enabled: false,
+        pings: Vec::new(),
     }
 }
 
@@ -148,6 +176,7 @@ pub(super) fn core_with_offer() -> (Core, Instant) {
 pub(super) fn core_with_offer_dm() -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(queued(&[8, 9]));
     core.handle(Event::Connected(Side::Discord), now);
+    core.handle(server_access(true), now);
     feed_online_list(&mut core, now);
     let dm = feed(&mut core, info("Members: 124/125"), now);
     let read = now + Duration::from_secs(1);
@@ -168,6 +197,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
         [Action::SendInGame("g info".into())],
         "each login reads the guild info"
     );
+    core.handle(server_access(true), now);
     feed_online_list(&mut core, now);
     let dm = feed(&mut core, info("Members: 124/125"), now);
     let sent = posted(&dm, Some(dm_ref()));
@@ -181,7 +211,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
             ),
             // The offer takes the UUID of the link.
             saved_offers(&[9], vec![offer(DAY, None)]),
-            edited(ONE, "1 player is waiting."),
+            edited(ONE, "**1** player is waiting."),
         ]
     );
     // The read of the permissions that the member list started goes first.
@@ -262,6 +292,7 @@ fn the_offer_dm_shows_the_head_of_the_offers_uuid_however_old_the_name() {
     }
     let (mut core, now) = connected_core_with((settings, kept));
     core.handle(Event::Connected(Side::Discord), now);
+    core.handle(sign_up_access(true), now);
     core.handle(listed(&[(STEVE.as_str(), 77)]), now);
     feed_online_list(&mut core, now);
     let dm = feed(&mut core, info("Members: 124/125"), now);
@@ -270,7 +301,36 @@ fn the_offer_dm_shows_the_head_of_the_offers_uuid_however_old_the_name() {
             .any(|action| matches!(action, Action::Fetch(Fetch::UuidOfName(_)))),
         "{dm:?}"
     );
-    assert_eq!(untagged(dm).first(), Some(&offer_dm_with(&head(STEVE, 77))));
+    let steve = head(STEVE, 77).replace('\u{2002}', " ");
+    assert_eq!(
+        untagged(dm).first(),
+        Some(&offer_dm_with(&steve, None)),
+        "the server has no icon"
+    );
+}
+
+// The head starts to upload for a later card, and the DM neither waits for it nor gets an edit.
+#[test]
+fn the_offer_dm_goes_out_without_a_head_that_is_not_ready() {
+    let (mut core, now) = connected_core_with(queued(&[8, 9]));
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(server_access(true), now);
+    core.handle(listed(&[]), now);
+    feed_online_list(&mut core, now);
+    let dm = feed(&mut core, info("Members: 124/125"), now);
+    assert!(
+        (dm.iter())
+            .any(|action| matches!(action, Action::UploadHeadEmoji { uuid, .. } if *uuid == STEVE)),
+        "{dm:?}"
+    );
+    let sent = posted(&dm, Some(dm_ref()));
+    assert!(untagged(dm).contains(&offer_dm()));
+    core.handle(sent, now);
+    let uploaded = core.handle(super::head_emojis::uploaded(STEVE, Some(77)), now);
+    assert!(
+        !(uploaded.iter()).any(|action| matches!(action, Action::EditMessage { .. })),
+        "{uploaded:?}"
+    );
 }
 
 #[test]

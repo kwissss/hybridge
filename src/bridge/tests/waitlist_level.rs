@@ -50,7 +50,7 @@ pub(super) fn steve_joins(token: &str) -> [Action; 4] {
     [
         replaced(token, JOINED, GREEN),
         saved(&[8], Some(sign_up_ref())),
-        edited(ONE, "1 player is waiting."),
+        edited(ONE, "**1** player is waiting."),
         Action::SendInGame("g info".into()),
     ]
 }

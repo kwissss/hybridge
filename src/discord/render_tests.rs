@@ -366,6 +366,75 @@ fn the_next_rank_marks_each_met_condition() {
     check_card("next_rank", &render_samples::next_rank());
 }
 
+// The small text below the last divider of the offer is enough above its buttons.
+#[test]
+fn the_dm_of_an_offer_keeps_only_the_link_once_it_expired() {
+    let (offer, expired) = render_samples::offer_dms();
+    check_card("offer_dm", &offer);
+    let Some(CardHead::Picture(icon)) = &expired.head else {
+        panic!("{expired:?}");
+    };
+    // The last edit of a card turns its buttons off.
+    let drawn = card::components(&expired, &Head::Url(icon.clone()), false);
+    check_limits(&drawn);
+    snapshot("expired_offer_dm", &drawn);
+}
+
+#[test]
+fn small_text_below_a_divider_needs_no_second_divider_above_the_buttons() {
+    let button = || Button {
+        id: "test".into(),
+        label: "Test",
+        kind: ButtonKind::Grey,
+        emoji: None,
+        disabled: false,
+    };
+    let text = |text: &str| text.to_string();
+    let cases = [
+        ("small text", vec!["Text", "-# Small"], false, false),
+        (
+            "two small lines",
+            vec!["Text", "-# One\n-# Two"],
+            false,
+            false,
+        ),
+        ("normal text", vec!["Text", "More"], false, true),
+        (
+            "normal and small text",
+            vec!["Text", "More\n-# Small"],
+            false,
+            true,
+        ),
+        ("small text alone", vec!["-# Small"], false, true),
+        (
+            "small text above normal text",
+            vec!["-# Small", "Text"],
+            false,
+            true,
+        ),
+        (
+            "no divider above small text",
+            vec!["Text", "-# Small"],
+            true,
+            true,
+        ),
+    ];
+    for (name, sections, spaced, divided) in cases {
+        let sections = sections.into_iter().map(text).collect();
+        let mut card = Card::new(0, None, sections, vec![button()]);
+        card.spaced = spaced;
+        let drawn = drawn(&card);
+        let [Component::Container(container)] = &drawn[..] else {
+            panic!("{drawn:?}");
+        };
+        let [.., above, Component::ActionRow(_)] = &container.components[..] else {
+            panic!("{container:?}");
+        };
+        let separator = matches!(above, Component::Separator(_));
+        assert_eq!(separator, divided, "{name}");
+    }
+}
+
 #[test]
 fn a_card_can_leave_out_the_divider_above_its_buttons() {
     let mut card = render_samples::logout_confirmation();
@@ -377,5 +446,18 @@ fn a_card_can_leave_out_the_divider_above_its_buttons() {
         let shown = container.components.iter();
         let count = shown.filter(|part| matches!(part, Component::Separator(_)));
         assert_eq!(count.count(), dividers, "{undivided_buttons}");
+    }
+}
+
+// Only a message with a heading has a divider above its buttons.
+#[test]
+fn a_notice_by_dm_shows_the_icon_and_the_link_button_also_after_a_press() {
+    let [notice, kept, denied] = render_samples::notice_dms();
+    for (name, card) in [
+        ("link_notice_dm", notice),
+        ("kept_link_dm", kept),
+        ("denied_request_dm", denied),
+    ] {
+        check_card(name, &card);
     }
 }

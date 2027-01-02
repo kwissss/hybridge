@@ -1,7 +1,7 @@
 use super::join_requests::{JOINED, REQUEST};
 use super::offers::{
-    DAY, INVITED, audit, core_with_offer, core_with_offer_dm, dm_ref, ended, offer, offer_buttons,
-    offer_card, saved_offers,
+    DAY, INVITED, audit, core_with_offer, core_with_offer_dm, dm_ref, ended, ended_dm, expired_dm,
+    last_edit, offer, saved_offers, server_access,
 };
 use super::other_guild::guild_saved;
 use super::player_links::press;
@@ -55,16 +55,11 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
 }
 
 pub(super) fn offer_dm_closed_by_join() -> Action {
-    Action::EditMessage {
-        message: dm_ref(),
-        card: offer_card(
-            "You joined the guild, so this offer is closed.",
-            GREEN,
-            offer_buttons(),
-        ),
-        enabled: false,
-        pings: Vec::new(),
-    }
+    last_edit(ended_dm(
+        "You joined Quiet Harbor Lanterns",
+        "You took the slot, so this offer is closed.",
+        GREEN,
+    ))
 }
 
 #[test]
@@ -115,15 +110,15 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
         [
             Action::Respond {
                 interaction: interaction("b1"),
-                response: Response::UpdateCard(offer_card(
-                    "You are back on the waitlist at number 2.",
-                    GREEN,
-                    Vec::new()
+                response: Response::UpdateCard(ended_dm(
+                    "You are back on the waitlist of Quiet Harbor Lanterns",
+                    "You are number 2 now. You get a DM when a slot is yours.",
+                    YELLOW
                 )),
             },
             ended("they pressed Later"),
             saved_offers(&[9, 8], vec![]),
-            edited(TWO, "2 players are waiting."),
+            edited(TWO, "**2** players are waiting."),
             Action::SendInGame("g info".into()),
         ]
     );
@@ -134,10 +129,10 @@ fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
         [
             Action::Respond {
                 interaction: interaction("b1"),
-                response: Response::UpdateCard(offer_card(
-                    "You left the waitlist.",
-                    GREEN,
-                    Vec::new()
+                response: Response::UpdateCard(ended_dm(
+                    "You left the waitlist of Quiet Harbor Lanterns",
+                    "If you change your mind, press Join on the sign-up message.",
+                    YELLOW
                 )),
             },
             ended("they pressed No thanks"),
@@ -166,16 +161,7 @@ fn the_offer_ends_after_24_hours_and_its_dm_buttons_turn_off() {
     assert_eq!(
         actions[..3],
         [
-            Action::EditMessage {
-                message: dm_ref(),
-                card: offer_card(
-                    "The offer ended after 24 hours. Press Join on the sign-up message to wait again.",
-                    RED,
-                    offer_buttons()
-                ),
-                enabled: false,
-                pings: Vec::new(),
-            },
+            expired_dm("Quiet Harbor Lanterns"),
             ended("24 hours passed"),
             saved_offers(&[9], vec![]),
         ]
@@ -197,14 +183,16 @@ fn an_offer_survives_a_restart() {
             },
         )
     });
+    core.handle(server_access(true), now);
     let start = now - Duration::from_secs(3);
     assert_eq!(
         without_saves(core.handle(Event::Tick, start + Duration::from_secs(3599))),
         []
     );
     assert_eq!(
-        core.handle(Event::Tick, start + Duration::from_secs(3600))[1],
-        ended("24 hours passed")
+        core.handle(Event::Tick, start + Duration::from_secs(3600))[..2],
+        [expired_dm("the guild"), ended("24 hours passed")],
+        "the bridge has not read the guild's name yet"
     );
 }
 
@@ -256,16 +244,15 @@ fn ban(player: &str) -> Event {
 }
 
 fn offer_banned() -> Action {
-    Action::EditMessage {
-        message: dm_ref(),
-        card: offer_card(
-            "The offer ended, because you are banned from the guild.",
-            RED,
-            offer_buttons(),
-        ),
-        enabled: false,
-        pings: Vec::new(),
-    }
+    offer_banned_from("Quiet Harbor Lanterns")
+}
+
+fn offer_banned_from(guild: &str) -> Action {
+    last_edit(ended_dm(
+        &format!("Your offer in {guild} ended"),
+        "You are banned from the guild, so you can't take the slot.",
+        RED,
+    ))
 }
 
 #[test]
@@ -338,6 +325,7 @@ fn a_ban_ends_each_offer_of_a_player_whose_link_is_gone() {
         };
         (settings, kept)
     });
+    core.handle(server_access(true), now);
     // An admin's ban needs no member list for the rank limit.
     let admin = &[ADMIN_ROLE];
     let banned = core.handle(
@@ -349,7 +337,7 @@ fn a_ban_ends_each_offer_of_a_player_whose_link_is_gone() {
         YELLOW,
     );
     for expected in [
-        offer_banned(),
+        offer_banned_from("the guild"),
         ended("they got banned"),
         second_ended,
         saved_offers(&[], vec![]),

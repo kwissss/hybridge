@@ -39,7 +39,8 @@ fn texts(actions: &[Action]) -> Vec<String> {
         .iter()
         .filter_map(|action| match action {
             Action::Respond {
-                response: Response::PrivateCard(card) | Response::Card(card),
+                response:
+                    Response::PrivateCard(card) | Response::Card(card) | Response::UpdateCard(card),
                 ..
             }
             | Action::EditResponse { card, .. }
@@ -88,10 +89,15 @@ fn a_waitlist_offer_escapes_the_guilds_name_but_not_in_its_command() {
         });
     let dm = offers::feed(&mut core, info.collect(), now);
     assert!(
-        shows(&dm, "A slot in **\\_Ember\\_Fall\\_** is free for you"),
+        shows(&dm, "### 🎟️ A slot in \\_Ember\\_Fall\\_ is yours\n"),
         "{dm:?}"
     );
     assert!(shows(&dm, "`/guild join _Ember_Fall_`"), "{dm:?}");
+    let left = core.handle(super::player_links::press("offer:decline", 9), now);
+    assert!(
+        shows(&left, "You left the waitlist of \\_Ember\\_Fall\\_\n"),
+        "{left:?}"
+    );
 }
 
 #[test]
