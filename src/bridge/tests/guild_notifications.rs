@@ -7,6 +7,14 @@ use crate::config::resolve;
 // From research of Hypixel's guild news lines, not captured.
 pub(super) const LEVEL_UP: &str = "-----------------------------------------------------\n                  The Guild has reached Level 12!\n-----------------------------------------------------";
 
+// With its bold parts.
+pub(super) fn notification_text(text: &str, color: u32) -> Card {
+    Card {
+        sections: vec![text.into()],
+        ..notification("", color)
+    }
+}
+
 #[test]
 fn guild_notifications_become_compact_cards() {
     let cases = [
@@ -47,11 +55,11 @@ fn guild_notifications_become_compact_cards() {
         ),
         (
             "[MVP++] Boss has muted [VIP] Steve for 1h",
-            notification("[MVP++] Boss has muted [VIP] Steve for 1h", RED),
+            notification_text("[MVP++] Boss muted **[VIP] Steve** for 1h", RED),
         ),
         (
             "[MVP++] Boss has unmuted [VIP] Steve",
-            notification("[MVP++] Boss has unmuted [VIP] Steve", GREEN),
+            notification_text("[MVP++] Boss unmuted **[VIP] Steve**", GREEN),
         ),
         (
             "[MVP++] Boss has muted the guild chat for 30m",

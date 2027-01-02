@@ -163,6 +163,10 @@ _Avoid_: Loopback, mirror line
 What a bridge channel shows for one line of a command's answer, which the bridge posts itself.
 _Avoid_: Echo (that is Hypixel's line)
 
+**Head place**:
+A mark in the text of a card where the head emoji of a player goes before the card leaves the core.
+_Avoid_: Placeholder, head slot
+
 **Guild notification**:
 A change in the guild that Hypixel announces in chat, such as a member who joins, logs in, or is promoted, or a guild level-up. The post about a login or a logout is a login notice.
 _Avoid_: Guild activity, guild event (events are of SkyBlock), guild log, join message for a login

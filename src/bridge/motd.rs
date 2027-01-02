@@ -9,6 +9,7 @@ use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_commands::{GuildCommand, NO_ANSWER, Outcome, ReplyLine};
 use super::guild_reads::{Answer, GuildRead};
+use super::head_places::in_code;
 use super::in_game::{GameLine, TooLong};
 use super::line_parser::{self, MotdReply};
 use super::{Action, Card, Core, Mark, MotdSchedule};
@@ -222,7 +223,7 @@ pub(super) fn numbered(lines: &[String]) -> String {
         .enumerate()
         .map(|(index, line)| format!("{}. {line}", index + 1))
         .collect();
-    format!("```\n{}\n```", lines.join("\n"))
+    format!("```\n{}\n```", in_code(&lines.join("\n")))
 }
 
 // The lines can fill most of a card's 4000 characters, and an audit entry holds the old and the new.
