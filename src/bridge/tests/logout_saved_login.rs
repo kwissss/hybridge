@@ -7,7 +7,7 @@ const QUESTION: &str = "The saved login doesn't work. Remove it and get a new lo
 const NO_ACCOUNT: &str =
     "❌\u{2002}No bridge account is logged in. Press Log in on /config once it shows.";
 const REMOVING: &str =
-    "⏳ Removing the saved login. The login link follows here and in the log channel.";
+    "⏳\u{2002}Removing the saved login. The login link follows here and in the log channel.";
 
 fn login_failed(saved_login: bool) -> Event {
     Event::LoginFailed {
@@ -119,7 +119,7 @@ fn the_removal_names_the_log_channel_only_when_there_is_one() {
     core.handle(login_failed(true), now);
     core.handle(admin_slash("logout", "t1"), now);
     let actions = core.handle(press("confirm:600", "b1"), now);
-    let text = "⏳ Removing the saved login. The login link follows here.";
+    let text = "⏳\u{2002}Removing the saved login. The login link follows here.";
     assert_eq!(actions[0], replaced("b1", text, YELLOW));
 }
 

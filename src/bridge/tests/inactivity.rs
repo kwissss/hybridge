@@ -1,5 +1,5 @@
 use super::members_page::{edited, feed, four_members, officer_opens};
-use super::moderation::{officer_slash, refused, refused_with, slash_interaction};
+use super::moderation::{officer_slash, refused_with, slash_interaction};
 use super::notice_dms::dm;
 use super::panel::{panel_of, text};
 use super::player_links::link;
@@ -190,10 +190,7 @@ fn a_second_notice_within_10_seconds_is_refused_and_changes_nothing() {
     core.handle(asks("vacation"), now);
     assert_eq!(
         core.handle(asks("exams"), now + Duration::from_millis(9999)),
-        [refused(
-            "Inactivity notice",
-            "Wait a few seconds before you use /inactivity again."
-        )]
+        [refused_with(too_soon("inactivity"))]
     );
     let later = core.handle(asks("exams"), now + Duration::from_secs(10));
     assert_eq!(officer_posts(&later).len(), 1, "{later:?}");

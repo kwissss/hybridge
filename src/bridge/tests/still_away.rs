@@ -225,13 +225,7 @@ fn a_refused_form_can_be_sent_again_at_once_and_a_second_good_one_has_to_wait() 
     }
     let set = sends(&mut core, "2w", "", now);
     assert!(set.contains(&saved("", 2 + TWO_WEEKS)), "{set:?}");
-    let wait = || {
-        answered(answer(
-            "Inactivity notice",
-            "Wait a few seconds before you use /inactivity again.",
-            RED,
-        ))
-    };
+    let wait = || answered(too_soon("inactivity"));
     let soon = now + Duration::from_millis(9999);
     assert_eq!(sends(&mut core, "3w", "", soon), [wait()]);
     // A form that has to wait does not end the wait.

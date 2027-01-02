@@ -61,7 +61,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
             Action::Respond {
                 interaction: modal_interaction(),
                 response: Response::UpdateCard(said(
-                    "⏳ Leaving **Quiet Harbor Lanterns**…",
+                    "⏳\u{2002}Leaving **Quiet Harbor Lanterns**…",
                     YELLOW
                 )),
             },
@@ -173,7 +173,7 @@ fn leave_waiting_through_an_outage_says_the_bridge_is_not_connected() {
     for expected in [
         Action::EditResponse {
             interaction: slash_interaction("t1"),
-            card: refused_card(text),
+            card: not_connected("leave"),
         },
         refusal_at("/leave", text, None, 27),
     ] {

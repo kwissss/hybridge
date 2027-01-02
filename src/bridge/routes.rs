@@ -15,6 +15,8 @@ use super::join_denials::deny_button;
 use super::link_message::link_message_button;
 use super::link_notice::{NoticeButton, old_notice_button};
 use super::panel::is_panel_control;
+use super::profile_links::again_button;
+
 use super::still_away::still_away_control;
 use super::waitlist::{offer_button, sign_up_button};
 use super::{Action, Core, Event, Interaction, Press, Requester, Response};
@@ -47,6 +49,9 @@ impl Core {
         if id == UNLINK_BUTTON {
             let requester = Requester::press(press.interaction);
             return self.unlink(press.user, Level::Everyone, None, requester, now);
+        }
+        if let Some((fallback, uuid)) = again_button(&id) {
+            return self.link_again_pressed(press, fallback, uuid, now);
         }
         if let Some(pressed) = NoticeButton::parse(&id) {
             return self.notice_pressed(press, pressed);

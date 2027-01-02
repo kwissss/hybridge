@@ -3,6 +3,7 @@ use super::bans::ban;
 use super::coleweight::{GOOD, coleweight, coleweight_on};
 use super::interaction_answers::slash_with;
 use super::invites::in_channel;
+use super::link_answers::unlinked_hint;
 use super::live_answers::told;
 use super::mute_sync::mute;
 use super::player_links::{id, link};
@@ -189,13 +190,20 @@ fn link_and_unlink_get_the_reaction_and_only_the_usual_hint() {
     for command in ["!link", "!unlink"] {
         let (mut core, now) = settled_core_with(only_linked(true));
         let actions = core.handle(discord("Alice", command), now);
-        assert_eq!(actions, [rejected(MESSAGE_ID), hint_with("")], "{command}");
+        assert_eq!(
+            actions,
+            [rejected(MESSAGE_ID), in_channel(unlinked_hint())],
+            "{command}"
+        );
         assert_eq!(sends_over_time(&mut core, actions, now), [], "{command}");
     }
     let (mut core, now) = settled_core_with(only_linked(false));
     let actions = core.handle(discord("Alice", "!link"), now);
     assert!(actions.contains(&gc("Alice: !link")), "{actions:?}");
-    assert!(actions.contains(&hint_with("")), "{actions:?}");
+    assert!(
+        actions.contains(&in_channel(unlinked_hint())),
+        "{actions:?}"
+    );
     assert!(!actions.contains(&rejected(MESSAGE_ID)), "{actions:?}");
 }
 

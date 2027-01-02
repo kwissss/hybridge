@@ -84,8 +84,9 @@ fn set_for(core: &mut Core, player: &str, notice: OfficerNotice, now: Instant) -
         return core.find_notice_player(player, notice, now);
     };
     let Some(link) = core.links.of_discord(member) else {
-        let text =
-            format!("<@{member}> has no linked Minecraft account. Link it with /forcelink first.");
+        let text = format!(
+            "<@{member}> has no linked Minecraft account. Link it with `/forcelink` first."
+        );
         let card = CommandAnswer::on_discord(core.refusal(text));
         return core.answer(notice.requester, card.private());
     };

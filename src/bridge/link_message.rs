@@ -95,7 +95,7 @@ fn button(action: &str, label: &'static str) -> Button {
     }
 }
 
-fn link_button() -> Button {
+pub(super) fn link_button() -> Button {
     button("link", "Link my account")
 }
 

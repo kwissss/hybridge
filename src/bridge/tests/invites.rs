@@ -434,7 +434,7 @@ fn a_non_officer_is_refused_and_the_game_never_sees_the_invite() {
     assert_eq!(
         core.handle(prefix_invite("Steve", &[]), now),
         [
-            in_channel(refused_card(text)),
+            in_channel(refused_card("Only officers can use `/invite`.")),
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
     );

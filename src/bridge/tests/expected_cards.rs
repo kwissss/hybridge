@@ -418,3 +418,20 @@ pub(super) fn answer(title: &str, text: &str, color: u32) -> Card {
 pub(super) fn refused_card(text: &str) -> Card {
     sectioned(&[&format!("❌\u{2002}{text}")], RED)
 }
+
+pub(super) fn too_soon(command: &str) -> Card {
+    let text = format!("⏳\u{2002}Wait a few seconds before you use `/{command}` again.");
+    sectioned(&[&text], YELLOW)
+}
+
+pub(super) fn not_connected(command: &str) -> Card {
+    let text =
+        format!("❌\u{2002}Hybridge isn't connected to Hypixel, so `/{command}` didn't run.");
+    let again = "-# Run it again once the bridge is back online.";
+    sectioned(&[&text, again], RED)
+}
+
+// The text of a card without its dividers.
+pub(super) fn shown_text(card: &Card) -> String {
+    card.sections.join("\n")
+}

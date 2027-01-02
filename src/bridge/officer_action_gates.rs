@@ -28,11 +28,14 @@ impl Core {
             }
         };
         if level < definition.level {
-            let text = match refusal {
-                Some(text) => text.to_string(),
-                None => self.level_text(asker.id, &asker.roles, definition),
+            let (card, text) = match refusal {
+                Some(text) => (self.refusal(text), text.to_string()),
+                None => (
+                    self.level_refusal(asker.id, &asker.roles, definition),
+                    self.level_text(asker.id, &asker.roles, definition),
+                ),
             };
-            let answer = self.answer_officer(reply, self.refusal(text.as_str()));
+            let answer = self.answer_officer(reply, card);
             let audit = self.refused_command(definition, arguments, None, asker.id, &text);
             return Err(answer.into_iter().chain([audit]).collect());
         }

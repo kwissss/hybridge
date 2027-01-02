@@ -4,7 +4,6 @@ use super::coleweight_top::COLEWEIGHT_TOP;
 use super::player_commands::PlayerCommand;
 use super::{
     CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, Switch,
-    failure_card,
 };
 use crate::bridge::answer_style::{decimals, plural, thousands};
 use crate::bridge::asking::Asking;
@@ -138,7 +137,7 @@ impl Core {
                         player.name.plain()
                     );
                     let text = format!("ninjune.dev has no Coleweight for {}.", player.name);
-                    let card = failure_card(COLEWEIGHT.title, &text);
+                    let card = self.refusal(text);
                     actions.extend(self.answer(requester, CommandAnswer::new(line, card)));
                     continue;
                 }

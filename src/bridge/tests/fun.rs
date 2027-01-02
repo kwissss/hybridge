@@ -351,11 +351,9 @@ fn a_member_waits_ten_seconds_before_the_same_fun_command() {
         let (name, argument) = command.split_once(' ').unwrap_or((command, ""));
         let ask = || slash_with(OTHER_CHANNEL, name, &[argument]);
         core.handle(ask(), now);
-        let title = format!("{}{}", name[..1].to_uppercase(), &name[1..]);
-        let text = format!("Wait a few seconds before you use /{name} again.");
         assert_eq!(
             core.handle(ask(), now + Duration::from_secs(9)),
-            [reply("t1", answer(&title, &text, RED), true)]
+            [reply("t1", too_soon(name), true)]
         );
     }
 }
@@ -387,11 +385,10 @@ fn while_the_switch_is_off_a_fun_slash_command_says_so() {
         let (mut core, now) = fun_core(settings().with_fun_commands(false), &[]);
         let (name, argument) = command.split_once(' ').unwrap_or((command, ""));
         let actions = core.handle(slash_with(GUILD_CHANNEL, name, &[argument]), now);
-        let title = format!("{}{}", name[..1].to_uppercase(), &name[1..]);
         let text = "Fun commands are off. An admin can turn them on in /config.";
         assert_eq!(
             actions,
-            [reply("t1", answer(&title, text, RED), true)],
+            [reply("t1", refused_card(text), true)],
             "{command}"
         );
         assert_eq!(sends_over_time(&mut core, vec![], now), [], "{command}");
@@ -410,7 +407,7 @@ fn while_a_variable_turns_the_fun_commands_off_a_slash_command_names_it() {
     let text = "Fun commands are off. Set by `HYBRIDGE__COMMANDS__FUN` on the host.";
     assert_eq!(
         core.handle(slash_with(GUILD_CHANNEL, "coinflip", &[]), now),
-        [reply("t1", answer("Coinflip", text, RED), true)]
+        [reply("t1", refused_card(text), true)]
     );
 }
 

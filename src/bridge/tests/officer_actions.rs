@@ -132,7 +132,7 @@ fn each_entry_point_posts_the_same_approval_request() {
         assert_eq!(
             response,
             &Response::PrivateCard(said(
-                "⏳ Another officer must approve this. The request is in <#43>.",
+                "⏳\u{2002}Another officer must approve this. The request is in <#43>.",
                 YELLOW
             )),
             "{label}"

@@ -108,7 +108,7 @@ fn a_member_whose_command_waits_15_seconds_learns_that_it_took_too_long() {
             "click 37 in 1",
             "click 37 in 2",
             "click 37 in 3",
-            "result: The bridge took too long to send it. Try again."
+            "result: ❌\u{2002}The bridge took too long to send it. Try again."
         ]
     );
 }

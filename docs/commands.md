@@ -136,7 +136,9 @@ A shortened number has a shortened gain: `1.2M (+350)`. In `!kills` and `!deaths
 
 While Hypixel's API doesn't answer, a command that shows a player's stats from Hypixel shows the last data that Hybridge read about them, up to 24 hours old. The line in the game then ends with the age, for example `(5h old)`, and a bridge channel shows the time of the data. `!seen`, `!guildof`, `!guild`, `nextrank`, `/requirements`, and `/link <player>` don't do this. For this, Hybridge uses only the last few players that somebody looked up since it started, and not the player history.
 
-`/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat. `/link <player>` doesn't replace another member's link: a guild member gets a code that moves it, and for anyone else, an admin changes it with `/forcelink`.
+`/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, the answer says what to change, and its button Try again checks the same player again. Hybridge can read the profile again 5 minutes after the last read, and an earlier press shows that time.
+
+`/link` without a name gives a code to type in guild chat, so a guild member doesn't have to wait for the profile. For a member with a link, it shows the linked account instead, with the buttons Link another account and Unlink. `/link <player>` doesn't replace another member's link: a guild member gets a code that moves it, and for anyone else, an admin changes it with `/forcelink`.
 
 `!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be 15 minutes old, and an "online" answer shows its age once it is 5 minutes old.
 

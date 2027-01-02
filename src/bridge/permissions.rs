@@ -105,14 +105,21 @@ impl Core {
         roles: &[NonZeroU64],
         definition: &Definition,
     ) -> String {
+        self.level_text_of(user, roles, definition, &format!("/{}", definition.name))
+    }
+
+    // The command as the text shows it.
+    pub(super) fn level_text_of(
+        &self,
+        user: NonZeroU64,
+        roles: &[NonZeroU64],
+        definition: &Definition,
+        command: &str,
+    ) -> String {
         if self.level_of(user, roles) >= definition.level {
-            format!("Your roles can't use /{}.", definition.name)
+            format!("Your roles can't use {command}.")
         } else {
-            format!(
-                "Only {} can use /{}.",
-                definition.level.members(),
-                definition.name
-            )
+            format!("Only {} can use {command}.", definition.level.members())
         }
     }
 

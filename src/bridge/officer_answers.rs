@@ -10,9 +10,6 @@ use super::line_parser::skip_bracketed;
 use super::officer_actions::{OfficerAction, Work};
 use super::{Card, Core, PlayerUuid};
 
-// Stands before the text of a wait.
-pub(super) const HOURGLASS: &str = "⏳";
-
 // The player's head, if the bridge knows the UUID, and the name in bold.
 pub(super) fn bold_player(uuid: Option<PlayerUuid>, name: impl Into<OutsideText>) -> String {
     format!("{}**{}**", head_place(uuid), name.into())
@@ -161,7 +158,8 @@ impl Core {
                 let text = text.unwrap_or_else(|| OutsideText::from(line).to_string());
                 answer_card(text, color)
             }
-            Outcome::Failed(reply) | Outcome::Forbidden(reply) => self.refusal(
+            Outcome::Failed(reply) | Outcome::Forbidden(reply) => self.command_refusal(
+                action.definition,
                 (guild.refusal)(&answer)
                     .or_else(|| answer.starts_with_player())
                     .unwrap_or_else(|| OutsideText::from(reply).to_string()),

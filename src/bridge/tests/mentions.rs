@@ -7,9 +7,7 @@ use super::inactivity::confirmed;
 use super::live_answers::told;
 use super::me_in_commands::game_line;
 use super::members_page::fetches;
-use super::moderation::{
-    officer_slash, refused, refused_officer, refused_with, said, slash_interaction,
-};
+use super::moderation::{officer_slash, refused_officer, refused_with, said, slash_interaction};
 use super::player_links::directory_knows;
 use super::player_links::link;
 use super::seen::{HIDDEN, OFFLINE};
@@ -261,22 +259,13 @@ fn back_by_mention_of_a_member_without_a_notice_names_the_player() {
 #[test]
 fn unban_back_and_unlink_say_that_a_mentioned_member_has_no_link() {
     let text = "<@8> has no linked Minecraft account. Type their Minecraft name instead.";
-    for (event, answer) in [
-        (
-            officer_slash("unban", &["<@8>"], "t1"),
-            refused_officer(text),
-        ),
-        (
-            officer_slash("back", &["<@!8>"], "t1"),
-            refused("Back", text),
-        ),
-        (
-            admin_slash("unlink", &["<@8>"], "t1"),
-            refused("Unlink", text),
-        ),
+    for event in [
+        officer_slash("unban", &["<@8>"], "t1"),
+        officer_slash("back", &["<@!8>"], "t1"),
+        admin_slash("unlink", &["<@8>"], "t1"),
     ] {
         let (mut core, now) = settled_core_with(staffs());
-        assert_eq!(core.handle(event, now), [answer]);
+        assert_eq!(core.handle(event, now), [refused_with(refused_card(text))]);
     }
 }
 
@@ -286,16 +275,14 @@ fn back_and_unlink_refuse_the_level_before_they_read_the_link() {
     if let Event::SlashCommand(slash) = &mut member {
         slash.roles.clear();
     }
-    let back = "Only officers can end another player's notice.";
-    let unlink = "Only admins can unlink another member.";
-    for (event, expected) in [
-        (member, refused_with(refused_card(back))),
+    for (event, text) in [
+        (member, "Only officers can end another player's notice."),
         (
             officer_slash("unlink", &["<@8>"], "t1"),
-            refused("Unlink", unlink),
+            "Only admins can unlink another member.",
         ),
     ] {
         let (mut core, now) = settled_core_with(staffs());
-        assert_eq!(core.handle(event, now), [expected]);
+        assert_eq!(core.handle(event, now), [refused_with(refused_card(text))]);
     }
 }

@@ -115,7 +115,7 @@ The member card shows each of its buttons, with its emoji at the start of its la
 
 ## Answers on the member card
 
-The member card is a page of the panel, so the answer to its action stands at the bottom of the card, not in a private message. It has the words of the private answer, without the small head, because the card has the large head of the member. A kick's question shows the same way, with a "Kick" and a "Cancel" button under it. A new action, another member, or Back takes the line away.
+The member card is a page of the panel, so the answer to its action stands at the bottom of the card, not in a private message. It has the words of the private answer, without the small head, because the card has the large head of the member. A lost connection has a second line in small text. A kick's question shows the same way, with a "Kick" and a "Cancel" button under it. A new action, another member, or Back takes the line away.
 
 ## Link members
 

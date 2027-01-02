@@ -5,11 +5,13 @@ use super::moderation::PassedCommand;
 use super::{Definition, Level};
 use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::head_emojis::HEAD_GAP;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::officer_actions::{OfficerAction, Work};
-use crate::bridge::officer_answers::{HOURGLASS, answer_card};
+use crate::bridge::officer_answers::answer_card;
 use crate::bridge::officer_replies;
 use crate::bridge::outage::Outage;
+use crate::bridge::refusals::HOURGLASS;
 use crate::bridge::{Action, Core, Logout};
 
 // Like a moderation command, a logout asks for a typed name first and leaves an entry in the log
@@ -100,7 +102,7 @@ impl Core {
         self.connections.try_started();
         self.connections.outage = Outage::default();
         let text = format!(
-            "{HOURGLASS} Removing the saved login. {}",
+            "{HOURGLASS}{HEAD_GAP}Removing the saved login. {}",
             self.link_follows()
         );
         let (answer, reply) = self.answer_in_place(reply, answer_card(text, YELLOW));

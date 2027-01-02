@@ -1,4 +1,5 @@
 use super::accounts::unlink_slash;
+use super::link_answers::linked_hint;
 use super::player_links::link;
 use super::*;
 
@@ -31,11 +32,7 @@ fn members_unlink_themselves_and_admins_anyone() {
         core.handle(unlink_slash(7, "Alex", &[]), now),
         [Action::Respond {
             interaction: interaction("t9"),
-            response: Response::PrivateCard(answer(
-                "Unlink",
-                "Only admins can unlink another member.",
-                RED
-            )),
+            response: Response::PrivateCard(refused_card("Only admins can unlink another member.")),
         }]
     );
     // A player name goes through the player directory, so the reply is deferred.
@@ -129,31 +126,13 @@ fn unlink_with_the_prefix_on_discord_gets_the_link_hint() {
         ..Kept::default()
     });
     let actions = core.handle(discord("Alice", "!unlink"), now);
-    let button = |id: &str, label, kind| Button {
-        id: id.into(),
-        label,
-        kind,
-        emoji: None,
-        disabled: false,
-    };
-    let hint = Card {
-        buttons: vec![
-            button("link-code", "Link another account", ButtonKind::Grey),
-            button("unlink", "Unlink", ButtonKind::Red),
-        ],
-        ..answer(
-            "Link",
-            "You are linked to Steve. Run /link to link another account, or /unlink to remove the link.",
-            GREEN,
-        )
-    };
     assert_eq!(
         actions,
         [
             Action::Reply {
                 channel: GUILD_CHANNEL,
                 message: MESSAGE_ID,
-                card: hint
+                card: linked_hint("**Steve**")
             },
             gc("Alice: !unlink")
         ]

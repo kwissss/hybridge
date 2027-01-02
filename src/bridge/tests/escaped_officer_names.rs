@@ -216,7 +216,7 @@ fn a_kicks_question_and_name_check_escape_the_name() {
         core.handle(submit("_steve_k_"), now)[0],
         Action::Respond {
             interaction: modal_interaction(),
-            response: Response::UpdateCard(said("⏳ Kicking **\\_Steve\\_K\\_**…", YELLOW)),
+            response: Response::UpdateCard(said("⏳\u{2002}Kicking **\\_Steve\\_K\\_**…", YELLOW)),
         }
     );
 }
@@ -251,7 +251,7 @@ fn a_logout_escapes_the_bridge_accounts_name() {
         Action::Respond {
             interaction: modal_interaction(),
             response: Response::UpdateCard(said(
-                "⏳ Logging out **\\_Bridgy\\_**. The login link follows here and in the log channel.",
+                "⏳\u{2002}Logging out **\\_Bridgy\\_**. The login link follows here and in the log channel.",
                 YELLOW
             )),
         }

@@ -66,7 +66,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
             Action::Respond {
                 interaction: modal_interaction(),
                 response: Response::UpdateCard(said(
-                    "⏳ Logging out **Bridgy**. The login link follows here and in the log \
+                    "⏳\u{2002}Logging out **Bridgy**. The login link follows here and in the log \
                          channel.",
                     YELLOW
                 )),
@@ -157,8 +157,9 @@ fn logout_after_a_login_prompt_that_came_by_itself_has_no_account_to_log_out() {
 fn the_logout_names_the_log_channel_only_while_the_link_goes_there() {
     use super::feature_permissions::channels;
     use super::moderation::{press, submit};
-    let here = "⏳ Logging out **Bridgy**. The login link follows here.";
-    let both = "⏳ Logging out **Bridgy**. The login link follows here and in the log channel.";
+    let here = "⏳\u{2002}Logging out **Bridgy**. The login link follows here.";
+    let both =
+        "⏳\u{2002}Logging out **Bridgy**. The login link follows here and in the log channel.";
     for (log_channel, can_post, expected) in [
         (Some(LOG_CHANNEL), true, both),
         (Some(LOG_CHANNEL), false, here),

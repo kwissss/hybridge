@@ -209,7 +209,7 @@ fn an_unban_without_the_right_gets_the_refusal_of_the_other_commands() {
     for command in ["ban", "unban"] {
         let (mut core, now) = ready_core();
         let actions = core.handle(slash_as(command, &["Steve", "spam"], &[]), now);
-        let text = format!("Only officers can use /{command}.");
+        let text = format!("Only officers can use `/{command}`.");
         assert_eq!(actions[0], refused_officer(&text), "{command}");
     }
 }

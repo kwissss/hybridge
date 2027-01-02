@@ -313,7 +313,7 @@ fn an_answer_that_the_player_has_no_coleweight_says_so_and_only_discord_names_th
         let text = "ninjune.dev has no Coleweight for Steve.";
         assert_eq!(
             core.handle(fetched(coleweight(STEVE), body), now),
-            [edited("t1", answer("Coleweight", text, RED))],
+            [edited("t1", refused_card(text))],
             "{label}"
         );
     }
@@ -330,10 +330,7 @@ fn a_name_that_no_player_has_never_goes_to_the_service() {
     );
     assert_eq!(
         core.handle(fetched_with_limit(uuid, 404, "", None), now),
-        [edited(
-            "t1",
-            answer("Coleweight", "No player is named nobody.", RED)
-        )]
+        [edited("t1", refused_card("No player is named nobody."))]
     );
 }
 
@@ -343,10 +340,7 @@ fn a_member_without_a_link_has_to_name_a_player() {
     let actions = core.handle(slash_with(OTHER_CHANNEL, "coleweight", &[""]), now);
     assert_eq!(asked(&actions), []);
     let hint = "Name a player, for example /coleweight PolarBlunk, or link your Minecraft account with /link.";
-    assert_eq!(
-        actions,
-        [reply("t1", answer("Coleweight", hint, RED), false)]
-    );
+    assert_eq!(actions, [reply("t1", refused_card(hint), false)]);
 }
 
 #[test]
@@ -417,11 +411,7 @@ fn while_coleweight_is_off_cw_is_only_chat_and_asks_nobody() {
         core.handle(slash_with(OTHER_CHANNEL, "coleweight", &["Steve"]), now),
         [reply(
             "t1",
-            answer(
-                "Coleweight",
-                "Coleweight is off. An admin can turn it on in /config.",
-                RED
-            ),
+            refused_card("Coleweight is off. An admin can turn it on in /config."),
             true
         )]
     );
@@ -441,10 +431,7 @@ fn a_name_that_arrives_after_coleweight_is_off_never_goes_to_the_service() {
     turn_coleweight_off(&mut core, now);
     let actions = core.handle(polarblunk(), now);
     assert_eq!(asked(&actions), []);
-    assert_eq!(
-        without_saves(actions),
-        [edited("t1", answer("Coleweight", off, RED))]
-    );
+    assert_eq!(without_saves(actions), [edited("t1", refused_card(off))]);
     let (mut core, now) = steve_core();
     core.handle(steve_types("!cw PolarBlunk"), now);
     turn_coleweight_off(&mut core, now);

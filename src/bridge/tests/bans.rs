@@ -92,7 +92,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::UpdateCard(said("⏳ Kicking **Steve**…", YELLOW)),
+                response: Response::UpdateCard(said("⏳\u{2002}Kicking **Steve**…", YELLOW)),
             },
             Action::SendInGame(format!("g kick {STEVE} griefing")),
         ]
@@ -349,7 +349,7 @@ fn a_member_refused_a_ban_leaves_an_audit_entry() {
     assert_eq!(
         core.handle(attempt, now),
         [
-            refused_officer(text),
+            refused_officer("Only officers can use `/ban`."),
             refusal_at("/ban Steve spam", text, None, 2),
         ]
     );
@@ -456,7 +456,10 @@ fn an_officer_role_without_ban_and_unban_cannot_use_them_on_the_page() {
         }]
     };
     let lifted = core.handle(officer(&format!("bans:remove:{STEVE}"), &[], "b1"), now);
-    assert_eq!(lifted, refusal("b1", "Your roles can't use /unban."));
+    assert_eq!(lifted, refusal("b1", "Your roles can't use `/unban`."));
     let banned = core.handle(officer("bans:save", &["Alex", "spam", ""], "f1"), now);
-    assert_eq!(banned[..1], refusal("f1", "Your roles can't use /ban.")[..]);
+    assert_eq!(
+        banned[..1],
+        refusal("f1", "Your roles can't use `/ban`.")[..]
+    );
 }

@@ -3,6 +3,7 @@
 use super::accounts::{forcelink, link_slash, unlink_slash};
 use super::discord_inputs::discord;
 use super::leaving_join_roles::first_list_without_steve;
+use super::link_answers::code_in;
 use super::moderation::officer_slash;
 use super::player_links::{HYPIXEL_PLAYER, directory_knows, link, mojang, uuid_for};
 use super::*;
@@ -19,6 +20,10 @@ fn linked() -> Kept {
 }
 
 fn first_card(actions: &[Action]) -> &str {
+    &card_of(actions).sections[0]
+}
+
+fn card_of(actions: &[Action]) -> &Card {
     match actions.iter().find_map(|action| match action {
         Action::Respond {
             response: Response::Card(card) | Response::PrivateCard(card),
@@ -28,15 +33,13 @@ fn first_card(actions: &[Action]) -> &str {
         | Action::Reply { card, .. } => Some(card),
         _ => None,
     }) {
-        Some(card) => &card.sections[0],
+        Some(card) => card,
         None => panic!("no card: {actions:?}"),
     }
 }
 
 fn code_of(actions: &[Action]) -> String {
-    let text = first_card(actions);
-    let start = text.find("!link ").expect("the reply names the command") + 6;
-    text[start..start + 6].to_string()
+    code_in(card_of(actions))
 }
 
 #[test]
@@ -51,7 +54,7 @@ fn a_code_link_escapes_the_name_on_discord_only() {
     let actions = core.handle(mojang(STEVE_K), later);
     assert_eq!(
         first_card(&actions),
-        "**Link**\nYou are linked to \\_Steve\\_K\\_."
+        "✅\u{2002}You are now linked to **\\_Steve\\_K\\_**."
     );
     assert_eq!(
         sends_over_time(&mut core, actions, later),
@@ -73,7 +76,7 @@ fn a_code_from_an_author_whom_mojang_cannot_name_escapes_the_name_on_discord_onl
     let actions = core.handle(no_player("_steve_k_"), later);
     assert_eq!(
         first_card(&actions),
-        "**Link**\nNo player is named \\_Steve\\_K\\_."
+        "❌\u{2002}No player is named \\_Steve\\_K\\_."
     );
     assert_eq!(
         sends_over_time(&mut core, actions, later),
@@ -91,12 +94,12 @@ fn the_hints_to_a_linked_member_escape_the_name() {
     }
     assert_eq!(
         first_card(&core.handle(hint, now)),
-        "**Link**\nYou are linked to \\_Steve\\_K\\_. Run /link to link another account, or /unlink to remove the link."
+        "You are already linked to **\\_Steve\\_K\\_**."
     );
-    let code = core.handle(link_slash(9, "t1", &[""]), now);
-    assert!(
-        first_card(&code).starts_with("**Link**\nYou're linked to \\_Steve\\_K\\_. To link"),
-        "{code:?}"
+    let slash = core.handle(link_slash(9, "t1", &[""]), now);
+    assert_eq!(
+        first_card(&slash),
+        "You are already linked to **\\_Steve\\_K\\_**."
     );
 }
 
@@ -139,7 +142,7 @@ fn an_unlink_escapes_the_name() {
     core.handle(unlink_slash(3, "_Nobody_", &[ADMIN_ROLE]), now);
     assert_eq!(
         first_card(&core.handle(no_player("_nobody_"), now)),
-        "**Unlink**\nNo player is named \\_Nobody\\_."
+        "❌\u{2002}No player is named \\_Nobody\\_."
     );
 }
 
@@ -160,7 +163,7 @@ fn a_link_by_the_hypixel_profile_escapes_the_name() {
     let actions = core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now);
     assert_eq!(
         first_card(&actions),
-        "**Link**\nYou are linked to \\_Polar\\_."
+        "✅\u{2002}You are now linked to **\\_Polar\\_**."
     );
     let (mut core, now) = ready_core();
     let mut other = profile_link("_Polar_");
@@ -172,13 +175,13 @@ fn a_link_by_the_hypixel_profile_escapes_the_name() {
     let actions = core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now);
     assert_eq!(
         first_card(&actions),
-        "**Link**\n\\_Polar\\_'s Hypixel profile names another Discord account. Hybridge can read the profile again <t:1700000302:R>. Guild members can run /link without a name to link with a code now."
+        "❌\u{2002}**\\_Polar\\_'s Hypixel profile names another Discord account.**"
     );
     let (mut core, now) = ready_core();
     core.handle(profile_link("_Nobody_"), now);
     assert_eq!(
         first_card(&core.handle(no_player("_nobody_"), now)),
-        "**Link**\nNo player is named \\_Nobody\\_."
+        "❌\u{2002}No player is named \\_Nobody\\_."
     );
 }
 
@@ -194,12 +197,14 @@ fn the_answers_and_the_audit_entry_about_another_members_link_escape_the_name() 
     let refused = asks(&mut core, now);
     assert_eq!(
         first_card(&refused),
-        "**Link**\n\\_Steve\\_K\\_ is already linked to another Discord account. Ask an admin to change it."
+        "❌\u{2002}\\_Steve\\_K\\_ is already linked to another Discord account. Ask an admin to change it."
     );
     let (mut core, now) = ready_core_with(linked());
     let given = asks(&mut core, now);
-    let taken = "**Link**\n\\_Steve\\_K\\_ is already linked to another Discord account.\n";
-    assert!(first_card(&given).starts_with(taken), "{given:?}");
+    assert_eq!(
+        first_card(&given),
+        "❌\u{2002}**\\_Steve\\_K\\_ is already linked to another Discord account.**"
+    );
     let typed = format!(
         "Guild > [VIP] _Steve_K_ [Member]: !link {}",
         code_of(&given)

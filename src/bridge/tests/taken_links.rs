@@ -2,14 +2,13 @@
 use super::accounts::{code_of, forcelink, link_slash};
 use super::join_links::links_saved;
 use super::leaving_join_roles::first_list_without_steve;
+use super::link_answers::{CodeCard, Gives, code_after, code_in, linked_card, mismatch};
 use super::link_message_form::form;
 use super::members_page::{feed, fetches, list_of, listed};
-use super::player_links::{id, link, named};
+use super::player_links::{id, link, named, press};
 use super::replaced_links::last_name;
 use super::roles::{read_members, synced_settings};
 use super::*;
-
-const ONLY_MEMBERS: &str = " The code works only for guild members.";
 
 // Member 7 is linked to Steve.
 fn taken() -> (Core, Instant) {
@@ -43,15 +42,15 @@ fn answered(actions: &[Action]) -> &Card {
 }
 
 // The answer gives a code to member 8, who has no link.
-fn assert_code(actions: &[Action], after: &str) -> String {
+fn assert_code(actions: &[Action], only_members: bool) -> String {
     let card = answered(actions);
-    let shown = card_text(card);
-    let start = shown.find("!link ").expect("a code") + 6;
-    let code = shown[start..start + 6].to_string();
-    let text = format!(
-        "Steve is already linked to another Discord account.\nType `!link {code}` in guild chat within 10 minutes to link your Minecraft account.{after}"
-    );
-    assert_eq!(*card, answer("Link", &text, YELLOW));
+    let code = code_in(card);
+    let why = refused_card("**Steve is already linked to another Discord account.**");
+    let expected = CodeCard {
+        only_members,
+        ..code_after(why, &code)
+    };
+    assert_eq!(*card, expected.card());
     code
 }
 
@@ -83,16 +82,16 @@ fn list_with_an_old_name(core: &mut Core, now: Instant) {
 #[test]
 fn a_profile_does_not_take_the_link_of_another_member() {
     type Lists = fn(&mut Core, Instant);
-    let lists: [(&str, Lists, Option<&str>); 4] = [
+    let lists: [(&str, Lists, Option<bool>); 4] = [
         (
             "in the guild",
             |core, now| {
                 read_members(core, now);
             },
-            Some(""),
+            Some(false),
         ),
-        ("no list yet", |_, _| {}, Some(ONLY_MEMBERS)),
-        ("maybe renamed", list_with_an_old_name, Some(ONLY_MEMBERS)),
+        ("no list yet", |_, _| {}, Some(true)),
+        ("maybe renamed", list_with_an_old_name, Some(true)),
         (
             "outside the guild",
             |core, now| {
@@ -101,7 +100,7 @@ fn a_profile_does_not_take_the_link_of_another_member() {
             None,
         ),
     ];
-    for (guild, list, code_after) in lists {
+    for (guild, list, only_members) in lists {
         for (way, asks) in [("/link", by_command()), ("the form", by_form())] {
             let case = format!("{way}, {guild}");
             let (mut core, now) = taken();
@@ -109,18 +108,16 @@ fn a_profile_does_not_take_the_link_of_another_member() {
             core.handle(asks, now);
             let actions = core.handle(profile("alice"), now);
             assert_kept(&actions, &case);
-            match code_after {
-                Some(after) => {
-                    let code = assert_code(&actions, after);
+            match only_members {
+                Some(only_members) => {
+                    let code = assert_code(&actions, only_members);
                     let typed = steve_types(&mut core, &code, now);
                     assert_eq!(links_saved(&typed), [[link(8, "Steve")]], "{case}");
                 }
                 None => assert_eq!(
                     *answered(&actions),
-                    answer(
-                        "Link",
-                        "Steve is already linked to another Discord account. Ask an admin to change it.",
-                        RED
+                    refused_card(
+                        "Steve is already linked to another Discord account. Ask an admin to change it."
                     ),
                     "{case}"
                 ),
@@ -141,7 +138,7 @@ fn a_kept_profile_does_not_take_the_link_of_another_member() {
     let actions = core.handle(by_command(), now);
     assert_eq!(fetches(&actions), [] as [&Fetch; 0]);
     assert_kept(&actions, "a kept answer");
-    assert_code(&actions, ONLY_MEMBERS);
+    assert_code(&actions, true);
 }
 
 #[test]
@@ -157,7 +154,7 @@ fn a_link_that_is_made_while_the_profile_is_read_stays() {
     assert_eq!(links_saved(&forced), [[link(7, "Steve")]]);
     let actions = core.handle(profile("alice"), now);
     assert_kept(&actions, "a link made during the read");
-    assert_code(&actions, ONLY_MEMBERS);
+    assert_code(&actions, true);
 }
 
 #[test]
@@ -167,11 +164,7 @@ fn a_profile_that_names_somebody_else_does_not_tell_that_the_player_is_linked() 
     let actions = core.handle(profile("bob"), now);
     assert_eq!(
         *answered(&actions),
-        answer(
-            "Link",
-            "Steve's Hypixel profile names another Discord account. Hybridge can read the profile again <t:1700000302:R>. Guild members can run /link without a name to link with a code now.",
-            RED
-        )
+        mismatch("Steve", Some("bob"), Gives::Reason)
     );
     assert_kept(&actions, "another name");
 }
@@ -181,10 +174,7 @@ fn a_member_links_their_own_player_again_with_the_profile() {
     let (mut core, now) = taken();
     core.handle(link_slash(7, "t1", &["Steve"]), now);
     let actions = core.handle(profile("alice"), now);
-    assert_eq!(
-        *answered(&actions),
-        answer("Link", "You are linked to Steve.", GREEN)
-    );
+    assert_eq!(*answered(&actions), linked_card("**Steve**"));
     assert_eq!(links_saved(&actions), [[link(7, "Steve")]]);
 }
 
@@ -219,7 +209,7 @@ fn a_code_that_takes_the_link_of_another_member_writes_one_audit_entry() {
     ] {
         let (settings, kept) = synced_settings();
         let (mut core, now) = core_with_bot_access((settings, Kept { links, ..kept }));
-        let code = code_of(&core.handle(link_slash(8, "t1", &[""]), now));
+        let code = code_of(&core.handle(press("link-code", 8), now));
         let actions = steve_types(&mut core, &code, now);
         assert_eq!(links_saved(&actions), [[link(8, "Steve")]], "{case}");
         let entries: Vec<&Action> = (actions.iter())

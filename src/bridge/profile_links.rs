@@ -2,20 +2,26 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::accounts::{Link, LinkFinding};
-use super::cards::{GREEN, unix};
+use super::cards::{YELLOW, unix};
 use super::commands;
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
+use super::head_emojis::HEAD_GAP;
 use super::lookups::ONLY_MEMBERS;
 use super::member_list::Membership;
 use super::questions::{Question, Read};
-use super::{Action, Caller, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
+use super::refusals::HOURGLASS;
+use super::typed_uuids::UuidCommand;
+use super::{
+    Action, Button, ButtonKind, Caller, Card, Cause, CommandAnswer, Core, PlayerUuid, Press,
+    Requester,
+};
 
 // A player who sets the Discord name on Hypixel after a failed /link can try again this long after
 // the last request.
 const LINK_RETRY: Duration = Duration::from_secs(5 * 60);
 
-const CODE_FOR_MEMBERS: &str = " The code works only for guild members.";
+const AGAIN: &str = "link-again:";
 
 // A link through the Hypixel profile.
 pub(super) struct ProfileLink {
@@ -29,9 +35,61 @@ pub(super) struct ProfileLink {
 // What the member gets when the profile cannot link them. A name without a player gives only the
 // reason in each case. When the profile names the member but the player is linked to somebody else,
 // `profile_link_taken` decides instead.
+#[derive(Clone, Copy)]
 pub(super) enum Fallback {
     Reason,
     ReasonAndCode,
+}
+
+// The button has all that another try needs, so it works after a restart.
+pub(super) fn again_button(id: &str) -> Option<(Fallback, PlayerUuid)> {
+    let (fallback, uuid) = id.strip_prefix(AGAIN)?.split_once(':')?;
+    let fallback = match fallback {
+        "reason" => Fallback::Reason,
+        "code" => Fallback::ReasonAndCode,
+        _ => return None,
+    };
+    Some((fallback, PlayerUuid::parse(uuid)?))
+}
+
+fn try_again(fallback: Fallback, uuid: PlayerUuid) -> Button {
+    let fallback = match fallback {
+        Fallback::Reason => "reason",
+        Fallback::ReasonAndCode => "code",
+    };
+    Button {
+        id: format!("{AGAIN}{fallback}:{uuid}"),
+        label: "Try again",
+        kind: ButtonKind::Grey,
+        emoji: None,
+        disabled: false,
+    }
+}
+
+// Whose Discord name the profile has, when it is not the member's.
+enum Names {
+    None,
+    Another,
+}
+
+impl Names {
+    fn text(&self) -> &'static str {
+        match self {
+            Names::None => "names no Discord account",
+            Names::Another => "names another Discord account",
+        }
+    }
+
+    fn advice(&self) -> &'static str {
+        match self {
+            Names::None => {
+                "Open your profile menu in the game, and add your Discord name under Social Media. Then press Try again."
+            }
+            Names::Another => {
+                "Change your Discord name in the profile menu in the game, under Social Media. Then press Try again."
+            }
+        }
+    }
 }
 
 impl ProfileLink {
@@ -51,27 +109,76 @@ impl Core {
         fallback: Fallback,
         now: Instant,
     ) -> Vec<Action> {
+        let passed = self.pass_link_gate(member, username, requester, fallback, now);
+        let (wait, link) = match passed {
+            Ok(passed) => passed,
+            Err(refused) => return refused,
+        };
+        let mut actions: Vec<Action> = wait.into_iter().collect();
+        self.links.finding.push(&player, LinkFinding::Profile(link));
+        actions.extend(self.find_uuid(&player, now));
+        actions
+    }
+
+    // The same for the player of the button. Another member can see the message, so the button acts
+    // for whoever presses it.
+    pub(super) fn link_again_pressed(
+        &mut self,
+        press: Press,
+        fallback: Fallback,
+        uuid: PlayerUuid,
+        now: Instant,
+    ) -> Vec<Action> {
+        let requester = Requester::press(press.interaction);
+        let passed = self.pass_link_gate(press.user, &press.username, requester, fallback, now);
+        let (wait, link) = match passed {
+            Ok(passed) => passed,
+            Err(refused) => return refused,
+        };
+        let mut actions: Vec<Action> = wait.into_iter().collect();
+        actions.extend(match self.player_with(uuid) {
+            Some(player) => self.profile_link_found(link, Ok(player), now),
+            None => self.wait_for_name(uuid, UuidCommand::Link(link), now),
+        });
+        actions
+    }
+
+    fn way_to_code(&self, member: NonZeroU64) -> &'static str {
+        match self.links.of_discord(member) {
+            Some(_) => "`/link` without a name and press Link another account",
+            None => "`/link` without a name",
+        }
+    }
+
+    fn pass_link_gate(
+        &mut self,
+        member: NonZeroU64,
+        username: &str,
+        requester: Requester,
+        fallback: Fallback,
+        now: Instant,
+    ) -> Result<(Option<Action>, ProfileLink), Vec<Action>> {
         if !self.settings.lookups() {
-            let text = "Linking by Hypixel profile needs a Hypixel key. Run /link without a name to get a code instead.";
-            return self.profile_link_failed(requester, text);
+            let text = format!(
+                "Linking by Hypixel profile needs a Hypixel key. Run {} to get a code instead.",
+                self.way_to_code(member)
+            );
+            return Err(self.profile_link_failed(requester, self.refusal(text)));
         }
         // A failed read is not kept, so without this each try in an outage sends a request. A code
         // needs no read and starts no cooldown.
         let caller = Caller::Discord(member);
         if let Some(refusal) = self.start_use(&commands::link::LINK, &caller, &requester, now) {
-            return refusal;
+            return Err(refusal);
         }
         let (wait, requester) = requester.waits(true);
-        let mut actions: Vec<Action> = wait.into_iter().collect();
         let link = ProfileLink {
             member,
             username: username.to_string(),
             requester,
             fallback,
         };
-        self.links.finding.push(&player, LinkFinding::Profile(link));
-        actions.extend(self.find_uuid(&player, now));
-        actions
+        Ok((wait, link))
     }
 
     pub(super) fn profile_link_found(
@@ -96,7 +203,7 @@ impl Core {
                     }
                     // Another try with the right name can still link.
                     Missing::Invalid | Missing::NoPlayer => {
-                        self.profile_link_failed(link.requester, &text)
+                        self.profile_link_failed(link.requester, self.refusal(text))
                     }
                 }
             }
@@ -113,7 +220,6 @@ impl Core {
         let question = Question::DiscordName(uuid);
         let mut actions = Vec::new();
         for (link, player) in self.links.asking.collect(uuid) {
-            let shown = OutsideText::from(&player);
             let read = match read {
                 Ok(read) => read,
                 Err(text) => {
@@ -121,7 +227,7 @@ impl Core {
                     continue;
                 }
             };
-            let text = match &read.found {
+            let names = match &read.found {
                 Some(named) if named.eq_ignore_ascii_case(&link.username) => {
                     actions.extend(self.linked_by_profile(
                         link.member,
@@ -138,12 +244,8 @@ impl Core {
                     self.links.asking.push(uuid, (link, player));
                     continue;
                 }
-                Some(_) => {
-                    format!("{shown}'s Hypixel profile names another Discord account.")
-                }
-                None => format!(
-                    "{shown}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media."
-                ),
+                Some(_) => Names::Another,
+                None => Names::None,
             };
             let next = self.next_read(uuid, read.at);
             if now >= next {
@@ -155,29 +257,59 @@ impl Core {
                 actions.extend(self.ask_hypixel_again(question.clone(), cause, now));
                 continue;
             }
-            // The code needs no read.
-            let text = format!(
-                "{text} Hybridge can read the profile again <t:{}:R>.",
-                unix(self.wall_time(next))
-            );
-            actions.extend(match link.fallback {
-                Fallback::ReasonAndCode => self.link_code_after(
-                    link.member,
-                    &link.username,
-                    &text,
-                    "",
-                    link.requester,
-                    now,
-                ),
-                Fallback::Reason => {
-                    let text = format!(
-                        "{text} Guild members can run /link without a name to link with a code now."
-                    );
-                    self.profile_link_failed(link.requester, &text)
+            let shown = OutsideText::from(&player);
+            // Without a read just now, the press or the command came too early.
+            let card = if read.at == now {
+                let text = format!("**{shown}'s Hypixel profile {}.**", names.text());
+                let mut card = self.refusal(text);
+                card.sections.push(names.advice().into());
+                card
+            } else {
+                let next = unix(self.wall_time(next));
+                let text = format!(
+                    "{HOURGLASS}{HEAD_GAP}**Hybridge can read {shown}'s Hypixel profile again <t:{next}:R>.**"
+                );
+                let last = format!("So far, it {}. {}", names.text(), names.advice());
+                let mut sections = vec![text, last];
+                // The code needs no read.
+                if matches!(link.fallback, Fallback::Reason) {
+                    sections.push(format!(
+                        "-# Guild members can run {} to link with a code now.",
+                        self.way_to_code(link.member)
+                    ));
                 }
-            });
+                Card::new(YELLOW, None, sections, Vec::new())
+            };
+            let card = Card {
+                buttons: vec![try_again(link.fallback, uuid)],
+                undivided_buttons: true,
+                ..card
+            };
+            actions.extend(self.not_linked_by_profile(link, card, false, now));
         }
         actions
+    }
+
+    // The reason, with the code as the way out where the member gets one.
+    fn not_linked_by_profile(
+        &mut self,
+        link: ProfileLink,
+        why: Card,
+        only_members: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        let ProfileLink {
+            member,
+            username,
+            requester,
+            fallback,
+        } = link;
+        match fallback {
+            Fallback::Reason => self.profile_link_failed(requester, why),
+            Fallback::ReasonAndCode => {
+                self.link_code_after(member, &username, Some(why), only_members, requester, now)
+            }
+        }
     }
 
     // A limit holds the read back, so the time of the last read stays when the next one may go out.
@@ -216,11 +348,7 @@ impl Core {
             uuid,
         };
         let (linked, _) = self.make_link(link);
-        let card = Card::titled(
-            commands::link::LINK.title,
-            &format!("You are linked to {}.", OutsideText::from(player)),
-            GREEN,
-        );
+        let card = self.linked_card(uuid, &OutsideText::from(player));
         let mut actions = self.answer(requester, CommandAnswer::on_discord(card).private());
         actions.extend(linked);
         actions
@@ -239,40 +367,35 @@ impl Core {
             "{} is already linked to another Discord account.",
             OutsideText::from(player)
         );
-        let after = match self.membership(uuid) {
-            Membership::In => "",
-            Membership::Unknown | Membership::MaybeRenamed => CODE_FOR_MEMBERS,
+        let only_members = match self.membership(uuid) {
+            Membership::In => false,
+            Membership::Unknown | Membership::MaybeRenamed => true,
             Membership::Outside => {
-                let text = format!("{taken} Ask an admin to change it.");
-                return self.profile_link_failed(requester, &text);
+                let card = self.refusal(format!("{taken} Ask an admin to change it."));
+                return self.profile_link_failed(requester, card);
             }
         };
-        self.link_code_after(member, username, &taken, after, requester, now)
+        let why = Some(self.refusal(format!("**{taken}**")));
+        self.link_code_after(member, username, why, only_members, requester, now)
     }
 
     // Hypixel or Mojang gave no answer, or no key reads the player.
-    fn profile_link_unread(&mut self, link: ProfileLink, text: &str, now: Instant) -> Vec<Action> {
-        if matches!(link.fallback, Fallback::Reason) {
-            return self.profile_link_failed(link.requester, text);
-        }
+    pub(super) fn profile_link_unread(
+        &mut self,
+        link: ProfileLink,
+        text: &str,
+        now: Instant,
+    ) -> Vec<Action> {
         // The member list can miss a member who joined a moment ago.
-        let after = if text == ONLY_MEMBERS {
-            CODE_FOR_MEMBERS
-        } else {
-            ""
+        let only_members = text == ONLY_MEMBERS;
+        let why = match link.fallback {
+            Fallback::Reason => self.refusal(text),
+            Fallback::ReasonAndCode => self.refusal(format!("**{text}**")),
         };
-        self.link_code_after(
-            link.member,
-            &link.username,
-            text,
-            after,
-            link.requester,
-            now,
-        )
+        self.not_linked_by_profile(link, why, only_members, now)
     }
 
-    fn profile_link_failed(&mut self, requester: Requester, text: &str) -> Vec<Action> {
-        let card = commands::failure_card(commands::link::LINK.title, text);
+    fn profile_link_failed(&mut self, requester: Requester, card: Card) -> Vec<Action> {
         self.answer(requester, CommandAnswer::on_discord(card).private())
     }
 }

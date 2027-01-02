@@ -81,7 +81,7 @@ pub(super) fn told_to_wait() -> Action {
             token: "t1".into(),
         },
         response: Response::PrivateCard(said(
-            "⏳ Another officer must approve this. The request is in <#43>.",
+            "⏳\u{2002}Another officer must approve this. The request is in <#43>.",
             YELLOW,
         )),
     }
@@ -201,6 +201,22 @@ pub(super) fn told(sections: &[&str]) -> Action {
             sections: sections.iter().map(|text| text.to_string()).collect(),
             buttons: Vec::new(),
         },
+    }
+}
+
+#[test]
+fn an_approval_without_a_connection_keeps_the_request_open() {
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
+    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let offline = refused_card("The bridge is not connected to Hypixel.");
+    for token in ["b1", "b2"] {
+        let press = press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, token);
+        assert_eq!(
+            core.handle(press, now),
+            [pressed(token, Response::PrivateCard(offline.clone()))]
+        );
     }
 }
 
@@ -396,7 +412,7 @@ fn a_demote_from_the_member_card_waits_for_approval_too() {
     let pressed = untagged(officer_presses(&mut core, "demote", later));
     assert_eq!(
         card_line(super::panel::panel_of(&pressed)),
-        "⏳ Another officer must approve this. The request is in <#43>."
+        "⏳\u{2002}Another officer must approve this. The request is in <#43>."
     );
     let [
         _,

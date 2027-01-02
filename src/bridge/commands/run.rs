@@ -6,10 +6,11 @@ use super::{Invocation, ModerationCommand, Run};
 use crate::bridge::mentions::mention;
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
+use crate::bridge::refusals::too_soon_card;
 use crate::bridge::setting_fields::set_on_host;
 use crate::bridge::{
-    Action, Caller, CommandAnswer, CooldownOwner, Core, DiscordMessage, Key, Level, MentionNames,
-    MessageRef, Requester, Response, SlashCommand, commands, durations, in_game,
+    Action, Caller, Card, CommandAnswer, CooldownOwner, Core, DiscordMessage, Key, Level,
+    MentionNames, MessageRef, Requester, Response, SlashCommand, commands, durations, in_game,
 };
 
 impl Core {
@@ -54,14 +55,7 @@ impl Core {
     ) -> Option<Vec<Action>> {
         if self.cooling_down(caller, definition.name, now) {
             // A refused game command gets no reply, so it cannot flood guild chat.
-            let card = commands::failure_card(
-                definition.title,
-                &format!(
-                    "Wait a few seconds before you use /{} again.",
-                    definition.name
-                ),
-            );
-            let refusal = CommandAnswer::on_discord(card).private();
+            let refusal = CommandAnswer::on_discord(too_soon_card(definition)).private();
             return Some(self.answer(requester.clone(), refusal));
         }
         self.start_cooldown(caller, definition.name, definition.cooldown, now);
@@ -287,22 +281,19 @@ impl Core {
             roles,
             ..
         } = command;
-        let refusal = |title: &str, text: String| {
+        let refusal = |card: Card| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::PrivateCard(commands::failure_card(title, &text)),
+                response: Response::PrivateCard(card),
             }]
         };
         let Some(definition) =
             commands::slash(self.settings.raw_commands()).find(|command| command.name == name)
         else {
-            return refusal(
-                "Unknown command",
-                format!("Hybridge has no /{name} command."),
-            );
+            return refusal(self.refusal(format!("Hybridge has no `/{name}` command.")));
         };
         if let Some(text) = self.switched_off(definition) {
-            return refusal(definition.title, text);
+            return refusal(self.refusal(text));
         }
         if commands::starts_officer_action(definition) {
             let command = ModerationCommand {
@@ -317,15 +308,7 @@ impl Core {
         }
         let level = self.level_for(user, &roles, definition);
         if level < definition.level {
-            let text = self.level_text(user, &roles, definition);
-            let card = match definition.untitled_refusal {
-                true => self.refusal(text),
-                false => commands::failure_card("Not allowed", &text),
-            };
-            return vec![Action::Respond {
-                interaction,
-                response: Response::PrivateCard(card),
-            }];
+            return refusal(self.level_refusal(user, &roles, definition));
         }
         if let Run::Private(run) = definition.run {
             let invocation =

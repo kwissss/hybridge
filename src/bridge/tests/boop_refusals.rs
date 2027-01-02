@@ -16,7 +16,7 @@ fn boop(player: &str) -> Action {
 fn edited(text: &str) -> Action {
     Action::EditResponse {
         interaction: interaction("t1"),
-        card: answer("Boop", text, RED),
+        card: refused_card(text),
     }
 }
 
@@ -152,7 +152,7 @@ fn member_boops(member: u64, player: &str) -> Event {
 }
 
 fn refused() -> Action {
-    reply("t1", answer("Boop", COOLDOWN, RED), false)
+    reply("t1", refused_card(COOLDOWN), false)
 }
 
 #[test]

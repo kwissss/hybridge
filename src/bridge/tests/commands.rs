@@ -13,7 +13,7 @@ fn admin_commands_need_the_admin_role() {
             core.handle(slash_with_roles("reconnect", 7, "t1", &roles), now),
             [reply(
                 "t1",
-                answer("Not allowed", "Only admins can use /reconnect.", RED),
+                refused_card("Only admins can use `/reconnect`."),
                 true
             )],
             "{name}"
@@ -121,7 +121,7 @@ fn slash_online_without_an_answer() {
         core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
             interaction: interaction("t1"),
-            card: answer("Online Members", "Hypixel did not answer.", RED)
+            card: refused_card("Hypixel did not answer.")
         }]
     );
 }
@@ -133,15 +133,7 @@ fn slash_online_while_hypixel_is_down() {
     core.handle(Event::Connected(Side::Discord), now);
     assert_eq!(
         core.handle(slash("online", 7, "t1"), now),
-        [reply(
-            "t1",
-            answer(
-                "Online Members",
-                "The bridge is not connected to Hypixel.",
-                RED
-            ),
-            false
-        )]
+        [reply("t1", not_connected("online"), false)]
     );
 }
 
@@ -149,15 +141,7 @@ fn slash_online_while_hypixel_is_down() {
 fn slash_cooldown_answers_only_the_user() {
     let (mut core, now) = settled_core();
     core.handle(slash("status", 7, "t1"), now);
-    let refused = reply(
-        "t2",
-        answer(
-            "Status",
-            "Wait a few seconds before you use /status again.",
-            RED,
-        ),
-        true,
-    );
+    let refused = reply("t2", too_soon("status"), true);
     assert_eq!(
         core.handle(slash("status", 7, "t2"), now + Duration::from_secs(9)),
         [refused]
@@ -201,7 +185,7 @@ fn unknown_slash_commands_get_a_private_error() {
         core.handle(slash("dance", 7, "t1"), now),
         [reply(
             "t1",
-            answer("Unknown command", "Hybridge has no /dance command.", RED),
+            refused_card("Hybridge has no `/dance` command."),
             true
         )]
     );

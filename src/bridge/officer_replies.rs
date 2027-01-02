@@ -2,8 +2,10 @@ use std::num::NonZeroU64;
 
 use super::cards::YELLOW;
 use super::commands::guild;
+use super::head_emojis::HEAD_GAP;
 use super::officer_actions::OfficerAction;
-use super::officer_answers::{HOURGLASS, answer_card};
+use super::officer_answers::answer_card;
+use super::refusals::HOURGLASS;
 use super::{Action, Card, Core, Interaction, MessageRef, Response};
 
 // Where the officer hears how one pass through the gates ended. Each stage of an officer action
@@ -90,7 +92,7 @@ impl Reply {
         match self {
             Reply::NameCheck(interaction) => {
                 let doing = guild::name_check(action.definition).doing;
-                let text = format!("{HOURGLASS} {doing} {}…", action.shown_player());
+                let text = format!("{HOURGLASS}{HEAD_GAP}{doing} {}…", action.shown_player());
                 replace(interaction, answer_card(text, YELLOW))
             }
             Reply::Approved(interaction) => {

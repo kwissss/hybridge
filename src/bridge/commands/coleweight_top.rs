@@ -3,7 +3,6 @@ use std::time::Instant;
 use super::list::NOT_READ;
 use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, Switch,
-    failure_card,
 };
 use crate::bridge::answer_style::{decimals, plural};
 use crate::bridge::board_rows::BoardRow;
@@ -175,7 +174,7 @@ impl Core {
         let off = self.switched_off(&COLEWEIGHT_TOP);
         let not_read = (!self.member_list_known()).then(|| NOT_READ.into());
         if let Some(why) = off.or(not_read) {
-            let card = failure_card(COLEWEIGHT_TOP.title, &why);
+            let card = self.refusal(why);
             return Err(Box::new(CommandAnswer::on_discord(card)));
         }
         let board = (self.top_board(period)).map_err(|none| Box::new(nobody(&none)))?;

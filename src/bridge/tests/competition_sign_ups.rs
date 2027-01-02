@@ -61,7 +61,7 @@ fn a_member_signs_up_and_off_in_the_game_without_a_link() {
 fn the_commands_and_the_buttons_on_discord_need_a_link_and_the_guild() {
     let mut world = two_planned("sign-up-discord");
     let join = button(&world, WINTER, "join");
-    let title = |text: &str| format!("**Competition**\n{text}");
+    let refused = |text: &str| format!("❌\u{2002}{text}");
     let signed = "**Alex** signed up for **Winter Rush**. It starts <t:1700092800:R>.";
     // Member 7 is Alex.
     assert_eq!(world.on_discord("join"), signed);
@@ -71,11 +71,11 @@ fn the_commands_and_the_buttons_on_discord_need_a_link_and_the_guild() {
         "**Alex** is no longer signed up for **Winter Rush**."
     );
     assert_eq!(world.presses(&join, 7), signed);
-    let no_link = title("You need a linked Minecraft account to sign up. Run /link first.");
+    let no_link = refused("You need a linked Minecraft account to sign up. Run /link first.");
     assert_eq!(world.presses(&join, 9), no_link);
     // Steve, who is member 8, leaves the guild.
     world.handle(line("[VIP] Steve left the guild!"));
-    let outside = title("Only guild members can sign up.");
+    let outside = refused("Only guild members can sign up.");
     assert_eq!(world.presses(&join, 8), outside);
     assert_eq!(signed_up(&world, STEVE), Vec::<String>::new());
     // After a start, the bridge first has to read the member list.
@@ -88,7 +88,7 @@ fn the_commands_and_the_buttons_on_discord_need_a_link_and_the_guild() {
             ..Kept::default()
         },
     ));
-    let unknown = title("Hybridge doesn't know yet who is in the guild. Try again in a minute.");
+    let unknown = refused("Hybridge doesn't know yet who is in the guild. Try again in a minute.");
     assert_eq!(world.presses(&join, 8), unknown);
 }
 
@@ -124,7 +124,7 @@ fn a_button_acts_on_the_competition_of_its_card() {
     world.presses(&winter, 8);
     assert_eq!(signed_up(&world, STEVE), [WINTER]);
     world.go_to(november(19, 2, 0));
-    let over = "**Competition**\nThis competition is over or was cancelled.";
+    let over = "❌\u{2002}This competition is over or was cancelled.";
     assert_eq!(world.presses(&winter, 7), over);
     assert_eq!(world.presses("competition:5:join", 7), over);
     assert_eq!(world.presses("competition:x:join", 7), over);
@@ -166,7 +166,7 @@ fn a_member_behind_an_old_name_can_sign_off_on_discord_and_not_sign_up() {
     let mut world = two_planned("sign-up-old-name");
     world.in_game("Steve", "!comp join");
     world.shows_steve_by_an_old_name();
-    let title = |text: &str| format!("**Competition**\n{text}");
+    let refused = |text: &str| format!("❌\u{2002}{text}");
     let (join, leave) = (
         button(&world, WINTER, "join"),
         button(&world, WINTER, "leave"),
@@ -175,7 +175,7 @@ fn a_member_behind_an_old_name_can_sign_off_on_discord_and_not_sign_up() {
         world.presses(&leave, 8),
         "**Steve** is no longer signed up for **Winter Rush**."
     );
-    let cannot_tell = title(
+    let cannot_tell = refused(
         "Hybridge can't tell yet whether you are in the guild. Log in to Hypixel, then try again \
          in a few minutes.",
     );

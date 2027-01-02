@@ -189,7 +189,7 @@ fn the_kick_button_of_a_ban_card_is_refused_as_slash_kick_is() {
     let roles = [OFFICER_ROLE, UNRANKED].map(|role| NonZeroU64::new(role).unwrap());
     let officers = settings().with_officer_roles(roles.to_vec());
     let cases = [
-        (settings(), 99, "Only officers can use /kick."),
+        (settings(), 99, "Only officers can use `/kick`."),
         (
             officers,
             UNRANKED,

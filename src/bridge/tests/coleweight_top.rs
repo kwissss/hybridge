@@ -95,12 +95,12 @@ fn on_discord_privately(core: &mut Core, period: &str, now: Instant) -> String {
 fn the_slash_command_names_the_switch_that_is_off() {
     assert_eq!(
         told(super::coleweight::coleweight_on(), "week"),
-        "**Coleweight top**\nColeweight leaderboards are off. An admin can turn them on in /config."
+        "❌\u{2002}Coleweight leaderboards are off. An admin can turn them on in /config."
     );
     let hidden = settings().with_coleweight_leaderboards(true);
     assert_eq!(
         told(hidden, ""),
-        "**Coleweight top**\nColeweight is off. An admin can turn it on in /config."
+        "❌\u{2002}Coleweight is off. An admin can turn it on in /config."
     );
 }
 
@@ -307,10 +307,10 @@ fn the_button_of_an_old_card_says_why_there_are_no_standings() {
     let unread = "The bridge has not read the member list yet. Try again in a minute.";
     let (mut core, now) = settled_core_with(super::coleweight::coleweight_on());
     let shown = pressed(&mut core, "standings:weights", now);
-    assert_eq!(shown, [format!("**Coleweight top**\n{off}")]);
+    assert_eq!(shown, [format!("❌\u{2002}{off}")]);
     let (mut core, now) = ready_core_with(leaderboards_on());
     let shown = pressed(&mut core, "standings:week", now);
-    assert_eq!(shown, [format!("**Coleweight top**\n{unread}")]);
+    assert_eq!(shown, [format!("❌\u{2002}{unread}")]);
     let (mut core, now) = settled_core_with(leaderboards_on());
     let shown = pressed(&mut core, "standings:weights", now);
     let none = "There are no Coleweights yet. Hybridge reads every member once a day.";
@@ -358,7 +358,7 @@ fn before_the_member_list_is_read_the_boards_say_so() {
         let later = now + Duration::from_secs(10);
         assert_eq!(
             on_discord(&mut core, period, later),
-            format!("**Coleweight top**\n{not_read}")
+            format!("❌\u{2002}{not_read}")
         );
         let (mut core, now, _) = logged_in((leaderboards_on(), kept()));
         let line = in_game(&mut core, command, now);

@@ -2,11 +2,10 @@
 use super::accounts::forcelink;
 use super::head_emojis::{head, listed};
 use super::inactivity::{confirmed, member_slash};
-use super::moderation::{officer_slash, refused, refused_with, slash_interaction};
+use super::moderation::{officer_slash, refused_with, slash_interaction};
 use super::player_links::{directory_knows, id, link, mojang};
 use super::*;
 
-const TITLE: &str = "Inactivity notice";
 const TWO_WEEKS: u64 = 14 * 86_400;
 
 // Officer 7 is Alice in Discord and Steve in the game. Member 8 is Alex, member 9 is Bob, member 10
@@ -101,10 +100,7 @@ fn an_officer_sets_a_notice_by_name_and_by_tag() {
 #[test]
 fn an_officer_sets_notices_for_players_in_a_row() {
     let (mut core, now) = ready_core_with(linked());
-    let wait = refused(
-        TITLE,
-        "Wait a few seconds before you use /inactivity again.",
-    );
+    let wait = refused_with(too_soon("inactivity"));
     for player in ["Carl", "Alex", "<@9>"] {
         let actions = core.handle(officer_sets(player), now);
         assert!(!actions.contains(&wait), "{player}: {actions:?}");
@@ -177,7 +173,7 @@ fn a_player_without_a_link_gets_no_notice() {
     assert_eq!(
         core.handle(officer_sets("<@10>"), now),
         [refused_with(refused_card(
-            "<@10> has no linked Minecraft account. Link it with /forcelink first."
+            "<@10> has no linked Minecraft account. Link it with `/forcelink` first."
         ))]
     );
     let (mut core, now) = ready_core_with(linked());
