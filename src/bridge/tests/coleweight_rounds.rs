@@ -370,9 +370,6 @@ fn a_run_that_starts_during_a_round_does_not_make_it_read_a_member_again() {
     let end = round(&mut core, started, now, |uuid| {
         super::lookups::answered(coleweight(uuid), 502, GOOD)
     });
-    assert!(
-        end.actions
-            .contains(&Action::Save(Part::LastRankRun(Some(wall(6)))))
-    );
+    assert!(end.actions.contains(&Action::Save(Part::LastRankRun(None))));
     assert_eq!(end.read, MEMBERS);
 }

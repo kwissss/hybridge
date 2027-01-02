@@ -132,7 +132,8 @@ kept_state! {
     GuildRanks guild_ranks: NamedRanks,
     // The guild whose members have the roles and records. None before the first member list.
     KeptGuild kept_guild: Option<KeptGuild>,
-    // The start of the last daily run of automatic ranks.
+    // The start of the last daily run of automatic ranks, or None while a run is due or on. A run
+    // that missed data keeps the time that makes the next one due in an hour.
     LastRankRun last_rank_run: Option<SystemTime>,
     // The members with a rank hold.
     RankHolds rank_holds: Vec<PlayerUuid> => RowChanges<PlayerUuid>,

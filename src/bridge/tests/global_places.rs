@@ -132,7 +132,7 @@ fn a_read_that_a_preview_sent_before_a_run_counts_from_the_start_of_the_run() {
     let first = one_read(&preview(&mut core, previewed));
     let start = login + Duration::from_secs(28);
     let started = core.handle(Event::Tick, start);
-    assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(30))))));
+    assert!(started.contains(&Action::Save(Part::LastRankRun(None))));
     assert_eq!(asked(&started), []);
     let (later, listed) = read(&mut core, started, start);
     assert_eq!(asked(&listed), []);
@@ -231,7 +231,7 @@ fn a_round_and_a_run_that_are_due_on_the_same_tick_read_each_member_once() {
     let (mut core, now, _) = logged_in((settings, kept));
     let due = now + Duration::from_secs(26);
     let mut started = core.handle(Event::Tick, due);
-    assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(30))))));
+    assert!(started.contains(&Action::Save(Part::LastRankRun(None))));
     assert!(started.contains(&Action::SendInGame("g members".into())));
     started.extend(feed(&mut core, ranked_list(), due));
     let end = round(&mut core, started, due, placed_alex);
