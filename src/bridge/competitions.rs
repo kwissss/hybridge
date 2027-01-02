@@ -1,10 +1,15 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::asking::Asking;
 use super::auto_ranks::DAY;
 use super::{Action, Card, Core, MessageRef, Part, PlayerUuid, PostTag};
 
+use auto_links::JoinPress;
+
 pub(super) mod answers;
+pub(super) mod auto_links;
 pub(super) mod cards;
 pub(super) mod page;
 mod planning;
@@ -124,6 +129,9 @@ pub(super) struct Competitions {
     shown: HashMap<u64, Card>,
     // The posts of results in which a head can still be missing.
     results: Vec<(u64, MessageRef)>,
+    join_presses: Asking<JoinPress>,
+    // The members who undid an auto-link at a press on Join since the start.
+    unlinked: HashSet<NonZeroU64>,
 }
 
 impl Competitions {
@@ -135,6 +143,8 @@ impl Competitions {
             queued: HashSet::new(),
             shown: HashMap::new(),
             results: Vec::new(),
+            join_presses: Asking::default(),
+            unlinked: HashSet::new(),
         }
     }
 

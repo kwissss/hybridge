@@ -342,7 +342,7 @@ impl Core {
     }
 
     // What the notice about this link says once the member has another link or none.
-    fn outdated(&self, link: &Link) -> Option<String> {
+    pub(super) fn outdated(&self, link: &Link) -> Option<String> {
         match self.links.of_discord(link.discord) {
             Some(now) if now == link => None,
             Some(now) => Some(format!(

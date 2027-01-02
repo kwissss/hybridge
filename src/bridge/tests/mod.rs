@@ -14,6 +14,8 @@ mod any_game_line;
 mod approvals;
 mod auto_accept;
 mod auto_accept_waits;
+mod auto_link_on_join;
+mod auto_link_undo;
 mod auto_rank_ladders;
 mod auto_rank_old_names;
 mod auto_rank_previews;

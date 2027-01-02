@@ -102,7 +102,7 @@ settings! {
         "discord.auto_link", "auto-link", Roles, None,
         on_button(
             "Auto-link",
-            "Links a player who joins the guild and whose Hypixel profile names their Discord account.",
+            "Links a player whose Hypixel profile names their Discord account, when they join the guild or press Join on a competition.",
         );
     Prefix command_prefix with_command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
         "commands.prefix", "command prefix", Commands,
