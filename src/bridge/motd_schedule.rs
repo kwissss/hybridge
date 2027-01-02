@@ -295,7 +295,8 @@ impl Core {
         }
         self.motd.schedule = None;
         let text = match purpose {
-            Purpose::Start => "started, and it stays",
+            Purpose::Start if complete => "started, and it stays",
+            Purpose::Start => "started",
             _ if complete => "ended, and the old MOTD is back",
             _ => "ended",
         };

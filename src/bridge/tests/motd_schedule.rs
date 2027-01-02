@@ -295,24 +295,34 @@ fn a_schedule_without_an_end_is_done_after_the_start() {
     );
 }
 
-// The start of the schedule counts, so its end still comes. The old MOTD isn't back after an end
+// The start of the schedule counts, so an end still comes. The old MOTD isn't back after an end
 // that Hypixel refused, and nothing tries again.
 #[test]
 fn a_refused_step_of_a_schedule_says_how_far_the_schedule_came() {
     let refused = "The Guild MOTD can only be 9 lines!";
     let cases = [
-        (None, "started", START, "Welcome!", "Event at 11!"),
+        (schedule(None), "started", START, "Welcome!", "Event at 11!"),
         (
-            Some(&["Welcome!"][..]),
+            MotdSchedule {
+                end: None,
+                ..schedule(None)
+            },
+            "started",
+            START,
+            "Welcome!",
+            "Event at 11!",
+        ),
+        (
+            schedule(Some(&["Welcome!"])),
             "ended",
             END,
             "Event at 11!",
             "Welcome!",
         ),
     ];
-    for (previous, shown, time, listed, wanted) in cases {
+    for (kept, shown, time, listed, wanted) in cases {
         let (mut core, now) = settled_core_with(Kept {
-            motd_schedule: Some(schedule(previous)),
+            motd_schedule: Some(kept),
             ..Kept::default()
         });
         let at = wall(now, time);

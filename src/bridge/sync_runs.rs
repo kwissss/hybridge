@@ -121,7 +121,7 @@ impl Core {
         let refused = |(_, why): &(NonZeroU64, Failure)| why.refused().next().is_some();
         let run = (self.role_sync.run.as_mut()).filter(|run| run.failed.iter().any(refused))?;
         run.stopped = true;
-        // The new run reaches them.
+        // The entry counts them only when no newer run took over.
         run.not_reached = 0;
         let run = self.role_sync.run.as_ref()?;
         Some(self.summary_entry(run))

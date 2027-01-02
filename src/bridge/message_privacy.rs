@@ -451,11 +451,11 @@ impl Core {
         let entry = |header| LogEntry::new(Mark::PageBridge, header, YELLOW);
         let (result, entry) = match run.first {
             Some(first) if first != Privacy::None => {
-                let (first, now) = (first.name(), shown.value.name());
+                let (before, after) = (first.name(), shown.value.name());
                 let entry = entry("Message privacy changed")
-                    .fact("Before", first)
-                    .fact("After", now);
-                (format!("{TITLE} was {first} and is now {now}."), entry)
+                    .fact("Before", before)
+                    .fact("After", after);
+                (format!("{TITLE} was {before} and is now {after}."), entry)
             }
             _ => {
                 let nothing = "Nothing was clicked.";
