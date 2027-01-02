@@ -136,7 +136,6 @@ impl Core {
         Ready::Without
     }
 
-    // Whether a head of the card's rows still uploads.
     pub(super) fn row_heads_uploading(&self, card: &Card) -> bool {
         let Some(HeadWait::Rows(players)) = &card.waits else {
             return false;

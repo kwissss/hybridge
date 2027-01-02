@@ -147,7 +147,6 @@ pub(super) fn guild_of_13_named(
     guild_of(13, name, also)
 }
 
-// The same guild with this many members.
 pub(super) fn guild_of(
     members: u32,
     name: impl Fn(u32) -> String,

@@ -2,7 +2,7 @@ use std::time::{Instant, SystemTime};
 
 use crate::bridge::answer_style::{decimals, duration};
 use crate::bridge::bold::{bold, on_discord, without_bold};
-use crate::bridge::cards::{GREEN, unix};
+use crate::bridge::cards::{GREEN, YELLOW, unix};
 use crate::bridge::commands::{Invocation, failure_card};
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
@@ -161,10 +161,9 @@ impl Core {
         let (id, name) = (competition.id, competition.name_in_game());
         let player = self.shown_name(&uuid);
         let title = OutsideText::from(&competition.name);
-        // The answer on Discord about the player and the competition.
-        let card = |does: &str, after: &str| {
+        let card = |color: u32, does: &str, after: &str| {
             let text = format!("**{player}** {does} **{title}**{after}");
-            Card::new(GREEN, Some(uuid), vec![text], Vec::new())
+            Card::new(color, Some(uuid), vec![text], Vec::new())
         };
         let player = player.plain();
         if action == SignUp::Join && competition.removed_players.contains(&uuid) {
@@ -185,7 +184,7 @@ impl Core {
                 let change = next_change(competition, wall);
                 let (line, post) = change.told(&signed, ".");
                 let when = format!(". It {} {}.", change.does, change.live);
-                CommandAnswer::new(line, card("signed up for", &when)).posted_as(post)
+                CommandAnswer::new(line, card(GREEN, "signed up for", &when)).posted_as(post)
             }
             (SignUp::Leave, true) if !competition.takes_sign_ups(wall) => {
                 let left = |name: &str| {
@@ -196,20 +195,20 @@ impl Core {
                 };
                 let line = left(&self.name_that_fits(&name, left));
                 let closed = ", and can't sign up again, because sign-ups are closed.";
-                CommandAnswer::new(line, card("is no longer signed up for", closed))
+                CommandAnswer::new(line, card(YELLOW, "is no longer signed up for", closed))
             }
             (SignUp::Leave, true) => {
                 let line = format!("{player} is no longer signed up for {name}.");
-                CommandAnswer::new(line, card("is no longer signed up for", "."))
+                CommandAnswer::new(line, card(YELLOW, "is no longer signed up for", "."))
             }
             (SignUp::Join, true) => {
                 let line = format!("{player} is already signed up for {name}.");
-                let card = card("is already signed up for", ".");
+                let card = card(GREEN, "is already signed up for", ".");
                 return (CommandAnswer::new(line, card), None);
             }
             (SignUp::Leave, false) => {
                 let line = format!("{player} isn't signed up for {name}.");
-                let card = card("isn't signed up for", ".");
+                let card = card(GREEN, "isn't signed up for", ".");
                 return (CommandAnswer::new(line, card), None);
             }
         };

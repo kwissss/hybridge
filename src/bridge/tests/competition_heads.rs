@@ -202,3 +202,24 @@ fn the_answers_after_join_and_leave_start_with_the_head_and_have_no_title() {
         format!("**Steve** signed up for **Winter Rush**. {ends}")
     );
 }
+
+// Green is for a sign-up, and yellow for a sign-off. An answer that changes nothing is green too.
+#[test]
+fn the_answer_after_leave_is_yellow() {
+    let mut world = with_heads("heads-colors", &[], &[]);
+    let id = world.stored()[0].id;
+    let mut color = |action: &str| {
+        let button = format!("competition:{id}:{action}");
+        let actions = world.handle(super::player_links::press(&button, 7));
+        actions.into_iter().find_map(|action| match action {
+            Action::Respond {
+                response: Response::PrivateCard(card),
+                ..
+            } => card.color,
+            _ => None,
+        })
+    };
+    let (green, yellow) = (Some(GREEN), Some(YELLOW));
+    let shown = ["join", "join", "leave", "leave"].map(&mut color);
+    assert_eq!(shown, [green, green, yellow, green]);
+}
