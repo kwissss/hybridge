@@ -10,8 +10,8 @@ use twilight_model::id::marker::UserMarker;
 use super::role_sync::{calls, role_answer};
 use crate::bridge::{MemberSync, NicknameResult, SyncOutcome};
 
-// The linked members that one read over the gateway found, for the role syncs
-// behind it. Without an entry here, a role sync reads its member itself.
+// The linked members that one read over the gateway found, for the role syncs behind it. Without an
+// entry here, a role sync reads its member itself.
 #[derive(Default)]
 pub struct LinkedMembers {
     server: Option<NonZeroU64>,
