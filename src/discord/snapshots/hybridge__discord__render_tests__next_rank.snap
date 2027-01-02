@@ -12,7 +12,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "**Next rank**\nAlex's next rank is Elite.\nSkyBlock level 188 of 200\n231 of 300 days in the guild\n✅ 60,000 of 50,000 guild experience in 7 days"
+            "content": "**Alex**'s next rank is **Elite**.\n❌ SkyBlock level 200 (has **188**)\n❌ 300 days in the guild (has **231**)\n✅ 50,000 guild experience in 7 days (has **60,000**)"
           }
         ],
         "accessory": {

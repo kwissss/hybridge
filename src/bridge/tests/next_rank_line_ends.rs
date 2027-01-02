@@ -147,9 +147,10 @@ fn without_the_guilds_ranks_the_member_reads_on_both_tries_that_they_may_lose_th
         actions.extend(core.handle(read, now));
     }
     assert_eq!(
-        card_text(&answer_card(actions)),
+        whole_text(&answer_card(actions)),
         format!(
-            "{unread}\nWithout a Coleweight place in the top 5,000, they lose Bcdefghijklmnopq once Hybridge knows the guild's ranks."
+            "{}\nWithout a Coleweight place in the top 5,000, they lose Bcdefghijklmnopq once Hybridge knows the guild's ranks.",
+            unread.replace(falling.name, "**Abcdefghijklmnop**")
         )
     );
 }

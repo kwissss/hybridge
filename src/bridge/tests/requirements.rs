@@ -54,12 +54,7 @@ fn place(place: u32) -> Event {
 }
 
 fn card(color: u32, lines: &[&str]) -> Card {
-    Card::in_depth(
-        color,
-        Some(STEVE),
-        vec![format!("**Requirements**\n{}", lines.join("\n"))],
-        Vec::new(),
-    )
+    Card::in_depth(color, Some(STEVE), vec![lines.join("\n")], Vec::new())
 }
 
 // The last answer of the bridge, after each of these answers of the services.
@@ -100,14 +95,14 @@ fn a_player_sees_which_minimums_they_meet() {
             212,
             940,
             GREEN,
-            ["Steve meets the minimums.", LEVEL_MET, PLACE_MET],
+            ["**Steve** meets the requirements.", LEVEL_MET, PLACE_MET],
         ),
         (
             212,
             1_240,
             RED,
             [
-                "Steve doesn't meet the minimums yet.",
+                "**Steve** doesn't meet the requirements yet.",
                 LEVEL_MET,
                 "❌ Top 1,000 in Coleweight (is **#1,240**)",
             ],
@@ -117,7 +112,7 @@ fn a_player_sees_which_minimums_they_meet() {
             1_240,
             RED,
             [
-                "Steve doesn't meet the minimums yet.",
+                "**Steve** doesn't meet the requirements yet.",
                 "❌ SkyBlock level 200 (has **199**)",
                 "❌ Top 1,000 in Coleweight (is **#1,240**)",
             ],
@@ -141,14 +136,14 @@ fn a_minimum_that_is_not_set_gets_no_line_and_no_request() {
             Action::Fetch(profiles(STEVE)),
         ]
     );
-    let expected = card(GREEN, &["Steve meets the minimums.", LEVEL_MET]);
+    let expected = card(GREEN, &["**Steve** meets the requirements.", LEVEL_MET]);
     assert_eq!(
         without_player_history(core.handle(level_of(212), now)),
         [edited("t1", expected.clone())]
     );
 
     let only_place = both().with_min_level(0);
-    let expected = card(GREEN, &["Steve meets the minimums.", PLACE_MET]);
+    let expected = card(GREEN, &["**Steve** meets the requirements.", PLACE_MET]);
     assert_eq!(shown(only_place, vec![place(940)]), expected);
 }
 
@@ -156,7 +151,7 @@ fn a_minimum_that_is_not_set_gets_no_line_and_no_request() {
 fn without_a_minimum_the_command_asks_nobody() {
     let (mut core, now) = ready_core_with((settings(), Kept::default()));
     for (user, player) in [(8, "Steve"), (9, "")] {
-        let answer = answer("Requirements", "This guild has no minimums.", GREEN);
+        let answer = untitled("This guild has no requirements.", GREEN);
         assert_eq!(
             core.handle(asks(user, player), now),
             [Action::Respond {
@@ -173,7 +168,7 @@ fn a_player_without_a_skyblock_profile_does_not_meet_a_minimum_level() {
     let expected = card(
         RED,
         &[
-            "Steve doesn't meet the minimums yet.",
+            "**Steve** doesn't meet the requirements yet.",
             "❌ SkyBlock level 200 (no SkyBlock profile)",
         ],
     );
@@ -245,14 +240,14 @@ fn the_guild_key_alone_checks_the_level_of_a_member_only() {
     assert_eq!(sent(&asked), [(profiles(STEVE), GUILD)]);
     assert_eq!(
         edit_of(&core.handle(level_of(212), now)),
-        card(GREEN, &["Steve meets the minimums.", LEVEL_MET])
+        card(GREEN, &["**Steve** meets the requirements.", LEVEL_MET])
     );
 
     let asked = core.handle(asks(9, "PolarBlunk"), now);
     assert_eq!(sent(&asked), []);
     let why = format!("⚠️ SkyBlock level 200 (not checked). {ONLY_MEMBERS}");
     let expected = format!("{NOT_ALL}\n{why}");
-    assert_eq!(card_text(&edit_of(&asked)), expected);
+    assert_eq!(whole_text(&edit_of(&asked)), expected);
 }
 
 #[test]
@@ -289,8 +284,8 @@ fn a_new_name_is_looked_up_first_and_an_unknown_one_gets_an_answer() {
 fn only_an_officer_sees_a_ban() {
     let until = wall(3_600);
     let banned = "🚫 Steve is banned from the guild until <t:1700003600:f>.";
-    let met = "Steve meets the minimums.";
-    let none = "This guild has no minimums.";
+    let met = "**Steve** meets the requirements.";
+    let none = "This guild has no requirements.";
     let level = settings().with_min_level(200);
     for (settings, roles, lines) in [
         (
@@ -355,12 +350,15 @@ fn an_old_read_shows_its_time() {
     core.handle(level_of(199), now);
     let later = now + Duration::from_secs(1_800);
     let lines = [
-        "Steve doesn't meet the minimums yet.",
+        "**Steve** doesn't meet the requirements yet.",
         "❌ SkyBlock level 200 (has **199**)",
-        "-# Updated <t:1700000002:R>.",
     ];
+    let mut expected = card(RED, &lines);
+    expected
+        .sections
+        .push("-# Updated <t:1700000002:R>.".into());
     let answer = edit_of(&core.handle(asks(8, "Steve"), later));
-    assert_eq!(answer, card(RED, &lines));
+    assert_eq!(answer, expected);
 }
 
 // An admin changes the settings while the bridge waits for the level.
@@ -380,7 +378,7 @@ fn the_settings_at_the_answer_count() {
     opens(&mut core, now);
     changes(&mut core, "text:joining.min_level", "0", now);
     let answer = edit_of(&core.handle(level_of(212), now));
-    assert_eq!(answer, card(GREEN, &["This guild has no minimums."]));
+    assert_eq!(answer, card(GREEN, &["This guild has no requirements."]));
 
     let on = settings().with_min_level(200).with_coleweight(true);
     let (mut core, now) = ready_core_with((on, kept()));
@@ -391,7 +389,7 @@ fn the_settings_at_the_answer_count() {
     assert_eq!(fetches(&next), [&coleweight(STEVE)]);
     turn_coleweight_off(&mut core, now);
     let answer = edit_of(&core.handle(place(940), now));
-    let met = "Steve meets the minimums.";
+    let met = "**Steve** meets the requirements.";
     assert_eq!(answer, card(GREEN, &[met, LEVEL_MET, PLACE_MET]));
 }
 

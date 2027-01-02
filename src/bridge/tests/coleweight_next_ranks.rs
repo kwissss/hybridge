@@ -55,7 +55,7 @@ fn both(
     for answer in answers() {
         actions.extend(core.handle(answer, now));
     }
-    (line, card_text(&answer_card(actions)))
+    (line, whole_text(&answer_card(actions)))
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn nextrank_shows_the_place_and_the_coleweight_that_is_missing_for_it() {
     );
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\nColeweight place 17,745 (needs the top 5 and 24,613.24 more Coleweight)"
+        "**Alex**'s next rank is **Elite**.\n❌ Top 5 in Coleweight (is **#17,745**, 24,613.24 Coleweight short)"
     );
 }
 
@@ -100,7 +100,10 @@ fn a_member_in_the_top_5000_misses_the_difference_between_the_two_places() {
         let (line, card) = both(|| elite_at(2), || vec![alex(&body), leaderboard()]);
         let place = "Coleweight place 4 (needs the top 2 and 1,761.92 more Coleweight)";
         assert_eq!(line, format!("Alex's next rank is Elite, with {place}."));
-        assert_eq!(card, format!("Alex's next rank is Elite.\n{place}"));
+        assert_eq!(
+            card,
+            "**Alex**'s next rank is **Elite**.\n❌ Top 2 in Coleweight (is **#4**, 1,761.92 Coleweight short)"
+        );
     }
 }
 
@@ -116,8 +119,8 @@ fn a_member_in_the_top_5000_with_one_profile_misses_what_their_own_weight_leaves
     let (_, card) = both(|| elite_at(2), || vec![alex(&body), leaderboard()]);
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\n\
-         Coleweight place 4 (needs the top 2 and 1,012.95 more Coleweight)"
+        "**Alex**'s next rank is **Elite**.\n\
+         ❌ Top 2 in Coleweight (is **#4**, 1,012.95 Coleweight short)"
     );
 }
 
@@ -129,8 +132,8 @@ fn the_last_place_of_the_leaderboard_still_has_a_weight_to_compare() {
     let (_, card) = both(|| elite_at(5), || vec![alex(&at_place(5_000)), board()]);
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\n\
-         Coleweight place 5,000 (needs the top 5 and 4,995 more Coleweight)"
+        "**Alex**'s next rank is **Elite**.\n\
+         ❌ Top 5 in Coleweight (is **#5,000**, 4,995 Coleweight short)"
     );
 }
 
@@ -150,7 +153,7 @@ fn below_the_leaderboard_only_the_answer_for_one_profile_gives_an_amount() {
         (
             with(serde_json::json!(["Banana"])),
             true,
-            " and 24,613.24 more Coleweight",
+            ", 24,613.24 Coleweight short",
         ),
         (with(serde_json::json!(["Cucumber", "Banana"])), false, ""),
         (with(serde_json::json!([])), false, ""),
@@ -166,8 +169,10 @@ fn below_the_leaderboard_only_the_answer_for_one_profile_gives_an_amount() {
             actions = core.handle(leaderboard(), now);
         }
         assert_eq!(
-            card_text(&answer_card(actions)),
-            format!("Alex's next rank is Elite.\nColeweight place 5,001 (needs the top 5{amount})"),
+            whole_text(&answer_card(actions)),
+            format!(
+                "**Alex**'s next rank is **Elite**.\n❌ Top 5 in Coleweight (is **#5,001**{amount})"
+            ),
             "{body}"
         );
     }
@@ -181,9 +186,9 @@ fn a_member_who_meets_the_place_needs_no_leaderboard() {
     let answered = core.handle(alex(&at_place(5_000)), now);
     assert_eq!(asked_service(&answered), []);
     assert_eq!(
-        card_text(&answer_card(answered)),
-        "Alex's next rank is Elite.\n\
-         ✅ Coleweight place 5,000 (needs the top 5,000)\n\
+        whole_text(&answer_card(answered)),
+        "**Alex**'s next rank is **Elite**.\n\
+         ✅ Top 5,000 in Coleweight (is **#5,000**)\n\
          They get Elite now."
     );
 }
@@ -196,23 +201,26 @@ fn what_is_not_known_is_left_out_and_the_place_still_shows() {
             answered(Fetch::ColeweightLeaderboard, 502, ""),
         ]
     };
-    let unknown = "Coleweight place unknown (needs the top 5";
     for (label, answers, text) in [
         (
             "no leaderboard",
             board_failed(),
-            "Coleweight place 17,745 (needs the top 5)".to_string(),
+            "❌ Top 5 in Coleweight (is **#17,745**)",
         ),
         (
             "a failed read",
             vec![answered(coleweight(ALEX), 502, "")],
-            format!("{unknown})"),
+            "⚠️ Top 5 in Coleweight (not checked). The Coleweight service didn't answer. Try again later.",
         ),
-        ("no Coleweight", vec![has_none(ALEX)], format!("{unknown})")),
+        (
+            "no Coleweight",
+            vec![has_none(ALEX)],
+            "⚠️ Top 5 in Coleweight (not checked). ninjune.dev has no Coleweight for this player.",
+        ),
         (
             "a hidden API",
             vec![alex(&hidden())],
-            format!("{unknown}, SkyBlock API hidden)"),
+            "⚠️ Top 5 in Coleweight (SkyBlock API is hidden)",
         ),
     ] {
         let (mut core, now) = with_guild_data(elite_at(5));
@@ -221,8 +229,8 @@ fn what_is_not_known_is_left_out_and_the_place_still_shows() {
             actions.extend(core.handle(answer, now));
         }
         assert_eq!(
-            card_text(&answer_card(actions)),
-            format!("Alex's next rank is Elite.\n{text}"),
+            whole_text(&answer_card(actions)),
+            format!("**Alex**'s next rank is **Elite**.\n{text}"),
             "{label}"
         );
     }
@@ -236,7 +244,7 @@ fn no_missing_coleweight_shows_when_the_leaderboard_already_has_less() {
     let (_, card) = both(|| elite_at(5), answers);
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\nColeweight place 17,745 (needs the top 5)"
+        "**Alex**'s next rank is **Elite**.\n❌ Top 5 in Coleweight (is **#17,745**)"
     );
 }
 
@@ -250,9 +258,9 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
         },
     ];
     let level = || fetched(profiles(ALEX), &profile(ALEX, 18_850));
-    let expected = "Alex's next rank is Elite.\n\
-         SkyBlock level 188 of 200\n\
-         Coleweight place 17,745 (needs the top 5 and 24,613.24 more Coleweight)";
+    let expected = "**Alex**'s next rank is **Elite**.\n\
+         ❌ SkyBlock level 200 (has **188**)\n\
+         ❌ Top 5 in Coleweight (is **#17,745**, 24,613.24 Coleweight short)";
     for level_first in [true, false] {
         let (mut core, now) = with_guild_data(with_coleweight(start(rules.clone())));
         let first = core.handle(asked("Alex"), now);
@@ -268,7 +276,7 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
             actions.extend(core.handle(answer, now));
         }
         actions.extend(core.handle(leaderboard(), now));
-        assert_eq!(card_text(&answer_card(actions)), expected);
+        assert_eq!(whole_text(&answer_card(actions)), expected);
     }
 }
 
@@ -303,13 +311,14 @@ fn nextrank_reads_no_leaderboard_until_a_throttle_ends() {
     let other = core.handle(fun::steve_types("!cw"), now);
     assert_eq!(asked_service(&other), [coleweight(STEVE)]);
     core.handle(coleweight::throttled(STEVE, Some(wait)), now);
-    let without_amount = "Alex's next rank is Elite.\nColeweight place 17,745 (needs the top 5)";
+    let without_amount =
+        "**Alex**'s next rank is **Elite**.\n❌ Top 5 in Coleweight (is **#17,745**)";
     let answered = core.handle(alex(&one_profile()), now);
     assert_eq!(asked_service(&answered), []);
-    assert_eq!(card_text(&answer_card(answered)), without_amount);
+    assert_eq!(whole_text(&answer_card(answered)), without_amount);
     let during = core.handle(asked("Alex"), now + wait - Duration::from_secs(1));
     assert_eq!(asked_service(&during), []);
-    assert_eq!(card_text(&answer_card(during)), without_amount);
+    assert_eq!(whole_text(&answer_card(during)), without_amount);
     // The cooldown of the command ends 3 seconds after the last use.
     let after = core.handle(asked("Alex"), now + wait + Duration::from_secs(2));
     assert_eq!(asked_service(&after), [Fetch::ColeweightLeaderboard]);
@@ -328,8 +337,8 @@ fn while_coleweight_is_off_nextrank_reads_nothing_and_says_why() {
     let actions = core.handle(asked("Alex"), now);
     assert_eq!(asked_service(&actions), []);
     assert_eq!(
-        card_text(&answer_card(actions)),
-        "Alex's next rank is Elite.\nColeweight place unknown (needs the top 5,000, Coleweight is off)"
+        whole_text(&answer_card(actions)),
+        "**Alex**'s next rank is **Elite**.\n⚠️ Top 5,000 in Coleweight (not checked). Coleweight is off. An admin can turn it on in /config."
     );
 }
 
@@ -342,8 +351,8 @@ fn nextrank_reads_no_leaderboard_once_coleweight_is_off() {
     let actions = core.handle(alex(&one_profile()), now);
     assert_eq!(asked_service(&actions), []);
     assert_eq!(
-        card_text(&answer_card(actions)),
-        "Alex's next rank is Elite.\nColeweight place unknown (needs the top 5, Coleweight is off)"
+        whole_text(&answer_card(actions)),
+        "**Alex**'s next rank is **Elite**.\n⚠️ Top 5 in Coleweight (not checked). Coleweight is off. An admin can turn it on in /config."
     );
 }
 
@@ -352,7 +361,7 @@ fn an_old_leaderboard_gives_no_amount_after_a_failed_read() {
     let (mut core, now) = with_guild_data(elite_at(5));
     let failed = answered(Fetch::ColeweightLeaderboard, 502, "");
     for (second, board, amount) in [
-        (0, Some(leaderboard()), " and 24,613.24 more Coleweight"),
+        (0, Some(leaderboard()), ", 24,613.24 Coleweight short"),
         (600, Some(failed), ""),
         (650, None, ""),
     ] {
@@ -365,9 +374,9 @@ fn an_old_leaderboard_gives_no_amount_after_a_failed_read() {
             actions.extend(core.handle(board, at));
         }
         assert_eq!(
-            card_text(&answer_card(actions)),
+            whole_text(&answer_card(actions)),
             format!(
-                "Alex's next rank is Elite.\nColeweight place 17,745 (needs the top 5{amount})"
+                "**Alex**'s next rank is **Elite**.\n❌ Top 5 in Coleweight (is **#17,745**{amount})"
             ),
             "{second}"
         );

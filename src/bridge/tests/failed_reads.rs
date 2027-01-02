@@ -90,7 +90,7 @@ pub(super) fn level_fails(core: &mut Core, player: &str, now: Instant) {
 
 #[test]
 fn every_command_shares_the_minute_after_a_failed_read_of_the_profiles() {
-    let next_rank = "Alex's next rank is Elite.\nSkyBlock level unknown of 200";
+    let next_rank = "**Alex**'s next rank is **Elite**.\n⚠️ SkyBlock level 200 (not checked). The Hypixel API is not available. Try again later.";
     let typed = |command: &str| prefix_from(2, &format!("{command} Alex"));
     for (command, asks) in [
         ("!skills", typed as fn(&str) -> Event),

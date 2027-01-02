@@ -51,7 +51,7 @@ pub(super) fn failed(fetch: &Fetch) -> Event {
 // The text of the last answer card.
 pub(super) fn answered(actions: &[Action]) -> String {
     let mut cards = actions.iter().filter_map(|action| match action {
-        Action::EditResponse { card, .. } => Some(card_text(card)),
+        Action::EditResponse { card, .. } => Some(whole_text(card)),
         _ => None,
     });
     cards.next_back().expect("an answer")
@@ -160,32 +160,35 @@ fn a_failed_read_promotes_nobody_from_a_kept_value() {
             "level",
             ready(start(elite(None, None, Some(200)))),
             Fetch::Profiles(ALEX),
-            "SkyBlock level unknown of 200",
+            "SkyBlock level 200 (not checked). The Hypixel API is not available. Try again later.",
         ),
         (
             "experience",
             kept_experience,
             Fetch::Guild(BRIDGE_ACCOUNT),
-            "unknown of 60,000 guild experience in 7 days",
+            "60,000 guild experience in 7 days (not checked). The Hypixel API is not available. Try again later.",
         ),
         (
             "place",
             kept_place,
             coleweight(ALEX),
-            "Coleweight place unknown (needs the top 5,000)",
+            "Top 5,000 in Coleweight (not checked). The Coleweight service didn't answer. Try again later.",
         ),
         (
             "days",
             no_join_date,
             Fetch::Guild(BRIDGE_ACCOUNT),
-            "unknown of 231 days in the guild",
+            "231 days in the guild (not checked). The Hypixel API is not available. Try again later.",
         ),
     ];
     for (name, (mut core, now), read, unknown) in cases {
         let checked = check(&mut core, asked("Alex"), &failed, now);
         assert_eq!(fetches(&checked), [&read], "{name}");
         let card = answered(&checked);
-        assert_eq!(card, format!("Alex's next rank is Elite.\n{unknown}"));
+        assert_eq!(
+            card,
+            format!("**Alex**'s next rank is **Elite**.\n⚠️ {unknown}")
+        );
         assert_eq!(outcome(&mut core, checked, now), nothing(), "{name}");
     }
 }
@@ -230,7 +233,7 @@ fn two_checks_that_wait_for_one_read_send_one_promotion() {
     let promised = (actions.iter())
         .filter(|action| {
             matches!(action, Action::EditResponse { card, .. }
-                if card_text(card).lines().any(|line| line == GETS_ELITE))
+                if whole_text(card).lines().any(|line| line == GETS_ELITE))
         })
         .count();
     assert_eq!(promised, 2);

@@ -49,7 +49,7 @@ fn both(officer: &RankRule, until: u64, demoted: bool) -> (String, String) {
     };
     let line = line.strip_prefix("gc ").unwrap().to_string();
     let (_, _, slash) = ask(asked("Carl"));
-    (line, card_text(&answer_card(slash)))
+    (line, whole_text(&answer_card(slash)))
 }
 
 #[test]
@@ -62,8 +62,8 @@ fn nextrank_shows_a_running_grace_period_with_the_time_left() {
     );
     assert_eq!(
         card,
-        "Carl's next rank is Officer.\n\
-         231 of 300 days in the guild\n\
+        "**Carl**'s next rank is **Officer**.\n\
+         ❌ 300 days in the guild (has **231**)\n\
          Without a Coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
     );
 }
@@ -90,9 +90,7 @@ fn a_member_without_a_higher_rank_sees_the_grace_period_too() {
     );
     assert_eq!(
         card,
-        format!(
-            "{none}\nWithout a Coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
-        )
+        "**Carl** has the rank **Elite**, and automatic ranks give no higher one.\nWithout a Coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
     );
 }
 
@@ -163,7 +161,7 @@ impl Falling<'_> {
         });
         let (_, _, slash) = self.answers(asked(name));
         let line = game.unwrap_or_else(|| panic!("{sent:?}"));
-        (line.into(), card_text(&answer_card(slash)))
+        (line.into(), whole_text(&answer_card(slash)))
     }
 
     fn answers(&self, question: Event) -> (Core, Instant, Vec<Action>) {
@@ -243,11 +241,11 @@ fn a_game_line_that_is_too_long_shortens_the_loss_and_the_card_keeps_it_whole() 
     );
     assert_eq!(
         card,
-        "Carl's next rank is Officer.\n\
-         SkyBlock level 188 of 200\n\
-         231 of 300 days in the guild\n\
-         90,000 of 100,000 guild experience in 7 days\n\
-         Coleweight place 17,745 (needs the top 100)\n\
+        "**Carl**'s next rank is **Officer**.\n\
+         ❌ SkyBlock level 200 (has **188**)\n\
+         ❌ 300 days in the guild (has **231**)\n\
+         ❌ 100,000 guild experience in 7 days (has **90,000**)\n\
+         ❌ Top 100 in Coleweight (is **#17,745**)\n\
          Without a Coleweight place in the top 5,000, they lose Elite <t:1700536408:R>."
     );
 }

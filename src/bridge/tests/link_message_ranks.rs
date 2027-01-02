@@ -41,7 +41,7 @@ fn privately(card: Card) -> [Action; 1] {
 
 #[test]
 fn check_my_rank_shows_only_the_member_what_nextrank_shows() {
-    let text = "Alex's next rank is Elite.\nSkyBlock level 200 of 201";
+    let text = "**Alex**'s next rank is **Elite**.\n❌ SkyBlock level 201 (has **200**)";
     let (mut core, now) = ready(alex_asks(201));
     let checked = check(&mut core, press(RANK, 7), &alexs, now);
     let first = Action::Respond {
@@ -129,7 +129,7 @@ fn a_second_press_at_once_after_a_failed_read_sends_no_request() {
     assert_eq!(fetches(&again), Vec::<&Fetch>::new());
     assert_eq!(
         answered(&again),
-        "Alex's next rank is Elite.\nSkyBlock level unknown of 200"
+        "**Alex**'s next rank is **Elite**.\n⚠️ SkyBlock level 200 (not checked). The Hypixel API is not available. Try again later."
     );
     let after = now + Duration::from_secs(60);
     let again = core.handle(press(RANK, 7), after);
@@ -145,14 +145,14 @@ fn an_old_rank_button_says_why_the_bridge_gives_no_ranks() {
         (off, "Officers give the ranks in this guild.", GREEN),
         (
             without_key,
-            "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.",
+            "❌ Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.",
             RED,
         ),
     ] {
         let (mut core, now) = ready((settings, alex_asks(200).1));
         assert_eq!(
             core.handle(press(RANK, 7), now),
-            privately(answer("Next rank", text, color)).as_slice()
+            privately(untitled(text, color)).as_slice()
         );
     }
 }
@@ -163,7 +163,7 @@ fn an_account_that_may_not_change_ranks_answers_without_a_promotion() {
     let checked = check(&mut core, press(RANK, 7), &alexs, now);
     assert_eq!(
         answered(&checked),
-        "Alex's next rank is Elite.\n✅ SkyBlock level 200 of 200"
+        "**Alex**'s next rank is **Elite**.\n✅ SkyBlock level 200 (has **200**)"
     );
     assert_eq!(outcome(&mut core, checked, now), (None, vec![]));
 }

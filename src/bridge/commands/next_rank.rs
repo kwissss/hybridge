@@ -4,18 +4,18 @@ use super::guild::cannot_tell;
 use super::list::NOT_READ;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
-use crate::bridge::answer_style::decimals;
 use crate::bridge::auto_rank_checks::ReadValues;
 use crate::bridge::auto_ranks::Climb;
-use crate::bridge::cards::{GREEN, hypixel_read};
+use crate::bridge::cards::{GREEN, RED, hypixel_read};
 use crate::bridge::coleweight::{OwnWeight, Reading, meets_place};
 use crate::bridge::directory::Player;
+use crate::bridge::fetches::{Fetch, unavailable};
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::member_list::Membership;
 use crate::bridge::player_api::ActiveProfiles;
 use crate::bridge::questions::{PlayerRead, Question};
 use crate::bridge::requester::Caller;
-use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, PlayerUuid, Requester};
+use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, Mark, PlayerUuid, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
     aliases: &["nr"],
@@ -36,15 +36,8 @@ const OFF: &str = "Officers give the ranks in this guild.";
 const NO_KEY: &str =
     "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.";
 
-// A player without a SkyBlock profile has level 0.
-fn level_of(read: &PlayerRead<Option<ActiveProfiles>>) -> Option<u64> {
-    let read = read.as_ref().ok()?;
-    Some(
-        read.found
-            .as_ref()
-            .map_or(0, |profiles| profiles.best().level),
-    )
-}
+// Such as a member who joined after the read.
+const NOT_IN_GUILD_DATA: &str = "Hypixel's guild data doesn't have this player. Try again later.";
 
 #[derive(Default)]
 pub(in crate::bridge) struct NextRanks {
@@ -65,8 +58,19 @@ struct PendingAnswer {
     place_waits: bool,
     leaderboard_waits: bool,
     read: ReadValues,
+    sources: Sources,
+}
+
+// What the reads gave, for the card, which says why a value is missing.
+pub(super) struct Sources {
+    // The level in it is None without a SkyBlock profile.
+    pub(super) level: Result<Option<u64>, String>,
+    // Why the guild data does not have the member.
+    pub(super) no_guild_data: String,
     // The Coleweight, once the service answered.
-    reading: Option<Reading>,
+    pub(super) reading: Option<Reading>,
+    // The Coleweight that the member still needs for the place of the next rank.
+    pub(super) missing: Option<f64>,
 }
 
 fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -74,7 +78,7 @@ fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
         return core.next_rank_text(invocation.requester, OFF);
     }
     if !core.settings.lookups() {
-        return core.lookup_failure(&NEXT_RANK, invocation.requester, NO_KEY.into());
+        return core.next_rank_refusal(invocation.requester, NO_KEY.into(), NO_KEY);
     }
     let command = PlayerCommand::NextRank(invocation.caller.clone());
     core.start_player_command(&NEXT_RANK, invocation, command, false, now)
@@ -130,7 +134,14 @@ impl Core {
             place_waits: place,
             leaderboard_waits: false,
             read: ReadValues::default(),
-            reading: None,
+            // A read that the pause after a failed one holds back did not give its value either.
+            sources: Sources {
+                level: Err(unavailable(&Fetch::Profiles(uuid))),
+                no_guild_data: (self.guild_data.failure())
+                    .map_or_else(|| unavailable(&Fetch::Guild(uuid)), String::from),
+                reading: None,
+                missing: None,
+            },
         });
         let mut actions = Vec::new();
         if level {
@@ -154,19 +165,32 @@ impl Core {
     ) -> Vec<Action> {
         for asked in &mut self.next_ranks.asking {
             if asked.player.uuid == uuid && std::mem::take(&mut asked.level_waits) {
-                asked.read.level = level_of(read);
+                let level = (read.as_ref())
+                    .map(|read| read.found.as_ref().map(|found| found.best().level))
+                    .map_err(|failed| failed.text.clone());
+                // A player without a SkyBlock profile has level 0.
+                asked.read.level = level.as_ref().ok().map(|level| level.unwrap_or(0));
+                asked.sources.level = level;
                 asked.profile_at = read.as_ref().ok().map(|read| read.at);
             }
         }
         self.next_ranks_ready(now)
     }
 
-    // The read of the guild data ended.
-    pub(in crate::bridge) fn next_rank_guild(&mut self, good: bool, now: Instant) -> Vec<Action> {
+    // The read of the guild data ended, with the reason when it gave none.
+    pub(in crate::bridge) fn next_rank_guild(
+        &mut self,
+        failed: Option<String>,
+        now: Instant,
+    ) -> Vec<Action> {
         for asked in &mut self.next_ranks.asking {
-            if std::mem::take(&mut asked.guild_waits) && good {
-                asked.read.experience =
-                    (self.guild_data.member(asked.player.uuid)).map(|member| member.experience);
+            if std::mem::take(&mut asked.guild_waits) {
+                if failed.is_none() {
+                    asked.read.experience =
+                        (self.guild_data.member(asked.player.uuid)).map(|member| member.experience);
+                }
+                asked.sources.no_guild_data =
+                    failed.clone().unwrap_or_else(|| NOT_IN_GUILD_DATA.into());
             }
         }
         let mut actions = self.next_ranks_ready(now);
@@ -187,7 +211,7 @@ impl Core {
             if asked.player.uuid == uuid && std::mem::take(&mut asked.place_waits) {
                 waited = true;
                 asked.read.place = reading.place();
-                asked.reading = Some(reading.clone());
+                asked.sources.reading = Some(reading.clone());
             }
         }
         if waited && self.membership(uuid) == Membership::In {
@@ -213,7 +237,7 @@ impl Core {
                 && !asked.place_waits
                 && !asked.leaderboard_waits
         }) {
-            let asked = self.next_ranks.asking.remove(at);
+            let mut asked = self.next_ranks.asking.remove(at);
             let gap = self.place_gap(&asked, now);
             if gap.is_some()
                 && let Some(read) = self.ask_leaderboard(now)
@@ -225,14 +249,9 @@ impl Core {
                 actions.extend(read);
                 continue;
             }
-            let detail = match &asked.reading {
-                _ if !self.settings.coleweight() => Some(", Coleweight is off".into()),
-                Some(Reading::Hidden) => Some(", SkyBlock API hidden".into()),
-                _ => gap
-                    .and_then(|(own, place)| self.missing_coleweight(own, place, now))
-                    .map(|missing| format!(" and {} more Coleweight", decimals(missing))),
-            };
-            actions.extend(self.next_rank_answer(asked, detail, now));
+            asked.sources.missing =
+                gap.and_then(|(own, place)| self.missing_coleweight(own, place, now));
+            actions.extend(self.next_rank_answer(asked, now));
         }
         actions
     }
@@ -240,7 +259,7 @@ impl Core {
     // The member's weight, and the place of the next rank that the member misses. None too when that
     // weight isn't known, so the leaderboard is not read for nothing.
     fn place_gap(&self, asked: &PendingAnswer, now: Instant) -> Option<(OwnWeight, u32)> {
-        let Some(Reading::Good(read)) = &asked.reading else {
+        let Some(Reading::Good(read)) = &asked.sources.reading else {
             return None;
         };
         let rules = &self.auto_ranks.rules;
@@ -254,49 +273,51 @@ impl Core {
         Some((read.own_weight()?, lowest))
     }
 
-    fn next_rank_answer(
-        &mut self,
-        asked: PendingAnswer,
-        place_detail: Option<String>,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn next_rank_answer(&mut self, asked: PendingAnswer, now: Instant) -> Vec<Action> {
         let PendingAnswer {
             requester,
             player: Player { uuid, name },
             by,
             read,
+            sources,
             profile_at,
             ..
         } = asked;
         if !self.settings.auto_ranks() {
             return self.next_rank_text(requester, OFF);
         }
-        let plain = name.plain();
-        let failure = match self.membership(uuid) {
-            Membership::Unknown => Some(NOT_READ.to_string()),
-            Membership::MaybeRenamed => Some(cannot_tell(plain)),
-            Membership::Outside => Some(format!("{plain} isn't in the guild.")),
-            Membership::In if self.listed_rank(uuid).is_none() => Some(format!(
-                "{plain}'s guild rank is not known yet. Try again in a minute."
-            )),
+        let failure: Option<fn(&str) -> String> = match self.membership(uuid) {
+            Membership::Unknown => Some(|_| NOT_READ.into()),
+            Membership::MaybeRenamed => Some(|name| cannot_tell(name)),
+            Membership::Outside => Some(|name| format!("{name} isn't in the guild.")),
+            Membership::In if self.listed_rank(uuid).is_none() => {
+                Some(|name| format!("{name}'s guild rank is not known yet. Try again in a minute."))
+            }
             Membership::In => None,
         };
         if let Some(text) = failure {
-            return self.lookup_failure(&NEXT_RANK, requester, text);
+            let card = text(&format!("**{name}**"));
+            return self.next_rank_refusal(requester, text(name.plain()), &card);
         }
         let (given, mut actions) = self.promote_checked(uuid, &read, by, now);
-        let (line, text) = self.next_rank_forms(uuid, &name, &read, given, place_detail, now);
-        let mut text = format!("**{}**\n{text}", NEXT_RANK.title);
+        let (line, text) = self.next_rank_forms(uuid, &name, &read, given, &sources, now);
+        let mut sections = vec![text];
         if let Some(age) = profile_at.and_then(|at| self.data_age(at, now)) {
-            text.push_str(&format!("\n-# {}", hypixel_read(age.read_at)));
+            sections.push(format!("-# {}", hypixel_read(age.read_at)));
         }
-        let card = Card::in_depth(GREEN, Some(uuid), vec![text], Vec::new());
+        let card = Card::in_depth(GREEN, Some(uuid), sections, Vec::new());
         actions.extend(self.answer(requester, CommandAnswer::new(line, card)));
         actions
     }
 
     fn next_rank_text(&mut self, requester: Requester, text: &str) -> Vec<Action> {
-        let card = Card::titled(NEXT_RANK.title, text, GREEN);
+        let card = Card::new(GREEN, None, vec![text.into()], Vec::new());
         self.answer(requester, CommandAnswer::new(text.into(), card))
+    }
+
+    fn next_rank_refusal(&mut self, requester: Requester, line: String, text: &str) -> Vec<Action> {
+        let text = format!("{} {text}", self.mark(Mark::Error));
+        let card = Card::new(RED, None, vec![text], Vec::new());
+        self.answer(requester, CommandAnswer::new(line, card))
     }
 }

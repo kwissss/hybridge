@@ -142,7 +142,7 @@ fn nextrank_takes_me_also_as_a_slash_command() {
     let (mut core, now) = start();
     let actions = core.handle(slash_with(OTHER_CHANNEL, "nextrank", &["me"]), now);
     let card = next_ranks::answer_card(actions);
-    assert!(card_text(&card).starts_with("Alex's next rank is Elite."));
+    assert!(whole_text(&card).starts_with("**Alex**'s next rank is **Elite**."));
 }
 
 #[test]
