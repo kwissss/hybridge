@@ -133,7 +133,7 @@ fn a_ban_escapes_its_typed_reason() {
     let actions = core.handle(super::bans::steve(), now);
     let reason = "\\*\\*spam\\*\\* \\_here\\_";
     assert!(
-        shows(&actions, &format!("Banned **Steve**. Reason: {reason}")),
+        shows(&actions, &format!("**Reason** · {reason}")),
         "{actions:?}"
     );
     assert!(

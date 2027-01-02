@@ -1,13 +1,16 @@
 use std::time::Instant;
 
+use super::commands::Level;
 use super::commands::demote::DEMOTE;
 use super::commands::guild::RankChange;
-use super::commands::{Level, failure_card};
+use super::directory::Player;
 use super::discord_text::OutsideText;
 use super::guild_ranks::{Place, Rank};
 use super::officer_actions::{Lookup, Officer, OfficerAction, Work};
+use super::officer_answers::Refusal;
 use super::officer_replies::Reply;
 use super::rank_reach::RANK_UNKNOWN;
+use super::shown_name::ShownName;
 use super::{Action, Core};
 
 const NO_RANK: &str = "You can't give ranks without a guild rank or a role with a rank ceiling.";
@@ -32,7 +35,7 @@ pub(super) struct RankWaits {
 
 enum Blocked {
     List,
-    Refused(String),
+    Refused(Refusal),
 }
 
 impl Core {
@@ -40,13 +43,12 @@ impl Core {
         &mut self,
         action: &OfficerAction,
         reply: Reply,
-        text: &str,
+        refusal: impl Into<Refusal>,
     ) -> Vec<Action> {
-        let answer = self.answer_officer(reply, failure_card(action.definition.title, text));
-        answer
-            .into_iter()
-            .chain([action.refused_entry(text)])
-            .collect()
+        let refusal = refusal.into();
+        let audit = action.refused_entry(&refusal.logged);
+        let answer = self.answer_officer(reply, self.refusal(refusal));
+        answer.into_iter().chain([audit]).collect()
     }
 
     // The gate of the rank limit, which every command that gives a rank, and an officer's
@@ -70,7 +72,7 @@ impl Core {
                 }
                 return Ok((action, reply));
             }
-            Err(Blocked::Refused(text)) => return Err(self.refused(&action, reply, &text)),
+            Err(Blocked::Refused(refusal)) => return Err(self.refused(&action, reply, refusal)),
             Err(Blocked::List) => {}
         }
         action.rank = Some(asked);
@@ -102,7 +104,7 @@ impl Core {
             return Err(Blocked::List);
         }
         let ranks = self.guild_ranks();
-        let refuse = |text: String| Blocked::Refused(text);
+        let refuse = |text: String| Blocked::Refused(text.into());
         let reach = self.rank_reach();
         let account = reach.account().ok_or_else(|| refuse(RANK_UNKNOWN.into()))?;
         let beyond_reach = || {
@@ -116,24 +118,30 @@ impl Core {
         let limit = self
             .rank_limit(&action.officer, below_account)
             .ok_or_else(|| refuse(no_rank.into()))?;
-        let player = OutsideText::from(&action.player);
         let current = match asked.change {
             RankChange::OnJoining => None,
             _ => {
                 let Lookup::Found(uuid) = &action.lookup else {
                     unreachable!("a rank change passes the player's UUID gate first")
                 };
+                let about = |before: &str, after: &str| {
+                    let player = Player {
+                        uuid: *uuid,
+                        name: ShownName::new(&action.player),
+                    };
+                    Blocked::Refused(Refusal::about(before, &player, after))
+                };
                 let place = self.member_place(*uuid).ok_or_else(|| {
-                    refuse(format!(
-                        "{player}'s guild rank is not known yet. Try again in a minute."
-                    ))
+                    about("", "'s guild rank is not known yet. Try again in a minute.")
                 })?;
                 if place > limit {
-                    return Err(refuse(format!(
-                        "You can only change members at {} or below. {player} is {}.",
-                        ranks.rank(limit),
-                        ranks.rank(place)
-                    )));
+                    return Err(about(
+                        &format!(
+                            "You can only change members at {} or below. ",
+                            ranks.rank(limit)
+                        ),
+                        &format!(" is {}.", ranks.rank(place)),
+                    ));
                 }
                 Some(place)
             }

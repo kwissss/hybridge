@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use super::answer_style::{and_list, plural};
+
 pub(super) const UNREADABLE: &str =
     "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month.";
 
@@ -61,4 +63,20 @@ pub(super) fn hypixel(duration: Duration) -> String {
         Some((size, unit)) => format!("{}{unit}", seconds / size),
         None => format!("{seconds}s"),
     }
+}
+
+// "1 hour", or "2 days, 3 hours, and 4 minutes".
+pub(super) fn in_words(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+    let parts: Vec<String> = [
+        (seconds / 86_400, "day"),
+        (seconds / 3600 % 24, "hour"),
+        (seconds / 60 % 60, "minute"),
+        (seconds % 60, "second"),
+    ]
+    .into_iter()
+    .filter(|(count, _)| *count > 0)
+    .map(|(count, unit)| plural(count, unit))
+    .collect();
+    and_list(&parts)
 }

@@ -9,6 +9,7 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::deleted_messages::forget_deleted;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
+use crate::bridge::officer_answers::{HOURGLASS, answer_card};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
 use crate::bridge::{
@@ -88,7 +89,6 @@ impl Core {
         let Some(id) = reply.asks() else {
             return vec![];
         };
-        let title = request.definition.title;
         let Some(channel) = self.access().officer_or_log_channel() else {
             let text = match self.settings.officer_channel() {
                 Some(channel) => format!(
@@ -99,7 +99,7 @@ impl Core {
                          Ask an admin to set one."
                     .into(),
             };
-            let (answer, _) = self.answer_in_place(reply, failure_card(title, &text));
+            let (answer, _) = self.answer_in_place(reply, self.refusal(text.as_str()));
             return answer
                 .into_iter()
                 .chain([request.refused_entry(&text)])
@@ -129,15 +129,17 @@ impl Core {
                         disabled: false,
                     },
                 ],
-                ..Card::titled(title, &text, YELLOW)
+                ..Card::titled(request.definition.title, &text, YELLOW)
             },
         };
         let (_, post) = self.posts.post(Owner::Approval(id), post);
         self.moderation
             .approvals
             .insert(id, (request, now + APPROVAL_TIME, None));
-        let text = format!("Another officer must approve this. The request is in <#{channel}>.");
-        let (answer, _) = self.answer_in_place(reply, Card::titled(title, &text, YELLOW));
+        let text = format!(
+            "{HOURGLASS} Another officer must approve this. The request is in <#{channel}>."
+        );
+        let (answer, _) = self.answer_in_place(reply, answer_card(text, YELLOW));
         answer.into_iter().chain([post]).collect()
     }
 

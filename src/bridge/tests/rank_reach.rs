@@ -79,7 +79,7 @@ fn officer_action(list: Vec<Event>) -> Vec<String> {
     let later = read_member_list(&mut core, list, now);
     let actions = core.handle(slash_as("promote", &["Alex"], &[ADMIN_ROLE]), later);
     if let [Action::Respond { .. }, Action::Audit { .. }] = actions.as_slice() {
-        return vec![private_text(&actions[..1])];
+        return vec![private_text(&actions[..1]).replace("❌ ", "")];
     }
     in_game(sends_over_time(&mut core, actions, later))
 }

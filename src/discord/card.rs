@@ -49,7 +49,9 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
         }
     }
     if !card.buttons.is_empty() {
-        inner.push(divider());
+        if !card.undivided_buttons {
+            inner.push(divider());
+        }
         inner.extend(
             card.buttons
                 .chunks(BUTTONS_IN_A_ROW)

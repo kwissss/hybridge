@@ -317,8 +317,11 @@ impl Core {
         }
         let level = self.level_for(user, &roles, definition);
         if level < definition.level {
-            let card =
-                commands::failure_card("Not allowed", &self.level_text(user, &roles, definition));
+            let text = self.level_text(user, &roles, definition);
+            let card = match definition.untitled_refusal {
+                true => self.refusal(text),
+                false => commands::failure_card("Not allowed", &text),
+            };
             return vec![Action::Respond {
                 interaction,
                 response: Response::PrivateCard(card),

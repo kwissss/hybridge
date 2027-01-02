@@ -1,6 +1,8 @@
 use super::accounts::forcelink;
 use super::invites::{INVITED, in_channel, named, prefix_invite};
-use super::moderation::{OFFICER, deferred_privately, result, slash_interaction};
+use super::moderation::{
+    OFFICER, deferred_privately, refusal_card, result, said, slash_interaction,
+};
 use super::panel::{AVATAR, open, panel_of, panel_press, text};
 use super::setting_entries::audits;
 use super::*;
@@ -46,11 +48,11 @@ fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix
         sends_over_time(&mut core, actions, now),
         [Action::SendInGame(format!("g invite {STEVE}"))]
     );
-    let reply = "Invited Steve, who has 5m to accept.";
+    let shown = "Hybridge invited **[VIP] Steve**. They have 5 minutes to accept.";
     assert_eq!(
         core.handle(line(INVITED), now)[..2],
         [
-            result(slash_interaction("t1"), "Invite", reply, GREEN),
+            result(slash_interaction("t1"), shown, GREEN),
             log_entry(
                 "📨",
                 "Player invited",
@@ -69,7 +71,7 @@ fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix
     );
     assert_eq!(
         core.handle(line(INVITED), later)[..1],
-        [in_channel(answer("Invite", reply, GREEN))]
+        [in_channel(said(shown, GREEN))]
     );
 }
 
@@ -91,7 +93,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(answer("Not allowed", text, RED)),
+                response: Response::PrivateCard(refusal_card(text)),
             },
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
@@ -99,7 +101,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
     assert_eq!(
         core.handle(prefix_invite("Steve", &[HELPER_ROLE]), now),
         [
-            in_channel(answer("Not allowed", text, RED)),
+            in_channel(refusal_card(text)),
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
     );
@@ -137,6 +139,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
     let entry = Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(YELLOW),
         head: Some(CardHead::Picture(AVATAR.into())),
         waits: None,
@@ -302,7 +305,7 @@ fn an_officer_role_loses_a_command_that_an_admin_turns_off_and_gets_it_back() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(answer("Not allowed", text, RED)),
+                response: Response::PrivateCard(refusal_card(text)),
             },
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]

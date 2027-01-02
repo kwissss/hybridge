@@ -94,7 +94,7 @@ impl Core {
                     self.refuse_moderation(command, Some(uuid), &text)
                 }
                 (UuidCommand::Unban { officer, requester }, found) => {
-                    self.unban_found(officer, requester, found)
+                    self.unban_found(officer, requester, found.map_err(Into::into))
                 }
             })
             .collect()

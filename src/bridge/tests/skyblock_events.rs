@@ -66,6 +66,7 @@ fn card(section: &str) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(GREEN),
             head: None,
             waits: None,

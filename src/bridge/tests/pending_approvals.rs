@@ -1,6 +1,6 @@
 use super::approvals::{SECOND_OFFICER, press_by, told, with_approval};
 use super::head_emojis::{head, listed};
-use super::moderation::{OFFICER, officer_slash, refused};
+use super::moderation::{OFFICER, officer_slash, refused_officer};
 use super::*;
 
 fn post() -> MessageRef {
@@ -173,8 +173,7 @@ fn a_request_that_the_bot_cannot_post_says_where_the_bot_needs_access() {
     let asked = core.handle(officer_slash("demote", &["Steve"], "t1"), now);
     assert_eq!(
         asked.first(),
-        Some(&refused(
-            "Demote",
+        Some(&refused_officer(
             "Another officer must approve this, but the bot can't post in <#43>. Ask an admin \
              to let the bot view and post there."
         ))

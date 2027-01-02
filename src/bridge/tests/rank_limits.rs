@@ -1,7 +1,7 @@
 use super::invite_ranks::{linked_officer, listed_core, ranked_guild};
 use super::member_list::read_list;
 use super::members_page::{list_of, listed};
-use super::moderation::{refused, slash_interaction};
+use super::moderation::{bold, refused_officer, slash_interaction};
 use super::player_links::uuid_for;
 use super::*;
 
@@ -156,7 +156,10 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
                 "{label}"
             ),
             Err(text) => {
-                assert_eq!(actions[..1], [refused(guild_title(name), text)], "{label}");
+                let shown = ["Notch", "Steve"]
+                    .iter()
+                    .fold(text.to_string(), |text, name| bold(&text, name));
+                assert_eq!(actions[..1], [refused_officer(&shown)], "{label}");
                 assert_eq!(
                     entry_refusals(&actions),
                     [(format!("/{name} {}", arguments.join(" ")), text.to_string())],
@@ -180,16 +183,7 @@ fn a_bridge_account_at_the_lowest_rank_can_give_no_rank() {
     let text = "The bridge account can only give ranks below its own, Member.";
     for name in ["promote", "setrank"] {
         let actions = core.handle(slash_as(name, &["Carl", "Member"], ADMIN), later);
-        assert_eq!(actions[..1], [refused(guild_title(name), text)], "/{name}");
-    }
-}
-
-fn guild_title(name: &str) -> &'static str {
-    match name {
-        "setrank" => "Set Rank",
-        "promote" => "Promote",
-        "demote" => "Demote",
-        _ => "Invite",
+        assert_eq!(actions[..1], [refused_officer(text)], "/{name}");
     }
 }
 
@@ -256,16 +250,17 @@ fn a_kick_a_mute_and_a_ban_keep_to_the_officers_rank_limit() {
         links: Vec::new(),
         ..named_members()
     };
-    let cases: [(&str, &[&str], Kept, &str, &str); 4] = [
-        ("kick", &["Notch", "spam"], named_members(), "Kick", above),
-        ("mute", &["Notch", "1h"], named_members(), "Mute", above),
-        ("ban", &["Notch", "spam"], named_members(), "Ban", above),
-        ("mute", &["Carl", "1h"], unlinked(), "Mute", no_rank),
+    let cases: [(&str, &[&str], Kept, &str); 4] = [
+        ("kick", &["Notch", "spam"], named_members(), above),
+        ("mute", &["Notch", "1h"], named_members(), above),
+        ("ban", &["Notch", "spam"], named_members(), above),
+        ("mute", &["Carl", "1h"], unlinked(), no_rank),
     ];
-    for (name, arguments, kept, title, text) in cases {
+    for (name, arguments, kept, text) in cases {
         let (mut core, now) = listed_core(kept);
         let actions = core.handle(slash_as(name, arguments, OFFICER_ONLY), now);
-        assert_eq!(actions[..1], [refused(title, text)], "/{name}");
+        let shown = bold(text, "Notch");
+        assert_eq!(actions[..1], [refused_officer(&shown)], "/{name}");
         assert_eq!(
             entry_refusals(&actions),
             [(format!("/{name} {}", arguments.join(" ")), text.to_string())],

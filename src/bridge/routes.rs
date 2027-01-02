@@ -28,8 +28,8 @@ impl Core {
             return self.panel_press(press, server, now);
         }
         // The form opens from a confirmation button, which passed the server check.
-        if let Some(confirmation) = check_form(&id) {
-            return self.name_check_submitted(press, confirmation, now);
+        if let Some(question) = check_form(&id) {
+            return self.name_check_submitted(press, question, now);
         }
         if let Some(refusal) = self.refuse_other_server(press.server, &press.interaction) {
             return refusal;

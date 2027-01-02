@@ -4,7 +4,7 @@ use super::approvals::{name_check, press_by};
 use super::escaped_officer_names::admin_slash;
 use super::members_page::{feed, list_of, listed};
 use super::moderation::{
-    KICKED, MUTED, officer_slash, press, refused, result, slash_interaction, submit, title,
+    KICKED, MUTED, officer_slash, press, refused_officer, result_refused, slash_interaction, submit,
 };
 use super::player_links::directory_knows;
 use super::*;
@@ -85,11 +85,9 @@ fn runs(core: &mut Core, command: &str, arguments: &[&str], now: Instant) {
 }
 
 // The answer to the officer, if the line was the reply.
-fn answered(actions: &[Action]) -> Option<&str> {
+fn answered(actions: &[Action]) -> Option<String> {
     actions.iter().find_map(|action| match action {
-        Action::EditResponse { card, .. } => {
-            card.sections[0].split_once('\n').map(|(_, text)| text)
-        }
+        Action::EditResponse { card, .. } => Some(card_text(card)),
         _ => None,
     })
 }
@@ -116,18 +114,30 @@ fn old_name_listed() -> (Core, Instant) {
 // Each reply with the old name of the player, which nobody else has.
 #[test]
 fn a_reply_with_the_old_name_of_the_player_counts() {
-    for (command, arguments, reply) in [
-        ("kick", vec!["Steve", "spam"], KICKED),
-        ("mute", vec!["Steve", "1h"], MUTED),
+    for (command, arguments, reply, shown) in [
+        (
+            "kick",
+            vec!["Steve", "spam"],
+            KICKED,
+            "Hybridge kicked **[VIP] Steve** from the guild.",
+        ),
+        (
+            "mute",
+            vec!["Steve", "1h"],
+            MUTED,
+            "Hybridge muted **[VIP] Steve** for 1 hour.",
+        ),
         (
             "unmute",
             vec!["Steve"],
             "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve",
+            "Hybridge unmuted **[VIP] Steve**.",
         ),
         (
             "unmute",
             vec!["Steve"],
             "[MVP+] TIDEWATERRRRRRRR has unmuted Steve!",
+            "Hybridge unmuted **Steve**.",
         ),
     ] {
         let (mut core, now) = old_name_listed();
@@ -135,81 +145,99 @@ fn a_reply_with_the_old_name_of_the_player_counts() {
         let reply = reply.replace("Steve", "OldSteve");
         assert_eq!(
             answered(&core.handle(line(&reply), now)),
-            Some(reply.as_str()),
+            Some(shown.to_string()),
             "{command}"
         );
     }
-    for (command, arguments, reply) in [
+    for (command, arguments, reply, shown) in [
         (
             "setrank",
             vec!["Steve", "Officer"],
             "[VIP] OldSteve was promoted from Member to Officer",
+            "Hybridge promoted **[VIP] Steve** from Member to Officer.",
         ),
         (
             "promote",
             vec!["Steve"],
             "[VIP] OldSteve was promoted from Member to Officer",
+            "Hybridge promoted **[VIP] Steve** from Member to Officer.",
         ),
         (
             "demote",
             vec!["Steve"],
             "OldSteve was demoted from Officer to Member",
+            "Hybridge demoted **Steve** from Officer to Member.",
         ),
-        ("accept", vec!["Alex"], "[VIP] OldAlex joined the guild!"),
+        (
+            "accept",
+            vec!["Alex"],
+            "[VIP] OldAlex joined the guild!",
+            "Hybridge accepted **[VIP] Alex** into the guild.",
+        ),
     ] {
         let (mut core, now) = guild_core();
         runs(&mut core, command, &arguments, now);
         assert_eq!(
             answered(&core.handle(line(reply), now)),
-            Some(reply),
+            Some(shown.to_string()),
             "{command}"
         );
     }
     for (reply, answer) in [
-        (INVITED_ALEX, "Invited Alex, who has 5m to accept."),
+        (
+            INVITED_ALEX,
+            "Hybridge invited **[VIP] Alex**. They have 5 minutes to accept.",
+        ),
         (
             "You sent an offline invite to [VIP] Alex! They will have 5 minutes to accept once they come online!",
-            "Invited Alex. They're offline, and have 5m to accept once they're on.",
+            "Hybridge invited **[VIP] Alex**, but they're offline. They have 5 minutes to accept after they log in.",
         ),
         (
             "You sent an offline invite to Alex! They will have 5 minutes to accept once they come online!",
-            "Invited Alex. They're offline, and have 5m to accept once they're on.",
+            "Hybridge invited **Alex**, but they're offline. They have 5 minutes to accept after they log in.",
         ),
     ] {
         let (mut core, now) = guild_core();
         runs(&mut core, "invite", &["Alex"], now);
         let reply = reply.replace("Alex", "OldAlex");
-        assert_eq!(answered(&core.handle(line(&reply), now)), Some(answer));
+        assert_eq!(
+            answered(&core.handle(line(&reply), now)),
+            Some(answer.to_string())
+        );
     }
 }
 
 // The command goes on waiting, and takes the reply about its own player after that.
 #[test]
 fn a_reply_with_the_name_of_another_player_does_not_count() {
-    for (command, arguments, other, own) in [
+    for (command, arguments, other, own, shown) in [
         (
             "accept",
             vec!["Alex"],
             "[VIP] Steve joined the guild!",
             "[VIP] Alex joined the guild!",
+            "Hybridge accepted **[VIP] Alex** into the guild.",
         ),
         (
             "promote",
             vec!["Steve"],
             "[VIP] Alex was promoted from Member to Officer",
             "[VIP] Steve was promoted from Member to Officer",
+            "Hybridge promoted **[VIP] Steve** from Member to Officer.",
         ),
         (
             "mute",
             vec!["Steve", "1h"],
             "[MVP+] TIDEWATERRRRRRRR has muted Alex for 1h",
             MUTED,
+            "Hybridge muted **[VIP] Steve** for 1 hour.",
         ),
         (
             "mute",
             vec!["Steve", "1h"],
             "[MVP+] TIDEWATERRRRRRRR has muted the guild chat for 1h",
             MUTED,
+            "Hybridge muted **[VIP] Steve** for 1 hour.",
         ),
         // Another officer mutes them in the game.
         (
@@ -217,12 +245,17 @@ fn a_reply_with_the_name_of_another_player_does_not_count() {
             vec!["Steve", "1h"],
             "[VIP] Alex has muted OldSteve for 1h",
             MUTED,
+            "Hybridge muted **[VIP] Steve** for 1 hour.",
         ),
     ] {
         let (mut core, now) = guild_core();
         runs(&mut core, command, &arguments, now);
         assert_eq!(answered(&core.handle(line(other), now)), None, "{other}");
-        assert_eq!(answered(&core.handle(line(own), now)), Some(own), "{other}");
+        assert_eq!(
+            answered(&core.handle(line(own), now)),
+            Some(shown.to_string()),
+            "{other}"
+        );
     }
 }
 
@@ -247,9 +280,15 @@ fn a_reply_with_the_name_of_another_command_in_flight_goes_to_that_command() {
     );
     let later = now + Duration::from_secs(5);
     let bob = core.handle(line(&INVITED_ALEX.replace("Alex", "Bob")), later);
-    assert_eq!(answered(&bob), Some("Invited Bob, who has 5m to accept."));
+    assert_eq!(
+        answered(&bob),
+        Some("Hybridge invited **[VIP] Bob**. They have 5 minutes to accept.".to_string())
+    );
     let alex = core.handle(line(INVITED_ALEX), later);
-    assert_eq!(answered(&alex), Some("Invited Alex, who has 5m to accept."));
+    assert_eq!(
+        answered(&alex),
+        Some("Hybridge invited **[VIP] Alex**. They have 5 minutes to accept.".to_string())
+    );
 }
 
 #[test]
@@ -263,7 +302,7 @@ fn a_reply_that_holds_the_uuid_shows_the_name() {
         assert_eq!(
             actions,
             [
-                result(slash_interaction("t1"), "Mute", text, RED),
+                result_refused(slash_interaction("t1"), text),
                 refusal_at("/mute Steve 1h", text, Some(STEVE), 3),
             ]
         );
@@ -288,7 +327,7 @@ fn the_longest_reason_of_a_ban_fits_in_the_kick_after_it() {
         for (reason, fits) in [(longest.clone(), true), ("x".repeat(216), false)] {
             let (mut core, now) = guild_core();
             let actions = core.handle(admin_slash(command, &[player, &reason], "t1"), now);
-            let refusal = refused(&title(command), "The reason is too long.");
+            let refusal = refused_officer("The reason is too long.");
             assert_eq!(
                 !actions.contains(&refusal),
                 fits,

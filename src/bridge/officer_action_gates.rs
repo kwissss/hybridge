@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use super::commands::approvals::Approval;
 use super::commands::guild::LineError;
-use super::commands::{Definition, Level, failure_card, guild};
+use super::commands::{Definition, Level, guild};
 use super::directory::{Missing, Player, Unknown};
 use super::in_game::GameLine;
 use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Via, Work};
@@ -12,8 +12,7 @@ use super::{Action, Core};
 
 impl Core {
     // The first gate, the only place that works out an action's level. The action keeps the
-    // level across every wait. An entry may give its own refusal, which goes under the
-    // command's title.
+    // level across every wait. An entry may give its own refusal.
     pub(super) fn pass_level(
         &mut self,
         definition: &Definition,
@@ -29,14 +28,11 @@ impl Core {
             }
         };
         if level < definition.level {
-            let (title, text) = match refusal {
-                Some(text) => (definition.title, text.to_string()),
-                None => (
-                    "Not allowed",
-                    self.level_text(asker.id, &asker.roles, definition),
-                ),
+            let text = match refusal {
+                Some(text) => text.to_string(),
+                None => self.level_text(asker.id, &asker.roles, definition),
             };
-            let answer = self.answer_officer(reply, failure_card(title, &text));
+            let answer = self.answer_officer(reply, self.refusal(text.as_str()));
             let audit = self.refused_command(definition, arguments, None, asker.id, &text);
             return Err(answer.into_iter().chain([audit]).collect());
         }
@@ -91,7 +87,7 @@ impl Core {
         };
         let mut action = action;
         if let Some(question) = action.question.take() {
-            return self.ask_to_confirm(action, &question, reply, now);
+            return self.ask_to_confirm(action, question, reply, now);
         }
         if action.approval == Approval::Needed {
             return self.ask_approval(action, reply, now);
@@ -146,7 +142,7 @@ impl Core {
         };
         match checked {
             Ok(()) => Ok((action, reply)),
-            Err(text) => Err(self.refused(&action, reply, &text)),
+            Err(refusal) => Err(self.refused(&action, reply, refusal)),
         }
     }
 
@@ -178,7 +174,7 @@ impl Core {
             }) if matches!(action.work, Work::Invite { .. }) => {
                 action.lookup = Lookup::Unavailable;
             }
-            Err(unknown) => return self.refused(&action, reply, &unknown.text().to_string()),
+            Err(unknown) => return self.refused(&action, reply, unknown.text().to_string()),
         }
         self.pass_gates(action, reply, now)
     }
@@ -210,14 +206,13 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        let title = action.definition.title;
         // The second officer did not ask, so the answer names the officer who did.
         let answered = if reply.to_approver() {
             format!("<@{}> reached their daily limit.", action.officer.asker.id)
         } else {
             text.to_string()
         };
-        let answer = self.answer_officer(reply, failure_card(title, &answered));
+        let answer = self.answer_officer(reply, self.refusal(answered));
         (answer.into_iter())
             .chain([action.refused_entry(text)])
             .collect()

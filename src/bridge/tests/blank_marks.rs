@@ -33,6 +33,7 @@ fn chat_card(first: String, text: &str) -> Card {
     Card {
         color: Some(GRAY),
         spaced: true,
+        undivided_buttons: false,
         sections: vec![first, text.into()],
         ..notification("", GRAY)
     }

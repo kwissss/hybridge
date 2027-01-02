@@ -4,7 +4,7 @@ use super::invites::INVITED;
 use super::join_requests::{
     CARD, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, edits, request_posted, without_key,
 };
-use super::moderation::{button_interaction, officer_slash, press, result};
+use super::moderation::{button_interaction, officer_slash, press, refusal_card, result};
 use super::*;
 
 pub(super) const EXPIRY: Duration = Duration::from_secs(300);
@@ -30,6 +30,7 @@ pub(super) fn expired_card(facts: &str, buttons: Vec<Button>) -> Card {
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(RED),
         head: Some(CardHead::Thumbnail(STEVE)),
         waits: None,
@@ -110,12 +111,15 @@ fn the_button_invites_the_player_as_the_slash_command_does() {
         sends_over_time(&mut core, actions, now),
         [Action::SendInGame(format!("g invite {STEVE}"))]
     );
-    let reply = "Invited Steve, who has 5m to accept.";
     let facts = [("Player", "Steve"), ("By", "<@7>")];
     assert_eq!(
         core.handle(line(INVITED), now + Duration::from_secs(5))[..2],
         [
-            result(button_interaction("b1"), "Invite", reply, GREEN),
+            result(
+                button_interaction("b1"),
+                "Hybridge invited **[VIP] Steve**. They have 5 minutes to accept.",
+                GREEN
+            ),
             log_entry("📨", "Player invited", GREEN, Some(STEVE), &facts, 307),
         ]
     );
@@ -134,7 +138,7 @@ fn a_member_without_the_permission_cannot_invite_with_the_button() {
         [
             Action::Respond {
                 interaction: button_interaction("b1"),
-                response: Response::PrivateCard(answer("Not allowed", text, RED)),
+                response: Response::PrivateCard(refusal_card(text)),
             },
             refusal_at("/invite Steve", text, Some(STEVE), 302),
         ]
@@ -154,8 +158,7 @@ fn a_press_after_a_restart_still_invites_and_changes_no_card() {
         answered[0],
         result(
             button_interaction("b1"),
-            "Invite",
-            "Invited Steve, who has 5m to accept.",
+            "Hybridge invited **[VIP] Steve**. They have 5 minutes to accept.",
             GREEN
         )
     );

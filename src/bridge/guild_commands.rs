@@ -85,6 +85,11 @@ pub(super) trait EntryCommand: Send + 'static {
         (guild::of(self.definition()).succeeded)(reply)
     }
 
+    // Whether the outcome has Hypixel's reply in Hybridge's own words. Otherwise it has the line.
+    fn explains(&self) -> bool {
+        true
+    }
+
     fn credit(&self, _outcome: &Outcome) -> Option<Credit> {
         None
     }
@@ -107,7 +112,10 @@ impl<T: EntryCommand> GuildCommand for T {
         let succeeded = |reply: &Reply| self.succeeded(reply);
         let (reply, success) = replies::answer(succeeded, player, self.uuid(), line)?;
         let forbidden = !success && replies::lacks_permission(&reply);
-        let reply = (guild.explain)(player, reply);
+        let reply = match self.explains() {
+            true => (guild.explain)(player, reply),
+            false => reply,
+        };
         Some(match (success, forbidden) {
             (true, _) => Outcome::Answered(reply),
             (false, true) => Outcome::Forbidden(reply),
@@ -153,6 +161,22 @@ pub(super) enum Outcome {
 }
 
 impl Outcome {
+    pub(super) fn text(&self) -> &str {
+        match self {
+            Outcome::Answered(text) | Outcome::Failed(text) | Outcome::Forbidden(text) => text,
+            Outcome::NoAnswer => NO_ANSWER,
+        }
+    }
+
+    pub(super) fn map(self, change: impl FnOnce(String) -> String) -> Self {
+        match self {
+            Outcome::Answered(text) => Outcome::Answered(change(text)),
+            Outcome::Failed(text) => Outcome::Failed(change(text)),
+            Outcome::Forbidden(text) => Outcome::Forbidden(change(text)),
+            Outcome::NoAnswer => Outcome::NoAnswer,
+        }
+    }
+
     // The reply as an audit entry shows it, with its color.
     pub(super) fn reply(self) -> (OutsideText, u32) {
         match self {
