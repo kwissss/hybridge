@@ -1,3 +1,4 @@
+mod account;
 mod chat_text;
 mod game_schedules;
 mod location;
@@ -23,9 +24,10 @@ use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::bridge::{Event, Logout, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
 use crate::instruments::Queue;
-use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_client};
+use crate::microsoft_login::{LoginStop, blocking, login_client};
 use crate::store::Store;
-use crate::telemetry::{FULL_ERROR, Traced, queue_waited};
+use crate::telemetry::{Traced, queue_waited};
+use account::account;
 use chat_text::chat_text;
 use game_schedules::{SingleThreadedSchedules, SlowerMain};
 use location::{LocationEvents, registration};
@@ -249,46 +251,6 @@ async fn account_logout(logout: &mut mpsc::Receiver<Logout>) -> Option<()> {
         info!("ignoring a /logout for a failed login, because the account logged in");
     }
     Some(())
-}
-
-// The next account that logs in, or None once the bridge stops.
-async fn account(
-    http: &reqwest::Client,
-    events: &mpsc::Sender<Event>,
-    try_now: &Notify,
-    store: &Store,
-    stop: &LoginStop,
-    refresh: &mut bool,
-) -> Option<Account> {
-    let mut failures = 0;
-    loop {
-        let _ = events.send(Event::TryStarted).await;
-        match login(http, events, store, stop, refresh).await {
-            Ok(account) => return Some(account),
-            // Nobody logged in in time, which is no failure, so a new code comes at once.
-            Err(LoginError::Expired) => {
-                info!("the Microsoft login code expired, asking for a new one");
-                let _ = events.send(Event::LoginExpired).await;
-            }
-            Err(LoginError::Failed {
-                step,
-                problem,
-                saved_login,
-            }) => {
-                // The problem can hold the text of an error of reqwest.
-                error!(error = step, "the login failed");
-                error!(target: FULL_ERROR, error = problem, "the login failed");
-                let failed = Event::LoginFailed {
-                    problem,
-                    saved_login,
-                };
-                let _ = events.send(failed).await;
-                wait(events, try_now, backoff(failures)).await;
-                failures += 1;
-            }
-            Err(LoginError::Stopped) => return None,
-        }
-    }
 }
 
 fn client_builder() -> ClientBuilder<NoState, ()> {
