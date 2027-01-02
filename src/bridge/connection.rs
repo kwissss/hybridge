@@ -60,8 +60,12 @@ impl Connections {
         self.discord
     }
 
+    // The server can send a keepalive before the account is in the game, and nothing would reset the
+    // watch when that login fails. Such a login has a time limit of its own in the adapter.
     pub(super) fn keepalive(&mut self, now: Instant) {
-        self.silence.keepalive(now);
+        if self.minecraft {
+            self.silence.keepalive(now);
+        }
     }
 
     pub(super) fn ready(&self) -> bool {

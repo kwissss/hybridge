@@ -12,8 +12,8 @@ pub(super) enum Silence {
     Stop,
 }
 
-// The keepalives of one connection to Hypixel. The watch starts with the first keepalive, and
-// the HybridgeGameSilent alert of the chart covers a connection that never sends one.
+// The keepalives of one connection to Hypixel. The watch starts with the first keepalive in the
+// game, and the HybridgeGameSilent alert of the chart covers a connection that never sends one.
 #[derive(Default)]
 pub(super) struct SilenceWatch {
     last_keepalive: Option<Instant>,

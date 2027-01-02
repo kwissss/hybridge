@@ -125,3 +125,46 @@ fn the_watch_starts_with_the_first_keepalive_of_a_session() {
         ],
     );
 }
+
+// A login in which Hypixel sends a keepalive before the account is in the game, and which then
+// fails.
+fn core_after_a_failed_login(start: Instant) -> Core {
+    let mut core = core_from(settings());
+    core.handle(Event::Connected(Side::Discord), start);
+    core.handle(Event::KeepAlive, start);
+    let failed = Event::ConnectFailed("Connection refused".into());
+    assert_eq!(
+        decisions(core.handle(failed, start)),
+        [alert(
+            AlertKind::Problem,
+            "Cannot connect to Hypixel: Connection refused",
+            RED
+        )]
+    );
+    core
+}
+
+#[test]
+fn a_keepalive_of_a_login_that_fails_starts_no_watch() {
+    let start = Instant::now();
+    let mut core = core_after_a_failed_login(start);
+    for second in 1..=180 {
+        let now = start + Duration::from_secs(second);
+        assert_eq!(
+            decisions(core.handle(Event::Tick, now)),
+            [],
+            "second {second}"
+        );
+    }
+}
+
+#[test]
+fn the_watch_works_after_a_failed_login() {
+    let start = Instant::now();
+    let at = |second| start + Duration::from_secs(second);
+    let mut core = core_after_a_failed_login(start);
+    core.handle(Event::Connected(Side::Minecraft), at(10));
+    core.handle(Event::KeepAlive, at(11));
+    assert_eq!(decisions(core.handle(Event::Tick, at(41))), []);
+    assert_eq!(decisions(core.handle(Event::Tick, at(42))), silence());
+}
