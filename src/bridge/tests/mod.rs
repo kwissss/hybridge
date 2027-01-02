@@ -340,6 +340,7 @@ mod purge_rechecks;
 mod purge_spare;
 mod purge_waiting_kicks;
 mod queries;
+mod query_facts;
 mod queued_sends;
 mod rank_demotion_previews;
 mod rank_demotion_reads;
