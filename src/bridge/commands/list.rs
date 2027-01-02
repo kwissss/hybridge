@@ -1,11 +1,10 @@
 use std::time::{Duration, Instant};
 
+use super::grouped_names::{Group, members_card};
 use super::{Category, Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::answer_style::plural;
-use crate::bridge::cards::GREEN;
-use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Mark};
+use crate::bridge::{Action, CommandAnswer, Core, Mark};
 
 pub const LIST: Definition = Definition {
     category: Some(Category::Guild),
@@ -31,33 +30,43 @@ fn list(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
             CommandAnswer::on_discord(card).private(),
         );
     }
-    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
-    let mut online = 0;
+    let dot = core.mark(Mark::Online);
     let members = core.members_by_rank();
-    let total = members.len();
+    let total = plural(members.len() as u64, "member");
+    let mut online = 0;
+    let mut ranks: Vec<(String, Vec<(String, String)>)> = Vec::new();
     for member in members {
-        let heading = format!(
-            "### {}",
-            member
-                .rank
-                .map_or_else(|| "Rank not known yet".into(), ToString::to_string)
-        );
-        if groups.last().is_none_or(|(last, _)| *last != heading) {
-            groups.push((heading, Vec::new()));
+        let rank = (member.rank).map_or_else(|| "Rank not known yet".into(), ToString::to_string);
+        if ranks.last().is_none_or(|(last, _)| *last != rank) {
+            ranks.push((rank, Vec::new()));
         }
+        let unmarked = member.name.to_string();
         let presence = member.uuid.map(|uuid| core.presence(uuid));
         let shown = match presence {
             Some(Presence::Online) => {
                 online += 1;
-                format!("{} {}", core.mark(Mark::Online), member.name)
+                format!("{dot}**{unmarked}**")
             }
-            _ => member.name.to_string(),
+            _ => unmarked.clone(),
         };
-        groups.last_mut().expect("pushed above").1.push(shown);
+        let (_, names) = ranks.last_mut().expect("pushed above");
+        names.push((shown, unmarked));
     }
-    let counted = plural(total as u64, "member");
-    let summary = format!("## {}\n{counted}, {online} online.", LIST.title);
-    let names = grouped(&groups, summary.len());
-    let card = Card::new(GREEN, None, vec![summary, names], Vec::new());
+    let (shown, unmarked): (Vec<Group>, Vec<Group>) = (ranks.into_iter())
+        .map(|(rank, names)| {
+            let (shown, unmarked) = names.into_iter().unzip();
+            (
+                Group::counted(&rank, shown),
+                Group::counted(&rank, unmarked),
+            )
+        })
+        .unzip();
+    let card = members_card(
+        format!("**{total}**"),
+        &shown,
+        Some(&unmarked),
+        core.listed_guild().as_ref(),
+        &format!("{online} online"),
+    );
     core.answer(invocation.requester, CommandAnswer::on_discord(card))
 }

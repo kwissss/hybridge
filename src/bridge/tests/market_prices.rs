@@ -419,7 +419,7 @@ fn help_lists_ah_only_while_auction_prices_are_on() {
         else {
             panic!("{actions:?}");
         };
-        let text = card_text(card);
+        let text = card.sections.join("\n");
         assert!(text.contains("`!bz`"), "{text}");
         assert_eq!(text.contains("!ah"), listed, "{text}");
         let lists = super::help_pages::listed(&settings, "!", "skyblock");

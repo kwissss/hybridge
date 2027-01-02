@@ -167,7 +167,7 @@ fn the_setup_checklist_says_why_the_bridge_stopped_reconnecting() {
     );
 }
 
-// The /status card up to the uptime, and its color.
+// The facts of the /status card up to the uptime, and its color.
 fn status(core: &mut Core, id: u64, at: Instant) -> (String, u32) {
     let answered = core.handle(slash("status", id, "t2"), at);
     let [
@@ -180,19 +180,19 @@ fn status(core: &mut Core, id: u64, at: Instant) -> (String, u32) {
     else {
         panic!("{answered:?}");
     };
-    let (states, _) = card.sections[0].split_once("\nUptime").unwrap();
+    let (states, _) = card.sections[1].split_once("\n**Uptime**").unwrap();
     (states.into(), card.color.unwrap())
 }
 
 #[test]
 fn status_names_a_mute_a_stop_and_a_missing_guild_until_each_ends() {
     let connected = (
-        "**Status**\nHypixel: connected\nDiscord: connected".to_string(),
+        "**Hypixel** · connected\n**Discord** · connected".to_string(),
         GREEN,
     );
     let hypixel = |state: &str| {
         (
-            format!("**Status**\nHypixel: {state}\nDiscord: connected"),
+            format!("**Hypixel** · {state}\n**Discord** · connected"),
             RED,
         )
     };

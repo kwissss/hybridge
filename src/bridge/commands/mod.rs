@@ -54,6 +54,7 @@ mod fossils;
 pub(super) mod fun;
 pub(super) mod garden;
 mod gifts;
+mod grouped_names;
 pub(super) mod guild;
 pub(super) mod guild_by_name;
 pub(super) mod guild_experience;

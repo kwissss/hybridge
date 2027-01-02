@@ -34,13 +34,7 @@ fn status_counts_the_discord_messages_that_wait_on_the_card_and_in_the_game() {
         actions[0],
         reply(
             "t1",
-            answer(
-                "Status",
-                &format!(
-                    "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m\nVersion: {VERSION}\n1 line waiting to send"
-                ),
-                GREEN
-            ),
+            status_card("1h 2m", "\n**Waiting to send** · 1 line"),
             false
         )
     );
@@ -57,15 +51,7 @@ fn slash_status_answers_at_once() {
     let (mut core, now) = settled_core();
     assert_eq!(
         core.handle(slash("status", 7, "t1"), now),
-        [reply(
-            "t1",
-            answer(
-                "Status",
-                &format!("Hypixel: connected\nDiscord: connected\nUptime: 5s\nVersion: {VERSION}"),
-                GREEN
-            ),
-            false
-        )]
+        [reply("t1", status_card("5s", ""), false)]
     );
 }
 
@@ -110,10 +96,14 @@ fn slash_online_waits_for_the_guild_list() {
         feed_online_list(&mut core, now),
         [Action::EditResponse {
             interaction: interaction("t1"),
-            card: answer(
-                "Online Members: 1 of 1",
-                "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`",
-                GREEN
+            card: sectioned(
+                &[
+                    "🟢**1 member online**",
+                    "**Guild Master** · 1
+`TIDEWATERRRRRRRR`",
+                    "-# Quiet Harbor Lanterns · 1 member",
+                ],
+                GREEN,
             )
         }]
     );
@@ -178,18 +168,7 @@ fn slash_cooldown_answers_only_the_user() {
         "{other:?}"
     );
     let later = core.handle(slash("status", 7, "t4"), now + Duration::from_secs(10));
-    assert_eq!(
-        later,
-        [reply(
-            "t4",
-            answer(
-                "Status",
-                &format!("Hypixel: connected\nDiscord: connected\nUptime: 15s\nVersion: {VERSION}"),
-                GREEN
-            ),
-            false
-        )]
-    );
+    assert_eq!(later, [reply("t4", status_card("15s", ""), false)]);
 }
 
 #[test]
@@ -233,20 +212,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
     for (channel, prefix) in [(GUILD_CHANNEL, "gc"), (OFFICER_CHANNEL, "oc")] {
         let (mut core, now) = settled_core();
         let actions = core.handle(slash_in(channel, "status", None), now);
-        assert_eq!(
-            actions[0],
-            reply(
-                "t1",
-                answer(
-                    "Status",
-                    &format!(
-                        "Hypixel: connected\nDiscord: connected\nUptime: 5s\nVersion: {VERSION}"
-                    ),
-                    GREEN
-                ),
-                false
-            )
-        );
+        assert_eq!(actions[0], reply("t1", status_card("5s", ""), false));
         assert_eq!(
             sends_over_time(&mut core, actions, now),
             [

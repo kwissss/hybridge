@@ -3,6 +3,7 @@ use std::ops::Range;
 use std::time::Instant;
 
 use super::catacombs::CATACOMBS;
+use super::grouped_names::{Group, all_names};
 use super::level::LEVEL;
 use super::link::LINK;
 use super::online::ONLINE;
@@ -405,34 +406,36 @@ fn rows(category: Category, settings: &Settings) -> Vec<String> {
 // The names only, because a card has no room for the descriptions of all commands.
 fn everything(settings: &Settings) -> Card {
     let prefix = settings.command_prefix();
-    let names = |definitions: &mut dyn Iterator<Item = &'static Definition>| {
-        let names: Vec<String> = definitions
+    let group = |title: &str, definitions: &mut dyn Iterator<Item = &'static Definition>| {
+        let names = definitions
             .filter(|definition| definition.is_on(settings))
             .map(|definition| match has_slash(definition) {
                 true => format!("`/{}`", definition.name),
                 false => format!("`{}`", game_name(definition, prefix)),
-            })
-            .collect();
-        names.join(", ")
+            });
+        Group::new(title, names.collect())
     };
     let help = HELP.name;
     let level = LEVEL.name;
     let guild = Category::Guild.name().to_lowercase();
-    let mut text = format!(
-        "`/{help} {level}` explains one command, and `/{help} {guild}` all commands of a \
+    let introduction = format!(
+        "### {}\n`/{help} {level}` explains one command, and `/{help} {guild}` all commands of a \
          category.\n-# Commands with `{prefix}` work in the bridge channels, and \
-         `{prefix}{help} {level}` does too.\n"
+         `{prefix}{help} {level}` does too.",
+        HELP.title
     );
-    for category in CATEGORIES {
-        if category.is_on(settings) {
-            let names = names(&mut category.commands());
-            text.push_str(&format!("**{}**\n{names}\n", category.name()));
-        }
-    }
+    let mut groups: Vec<Group> = (CATEGORIES.into_iter())
+        .filter(|category| category.is_on(settings))
+        .map(|category| group(category.name(), &mut category.commands()))
+        .collect();
     for level in [Level::Officer, Level::Admin] {
-        let names = names(&mut all().filter(|definition| definition.level == level));
-        text.push_str(&format!("**For {}**\n{names}\n", level.members()));
+        let mut commands = all().filter(|definition| definition.level == level);
+        groups.push(group(&format!("For {}", level.members()), &mut commands));
     }
-    let text = format!("{}\n-# {NOT_AFFILIATED}", text.trim_end());
-    Card::titled(HELP.title, &text, GREEN)
+    let sections = vec![
+        introduction,
+        all_names(&groups),
+        format!("-# {NOT_AFFILIATED}"),
+    ];
+    Card::new(GREEN, None, sections, Vec::new())
 }

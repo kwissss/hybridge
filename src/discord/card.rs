@@ -14,6 +14,8 @@ const FILE: &str = "head.png";
 // twilight refuses a post with a longer text component, although Discord allows 4000 characters in
 // a message.
 const TEXT: usize = 2000;
+// Stands between two names of a list, such as the one of /online.
+const DOT: &str = " · ";
 
 pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
     let url = match head {
@@ -78,7 +80,10 @@ fn texts(content: &str) -> Vec<Component> {
     while let Some((most, _)) = rest.char_indices().nth(TEXT) {
         let fits = &rest[..most];
         let (end, next) = (fits.rfind('\n').map(|end| (end, end + 1)))
-            .or_else(|| fits.rfind(", ").map(|end| (end + 1, end + 2)))
+            .or_else(|| {
+                let comma = fits.rfind(", ").map(|end| (end + 1, end + 2));
+                comma.max(fits.rfind(DOT).map(|end| (end, end + DOT.len())))
+            })
             .filter(|(end, _)| *end > 0)
             .unwrap_or((most, most));
         texts.push(text(&rest[..end]));
