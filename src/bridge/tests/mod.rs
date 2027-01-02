@@ -372,6 +372,7 @@ pub(crate) mod request_causes;
 mod request_limits;
 mod requirements;
 
+mod resent_messages;
 mod restarts;
 mod returning_players;
 mod role_answers;

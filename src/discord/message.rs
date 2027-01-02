@@ -16,6 +16,7 @@ pub(super) fn discord_message(
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
     test_webhook: Option<NonZeroU64>,
+    resuming: bool,
 ) -> DiscordMessage {
     // Discord leaves a forward's own content empty and sends one snapshot with it.
     let snapshot = (message.content.is_empty())
@@ -114,6 +115,7 @@ pub(super) fn discord_message(
         poll: (message.poll).map(|poll| poll.question.text.unwrap_or_default()),
         names,
         server: message.guild_id.map(Id::into_nonzero),
+        resent: resuming,
     }
 }
 

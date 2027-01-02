@@ -385,6 +385,7 @@ impl Core {
                 poll: None,
                 names: names.clone(),
                 server: None,
+                resent: false,
             };
             let rendered = in_game::render(
                 chat,
