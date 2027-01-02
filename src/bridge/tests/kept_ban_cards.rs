@@ -41,7 +41,7 @@ fn a_restart_posts_one_ban_card_for_a_banned_player_who_is_still_in_the_guild() 
 }
 
 #[test]
-fn a_restart_posts_no_ban_card_for_a_banned_player_who_left_text() {
+fn a_restart_posts_no_ban_card_for_a_banned_player_who_left() {
     let (mut core, now) = ready_core_with(Kept {
         bans: vec![left_to_officer()],
         ..ranked_kept()

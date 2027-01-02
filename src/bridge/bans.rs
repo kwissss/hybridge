@@ -31,8 +31,8 @@ pub struct Ban {
     pub at: SystemTime,
     // None for a ban without an end.
     pub until: Option<SystemTime>,
-    // The ban found the player in the guild and asked the officer whether to kick them, so a
-    // member list kicks nobody until the bridge sees the player outside the guild.
+    // The ban found the player in the guild and left the kick to an officer, so a member list
+    // kicks nobody until the bridge sees the player outside the guild.
     pub left_to_officer: bool,
     // The Discord accounts that were linked to the player while the ban ran. An unlink keeps them.
     pub accounts: BTreeSet<NonZeroU64>,
