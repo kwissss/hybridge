@@ -9,7 +9,7 @@ use super::head_places::head_place;
 use super::link_codes::UNDO;
 use super::link_message::sign_up_link_button;
 use super::marks::Mark;
-use super::{Action, Card, CommandAnswer, Core, Link, PlayerUuid, Requester};
+use super::{Action, Caller, Card, CommandAnswer, Core, Link, PlayerUuid, Requester};
 
 const COMPETITION: &str = "competition:";
 
@@ -96,7 +96,7 @@ impl Core {
                 return self.join_waitlist_after_link(link.discord, linked, requester, now);
             }
             Some(SignUpPlace::Competition(id)) => {
-                self.join_competition_after_link(link.discord, id, now)
+                self.join_competition_after_link(&Caller::Discord(link.discord), id, now)
             }
         };
         let mut actions = self.answer_linked_sign_up(&linked, then, requester);
