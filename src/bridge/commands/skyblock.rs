@@ -21,8 +21,8 @@ pub(super) const fn choice(
     }
 }
 
-// A word that the command reads itself with `pick`, because it has more names than the help shows or
-// is of more than one kind.
+// A word that the command reads itself, because it has more names than the help shows or is of more
+// than one kind.
 pub(super) const fn word(name: &'static str, description: &'static str) -> Argument {
     Argument {
         kind: Kind::Text,

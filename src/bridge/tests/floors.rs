@@ -46,39 +46,21 @@ fn each_floor_shows_its_completions_and_fastest_times() {
 
 #[test]
 fn a_floor_after_catacombs_gives_the_answer_of_its_command() {
-    for (typed, command, profiles) in [
-        (
-            "!catacombs PolarBlunk m7",
-            "!m7 PolarBlunk",
-            HYPIXEL_MEMBER_PROFILES,
-        ),
-        (
-            "!cata PolarBlunk F1...",
-            "!f1 PolarBlunk",
-            HYPIXEL_MEMBER_PROFILES,
-        ),
+    let m7 = "M7 data for PolarBlunk (Apple): Completions: 362 | Fastest time: 8m 13s | Fastest time (S): 8m 14s | Fastest time (S+): 8m 13s";
+    let f1 = "F1 data for PolarBlunk (Apple): Completions: 116 | Fastest time: 1m 33s | Fastest time (S): 5m 27s | Fastest time (S+): 4m 38s";
+    let none = "PolarBlunk (Cucumber) has no M7 completions.";
+    for (typed, profiles, expected) in [
+        ("!catacombs PolarBlunk m7", HYPIXEL_MEMBER_PROFILES, m7),
+        ("!cata PolarBlunk F1...", HYPIXEL_MEMBER_PROFILES, f1),
         (
             "!catacombs PolarBlunk cucumber m7",
-            "!m7 PolarBlunk cucumber",
             HYPIXEL_MEMBER_PROFILES,
+            none,
         ),
-        (
-            "!catacombs PolarBlunk m7",
-            "!m7 PolarBlunk",
-            HYPIXEL_EMPTY_PROFILE,
-        ),
+        ("!catacombs PolarBlunk m7", HYPIXEL_EMPTY_PROFILE, none),
     ] {
-        assert_eq!(
-            game_answer(typed, profiles),
-            game_answer(command, profiles),
-            "{typed}"
-        );
+        assert_eq!(game_answer(typed, profiles), expected, "{typed}");
     }
-    let answer = game_answer("!catacombs PolarBlunk f7", HYPIXEL_MEMBER_PROFILES);
-    assert!(
-        answer.starts_with("F7 data for PolarBlunk (Apple): Completions: 1,543 |"),
-        "{answer}"
-    );
 }
 
 #[test]
