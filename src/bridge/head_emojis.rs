@@ -264,7 +264,7 @@ impl Core {
     }
 }
 
-fn made(id: NonZeroU64) -> SystemTime {
+pub(super) fn made(id: NonZeroU64) -> SystemTime {
     UNIX_EPOCH + DISCORD_EPOCH + Duration::from_millis(id.get() >> 22)
 }
 

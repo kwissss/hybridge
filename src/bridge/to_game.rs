@@ -1,8 +1,9 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use super::commands::{Invocation, officer_prefix, works_in_game};
 use super::discord_text::OutsideText;
+use super::head_emojis::made;
 use super::lost_messages::Origin;
 use super::queued_line::LINE_AGE_LIMIT;
 use super::shown_name::ShownName;
@@ -15,9 +16,6 @@ const CUT: &str = "✂️";
 // Playful feedback that part of a message was censored. The message ID picks one,
 // so the core stays deterministic.
 const CENSORED: [&str; 9] = ["🫢", "🤐", "😳", "🧼", "👀", "🚨", "🤬", "🙅", "🪤"];
-
-// Discord counts the time in its IDs from the start of 2015.
-const DISCORD_EPOCH: Duration = Duration::from_millis(1_420_070_400_000);
 
 impl Core {
     pub(super) fn discord_message(&mut self, message: DiscordMessage, now: Instant) -> Vec<Action> {
@@ -110,9 +108,8 @@ impl Core {
         if !message.resent {
             return Duration::ZERO;
         }
-        let since_epoch = DISCORD_EPOCH + Duration::from_millis(message.id.get() >> 22);
         (self.wall_time(now))
-            .duration_since(UNIX_EPOCH + since_epoch)
+            .duration_since(made(message.id))
             .unwrap_or_default()
     }
 

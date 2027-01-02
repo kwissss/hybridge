@@ -9,7 +9,8 @@ use super::send_queue::SendQueue;
 use super::{Action, Chat, LostReason};
 
 // Guild chat is instant messaging, so a chat line or a guild command that someone waits for
-// never goes after this long in the queue.
+// never goes after this long. The time counts from when the bridge got it, or for a message that
+// Discord sent again, from when its author wrote it.
 pub(super) const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
 
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
