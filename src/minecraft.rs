@@ -74,6 +74,16 @@ struct Session {
     try_limit: TryLimit,
 }
 
+impl Session {
+    // azalea looks up the address before the first event, which sets the client.
+    fn problem(&self, after_lookup: &str) -> String {
+        if self.client.is_none() {
+            return format!("Cannot find the address of {SERVER}.");
+        }
+        after_lookup.into()
+    }
+}
+
 // azalea needs a Default state, so the channels are optional although run always sets them.
 #[derive(Clone, Component, Default)]
 struct State {
@@ -166,13 +176,7 @@ pub async fn run(
                         (session.failures, None)
                     } else {
                         error!("the Minecraft client stopped, logging in again");
-                        // azalea looks up the address before the first event, and it stops at once
-                        // when that fails.
-                        let problem = if session.client.is_none() {
-                            format!("Cannot find the address of {SERVER}.")
-                        } else {
-                            "The Minecraft client stopped.".into()
-                        };
+                        let problem = session.problem("The Minecraft client stopped.");
                         (session.failures + 1, Some(problem))
                     }
                 };
@@ -183,12 +187,15 @@ pub async fn run(
                 continue;
             }
             () = no_answer(&session) => {
-                warn!(error = NO_ANSWER, "cannot connect to Minecraft");
-                let _ = events.send(Event::ConnectFailed(NO_ANSWER.into())).await;
-                let session = session
-                    .lock()
-                    .expect("no handler panics while it holds the lock");
-                carried_failures = Some(session.failures + 1);
+                let (failures, problem) = {
+                    let session = session
+                        .lock()
+                        .expect("no handler panics while it holds the lock");
+                    (session.failures + 1, session.problem(NO_ANSWER))
+                };
+                warn!(error = problem, "cannot connect to Minecraft");
+                carried_failures = Some(failures);
+                let _ = events.send(Event::ConnectFailed(problem)).await;
                 false
             }
             Some(()) = start.recv() => {

@@ -8,7 +8,6 @@ use super::Session;
 const LIMIT: Duration = Duration::from_secs(60);
 pub(super) const NO_ANSWER: &str = "no answer within 60 seconds";
 
-// The time limit of a try to get into the game.
 #[derive(Default)]
 pub(super) enum TryLimit {
     #[default]
@@ -22,7 +21,6 @@ impl TryLimit {
         *self = Self::Running(now);
     }
 
-    // The account got into the game, or the try failed.
     pub(super) fn end(&mut self) {
         *self = Self::NoTry;
     }
@@ -41,8 +39,8 @@ impl TryLimit {
     }
 }
 
-// Ends once the time of a try is up. The check holds the lock of the session, so the account does
-// not get into the game while the bridge gives up.
+// The check holds the lock of the session, so the core never gets both the login and the failure of
+// one try.
 pub(super) async fn no_answer(session: &Mutex<Session>) {
     loop {
         tokio::time::sleep(Duration::from_secs(1)).await;
