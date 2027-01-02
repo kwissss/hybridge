@@ -25,9 +25,9 @@ use tracing::{debug, error, info, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::queue::InMemoryQueue;
 use twilight_gateway::{
-    ConfigBuilder, Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
+    ConfigBuilder, Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, ShardState,
+    StreamExt as _,
 };
-use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
 use twilight_model::application::interaction::{
     Interaction as DiscordInteraction, InteractionData, InteractionType,
@@ -44,13 +44,14 @@ use crate::bridge::{
 use crate::instruments::{Instruments, Queue};
 use crate::telemetry::{self, Linked};
 use application::Application;
+use http::CurrentClient;
 use message::discord_message;
 use slash_commands::{arguments, focused};
 
 pub async fn run_gateway(
     token: String,
     test_webhook: Option<NonZeroU64>,
-    client: Arc<Client>,
+    client: Arc<CurrentClient>,
     application: Arc<Application>,
     events: mpsc::Sender<Event>,
     priority: Linked<Event>,
@@ -201,7 +202,10 @@ pub async fn run_gateway(
             Ok(GatewayEvent::MessageCreate(message))
                 if matches!(message.kind, MessageType::Regular | MessageType::Reply) =>
             {
-                let message = discord_message(message.message, &cache, own_id, test_webhook);
+                // Discord sends what the bridge missed before the end of the resume.
+                let resuming = shard.state() == ShardState::Resuming;
+                let message =
+                    discord_message(message.message, &cache, own_id, test_webhook, resuming);
                 Event::DiscordMessage(Box::new(message))
             }
             Ok(GatewayEvent::MessageCreate(message)) => Event::OtherMessage(MessageRef {

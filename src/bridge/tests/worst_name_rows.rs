@@ -20,7 +20,7 @@ use super::worst_names::{Asked, Row, longest_competition, members_of, types};
 use super::worst_profile::{PROFILE_ID, profiles};
 use super::*;
 
-fn known(player: &str) -> Kept {
+pub(super) fn known(player: &str) -> Kept {
     Kept {
         player_names: directory_knows(&[player]),
         ..Kept::default()
@@ -186,13 +186,6 @@ fn unlinked(player: &str) -> Asked {
     };
     let (core, now) = settled_core_with(kept);
     (core, now, vec![types(player, "!unlink")])
-}
-
-fn boop(player: &str) -> Asked {
-    let (core, now) = settled_core_with(known(player));
-    let booped = line(&format!("To [MVP+] {player}: Boop!"));
-    let question = types(player, &format!("!boop {player}"));
-    (core, now, vec![question, booped])
 }
 
 // The first four members have a high Coleweight. The fifth one's has no comma, so it could join a
@@ -490,7 +483,6 @@ pub(super) const ROWS: &[Row] = &[
             "{player} has 123,400,000 Bingo points from 1,234 events, and 20 of 20 goals in the current one.",
         ],
     ),
-    ("boop", boop, &["Booped {player}."]),
     (
         "8ball",
         |player| fun(player, "!8ball Will it fit?", &[(12, 7)]),

@@ -50,7 +50,7 @@ pub(super) trait GuildCommand: Send + 'static {
 
     // The plain words for Hypixel's refusal of a repeated message. None for a line that sends no
     // message.
-    fn repeat_refusal(&self) -> Option<&'static str> {
+    fn repeat_refusal(&self) -> Option<String> {
         None
     }
 
