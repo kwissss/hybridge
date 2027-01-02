@@ -259,9 +259,9 @@ impl Core {
             let section = format!(
                 "### {}\n**{}** · {}{planned}\n-# Hypixel status · [View the {noun}]({STATUS_PAGE}/incidents/{})",
                 OutsideText::from(update.name),
-                update.status.shown(),
+                OutsideText::from(update.status.shown()),
                 OutsideText::from(update.body),
-                update.page,
+                OutsideText::from(update.page),
             );
             actions.extend(self.post_news(alert(section, update.status.color())));
             let body = update.body.split_whitespace().collect::<Vec<_>>().join(" ");

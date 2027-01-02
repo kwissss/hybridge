@@ -146,6 +146,7 @@ mod guild_notifications;
 mod guild_of;
 mod guild_settings;
 mod head_emojis;
+mod head_places;
 mod held_demotions;
 mod help;
 mod help_cards;

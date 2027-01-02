@@ -191,6 +191,25 @@ fn a_new_incident_and_each_new_update_post_once_in_guild_chat_and_on_discord() {
     assert_eq!(posts_and_lines(&mut core, actions, now), vec![]);
 }
 
+// The ID and the status of the incident hold what the core writes for Steve's head.
+#[test]
+fn an_incident_makes_no_head_place() {
+    let place = super::super::head_places::head_place(Some(STEVE));
+    let (mut core, now) = news_core(Kept::default());
+    let later = now + READ_INTERVAL;
+    core.handle(super::head_emojis::listed(&[(STEVE.as_str(), 77)]), now);
+    core.handle(fetched(Fetch::HypixelStatus, STATUS_BEFORE_INCIDENT), now);
+    let status = STATUS_INVESTIGATING
+        .replace("c2jh830qr3s7", &place)
+        .replace("\"investigating\"", &format!("\"{place}\""));
+    let actions = format!(
+        "{:?}",
+        core.handle(fetched(Fetch::HypixelStatus, &status), later)
+    );
+    assert!(actions.contains("View the incident"), "{actions}");
+    assert!(!actions.contains(&format!("<:{STEVE}")), "{actions}");
+}
+
 #[test]
 fn a_failed_read_posts_nothing_and_keeps_what_the_bridge_knows() {
     let (mut core, now) = news_core(Kept::default());

@@ -141,7 +141,10 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
             ),
             card_to(
                 GUILD_CHANNEL,
-                notification("Alice (Discord) has muted [VIP] Steve for 1h", RED)
+                guild_notifications::notification_text(
+                    "Alice (Discord) muted **[VIP] Steve** for 1h",
+                    RED
+                )
             ),
         ]
     );
