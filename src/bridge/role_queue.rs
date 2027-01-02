@@ -76,7 +76,7 @@ impl RoleQueue {
             .filter_map(move |sync| sync.pending(role))
     }
 
-    // Several full syncs in a row would each read the server's members. While one read has not
+    // Several full syncs in a row would each read the linked members. While one read has not
     // ended, the next one waits here, where a later full sync joins it.
     fn has_room(&self, job: &Action) -> bool {
         let held = matches!(job, Action::ReadLinkedMembers { .. })

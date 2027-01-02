@@ -34,6 +34,7 @@ use crate::bridge::{ByKey, Core, Event, Key, SettingValue, Settings, StopReason}
 use crate::config::{Config, HEALTH_PORT};
 use crate::core_loop::{core_stall, run_core};
 use crate::discord::application::Application;
+use crate::discord::gateway_members::GatewayMembers;
 use crate::discord::http::CurrentClient;
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
@@ -168,9 +169,11 @@ async fn main() -> ExitCode {
     let (edits, mut edit_worker) = effects::spawn_queue();
     // A stop does not wait for this queue, because the next start compares the commands again.
     let (slash_commands, mut command_worker) = effects::spawn_queue();
-    let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
+    let gateway_members = Arc::new(GatewayMembers::new());
+    let (role_jobs, mut role_worker) =
+        discord::role_sync::spawn(discord.clone(), gateway_members.clone(), priority.clone());
     let panel_poster = Arc::new(PanelPoster::new(discord.clone(), application.clone()));
-    let member_finder = Arc::new(MemberFinder::new(discord.clone()));
+    let member_finder = Arc::new(MemberFinder::new(discord));
     let settings = Settings::new(
         keys.map(|key| key.is_some()),
         wall_start,
@@ -197,8 +200,8 @@ async fn main() -> ExitCode {
     let gateway = tokio::spawn(discord::run_gateway(
         token,
         test_webhook,
-        discord,
         application,
+        gateway_members,
         events.clone(),
         priority.clone(),
         instruments.clone(),

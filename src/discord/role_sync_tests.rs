@@ -1,12 +1,10 @@
 use std::num::NonZeroU64;
 
-use twilight_model::oauth::ApplicationFlags;
-
-use super::linked_members::{LinkedMember, LinkedMembers, before_read, list_is_faster};
+use super::linked_members::{LinkedMember, LinkedMembers};
 use super::role_sync::{Changes, RoleJob, changes, role_answer, role_failure};
 use crate::bridge::{Event, MemberSync, NicknameResult, RoleResult, SyncOutcome};
 
-fn ids(values: &[u64]) -> Vec<NonZeroU64> {
+pub(super) fn ids(values: &[u64]) -> Vec<NonZeroU64> {
     values
         .iter()
         .map(|&id| NonZeroU64::new(id).unwrap())
@@ -189,7 +187,7 @@ fn a_lost_role_sync_answers_failed_for_every_role() {
 }
 
 // A sync that gives 31, takes 34, and sets the nickname Steve, unless the member has 40.
-fn steve_sync(server: u64) -> MemberSync {
+pub(super) fn steve_sync(server: u64) -> MemberSync {
     MemberSync {
         server: NonZeroU64::new(server),
         member: ids(&[7])[0],
@@ -208,7 +206,7 @@ fn read_with(roles: &[u64], nickname: Option<&str>) -> LinkedMembers {
         roles: ids(roles),
         nickname: nickname.map(Into::into),
     };
-    LinkedMembers::from_list(ids(&[800])[0], Ok(vec![(ids(&[7])[0], steve)]))
+    LinkedMembers::new(ids(&[800])[0], [(ids(&[7])[0], steve)].into())
 }
 
 fn as_wanted(nickname: NicknameResult) -> SyncOutcome {
@@ -251,41 +249,4 @@ fn an_entry_serves_one_role_sync() {
 fn an_entry_answers_no_role_sync_on_another_server() {
     let mut read = read_with(&[31], Some("Steve"));
     assert_eq!(read.answer(&steve_sync(801)), None);
-}
-
-#[test]
-fn without_the_intent_or_the_list_every_member_needs_a_read() {
-    let intent = ApplicationFlags::GATEWAY_GUILD_MEMBERS_LIMITED;
-    assert!(before_read(Ok(intent)).is_none(), "the list is read");
-    let without = [
-        ("no intent", before_read(Ok(ApplicationFlags::empty()))),
-        ("unreadable flags", before_read(Err("no answer".into()))),
-        (
-            "a failed list",
-            Some(LinkedMembers::from_list(
-                ids(&[800])[0],
-                Err("no answer".into()),
-            )),
-        ),
-    ];
-    for (case, read) in without {
-        let mut read = read.unwrap_or_else(|| panic!("{case} rules out the list"));
-        assert_eq!(read.answer(&steve_sync(800)), None, "{case}");
-    }
-}
-
-#[test]
-fn the_list_is_read_only_when_it_is_faster_than_one_read_for_each_member() {
-    let cases = [
-        ("a small server", Some(150), 69, true),
-        ("a large server", Some(118_500), 69, false),
-        ("as many reads as one page takes", Some(999), 5, true),
-        ("one read less", Some(999), 4, false),
-        ("a full page needs a second one", Some(1000), 9, false),
-        ("as many reads as two pages take", Some(1000), 10, true),
-        ("no count", None, 69, false),
-    ];
-    for (case, on_server, linked, expected) in cases {
-        assert_eq!(list_is_faster(on_server, linked), expected, "{case}");
-    }
 }

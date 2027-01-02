@@ -9,7 +9,7 @@ use crate::telemetry;
 
 // The posters share one, so Discord is asked for the ID at most once after a start.
 pub struct Application {
-    client: Arc<CurrentClient>,
+    pub(super) client: Arc<CurrentClient>,
     id: OnceCell<Id<ApplicationMarker>>,
     ready: SetOnce<()>,
 }

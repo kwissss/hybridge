@@ -17,7 +17,7 @@ use crate::telemetry;
 const SEARCH_LIMIT: u16 = 1000;
 
 // Discord's largest page of server members.
-pub(super) const PAGE: u16 = 1000;
+const PAGE: u16 = 1000;
 
 // In traces of a server with more than 100,000 members, a page of the list took about 2 seconds,
 // so a list of this many takes about 20 seconds.
@@ -95,7 +95,7 @@ impl MemberFinder {
 
 // What `keep` makes of each member of the server. Discord lists the members by ID, a page at a
 // time, and only for a bot with the Server Members intent.
-pub(super) async fn list_members<T>(
+async fn list_members<T>(
     client: &CurrentClient,
     server: Id<GuildMarker>,
     keep: impl Fn(Member) -> Option<T>,
@@ -118,7 +118,7 @@ pub(super) async fn list_members<T>(
 }
 
 // One try, because the next call reads the flags again.
-pub(super) async fn application_flags(client: &CurrentClient) -> Result<ApplicationFlags, Error> {
+async fn application_flags(client: &CurrentClient) -> Result<ApplicationFlags, Error> {
     flags_of(read_answer(client, client.current_user_application()).await?)
 }
 
@@ -156,7 +156,7 @@ pub(super) fn from_count(count: Result<Option<u64>, Error>) -> Option<ServerMemb
 }
 
 // About how many members the server has, which Discord gives in one request.
-pub(super) async fn member_count(
+async fn member_count(
     client: &CurrentClient,
     server: Id<GuildMarker>,
 ) -> Result<Option<u64>, Error> {
