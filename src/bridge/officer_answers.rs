@@ -22,7 +22,6 @@ pub(super) fn reason_fact(reason: &str) -> String {
     format!("**Reason** · {}", OutsideText::from(reason))
 }
 
-// An answer in one section.
 pub(super) fn answer_card(text: String, color: u32) -> Card {
     Card::new(color, None, vec![text], Vec::new())
 }
@@ -114,7 +113,6 @@ impl OfficerAction {
         bold_player(self.player_uuid(), self.player.as_str())
     }
 
-    // The red button of its question.
     pub(super) fn confirm_label(&self) -> &'static str {
         match self.work {
             Work::RemoveSavedLogin => "Remove login",

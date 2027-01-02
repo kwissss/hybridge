@@ -23,13 +23,13 @@ const CHECK: &str = "check:";
 // The question that a button or a form belongs to, as its ID names it: `600:kick`. The command
 // tells the officer what to run again once the question expired.
 #[derive(Clone, Copy)]
-pub(in crate::bridge) struct Question<'a> {
+pub(in crate::bridge) struct QuestionId<'a> {
     id: Option<NonZeroU64>,
     // None on a question from before the IDs had it.
     command: Option<&'a str>,
 }
 
-impl<'a> Question<'a> {
+impl<'a> QuestionId<'a> {
     fn parse(text: &'a str) -> Self {
         let (id, command) = match text.split_once(':') {
             Some((id, command)) => (id, Some(command)),
@@ -43,14 +43,14 @@ impl<'a> Question<'a> {
 }
 
 // Whether the button confirms or cancels, and its question.
-pub(in crate::bridge) fn confirmation_button(id: &str) -> Option<(bool, Question<'_>)> {
+pub(in crate::bridge) fn confirmation_button(id: &str) -> Option<(bool, QuestionId<'_>)> {
     id.strip_prefix(CONFIRM)
-        .map(|id| (true, Question::parse(id)))
-        .or_else(|| Some((false, Question::parse(id.strip_prefix(CANCEL)?))))
+        .map(|id| (true, QuestionId::parse(id)))
+        .or_else(|| Some((false, QuestionId::parse(id.strip_prefix(CANCEL)?))))
 }
 
-pub(in crate::bridge) fn check_form(id: &str) -> Option<Question<'_>> {
-    Some(Question::parse(id.strip_prefix(CHECK)?))
+pub(in crate::bridge) fn check_form(id: &str) -> Option<QuestionId<'_>> {
+    Some(QuestionId::parse(id.strip_prefix(CHECK)?))
 }
 
 impl Core {
@@ -99,7 +99,7 @@ impl Core {
         &mut self,
         press: Press,
         confirmed: bool,
-        question: Question,
+        question: QuestionId,
         now: Instant,
     ) -> Vec<Action> {
         let interaction = press.interaction;
@@ -142,7 +142,7 @@ impl Core {
     pub(in crate::bridge) fn name_check_submitted(
         &mut self,
         submit: Press,
-        question: Question,
+        question: QuestionId,
         now: Instant,
     ) -> Vec<Action> {
         let Press {
