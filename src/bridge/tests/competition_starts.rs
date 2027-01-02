@@ -1,8 +1,6 @@
 use super::competition_world::{World, november};
 use super::*;
 
-const SIGN_UP: &str =
-    "-# You need a linked Minecraft account. Run /link first, or type `!comp join` in guild chat.";
 const PLANNED_LINE: &str = "Winter Rush starts on 2023-11-16. Whoever gains the most Coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
 const STARTED_LINE: &str = "Winter Rush has started. Whoever gains the most Coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
 const EVERYONE: [PlayerUuid; 4] = [STEVE, ALEX, BOB, CARL];
@@ -29,11 +27,9 @@ fn a_planned_competition_gets_a_card_with_buttons_and_a_line() {
     // Midnight of the 16th, and the end of the 18th.
     assert_eq!(
         shown(card),
-        format!(
-            "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
+        "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
              **Starts** · <t:1700092800:F>, <t:1700092800:R>\n**Ends** · <t:1700352000:F>\n\
-             Nobody has signed up yet.\n{SIGN_UP}"
-        )
+             Nobody has signed up yet."
     );
     assert_eq!(buttons(card), [("Join", false), ("Leave", false)]);
     assert_eq!(world.lines, [PLANNED_LINE]);
@@ -58,11 +54,10 @@ fn planned(name: &str) -> World {
 }
 
 fn started_card() -> String {
-    format!(
-        "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
+    "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
          **Started** · <t:1700092800:F>\n**Ends** · <t:1700352000:F>, <t:1700352000:R>\n\
-         Nobody has signed up yet.\n{SIGN_UP}"
-    )
+         Nobody has signed up yet."
+        .to_string()
 }
 
 #[test]

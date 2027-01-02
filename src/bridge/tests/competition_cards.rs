@@ -4,8 +4,6 @@ use super::competition_world::november;
 use super::*;
 
 const QUESTION: &str = "## 🏆 Winter Rush\nWho gains the most Coleweight?";
-const NOTE: &str =
-    "-# You need a linked Minecraft account. Run /link first, or type `!comp join` in guild chat.";
 const COUNTS: [(&[&str], &str); 3] = [
     (&[], "Nobody has signed up yet."),
     (&["Alex"], "**1** member has signed up."),
@@ -29,7 +27,6 @@ fn a_planned_competition_shows_its_dates_as_facts_and_its_count() {
                 "**Starts** · <t:1700092800:F>, <t:1700092800:R>\n\
                  **Ends** · <t:1700352000:F>",
                 count,
-                NOTE,
             ]
         );
         let red: Vec<(&str, bool)> = (card.buttons.iter())
@@ -47,7 +44,7 @@ fn a_running_competition_shows_the_first_three_only_after_a_gain() {
         let mut world = signed_up("cards-running", players);
         world.go_to(november(16, 0, 5));
         let card = world.posts.last().unwrap();
-        assert_eq!(card.sections, [QUESTION, dates, count, NOTE]);
+        assert_eq!(card.sections, [QUESTION, dates, count]);
         world.weigh(&[(ALEX, 101.5)]);
         world.forget();
         world.go_to(november(17, 0, 10));
@@ -57,6 +54,6 @@ fn a_running_competition_shows_the_first_three_only_after_a_gain() {
         }
         let (_, card, _) = world.edits.last().unwrap();
         let podium = "🥇 **Alex** · 1.5\n-# The last daily read was <t:1700179200:R>.";
-        assert_eq!(card.sections, [QUESTION, podium, dates, count, NOTE]);
+        assert_eq!(card.sections, [QUESTION, podium, dates, count]);
     }
 }

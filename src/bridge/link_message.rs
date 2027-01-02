@@ -8,6 +8,7 @@ use super::commands::next_rank::NEXT_RANK;
 use super::commands::requirements::REQUIREMENTS;
 use super::disabled::Feature;
 use super::guild_minimums::Check;
+use super::linked_sign_ups::SignUpPlace;
 use super::member_list::Membership;
 use super::posts::Owner;
 use super::profile_links::Fallback;
@@ -103,6 +104,11 @@ pub(super) fn link_button() -> Button {
     button("link", "Link my account")
 }
 
+// After the link, the member signs up at this place.
+pub(super) fn sign_up_link_button(place: SignUpPlace) -> Button {
+    button(&format!("link:{place}"), "Link my account")
+}
+
 // It answers in every message that holds it, also in a direct message.
 pub(super) fn progress_button() -> Button {
     button("rank", "Check my progress")
@@ -131,11 +137,18 @@ impl Core {
         action: &str,
         now: Instant,
     ) -> Vec<Action> {
+        let (action, sign_up) = match action.split_once(':') {
+            Some((action, place)) => (action, SignUpPlace::parse(place)),
+            None => (action, None),
+        };
         match action {
             "link" if self.settings.lookups() => vec![Action::Respond {
                 interaction: press.interaction,
                 response: Response::Modal {
-                    id: format!("{LINK_MESSAGE}name"),
+                    id: match sign_up {
+                        Some(place) => format!("{LINK_MESSAGE}name:{place}"),
+                        None => format!("{LINK_MESSAGE}name"),
+                    },
                     title: "Link your account".into(),
                     label: "Minecraft name".into(),
                     description: "Hybridge checks your Hypixel profile for your Discord name."
@@ -145,13 +158,14 @@ impl Core {
             "link" => self.start_link(
                 press.user,
                 &press.username,
+                sign_up,
                 Requester::press(press.interaction),
                 now,
             ),
             "name" => {
                 let requester = Requester::press(press.interaction);
                 let name = press.values.concat().trim().to_string();
-                let fallback = Fallback::ReasonAndCode;
+                let fallback = Fallback::ReasonAndCode(sign_up);
                 self.start_profile_link(press.user, &press.username, name, requester, fallback, now)
             }
             "rank" => self.progress_pressed(press, now),

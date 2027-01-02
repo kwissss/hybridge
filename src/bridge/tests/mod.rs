@@ -203,6 +203,7 @@ mod level_with_overflow;
 mod limbo;
 mod limited_commands;
 mod line_kinds;
+mod link_and_sign_up;
 mod link_answers;
 mod link_members;
 mod link_members_large_server;

@@ -52,7 +52,13 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
                 let hint = CommandAnswer::on_discord(core.link_hint(member)).private();
                 core.answer(invocation.requester, hint)
             }
-            None => core.start_link(member, &invocation.username, invocation.requester, now),
+            None => core.start_link(
+                member,
+                &invocation.username,
+                None,
+                invocation.requester,
+                now,
+            ),
         },
     }
 }

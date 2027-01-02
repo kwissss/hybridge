@@ -7,6 +7,7 @@ use crate::bridge::asking::Asking;
 use crate::bridge::cards::{GREEN, RED, unix};
 use crate::bridge::coleweight::{Reading, top};
 use crate::bridge::guild_minimums::{Check, LevelAnswer, PlaceAnswer};
+use crate::bridge::linked_sign_ups::{AfterLink, SignUpPlace, link_first};
 use crate::bridge::lookups::PLAYER_TTL;
 use crate::bridge::player_api::ActiveProfiles;
 use crate::bridge::questions::{PlayerRead, Question};
@@ -21,6 +22,7 @@ const PLACE_NOT_CHECKED: &str = "Hybridge couldn't check your Coleweight. Try ag
 const NO_COLEWEIGHT: &str =
     "Hybridge couldn't check your Coleweight, because ninjune.dev has none for you.";
 const HIDDEN_API: &str = "Your SkyBlock API is hidden, so Hybridge can't check your Coleweight. Turn on Skills and Collections in the SkyBlock Menu under Settings, API Settings, then press Join again in a minute.";
+pub(in crate::bridge) const IN_GUILD: &str = "You are already in the guild.";
 pub(super) const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
 
 #[derive(Default)]
@@ -36,6 +38,14 @@ pub(in crate::bridge) struct LevelChecks {
 pub(in crate::bridge) struct SignUp {
     member: NonZeroU64,
     requester: Requester,
+    // The sentence about the link that this sign-up came with, which starts its final answer.
+    linked: Option<String>,
+}
+
+enum Refused {
+    NoLink,
+    // The answer with its color.
+    Told(String, u32),
 }
 
 impl LevelChecks {
@@ -46,21 +56,41 @@ impl LevelChecks {
 
 impl Core {
     pub(super) fn join_pressed(&mut self, press: Press, now: Instant) -> Vec<Action> {
-        let cause = Cause::Waitlist(press.user);
         let sign_up = SignUp {
             member: press.user,
             requester: Requester::press(press.interaction),
+            linked: None,
         };
+        self.start_sign_up(sign_up, now)
+    }
+
+    pub(in crate::bridge) fn join_waitlist_after_link(
+        &mut self,
+        member: NonZeroU64,
+        linked: String,
+        requester: Requester,
+        now: Instant,
+    ) -> Vec<Action> {
+        let sign_up = SignUp {
+            member,
+            requester,
+            linked: Some(linked),
+        };
+        self.start_sign_up(sign_up, now)
+    }
+
+    fn start_sign_up(&mut self, sign_up: SignUp, now: Instant) -> Vec<Action> {
+        let cause = Cause::Waitlist(sign_up.member);
         let uuid = match self.may_sign_up(sign_up.member) {
             Ok(uuid) => uuid,
-            Err((text, color)) => return self.sign_up_answer(sign_up.requester, &text, color),
+            Err(refused) => return self.refuse_sign_up(sign_up, refused),
         };
         if self.settings.level_check() != Check::Runs {
             return self.check_place(sign_up, uuid, now);
         }
         let checks = &mut self.waitlist.level_checks;
         if (checks.failed_at).is_some_and(|at| now.duration_since(at) < FAILED_PAUSE) {
-            return self.sign_up_answer(sign_up.requester, NOT_CHECKED, RED);
+            return self.sign_up_answer(sign_up, NOT_CHECKED, RED);
         }
         let (wait, requester) = sign_up.requester.waits(true);
         checks.asking.push(
@@ -85,7 +115,7 @@ impl Core {
         let asking = &mut self.waitlist.level_checks.asking_place;
         withdrawn.extend(asking.extract_if(|sign_up| sign_up.member == member));
         (withdrawn.into_iter())
-            .flat_map(|sign_up| self.sign_up_answer(sign_up.requester, LEFT_FIRST, GREEN))
+            .flat_map(|sign_up| self.sign_up_answer(sign_up, LEFT_FIRST, GREEN))
             .collect()
     }
 
@@ -113,15 +143,15 @@ impl Core {
         let refused = match (self.may_sign_up(sign_up.member), answer) {
             (Err(refused), _) => Some(refused),
             (Ok(_), LevelAnswer::NoMinimum) => None,
-            (Ok(uuid), _) if uuid != asked => Some((NOT_CHECKED.into(), RED)),
-            (Ok(_), LevelAnswer::Failed { .. }) => Some((NOT_CHECKED.into(), RED)),
-            (Ok(_), LevelAnswer::NoProfile { min }) => Some((
+            (Ok(uuid), _) if uuid != asked => Some(Refused::Told(NOT_CHECKED.into(), RED)),
+            (Ok(_), LevelAnswer::Failed { .. }) => Some(Refused::Told(NOT_CHECKED.into(), RED)),
+            (Ok(_), LevelAnswer::NoProfile { min }) => Some(Refused::Told(
                 format!(
                     "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED} {next_read}"
                 ),
                 RED,
             )),
-            (Ok(_), LevelAnswer::Below { level, min }) => Some((
+            (Ok(_), LevelAnswer::Below { level, min }) => Some(Refused::Told(
                 format!(
                     "You're level {level}, and the guild asks for {min}. {ONCE_REACHED} {next_read}"
                 ),
@@ -130,7 +160,7 @@ impl Core {
             (Ok(_), LevelAnswer::Met { .. }) => None,
         };
         match refused {
-            Some((text, color)) => self.sign_up_answer(sign_up.requester, &text, color),
+            Some(refused) => self.refuse_sign_up(sign_up, refused),
             None => self.check_place(sign_up, asked, now),
         }
     }
@@ -164,11 +194,13 @@ impl Core {
         for sign_up in self.waitlist.level_checks.asking_place.collect(asked) {
             let refused = match self.may_sign_up(sign_up.member) {
                 Err(refused) => Some(refused),
-                Ok(uuid) if uuid != asked => Some((PLACE_NOT_CHECKED.into(), RED)),
-                Ok(_) => self.place_refusal(reading).map(|text| (text, RED)),
+                Ok(uuid) if uuid != asked => Some(Refused::Told(PLACE_NOT_CHECKED.into(), RED)),
+                Ok(_) => self
+                    .place_refusal(reading)
+                    .map(|text| Refused::Told(text, RED)),
             };
             actions.extend(match refused {
-                Some((text, color)) => self.sign_up_answer(sign_up.requester, &text, color),
+                Some(refused) => self.refuse_sign_up(sign_up, refused),
                 None => self.join_queue(sign_up, now),
             });
         }
@@ -191,29 +223,26 @@ impl Core {
         }
     }
 
-    // The player whose level counts, or the answer with its color when the member cannot join
-    // the queue.
-    fn may_sign_up(&self, member: NonZeroU64) -> Result<PlayerUuid, (String, u32)> {
+    // The player whose level counts, or why the member cannot join the queue.
+    fn may_sign_up(&self, member: NonZeroU64) -> Result<PlayerUuid, Refused> {
         if !self.waitlist_open() {
-            return Err(("The waitlist is closed.".into(), RED));
+            return Err(Refused::Told("The waitlist is closed.".into(), RED));
         }
         if self.waitlist.offer_index(member).is_some() {
             let text = "You have an offer already. Check your DMs.";
-            return Err((text.into(), GREEN));
+            return Err(Refused::Told(text.into(), GREEN));
         }
         if let Some(index) = self.waitlist.queue_index(member) {
             let text = format!("You are number {} on the waitlist.", index + 1);
-            return Err((text, GREEN));
+            return Err(Refused::Told(text, GREEN));
         }
         let refused = match self.eligibility(member) {
             Eligibility::Eligible(uuid) | Eligibility::NotKnownYet(uuid) => return Ok(uuid),
-            Eligibility::NoLink => {
-                "You need a linked Minecraft account to join the waitlist. Run /link first."
-            }
-            Eligibility::InGuild => "You are already in the guild.",
+            Eligibility::NoLink => return Err(Refused::NoLink),
+            Eligibility::InGuild => IN_GUILD,
             Eligibility::Banned => "You are banned from the guild, so you can't join the waitlist.",
         };
-        Err((refused.into(), RED))
+        Err(Refused::Told(refused.into(), RED))
     }
 
     fn join_queue(&mut self, sign_up: SignUp, now: Instant) -> Vec<Action> {
@@ -222,13 +251,34 @@ impl Core {
             "You're number {} on the waitlist. You get a DM when a slot is yours.",
             self.waitlist.queue.len()
         );
-        let mut actions = self.sign_up_answer(sign_up.requester, &text, GREEN);
+        let mut actions = self.sign_up_answer(sign_up, &text, GREEN);
         actions.extend(self.follow_up(vec![Change::JoinedQueue], now));
         actions
     }
 
-    fn sign_up_answer(&mut self, requester: Requester, text: &str, color: u32) -> Vec<Action> {
-        let card = Card::titled("Waitlist", text, color);
-        self.answer(requester, CommandAnswer::on_discord(card).private())
+    fn refuse_sign_up(&mut self, sign_up: SignUp, refused: Refused) -> Vec<Action> {
+        match refused {
+            Refused::Told(text, color) => self.sign_up_answer(sign_up, &text, color),
+            // Also when the link went away during the checks, so no sentence names it.
+            Refused::NoLink => {
+                let card = link_first(SignUpPlace::Waitlist);
+                self.answer(sign_up.requester, CommandAnswer::on_discord(card).private())
+            }
+        }
+    }
+
+    fn sign_up_answer(&mut self, sign_up: SignUp, text: &str, color: u32) -> Vec<Action> {
+        let SignUp {
+            requester, linked, ..
+        } = sign_up;
+        let Some(linked) = linked else {
+            let card = Card::titled("Waitlist", text, color);
+            return self.answer(requester, CommandAnswer::on_discord(card).private());
+        };
+        let then = match color {
+            RED => AfterLink::Refused(text.into()),
+            _ => AfterLink::SignedUp(text.into()),
+        };
+        self.answer_linked_sign_up(&linked, then, requester)
     }
 }

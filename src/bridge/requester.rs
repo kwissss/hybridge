@@ -147,6 +147,11 @@ impl CommandAnswer {
         }
     }
 
+    // The text of the card, for another card that holds this answer too.
+    pub(super) fn card_text(&self) -> String {
+        (self.card.as_ref()).map_or_else(String::new, |card| card.sections.join("\n"))
+    }
+
     pub(super) fn outside(self) -> Self {
         Self {
             outside: true,
