@@ -1,12 +1,11 @@
 use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU64;
 
-use twilight_http::Client;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 use twilight_model::oauth::ApplicationFlags;
 
-use super::http::Error;
+use super::http::{CurrentClient, Error};
 use super::members::{PAGE, application_flags, has_members_intent, list_members, member_count};
 use super::role_sync::{calls, role_answer};
 use crate::bridge::{MemberSync, NicknameResult, SyncOutcome};
@@ -54,7 +53,7 @@ pub fn list_is_faster(on_server: Option<u64>, linked: usize) -> bool {
     pages * READS_OF_A_PAGE <= linked as u64
 }
 
-async fn known_member_count(client: &Client, server: Id<GuildMarker>) -> Option<u64> {
+async fn known_member_count(client: &CurrentClient, server: Id<GuildMarker>) -> Option<u64> {
     member_count(client, server).await.unwrap_or_else(|err| {
         telemetry::warn_failed!(err, "cannot count the Discord members for the role sync");
         None
@@ -63,7 +62,11 @@ async fn known_member_count(client: &Client, server: Id<GuildMarker>) -> Option<
 
 impl LinkedMembers {
     // Discord lists every member, so this keeps only the ones that the syncs name.
-    pub async fn read(client: &Client, server: Option<NonZeroU64>, members: &[NonZeroU64]) -> Self {
+    pub async fn read(
+        client: &CurrentClient,
+        server: Option<NonZeroU64>,
+        members: &[NonZeroU64],
+    ) -> Self {
         // Each role sync fails without a server too, and says so.
         let Some(server) = server else {
             return Self::default();

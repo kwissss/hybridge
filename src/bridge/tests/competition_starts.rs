@@ -31,8 +31,8 @@ fn a_planned_competition_gets_a_card_with_buttons_and_a_line() {
         shown(card),
         format!(
             "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
-             **Starts** <t:1700092800:F>, <t:1700092800:R>\n**Ends** <t:1700352000:F>\n\
-             **Nobody has signed up yet.**\n{SIGN_UP}"
+             **Starts** · <t:1700092800:F>, <t:1700092800:R>\n**Ends** · <t:1700352000:F>\n\
+             Nobody has signed up yet.\n{SIGN_UP}"
         )
     );
     assert_eq!(buttons(card), [("Join", false), ("Leave", false)]);
@@ -60,8 +60,8 @@ fn planned(name: &str) -> World {
 fn started_card() -> String {
     format!(
         "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
-         **Started** <t:1700092800:F>\n**Ends** <t:1700352000:F>, <t:1700352000:R>\n\
-         **Nobody has signed up yet.**\n{SIGN_UP}"
+         **Started** · <t:1700092800:F>\n**Ends** · <t:1700352000:F>, <t:1700352000:R>\n\
+         Nobody has signed up yet.\n{SIGN_UP}"
     )
 }
 
@@ -104,7 +104,7 @@ fn a_competition_that_starts_today_gets_one_post_and_one_line() {
     let [card] = &world.posts[..] else {
         panic!("{:?}", world.posts);
     };
-    assert!(shown(card).contains("**Started** <t:1699920000:F>"));
+    assert!(shown(card).contains("**Started** · <t:1699920000:F>"));
     assert_eq!(world.lines, [STARTED_LINE]);
     assert_eq!(world.edits, []);
     // The daily round of today counts for the start.

@@ -40,6 +40,14 @@ impl Festival {
             Festival::SeasonOfJerry => "Season of Jerry",
         }
     }
+
+    pub(super) const fn icon(self) -> &'static str {
+        match self {
+            Festival::Fishing => "🎣",
+            Festival::Spooky => "🎃",
+            Festival::SeasonOfJerry => "🎁",
+        }
+    }
 }
 
 impl SkyBlockDay {

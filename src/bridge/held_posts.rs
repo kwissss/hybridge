@@ -41,7 +41,7 @@ enum Filled {
 }
 
 // What a card waits for before it goes out, which only the core sees.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) enum HeadWait {
     // The player's head emoji at the start of the first section. The core puts it in the text
     // before the card goes out, or leaves it out.
@@ -53,6 +53,9 @@ pub(super) enum HeadWait {
     ChatLine(u64),
     // Like ChatLine, for a card of the card look with the large head, as its thumbnail.
     ChatLineThumbnail(u64),
+    // The heads of these players stand in the rows of the card. It does not wait for them, and
+    // the missing ones start to upload once it goes out.
+    Rows(Vec<PlayerUuid>),
 }
 
 impl Core {
@@ -65,7 +68,7 @@ impl Core {
         sections: Vec<String>,
     ) {
         let mut held = self.held_posts.held.iter_mut();
-        let Some(held) = held.find(|held| held.waits == Some(waits)) else {
+        let Some(held) = held.find(|held| held.waits.as_ref() == Some(&waits)) else {
             return;
         };
         let Some(card) = held.action.card_mut() else {
@@ -80,6 +83,7 @@ impl Core {
             HeadWait::Emoji(_) | HeadWait::Notification(_) | HeadWait::ChatLine(_) => {
                 player.map(HeadWait::Emoji)
             }
+            HeadWait::Rows(_) => None,
         };
         card.sections.extend(sections);
     }
@@ -108,7 +112,7 @@ impl Core {
             let Some(place) = action.place() else {
                 // Without a place, the action has a deadline or edits a post that went out.
                 let (Filled::Goes(action) | Filled::Waits(action)) =
-                    self.with_heads_in(action, waits, true, &mut pass);
+                    self.with_heads_in(action, waits.as_ref(), true, &mut pass);
                 pass.out.push(action);
                 continue;
             };
@@ -126,7 +130,7 @@ impl Core {
     fn hold_or_post(&mut self, mut held: Held, pass: &mut Pass) {
         if !pass.blocked.contains(&held.place) {
             let late = pass.stopping || pass.now >= held.until;
-            match self.with_heads_in(held.action, held.waits, late, pass) {
+            match self.with_heads_in(held.action, held.waits.as_ref(), late, pass) {
                 Filled::Goes(action) => {
                     pass.out.push(action);
                     return;
@@ -143,7 +147,7 @@ impl Core {
     fn with_heads_in(
         &mut self,
         mut action: Action,
-        waits: Option<HeadWait>,
+        waits: Option<&HeadWait>,
         late: bool,
         pass: &mut Pass,
     ) -> Filled {
@@ -155,8 +159,8 @@ impl Core {
             .map(<[_]>::to_vec);
         let mut missing = Vec::new();
         let (start, start_head) = match (self.head_for(waits, pass), waits) {
-            (Ready::Head(head), Some(HeadWait::Emoji(uuid))) => (Some(uuid), Some(head)),
-            (Ready::Waiting, Some(HeadWait::Emoji(uuid))) if !late && pings.is_some() => {
+            (Ready::Head(head), Some(&HeadWait::Emoji(uuid))) => (Some(uuid), Some(head)),
+            (Ready::Waiting, Some(&HeadWait::Emoji(uuid))) if !late && pings.is_some() => {
                 missing.push(uuid);
                 (Some(uuid), Some(blank.clone()))
             }
@@ -167,7 +171,7 @@ impl Core {
             return Filled::Goes(action);
         };
         let mut filled = with_heads(card, |uuid| {
-            match self.head_for(Some(HeadWait::Emoji(uuid)), pass) {
+            match self.head_for(Some(&HeadWait::Emoji(uuid)), pass) {
                 Ready::Head(head) => Some(head),
                 Ready::Waiting if pings.is_some() => {
                     missing.push(uuid);
@@ -192,12 +196,17 @@ impl Core {
         Filled::Goes(self.tagged_for_edit(action, blank))
     }
 
-    fn head_for(&mut self, waits: Option<HeadWait>, pass: &mut Pass) -> Ready {
+    fn head_for(&mut self, waits: Option<&HeadWait>, pass: &mut Pass) -> Ready {
         match waits {
-            Some(HeadWait::Emoji(uuid)) if pass.stopping => {
+            Some(&HeadWait::Emoji(uuid)) if pass.stopping => {
                 (self.head_there(uuid, pass.now)).map_or(Ready::Without, Ready::Head)
             }
-            Some(HeadWait::Emoji(uuid)) => self.head_emoji(uuid, pass.now, &mut pass.out),
+            Some(&HeadWait::Emoji(uuid)) => self.head_emoji(uuid, pass.now, &mut pass.out),
+            // No upload starts during a stop.
+            Some(HeadWait::Rows(_)) if pass.stopping => Ready::Without,
+            Some(HeadWait::Rows(players)) => {
+                self.upload_row_heads(players.clone(), pass.now, &mut pass.out)
+            }
             // The lookup of a notification also gives sections such as "Invited by", and the
             // large head is no emoji, so both wait with or without the list of emojis.
             Some(HeadWait::Notification(_) | HeadWait::ChatLineThumbnail(_)) => Ready::Waiting,

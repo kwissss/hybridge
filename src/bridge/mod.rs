@@ -24,6 +24,7 @@ mod bans;
 mod bans_page;
 mod bestiary;
 mod blank_marks;
+mod board_rows;
 mod bold;
 mod bot_reach;
 mod bridge_account;

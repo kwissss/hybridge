@@ -49,17 +49,17 @@ fn help_on_discord_shows_the_section_of_a_category() {
     for row in ["`/list` · ", "`/member <player>` · "] {
         assert!(guild.contains(row), "{row}: {guild}");
     }
-    assert_eq!(guild.lines().count(), 19, "{guild}");
+    assert_eq!(guild.lines().count(), 20, "{guild}");
 }
 
 #[test]
 fn help_on_discord_explains_one_command() {
     let catacombs = answer(
         "Catacombs",
-        "`!catacombs [player] [class] [profile]` · For members, in the bridge channels\n\
-         Show a player's Catacombs level, or one class level\n\
+        "`!catacombs [player] [class or floor] [profile]` · For members, in the bridge channels\n\
+         Show a player's Catacombs level, one class level, or the runs of one floor\n\
          `player` · Minecraft name\n\
-         `class` · One class, such as mage\n\
+         `class or floor` · One class or floor, such as mage or m7\n\
          `profile` · A profile, such as Apple\n\
          Short names: `!cata`, `!dungeons`, `!dungeon`, `!catacomb`, `!ca`, `!classaverage`, `!secrets`",
         GREEN,
