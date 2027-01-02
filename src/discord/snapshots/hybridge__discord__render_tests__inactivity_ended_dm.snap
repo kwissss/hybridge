@@ -1,0 +1,53 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 16705372,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "### Your inactivity notice in Moonlit Harbor ended\nIf you're still away, press the button to set a new one."
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "https://cdn.discordapp.com/icons/800/a.png"
+          }
+        }
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# Linked account · <:8667ba71b85a4004af54457a9734eed7:1174109840998400077> Steve"
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "still-away:open",
+            "label": "I'm still away",
+            "style": 2
+          },
+          {
+            "type": 2,
+            "label": "Open the Discord server",
+            "style": 5,
+            "url": "https://discord.com/channels/800"
+          }
+        ]
+      }
+    ]
+  }
+]

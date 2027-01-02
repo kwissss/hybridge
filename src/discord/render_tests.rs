@@ -451,3 +451,15 @@ fn a_notice_by_dm_shows_the_icon_and_the_link_button_also_after_a_press() {
         check_card(name, &card);
     }
 }
+
+#[test]
+fn the_cards_about_an_inactivity_notice_have_a_divider_above_their_small_text() {
+    let [ended, set, post] = render_samples::inactivity_cards();
+    for (name, card) in [
+        ("inactivity_ended_dm", ended),
+        ("inactivity_set_answer", set),
+        ("inactivity_set_post", post),
+    ] {
+        check_card(name, &card);
+    }
+}

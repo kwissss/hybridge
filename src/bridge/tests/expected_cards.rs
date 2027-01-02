@@ -280,3 +280,15 @@ pub(super) fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
 pub(super) fn answer(title: &str, text: &str, color: u32) -> Card {
     titled(title, text, color, &[])
 }
+
+// An answer without a title, one text for each section.
+pub(super) fn untitled(color: u32, sections: &[&str]) -> Card {
+    Card {
+        sections: sections.iter().map(|&section| section.into()).collect(),
+        ..notification("", color)
+    }
+}
+
+pub(super) fn refused_card(text: &str) -> Card {
+    untitled(RED, &[&format!("❌\u{2002}{text}")])
+}

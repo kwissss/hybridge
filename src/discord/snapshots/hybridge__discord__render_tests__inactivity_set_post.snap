@@ -1,0 +1,25 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 16705372,
+    "components": [
+      {
+        "type": 10,
+        "content": "<:8667ba71b85a4004af54457a9734eed7:1174109840998400077> **Steve** will be inactive until <t:1701209602:f>, <t:1701209602:R>"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "**Reason** · off to the sea"
+      }
+    ]
+  }
+]

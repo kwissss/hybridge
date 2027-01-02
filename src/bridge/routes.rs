@@ -15,6 +15,7 @@ use super::join_denials::deny_button;
 use super::link_message::link_message_button;
 use super::link_notice::{NoticeButton, old_notice_button};
 use super::panel::is_panel_control;
+use super::still_away::still_away_control;
 use super::waitlist::{offer_button, sign_up_button};
 use super::{Action, Core, Event, Interaction, Press, Requester, Response};
 
@@ -52,6 +53,9 @@ impl Core {
         }
         if let Some(member) = old_notice_button(&id) {
             return self.old_notice_pressed(press, member, now);
+        }
+        if let Some(control) = still_away_control(&id) {
+            return self.still_away_pressed(press, control, now);
         }
         if let Some(player) = accept_button(&id) {
             return self.accept_pressed(press, player.into(), now);

@@ -13,7 +13,7 @@ const HARBOR: &str = "Moonlit_Harbor";
 
 // Each guild name that Hypixel showed, and whether the server has an icon, with the name in the
 // heading of a message.
-const PLACES: [(Option<&str>, bool, &str); 4] = [
+pub(super) const PLACES: [(Option<&str>, bool, &str); 4] = [
     (Some("Moonlit Harbor"), true, "Moonlit Harbor"),
     (Some(HARBOR), true, "Moonlit\\_Harbor"),
     (Some("Moonlit Harbor"), false, "Moonlit Harbor"),
@@ -41,7 +41,7 @@ pub(super) fn on_server(icon: bool) -> Event {
     })
 }
 
-fn core_in(guild: Option<&str>, icon: bool, kept: Kept) -> (Core, Instant) {
+pub(super) fn core_in(guild: Option<&str>, icon: bool, kept: Kept) -> (Core, Instant) {
     let (mut core, now) = ready_core_with((with_approval(), kept));
     core.handle(on_server(icon), now);
     core.handle(slash("list", 7, "t0"), now);

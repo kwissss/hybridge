@@ -3,10 +3,11 @@
 use super::bans::ban;
 use super::escaped_officer_names::admin_slash;
 use super::guild_of::NO_GUILD;
+use super::inactivity::confirmed;
 use super::live_answers::told;
 use super::me_in_commands::game_line;
 use super::members_page::fetches;
-use super::moderation::{officer_slash, refused, slash_interaction};
+use super::moderation::{officer_slash, refused, refused_with, slash_interaction};
 use super::player_links::directory_knows;
 use super::player_links::link;
 use super::seen::{HIDDEN, OFFLINE};
@@ -174,9 +175,13 @@ fn notice(member: u64) -> InactivityNotice {
 }
 
 fn done(title: &str, text: &str) -> Action {
+    answered(answer(title, text, GREEN))
+}
+
+fn answered(card: Card) -> Action {
     Action::Respond {
         interaction: slash_interaction("t1"),
-        response: Response::PrivateCard(answer(title, text, GREEN)),
+        response: Response::PrivateCard(card),
     }
 }
 
@@ -198,11 +203,20 @@ fn unban_back_and_unlink_take_a_mention_without_a_lookup_of_the_name() {
         ),
         (
             officer_slash("back", &["<@9>"], "t1"),
-            done("Back", "Removed the inactivity notice of Bob."),
+            answered(confirmed(
+                link(9, "Bob").uuid,
+                &[
+                    "✅\u{2002}**Bob's inactivity notice ended.**",
+                    "-# Was set until <t:1700086400:f>",
+                ],
+            )),
         ),
         (
             officer_slash("back", &["<@7>"], "t1"),
-            done("Back", "Your inactivity notice ended."),
+            answered(confirmed(
+                link(7, "Steve").uuid,
+                &["✅\u{2002}**Your inactivity notice ended.**\nWelcome back!"],
+            )),
         ),
         (
             admin_slash("unlink", &["<@9>"], "t1"),
@@ -232,7 +246,7 @@ fn back_by_mention_of_a_member_without_a_notice_names_the_player() {
                 page.";
     assert_eq!(
         core.handle(officer_slash("back", &["<@9>"], "t1"), now),
-        [refused("Back", text)]
+        [refused_with(refused_card(text))]
     );
 }
 
@@ -255,19 +269,16 @@ fn back_and_unlink_refuse_the_level_before_they_read_the_link() {
     if let Event::SlashCommand(slash) = &mut member {
         slash.roles.clear();
     }
-    for (event, title, text) in [
-        (
-            member,
-            "Back",
-            "Only officers can end another player's notice.",
-        ),
+    let back = "Only officers can end another player's notice.";
+    let unlink = "Only admins can unlink another member.";
+    for (event, expected) in [
+        (member, refused_with(refused_card(back))),
         (
             officer_slash("unlink", &["<@8>"], "t1"),
-            "Unlink",
-            "Only admins can unlink another member.",
+            refused("Unlink", unlink),
         ),
     ] {
         let (mut core, now) = settled_core_with(staffs());
-        assert_eq!(core.handle(event, now), [refused(title, text)]);
+        assert_eq!(core.handle(event, now), [expected]);
     }
 }
