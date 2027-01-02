@@ -207,6 +207,7 @@ mod link_members_without_intent;
 mod link_message;
 mod link_message_edits;
 mod link_message_form;
+mod link_message_progress;
 mod link_message_ranks;
 mod link_notice_buttons;
 mod link_notices;

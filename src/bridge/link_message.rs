@@ -1,18 +1,22 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::cards::{GREEN, RED};
+use super::cards::{GREEN, RED, YELLOW};
+use super::coleweight::top;
 use super::commands::Invocation;
 use super::commands::next_rank::NEXT_RANK;
+use super::commands::requirements::REQUIREMENTS;
 use super::disabled::Feature;
+use super::guild_minimums::Check;
+use super::member_list::Membership;
 use super::posts::Owner;
 use super::profile_links::Fallback;
 use super::requester::Caller;
 use super::setting::Settings;
 use super::standing_post::{StandingFeature, StandingPost};
 use super::{
-    Action, AlertKind, Button, ButtonKind, Card, Core, MentionNames, MessageRef, Part, Press,
-    Requester, Response,
+    Action, AlertKind, Button, ButtonKind, Card, Core, MentionNames, MessageRef, Part, PlayerUuid,
+    Press, Requester, Response,
 };
 
 const LINK_MESSAGE: &str = "link-message:";
@@ -22,18 +26,26 @@ pub(super) fn link_message_button(id: &str) -> Option<&str> {
     id.strip_prefix(LINK_MESSAGE)
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Progress {
+    // The guild asks for nothing, and automatic ranks can't run.
+    Hidden,
+    Requirements,
+    NextRank,
+}
+
 pub(super) struct LinkMessage {
     post: StandingPost,
-    // Whether the post shows the rank button. The store does not tell it for its post, which gets
-    // an edit after the start anyway.
-    rank_button: bool,
+    // What the post says about the progress button. The store does not tell it for its post, which
+    // gets an edit after the start anyway.
+    progress: Progress,
 }
 
 impl LinkMessage {
     pub(super) fn new(stored: Option<MessageRef>) -> Self {
         Self {
             post: StandingPost::new(stored),
-            rank_button: false,
+            progress: Progress::Hidden,
         }
     }
 }
@@ -56,9 +68,9 @@ impl StandingFeature for LinkMessage {
     }
 
     fn card(core: &mut Core) -> Card {
-        let rank_button = core.shows_rank_button();
-        core.link_message.rank_button = rank_button;
-        open_card(rank_button)
+        let progress = core.shown_progress();
+        core.link_message.progress = progress;
+        open_card(progress)
     }
 
     fn closed_card() -> Card {
@@ -87,14 +99,19 @@ fn link_button() -> Button {
     button("link", "Link my account")
 }
 
-fn open_card(rank_button: bool) -> Card {
-    let mut text = "## 🔗 Link your account\nPress **Link my account** to connect your Minecraft account to Discord.".to_string();
+fn open_card(progress: Progress) -> Card {
+    let mut text =
+        "Press **Link my account** to link your Minecraft account to Discord.".to_string();
     let mut buttons = vec![link_button()];
-    if rank_button {
-        text.push_str(" Press **Check my rank** to see what you need for the next guild rank, and to get it when you have it.");
-        buttons.push(button("rank", "Check my rank"));
+    if progress != Progress::Hidden {
+        text.push_str("\n\nPress **Check my progress** to see what the guild asks for.");
+        buttons.push(button("rank", "Check my progress"));
     }
-    Card::new(GREEN, None, vec![text], buttons)
+    if progress == Progress::NextRank {
+        text.push_str(" If you're in the guild, you see what you need for the next rank. If you already have everything for that rank, you get it right away.");
+    }
+    let sections = vec!["## 🔗 Link your account".into(), text];
+    Card::new(GREEN, None, sections, buttons)
 }
 
 impl Core {
@@ -128,20 +145,25 @@ impl Core {
                 let fallback = Fallback::ReasonAndCode;
                 self.start_profile_link(press.user, &press.username, name, requester, fallback, now)
             }
-            "rank" => self.rank_pressed(press, now),
+            "rank" => self.progress_pressed(press, now),
             _ => vec![],
         }
     }
 
-    fn rank_pressed(&mut self, press: Press, now: Instant) -> Vec<Action> {
-        if self.links.of_discord(press.user).is_none() {
+    fn progress_pressed(&mut self, press: Press, now: Instant) -> Vec<Action> {
+        let Some(link) = self.links.of_discord(press.user) else {
             return vec![Action::Respond {
                 interaction: press.interaction,
-                response: Response::PrivateCard(self.link_hint(press.user)),
+                response: Response::PrivateCard(self.progress_without_link()),
             }];
-        }
+        };
+        let definition = if self.next_rank_helps(link.uuid) {
+            &NEXT_RANK
+        } else {
+            &REQUIREMENTS
+        };
         let invocation = Invocation {
-            definition: &NEXT_RANK,
+            definition,
             arguments: Vec::new(),
             caller: Caller::Discord(press.user),
             requester: Requester::private_press(press.interaction),
@@ -155,12 +177,57 @@ impl Core {
         self.run_command(invocation, now)
     }
 
-    fn shows_rank_button(&self) -> bool {
+    // Outside a guild, the member list never comes, or is the one of the guild that the account left.
+    fn next_rank_helps(&self, player: PlayerUuid) -> bool {
+        self.shows_next_rank()
+            && !self.bridge_account.outside_guild()
+            && match self.membership(player) {
+                Membership::In => true,
+                // After the first list, a name whose lookup failed can stay unknown for hours.
+                Membership::Unknown => !self.member_list_known(),
+                // Most players who may have been renamed are outside the guild.
+                Membership::Outside | Membership::MaybeRenamed => false,
+            }
+    }
+
+    fn progress_without_link(&self) -> Card {
+        let level = self.settings.min_level();
+        let level = (level > 0).then(|| format!("SkyBlock level {level}"));
+        let place = (self.settings.max_coleweight_place())
+            .map(|lowest| format!("a place in {} in Coleweight", top(lowest)));
+        let asked: Vec<String> = level.into_iter().chain(place).collect();
+        let text = if asked.is_empty() {
+            "Link your Minecraft account first.".into()
+        } else {
+            format!(
+                "The guild asks for {}. Link your Minecraft account to see how you compare.",
+                asked.join(" and ")
+            )
+        };
+        Card {
+            undivided_buttons: true,
+            ..Card::new(YELLOW, None, vec![text], vec![link_button()])
+        }
+    }
+
+    fn shows_next_rank(&self) -> bool {
         self.settings.auto_ranks() && self.can_run(Feature::AutoRanks)
     }
 
+    fn shown_progress(&self) -> Progress {
+        let has_requirement = self.settings.level_check() != Check::NotNeeded
+            || self.settings.place_check() != Check::NotNeeded;
+        if self.shows_next_rank() {
+            Progress::NextRank
+        } else if has_requirement {
+            Progress::Requirements
+        } else {
+            Progress::Hidden
+        }
+    }
+
     pub(super) fn link_message_tick(&mut self) -> Option<Action> {
-        let changed = self.link_message.rank_button != self.shows_rank_button();
+        let changed = self.link_message.progress != self.shown_progress();
         self.edit_standing::<LinkMessage>(changed)
     }
 }
