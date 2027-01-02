@@ -16,7 +16,7 @@ const HALF_A_DAY: Duration = Duration::from_secs(43_200);
 
 // Half a day after the first run, an admin gives Elite these conditions and confirms them. The
 // places of that run still count for the preview, and the confirmed rules start a run at once.
-fn elite_asks_for(guild: &mut Guild, conditions: &[&str; 4]) -> Vec<Action> {
+pub(super) fn elite_asks_for(guild: &mut Guild, conditions: &[&str; 4]) -> Vec<Action> {
     let at = guild.first + HALF_A_DAY;
     let presses = [
         member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),

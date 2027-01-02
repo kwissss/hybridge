@@ -1,6 +1,6 @@
 use super::auto_ranks::profile;
 use super::bans::ban;
-use super::coleweight::{at_place, coleweight, hidden, turn_coleweight_off};
+use super::coleweight::{at_place, coleweight, has_none, hidden, turn_coleweight_off};
 use super::failed_reads::{UNAVAILABLE, no_answer};
 use super::guild_keys::{GUILD, ONLY_MEMBERS, keys, sent, steve_in_the_guild};
 use super::lookups::{HYPIXEL_NO_PROFILES, answered, edited, profiles, uuid};
@@ -216,6 +216,13 @@ fn a_check_that_cannot_run_says_why() {
             vec![level_of(212), answered(coleweight(STEVE), 502, "")],
             LEVEL_MET.into(),
             no_place("The Coleweight service didn't answer. Try again later."),
+        ),
+        (
+            "a player without a Coleweight",
+            both(),
+            vec![level_of(212), has_none(STEVE)],
+            LEVEL_MET.into(),
+            no_place("ninjune.dev has no Coleweight for this player."),
         ),
         (
             "Coleweight is off",

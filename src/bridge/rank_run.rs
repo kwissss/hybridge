@@ -182,7 +182,7 @@ impl Core {
         }
         self.auto_ranks.missed = false;
         let mut actions = vec![self.end_rank_run(Some(since))];
-        actions.extend(self.places_checked(&judgement.places_failed));
+        actions.extend(self.places_checked(&judgement.places_unread));
         actions.extend(self.names_left_out(&judgement.left_out));
         (judgement.promotions)
             .retain(|promotion| self.promotion_on_its_way(promotion.uuid).is_none());

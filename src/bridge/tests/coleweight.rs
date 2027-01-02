@@ -39,6 +39,14 @@ pub(super) fn hidden() -> String {
     })
 }
 
+// Recorded on 2027-01-02, with status 200, for a player whose profiles are gone. A UUID that no
+// player has gets the same answer.
+pub(super) const NO_COLEWEIGHT: &str = r#"{"code":101,"error":"Unknown1."}"#;
+
+pub(super) fn has_none(uuid: PlayerUuid) -> Event {
+    fetched(coleweight(uuid), NO_COLEWEIGHT)
+}
+
 pub(super) fn coleweight(uuid: PlayerUuid) -> Fetch {
     Fetch::Coleweight(uuid)
 }
@@ -235,14 +243,14 @@ fn every_other_answer_counts_as_a_failed_read() {
     let without = |field: &str| changed(|body| body[field] = serde_json::Value::Null);
     let status = |status, body| fetched_with_limit(coleweight(STEVE), status, body, None);
     let answers = [
-        // Recorded for a name that no player has, with status 200.
-        (
-            "captured: 404",
-            status(200, r#"{"code":404,"error":"Name not found."}"#),
-        ),
         // From the source of the service, which sends them with status 200.
-        ("101", status(200, r#"{"code":101,"error":"Unknown1."}"#)),
         ("102", status(200, "102")),
+        ("101 without an error", status(200, r#"{"code":101}"#)),
+        ("101 with status 500", status(500, NO_COLEWEIGHT)),
+        (
+            "an unknown code",
+            status(200, r#"{"code":103,"error":"Unknown3."}"#),
+        ),
         (
             "429 of Hypixel",
             status(200, r#"{"code":429,"error":"Too many"}"#),
@@ -286,6 +294,30 @@ fn every_other_answer_counts_as_a_failed_read() {
     }
 }
 
+// The line in the game names no domain, because Hypixel punishes advertising.
+#[test]
+fn an_answer_that_the_player_has_no_coleweight_says_so_and_only_discord_names_the_service() {
+    for (label, body) in [
+        ("captured: 101", NO_COLEWEIGHT),
+        // Recorded for a name that no player has.
+        ("captured: 404", r#"{"code":404,"error":"Name not found."}"#),
+    ] {
+        assert_eq!(
+            game_answer(fetched(coleweight(STEVE), body)),
+            "The Coleweight service has no Coleweight for Steve.",
+            "{label}"
+        );
+        let (mut core, now) = steve_core();
+        core.handle(slash_with(OTHER_CHANNEL, "coleweight", &["Steve"]), now);
+        let text = "ninjune.dev has no Coleweight for Steve.";
+        assert_eq!(
+            core.handle(fetched(coleweight(STEVE), body), now),
+            [edited("t1", answer("Coleweight", text, RED))],
+            "{label}"
+        );
+    }
+}
+
 #[test]
 fn a_name_that_no_player_has_never_goes_to_the_service() {
     let (mut core, now) = steve_core();
@@ -321,6 +353,7 @@ fn an_answer_counts_for_a_minute_also_a_failed_one() {
     for answer in [
         fetched(coleweight(ALEX), GOOD),
         fetched(coleweight(ALEX), &hidden()),
+        has_none(ALEX),
         fetched_with_limit(coleweight(ALEX), 502, "", None),
     ] {
         let (mut core, now) = steve_core();

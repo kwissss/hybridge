@@ -6,7 +6,7 @@ use super::{Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::asking::Asking;
 use crate::bridge::bans::until_text;
 use crate::bridge::cards::{GREEN, RED, YELLOW, hypixel_read};
-use crate::bridge::coleweight::{Reading, no_answer};
+use crate::bridge::coleweight::Reading;
 use crate::bridge::directory::Player;
 use crate::bridge::guild_minimums::{Check, NoLevel};
 use crate::bridge::lookup_answers::NO_API_KEY;
@@ -149,13 +149,15 @@ impl Core {
             ..
         } = check;
         let level = level.unwrap_or_else(|| Err(NO_API_KEY.into()));
-        let place = place.unwrap_or(Reading::Failed);
+        let place = place.unwrap_or(Reading::Failed).found();
         let mut lines = Vec::new();
         let level_found = level.as_ref().map(|read| read.found);
         let why = level.as_ref().err().map_or("", String::as_str);
         lines.extend(level_line(&self.settings.judge_level(level_found), why));
-        let why = self.switched_off(&COLEWEIGHT).unwrap_or_else(no_answer);
-        lines.extend(place_line(&self.settings.judge_place(&place.found()), &why));
+        let why = (self.switched_off(&COLEWEIGHT))
+            .or_else(|| place.as_ref().err().cloned())
+            .unwrap_or_default();
+        lines.extend(place_line(&self.settings.judge_place(&place), &why));
         let has = |wanted: Mark| lines.iter().any(|(mark, _)| *mark == wanted);
         let (color, summary) = if lines.is_empty() {
             (GREEN, NO_MINIMUMS.into())
