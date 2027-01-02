@@ -1,5 +1,5 @@
 // The private answer to an officer's command says what Hybridge did to whom. Its texts differ from
-// the ones of the log channel, which keeps Hypixel's words.
+// the ones of the log channel.
 use super::cards::{RED, YELLOW};
 use super::commands::guild;
 use super::directory::{Player, valid_player_name};

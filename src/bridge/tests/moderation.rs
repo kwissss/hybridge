@@ -148,16 +148,6 @@ pub(super) fn result_refused(interaction: Interaction, reply: &str) -> Action {
     }
 }
 
-// The audit entry of a command that stopped before it found its player.
-pub(super) fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    audit_at(title, command, reply, color, 2)
-}
-
-pub(super) fn audit_at(title: &str, command: &str, reply: &str, color: u32, at: u64) -> Action {
-    let facts = [("By", "<@7>"), ("Command", command)];
-    entry_at(title, reply, color, None, &facts, at)
-}
-
 #[test]
 fn mute_runs_in_game_and_answers_with_hypixels_reply() {
     let (mut core, now) = ranked_core_with(ranked_kept());
@@ -178,10 +168,10 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
                 "Hybridge muted **[VIP] Steve** for 1 hour.",
                 RED
             ),
-            entry_at(
+            log_entry(
+                "🗨️",
                 "Member muted",
-                MUTED,
-                GREEN,
+                RED,
                 Some(STEVE),
                 &[
                     ("Player", "Steve"),
@@ -226,30 +216,27 @@ fn moderation_commands_check_their_input() {
             "space in the name",
             "unmute",
             vec!["Steve 30d"],
-            Some(("Unmute", "That is not a valid player name.")),
+            Some("That is not a valid player name."),
         ),
         (
             "duration without a unit",
             "mute",
             vec!["Steve", "30"],
-            Some((
-                "Mute",
+            Some(
                 "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month.",
-            )),
+            ),
         ),
     ];
     for (label, command, arguments, refusal) in cases {
         let (mut core, now) = ranked_core_with(ranked_kept());
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         match refusal {
-            Some((title, text)) => {
+            Some(text) => {
+                let uuid = (arguments[0] == "Steve").then_some(STEVE);
                 let command = format!("/{command} {}", arguments.join(" "));
                 assert_eq!(
                     actions,
-                    [
-                        refused_officer(text),
-                        audit_at(title, &command, text, RED, 3)
-                    ],
+                    [refused_officer(text), refusal_at(&command, text, uuid, 3)],
                     "{label}"
                 );
             }
@@ -276,12 +263,7 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
                 interaction: slash_interaction("t1"),
                 response: Response::PrivateCard(refusal_card("Only officers can use /mute.")),
             },
-            audit(
-                "Mute",
-                "/mute Steve 1h",
-                "Only officers can use /mute.",
-                RED
-            ),
+            refusal_at("/mute Steve 1h", "Only officers can use /mute.", None, 2),
         ]
     );
     let (mut core, now) = ready_core();
@@ -290,23 +272,14 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
         core.handle(officer_slash("invite", &["Steve"], "t1"), now),
         [
             refused_officer("The bridge is not connected to Hypixel."),
-            audit(
-                "Invite",
+            refusal_at(
                 "/invite Steve",
                 "The bridge is not connected to Hypixel.",
-                RED
+                None,
+                2
             ),
         ]
     );
-}
-
-pub(super) fn title(command: &str) -> String {
-    if command == "setrank" {
-        return "Set Rank".into();
-    }
-    let mut title = command.to_string();
-    title[..1].make_ascii_uppercase();
-    title
 }
 
 #[test]
@@ -325,12 +298,17 @@ fn setrank_runs_and_names_the_officer() {
                 "Hybridge promoted **[VIP] Steve** from Member to Officer.",
                 GREEN
             ),
-            entry_at(
-                "Rank changed",
-                PROMOTED,
+            log_entry(
+                "📈",
+                "Member promoted",
                 GREEN,
                 Some(STEVE),
-                &[("Player", "Steve"), ("By", "<@7>")],
+                &[
+                    ("Player", "Steve"),
+                    ("Before", "Member"),
+                    ("After", "Officer"),
+                    ("By", "<@7>")
+                ],
                 3
             ),
             guild_saved(&[

@@ -35,8 +35,8 @@ fn shown(text: &str, color: u32) -> Action {
 
 // The entry 3 seconds after the start, when the settled core takes its first command.
 fn used(command: &str) -> Action {
-    let facts = [("By", "<@7>"), ("Command", command)];
-    entry_at(TITLE, "", GREEN, None, &facts, 3)
+    let facts = [("Command", command), ("By", "<@7>")];
+    log_entry("⌨️", "Command run", YELLOW, None, &facts, 3)
 }
 
 fn after(now: Instant, millis: u64) -> Instant {
@@ -144,12 +144,11 @@ fn a_raw_line_that_cannot_go_is_refused_and_audited() {
             core.handle(Event::Disconnected(Side::Minecraft), now);
         }
         let command = format!("/raw {typed}");
-        let facts = [("By", "<@7>"), ("Command", command.as_str())];
         assert_eq!(
             core.handle(admin_raw(typed), now),
             [
                 reply("t1", answer(TITLE, reason, RED), true),
-                entry_at(TITLE, reason, RED, None, &facts, 3),
+                refusal_at(&command, reason, None, 3),
             ],
             "{typed}"
         );

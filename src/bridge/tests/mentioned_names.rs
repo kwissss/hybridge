@@ -8,8 +8,8 @@ use super::join_requests::JOINED;
 use super::members_page::fetches;
 use super::mentions::mentions;
 use super::moderation::{
-    OFFICER, audit, audit_at, deferred_privately, officer_slash, refusal_card, refused_officer,
-    result, result_refused, said, slash_interaction,
+    OFFICER, deferred_privately, officer_slash, refusal_card, refused_officer, result,
+    result_refused, said, slash_interaction,
 };
 use super::player_links::{MOJANG_STEVE, link};
 use super::*;
@@ -249,20 +249,19 @@ fn an_invite_by_mention_gives_the_rank_and_answers_with_the_name() {
 // The entry names the linked player, also after the wait for Mojang.
 #[test]
 fn the_audit_entry_of_an_officers_command_has_the_name() {
-    let invited = "Invited Steve, who has 5m to accept.";
-    for (command, shown, done, game, text) in [
+    for (command, shown, icon, done, game) in [
         (
             "invite",
             "Hybridge invited **[VIP] Steve**. They have 5 minutes to accept.",
+            "📨",
             "Player invited",
             INVITED,
-            invited,
         ),
         (
             "accept",
             "Hybridge accepted **[VIP] Steve** into the guild.",
+            "✅",
             "Join request accepted",
-            JOINED,
             JOINED,
         ),
     ] {
@@ -277,9 +276,9 @@ fn the_audit_entry_of_an_officers_command_has_the_name() {
                 core.handle(line(game), now)[..2],
                 [
                     result(slash_interaction("t1"), shown, GREEN),
-                    entry_at(
+                    log_entry(
+                        icon,
                         done,
-                        text,
                         GREEN,
                         Some(STEVE),
                         &[("Player", "Steve"), ("By", "<@7>")],
@@ -300,7 +299,7 @@ fn an_unconfirmed_name_gets_an_audit_entry_with_the_mention() {
         core.handle(no_player("steve"), now),
         [
             result_refused(slash_interaction("t1"), UNKNOWN_NAME),
-            audit_at("Invite", "/invite <@9>", UNKNOWN_NAME, RED, 3),
+            refusal_at("/invite <@9>", UNKNOWN_NAME, Some(STEVE), 3),
         ]
     );
 }
@@ -328,14 +327,14 @@ fn an_officers_command_with_a_mention_of_a_member_without_a_link_says_so() {
     let text = |who: &str| {
         format!("{who} has no linked Minecraft account. Type their Minecraft name instead.")
     };
-    for (command, title) in [("invite", "Invite"), ("accept", "Accept")] {
+    for command in ["invite", "accept"] {
         // Without a guild, /accept has no request to accept.
         let (mut core, now) = settled_core_with(linked(DAY));
         assert_eq!(
             core.handle(officer_slash(command, &["<@8>"], "t1"), now),
             [
                 refused_officer(&text("<@8>")),
-                audit_at(title, &format!("/{command} <@8>"), &text("<@8>"), RED, 3),
+                refusal_at(&format!("/{command} <@8>"), &text("<@8>"), None, 3),
             ]
         );
     }
@@ -348,7 +347,7 @@ fn an_officers_command_with_a_mention_of_a_member_without_a_link_says_so() {
             core.handle(prefix("!invite <@8> Member", &names, &[OFFICER_ROLE]), now),
             [
                 in_channel(refusal_card(&text(who))),
-                audit("Invite", "/invite <@8> Member", &text(who), RED),
+                refusal_at("/invite <@8> Member", &text(who), None, 2),
             ]
         );
     }
@@ -362,7 +361,7 @@ fn a_member_who_may_not_invite_hears_that_first() {
         core.handle(prefix("!invite <@8>", &[(8, "Zed")], &[]), now),
         [
             in_channel(refusal_card(text)),
-            audit("Invite", "/invite \\<\\@8>", text, RED),
+            refusal_at("/invite <@8>", text, None, 2),
         ]
     );
 }

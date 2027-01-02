@@ -1,10 +1,11 @@
 use std::time::Duration;
 
 use super::guild::{
-    Guild, GuildInput, LineError, RankChange, Reply, Second, everyone, in_guild, names_player,
-    officer, plain, player,
+    Done, Guild, GuildInput, LineError, RankChange, Reply, Second, everyone, in_guild,
+    names_player, officer, plain, player,
 };
 use super::{Argument, Definition, Kind, PLAYER_OR_EVERYONE};
+use crate::bridge::Mark;
 use crate::bridge::cards::RED;
 use crate::bridge::durations;
 use crate::bridge::game_permissions::GamePermission;
@@ -35,10 +36,14 @@ pub const MUTE: Definition = Definition {
             refusal: not_muted,
             rank: Some(RankChange::Kept),
             player_check: Some(in_guild),
-            done: Some("Member muted"),
+            done: Some(Done::Entry {
+                header: "Member muted",
+                icon: Mark::PageChat,
+                color: RED,
+            }),
             permission: Some(GamePermission::MuteMembers),
             second: Second::Length,
-            everyone: true,
+            everyone: Some("Guild chat muted"),
             ..plain("g mute", mute_line, muted)
         },
     )

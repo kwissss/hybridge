@@ -1,6 +1,5 @@
 use super::moderation::{
-    audit, audit_at, modal_interaction, officer_slash, press, refusal_card, said,
-    slash_interaction, submit,
+    modal_interaction, officer_slash, press, refusal_card, said, slash_interaction, submit,
 };
 use super::*;
 
@@ -88,7 +87,14 @@ fn leave_answers_with_the_accounts_own_leave() {
         "{left:?}"
     );
     assert!(
-        left.contains(&audit_at("Leave", "/leave", LEFT, GREEN, 3)),
+        left.contains(&log_entry(
+            "⌨️",
+            "Command run",
+            YELLOW,
+            None,
+            &[("Command", "/leave"), ("By", "<@7>"), ("Answer", LEFT)],
+            3
+        )),
         "{left:?}"
     );
     assert!(
@@ -148,7 +154,7 @@ fn leave_without_an_answer_says_so_and_audits_it() {
                 interaction: slash_interaction("t1"),
                 card: refusal_card(text)
             },
-            audit_at("Leave", "/leave", text, RED, 12),
+            refusal_at("/leave", text, None, 12),
         ]
     );
 }
@@ -171,7 +177,7 @@ fn leave_waiting_through_an_outage_says_the_bridge_is_not_connected() {
             interaction: slash_interaction("t1"),
             card: refusal_card(text),
         },
-        audit_at("Leave", "/leave", text, RED, 27),
+        refusal_at("/leave", text, None, 27),
     ] {
         assert!(actions.contains(&expected), "{actions:?}");
     }
@@ -188,7 +194,7 @@ fn only_admins_can_leave_or_join() {
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         assert_eq!(
             actions.last(),
-            Some(&audit(&title(command), written, &text, RED)),
+            Some(&refusal_at(written, &text, None, 2)),
             "{command}"
         );
     }
@@ -238,7 +244,18 @@ fn join_answers_with_the_accounts_own_join() {
         "{joined:?}"
     );
     assert!(
-        joined.contains(&audit_at("Join", "/join MyGuild", ACCOUNT_JOINED, GREEN, 7)),
+        joined.contains(&log_entry(
+            "⌨️",
+            "Command run",
+            YELLOW,
+            None,
+            &[
+                ("Command", "/join MyGuild"),
+                ("By", "<@7>"),
+                ("Answer", ACCOUNT_JOINED)
+            ],
+            7
+        )),
         "{joined:?}"
     );
 }
@@ -302,12 +319,6 @@ fn join_answers_once_with_the_first_of_the_two_join_lines() {
     }
 }
 
-fn title(command: &str) -> String {
-    let mut title = command.to_string();
-    title[..1].make_ascii_uppercase();
-    title
-}
-
 #[test]
 fn hypixels_refusals_of_join_and_leave_come_back() {
     // Captured from Hypixel, with the bridge account as Guild Master.
@@ -321,7 +332,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
                 interaction: slash_interaction("t1"),
                 card: refusal_card(already)
             },
-            audit_at("Join", "/join SomeGuild", already, RED, 3),
+            refusal_at("/join SomeGuild", already, None, 3),
         ]
     );
     let master =
@@ -337,7 +348,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
                 interaction: modal_interaction(),
                 card: refusal_card(master)
             },
-            audit_at("Leave", "/leave", master, RED, 3),
+            refusal_at("/leave", master, None, 3),
         ]
     );
 }

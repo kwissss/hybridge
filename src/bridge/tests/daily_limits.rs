@@ -1,6 +1,6 @@
 use super::moderation::{
-    OFFICER, audit, audit_at, deferred_privately, modal_interaction, officer_slash, press,
-    refusal_card, refused_officer, submit,
+    OFFICER, deferred_privately, modal_interaction, officer_slash, press, refusal_card,
+    refused_officer, submit,
 };
 use super::panel::{PANEL, labels, member_press, panel_of, panel_press, rows};
 use super::*;
@@ -30,12 +30,8 @@ fn a_mute_over_the_limit_is_refused_with_an_alert() {
         core.handle(officer_slash("mute", &["Bob", "1h"], "t1"), now),
         [
             refused_officer(text),
-            audit_at("Mute", "/mute Bob 1h", text, RED, 3),
-            alert(
-                AlertKind::DailyLimit,
-                "<@7> reached the daily limit of 2 mutes, so /mute Bob 1h did not run.",
-                RED
-            ),
+            refusal_at("/mute Bob 1h", text, None, 3),
+            limit_alert("/mute Bob 1h", "2 mutes", None, 3),
         ]
     );
 }
@@ -84,13 +80,7 @@ fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() 
     core.handle(press("confirm:600", "b1"), now);
     core.handle(submit("Steve"), now);
     let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086403:R>.";
-    let reached = |command: &str| {
-        alert(
-            AlertKind::DailyLimit,
-            &format!("<@7> reached the daily limit of 1 kick, so {command} did not run."),
-            RED,
-        )
-    };
+    let reached = |command: &str, player| limit_alert(command, "1 kick", player, 3);
     // The question came before the first kick ran.
     core.handle(press("confirm:601", "b2"), now);
     assert_eq!(
@@ -100,16 +90,16 @@ fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() 
                 interaction: modal_interaction(),
                 response: Response::PrivateCard(refusal_card(text)),
             },
-            audit_at("Kick", "/kick Steve griefing", text, RED, 3),
-            reached("/kick Steve griefing"),
+            refusal_at("/kick Steve griefing", text, Some(STEVE), 3),
+            reached("/kick Steve griefing", Some(STEVE)),
         ]
     );
     assert_eq!(
         core.handle(officer_slash("kick", &["Alex", "spam"], "t1"), now),
         [
             refused_officer(text),
-            audit_at("Kick", "/kick Alex spam", text, RED, 3),
-            reached("/kick Alex spam"),
+            refusal_at("/kick Alex spam", text, None, 3),
+            reached("/kick Alex spam", None),
         ]
     );
 }
@@ -123,12 +113,8 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
         core.handle(officer_slash("ban", &["alex", "griefing"], "t1"), now),
         [
             refused_officer(text),
-            audit_at("Ban", "/ban alex griefing", text, RED, 3),
-            alert(
-                AlertKind::DailyLimit,
-                "<@7> reached the daily limit of 1 ban, so /ban alex griefing did not run.",
-                RED
-            ),
+            refusal_at("/ban alex griefing", text, None, 3),
+            limit_alert("/ban alex griefing", "1 ban", None, 3),
         ]
     );
 }
@@ -188,17 +174,13 @@ fn admins_have_no_limit() {
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now),
         [
             refused_officer("You reached your daily limit of 0 mutes. Ask an admin to raise it."),
-            audit(
-                "Mute",
+            refusal_at(
                 "/mute Steve 1h",
                 "You reached your daily limit of 0 mutes. Ask an admin to raise it.",
-                RED
+                None,
+                2
             ),
-            alert(
-                AlertKind::DailyLimit,
-                "<@7> reached the daily limit of 0 mutes, so /mute Steve 1h did not run.",
-                RED
-            ),
+            limit_alert("/mute Steve 1h", "0 mutes", None, 2),
         ]
     );
     assert_eq!(

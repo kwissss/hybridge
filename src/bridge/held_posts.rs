@@ -180,6 +180,7 @@ impl Core {
                 Ready::Waiting | Ready::Without => None,
             }
         });
+        self.put_icon(&mut filled, start_head.is_some());
         if let Some(head) = start_head {
             put_head(&mut filled, &head);
         }

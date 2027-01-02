@@ -1,7 +1,8 @@
 use super::guild::{
-    Guild, GuildInput, LineError, Reply, everyone, names_player, officer, plain, player,
+    Done, Guild, GuildInput, LineError, Reply, everyone, names_player, officer, plain, player,
 };
 use super::{Definition, PLAYER_OR_EVERYONE};
+use crate::bridge::Mark;
 use crate::bridge::cards::GREEN;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
@@ -15,9 +16,13 @@ pub const UNMUTE: Definition = officer(
     &[PLAYER_OR_EVERYONE],
     Guild {
         success: |answer| (unmuted_text(answer), GREEN),
-        done: Some("Member unmuted"),
+        done: Some(Done::Entry {
+            header: "Member unmuted",
+            icon: Mark::PageChat,
+            color: GREEN,
+        }),
         permission: Some(GamePermission::MuteMembers),
-        everyone: true,
+        everyone: Some("Guild chat unmuted"),
         ..plain("g unmute", unmute_line, unmuted)
     },
 );

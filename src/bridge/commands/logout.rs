@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::guild::{Guild, GuildInput, LineError, NameCheck, Reply, officer, plain};
 use super::moderation::PassedCommand;
 use super::{Definition, Level};
-use crate::bridge::cards::{GREEN, RED, YELLOW};
+use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::officer_actions::{OfficerAction, Work};
@@ -12,8 +12,8 @@ use crate::bridge::officer_replies;
 use crate::bridge::outage::Outage;
 use crate::bridge::{Action, Core, Logout};
 
-// Like a moderation command, a logout asks for a typed name first and leaves an audit entry. After
-// a saved login failed, the name can be unknown, and then a button is enough.
+// Like a moderation command, a logout asks for a typed name first and leaves an entry in the log
+// channel. After a saved login failed, the name can be unknown, and then a button is enough.
 pub const LOGOUT: Definition = Definition {
     level: Level::Admin,
     ..officer(
@@ -23,7 +23,7 @@ pub const LOGOUT: Definition = Definition {
         &[],
         Guild {
             question: Some(logout_question),
-            name_check: Some(NameCheck {
+            name_check: Some(&NameCheck {
                 title: "Log out the bridge account",
                 label: "Account name",
                 action: "log it out",
@@ -93,7 +93,7 @@ impl Core {
             let (answer, _) = self.answer_in_place(reply, self.refusal(why.as_str()));
             return answer
                 .into_iter()
-                .chain([request.audit(&why, RED)])
+                .chain([request.refused_entry(&why)])
                 .collect();
         }
         self.bridge_account.logged_out();
@@ -108,7 +108,7 @@ impl Core {
         answer
             .into_iter()
             .chain([
-                request.audit("Removed the saved login. A new login starts.", GREEN),
+                request.ran_entry("Removed the saved login. A new login starts."),
                 Action::Logout(Logout::SavedLogin),
             ])
             .collect()

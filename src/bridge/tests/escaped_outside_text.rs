@@ -113,9 +113,9 @@ fn the_online_answer_escapes_the_rank_on_discord_only() {
 fn the_alert_of_a_daily_limit_escapes_the_typed_command() {
     let (mut core, now) = ranked_core_with((settings().with_mute_limit(Some(0)), ranked_kept()));
     let actions = core.handle(officer_slash("mute", &["_Bob_", "1h"], "t1"), now);
-    let text = "<@7> reached the daily limit of 0 mutes, so /mute \\_Bob\\_ 1h did not run.";
+    let command = "/mute \\_Bob\\_ 1h";
     assert!(
-        actions.contains(&alert(AlertKind::DailyLimit, text, RED)),
+        actions.contains(&limit_alert(command, "0 mutes", None, 3)),
         "{actions:?}"
     );
 }
@@ -137,7 +137,7 @@ fn a_ban_escapes_its_typed_reason() {
         "{actions:?}"
     );
     assert!(
-        shows(&actions, &format!("**Reason:** {reason}")),
+        shows(&actions, &format!("**Reason** · {reason}")),
         "{actions:?}"
     );
 }

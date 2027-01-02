@@ -14,7 +14,7 @@ pub const LEAVE: Definition = Definition {
         &[],
         Guild {
             question: Some(leave_question),
-            name_check: Some(NameCheck {
+            name_check: Some(&NameCheck {
                 title: "Leave the guild",
                 label: "Guild name",
                 action: "leave it",

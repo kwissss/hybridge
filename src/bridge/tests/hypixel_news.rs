@@ -159,7 +159,7 @@ fn a_new_incident_and_each_new_update_post_once_in_guild_chat_and_on_discord() {
         vec![
             card(
                 RED,
-                "### Connectivity Issues\n**Investigating** · We are currently investigating connectivity issues across the network and web services.\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
+                "**Connectivity Issues** · Investigating\nWe are currently investigating connectivity issues across the network and web services.\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
             ),
             gc(
                 "Hypixel status | Connectivity Issues - We are currently investigating connectivity issues across the network and web services."
@@ -174,11 +174,11 @@ fn a_new_incident_and_each_new_update_post_once_in_guild_chat_and_on_discord() {
         vec![
             card(
                 YELLOW,
-                "### Connectivity Issues\n**Monitoring** · Connectivity has been restored and we are monitoring\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
+                "**Connectivity Issues** · Monitoring\nConnectivity has been restored and we are monitoring\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
             ),
             card(
                 GREEN,
-                "### Connectivity Issues\n**Resolved** · This incident has been resolved.\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
+                "**Connectivity Issues** · Resolved\nThis incident has been resolved.\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
             ),
             gc(
                 "Hypixel status | Connectivity Issues - Connectivity has been restored and we are monitoring"
@@ -209,6 +209,31 @@ fn an_incident_makes_no_head_place() {
     );
     assert!(actions.contains("View the incident"), "{actions}");
     assert!(!actions.contains(&format!("<:{STEVE}")), "{actions}");
+}
+
+#[test]
+fn a_title_a_text_and_a_version_with_markdown_show_as_they_are() {
+    let (mut core, now) = core_after_update(Duration::from_secs(3600));
+    core.handle(fetched(Fetch::HypixelStatus, STATUS_BEFORE_INCIDENT), now);
+    let investigating = STATUS_INVESTIGATING
+        .replace("Connectivity Issues", "SMP_1 *lag*")
+        .replace("We are currently investigating", "# We look **at** <@7>");
+    let mut actions = core.handle(fetched(Fetch::HypixelStatus, &investigating), now);
+    let version = SKYBLOCK_VERSION.replace("0.28.0.12", "0.29_*beta*");
+    actions.extend(core.handle(fetched(Fetch::SkyBlockVersion, &version), now));
+    assert_eq!(
+        posts_and_lines(&mut core, actions, now)[..2],
+        [
+            card(
+                RED,
+                "**SMP\\_1 \\*lag\\*** · Investigating\n\\# We look \\*\\*at\\*\\* \\<\\@7> connectivity issues across the network and web services.\n-# Hypixel status · [View the incident](https://status.hypixel.net/incidents/c2jh830qr3s7)"
+            ),
+            card(
+                GREEN,
+                "SkyBlock was updated to **0.29\\_\\*beta\\***. Servers may restart."
+            ),
+        ]
+    );
 }
 
 #[test]
@@ -294,7 +319,7 @@ fn a_new_version_from_the_last_day_posts_once() {
         vec![
             card(
                 GREEN,
-                "### SkyBlock was updated to 0.28.0.12\nServers may restart."
+                "SkyBlock was updated to **0.28.0.12**. Servers may restart."
             ),
             gc("SkyBlock was updated to 0,28,0,12. Servers may restart."),
         ]

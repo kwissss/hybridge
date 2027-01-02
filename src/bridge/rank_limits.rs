@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use super::cards::RED;
 use super::commands::Level;
 use super::commands::demote::DEMOTE;
 use super::commands::guild::RankChange;
@@ -47,7 +46,7 @@ impl Core {
         refusal: impl Into<Refusal>,
     ) -> Vec<Action> {
         let refusal = refusal.into();
-        let audit = action.audit(&refusal.logged, RED);
+        let audit = action.refused_entry(&refusal.logged);
         let answer = self.answer_officer(reply, self.refusal(refusal));
         answer.into_iter().chain([audit]).collect()
     }

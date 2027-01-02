@@ -1,9 +1,8 @@
 use super::guild::{
-    Credited, Guild, GuildInput, LineError, NameCheck, RankChange, Reply, Second, in_guild,
+    Credited, Done, Guild, GuildInput, LineError, NameCheck, RankChange, Reply, Second, in_guild,
     names_player, officer, plain, player,
 };
 use super::{Argument, Definition, Kind, MEMBER_OR_UUID};
-use crate::bridge::Settings;
 use crate::bridge::cards::RED;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
@@ -11,6 +10,7 @@ use crate::bridge::limits::DailyLimit;
 use crate::bridge::line_parser::Subject;
 use crate::bridge::officer_actions::OfficerAction;
 use crate::bridge::officer_answers::{HypixelAnswer, reason_fact};
+use crate::bridge::{Mark, Settings};
 
 // The characters of a UUID without dashes.
 const PLAIN_UUID_LENGTH: usize = 32;
@@ -34,7 +34,7 @@ pub const KICK: Definition = Definition {
         ],
         Guild {
             question: Some(kick_question),
-            name_check: Some(NameCheck {
+            name_check: Some(&NameCheck {
                 title: "Kick the player",
                 label: "Player name",
                 action: "kick them",
@@ -46,7 +46,11 @@ pub const KICK: Definition = Definition {
             success: |answer| (kicked_text(answer), RED),
             rank: Some(RankChange::Kept),
             player_check: Some(in_guild),
-            done: Some("Member kicked"),
+            done: Some(Done::Entry {
+                header: "Member kicked",
+                icon: Mark::Kicked,
+                color: RED,
+            }),
             permission: Some(GamePermission::Kick),
             second: Second::Reason,
             credit: Credited::Kicker,

@@ -215,7 +215,7 @@ fn a_promotion_that_went_out_is_answered_by_the_line_with_its_rank() {
     );
     let lowered = core.handle(line("[MVP+] Alex was demoted from Officer to Elite"), now);
     assert!(
-        format!("{lowered:?}").contains("Member promoted"),
+        format!("{lowered:?}").contains("**By** · Automatic ranks"),
         "{lowered:?}"
     );
 }

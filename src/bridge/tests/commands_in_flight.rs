@@ -1,5 +1,5 @@
-use super::auto_accept::accept_audit;
-use super::bans::{ban, banned_kick_audit, steve};
+use super::auto_accept::{accept_audit, accept_refused};
+use super::bans::{ban, banned_kick_audit, banned_kick_refused, steve};
 use super::boop::{BOOPED, slash_boop};
 use super::join_requests::{JOINED, polarblunk_request};
 use super::members_page::four_members;
@@ -7,7 +7,7 @@ use super::moderation::KICKED;
 use super::panel::panel_press;
 use super::player_links::{MOJANG_POLARBLUNK, link};
 use super::purge::{LONG_AGO, listed_without_key, stay};
-use super::purge_kicks::{ALEX_KICKED, kick_audit};
+use super::purge_kicks::{ALEX_KICKED, kick_audit, kick_refused};
 use super::*;
 
 const POLARBLUNK_JOINED: &str = "[MVP+] PolarBlunk joined the guild!";
@@ -49,21 +49,23 @@ fn each_answer_goes_to_its_command_in_the_order_they_went_out() {
     let unknown = "Can't find a player by the name of 'NoSuchPlayer123'";
     // A rejection names no command, so it answers the oldest one.
     let cases = [
-        ("the kick", ALEX_KICKED, GREEN),
-        ("captured: unknown player", unknown, RED),
+        ("the kick", ALEX_KICKED, kick_audit("Alex", 15)),
+        (
+            "captured: unknown player",
+            unknown,
+            kick_refused("Alex", unknown, 15),
+        ),
     ];
-    for (label, first, color) in cases {
+    for (label, first, answered) in cases {
         let (mut core, now) = three_in_flight();
         let accepted = accept_audit(
             "PolarBlunk",
-            "Linked to <@9>, and not banned.",
-            POLARBLUNK_JOINED,
-            GREEN,
+            "PolarBlunk is linked to <@9> and isn't banned.",
             15,
         );
         let answers = [
-            (first, kick_audit("Alex", first, color, 15)),
-            (KICKED, banned_kick_audit(KICKED, GREEN, 15)),
+            (first, answered),
+            (KICKED, banned_kick_audit(15)),
             (POLARBLUNK_JOINED, accepted),
         ];
         for (answer, audit) in answers {
@@ -79,15 +81,9 @@ fn each_command_without_an_answer_hears_so_once_its_ten_seconds_end() {
     let no_answer = "Hypixel did not answer.";
     let actions = core.handle(Event::Tick, now + Duration::from_secs(10));
     for audit in [
-        kick_audit("Alex", no_answer, YELLOW, 25),
-        banned_kick_audit(no_answer, YELLOW, 25),
-        accept_audit(
-            "PolarBlunk",
-            "Linked to <@9>, and not banned.",
-            no_answer,
-            YELLOW,
-            25,
-        ),
+        kick_refused("Alex", no_answer, 25),
+        banned_kick_refused(no_answer, 25),
+        accept_refused("PolarBlunk", no_answer, 25),
     ] {
         assert!(actions.contains(&audit), "{audit:?}: {actions:?}");
     }

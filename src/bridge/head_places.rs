@@ -4,7 +4,7 @@ use super::{Card, PlayerUuid};
 // Starts a place. `OutsideText` and relayed chat escape the `<`, and text in code goes through
 // `in_code`, so no text from outside can hold a place. Unicode keeps the noncharacter for use
 // inside a program.
-const START: &str = "<\u{FDD1}";
+pub(super) const START: &str = "<\u{FDD1}";
 const MARK: &str = "\u{FDD1}";
 const UUID: usize = 32;
 // With it, a place has 56 characters, as the longest head emoji has: `<:`, a name of 32, `:`, an

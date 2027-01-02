@@ -29,6 +29,9 @@ pub(super) struct OfficerAction {
     // As the officer wrote it, until the player directory gives its spelling.
     pub(super) player: String,
     pub(super) lookup: Lookup,
+    // The UUID that the bridge knew for the player when the officer asked, for the log entry of an
+    // action that stops before the lookup.
+    pub(super) named: Option<PlayerUuid>,
     // Empty for an action other than a kick or a ban.
     pub(super) reason: String,
     // The length of a mute.
@@ -48,6 +51,8 @@ pub(super) struct OfficerAction {
     // The invitation that an Accept button accepts, which the audit entry names instead of the
     // player in Hypixel's hint.
     pub(super) invitation: Option<Invitation>,
+    // A kick of the purge, which its entry names beside the admin.
+    pub(super) of_purge: bool,
 }
 
 pub(super) enum Work {
@@ -144,6 +149,7 @@ impl OfficerAction {
             command: commands::written(definition, arguments).into(),
             player: arguments.first().cloned().unwrap_or_default(),
             lookup: Lookup::NotNeeded(None),
+            named: None,
             reason: String::new(),
             length: None,
             limit: None,
@@ -153,6 +159,7 @@ impl OfficerAction {
             work,
             reply: None,
             invitation: None,
+            of_purge: false,
         }
     }
 
@@ -242,8 +249,7 @@ impl EntryCommand for OfficerAction {
         if !matches!(outcome, Outcome::Answered(_)) {
             core.left_open(&self);
         }
-        let (reply, color) = outcome.reply();
-        let audit = self.entry(&reply.to_string(), color, Some(core.wall_time(now)));
+        let audit = self.outcome_entry(outcome, core.guild_ranks(), core.wall_time(now));
         let answer = (self.reply).and_then(|reply| core.answer_officer(reply, card));
         (answer.into_iter())
             .chain([audit])

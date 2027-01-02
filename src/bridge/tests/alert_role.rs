@@ -143,7 +143,12 @@ fn an_alert_that_needs_a_person_pings_the_alert_role_and_names_it() {
         let expected: Vec<_> = (without.into_iter())
             .map(|(shown, _, mut sections)| {
                 let role = (shown == kind).then(|| {
-                    sections.push(MENTION.into());
+                    match sections.last_mut() {
+                        Some(small) if small.starts_with("-# ") => {
+                            small.push_str(&format!("\n{MENTION}"));
+                        }
+                        _ => sections.push(MENTION.into()),
+                    }
                     ALERT_ROLE
                 });
                 (shown, role, sections)

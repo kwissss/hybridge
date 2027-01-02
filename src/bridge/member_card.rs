@@ -2,8 +2,8 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::bans::Ban;
-use super::cards::{YELLOW, head, unix};
-use super::commands::confirmations::{CANCELLED, check_modal};
+use super::cards::{head, unix};
+use super::commands::confirmations::check_modal;
 use super::commands::{Definition, ModerationCommand};
 use super::components::BUTTONS_IN_A_ROW;
 use super::discord_text::OutsideText;
@@ -366,7 +366,7 @@ impl Core {
             shown.line = Some(card_line(&request.cancelled()));
             shown.asks = None;
         }
-        Answer::Redraw(vec![request.audit(CANCELLED, YELLOW)])
+        Answer::Redraw(vec![request.cancelled_entry()])
     }
 
     fn check_on_card(

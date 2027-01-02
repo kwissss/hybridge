@@ -153,14 +153,7 @@ fn an_officer_gives_ranks_up_to_the_higher_of_their_guild_rank_and_rank_ceiling(
                 actions,
                 [
                     refused_officer(text),
-                    entry_at(
-                        "Invite",
-                        text,
-                        RED,
-                        Some(STEVE),
-                        &[("Player", "Steve"), ("By", "<@7>")],
-                        13,
-                    ),
+                    refusal_at(&format!("/invite Steve {rank}"), text, Some(STEVE), 13),
                 ],
                 "{label}: {rank}"
             ),

@@ -1,6 +1,6 @@
 use super::expired_requests::{offers_invite, without_button};
 use super::moderation::{
-    audit, button_interaction, officer_slash, press, refusal_card, result, result_refused,
+    button_interaction, officer_slash, press, refusal_card, result, result_refused,
     slash_interaction,
 };
 use super::player_links::{MOJANG_POLARBLUNK, directory_knows, link};
@@ -390,9 +390,9 @@ fn an_officer_accepts_a_join_request_with_the_button() {
                 "Hybridge accepted **[VIP] Steve** into the guild.",
                 GREEN
             ),
-            entry_at(
+            log_entry(
+                "✅",
                 "Join request accepted",
-                JOINED,
                 GREEN,
                 None,
                 &[("Player", "Steve"), ("By", "<@7>")],
@@ -422,7 +422,7 @@ fn only_officers_can_accept() {
                 },
                 response: Response::PrivateCard(refusal_card(text)),
             },
-            audit("Accept", "/accept Steve", text, RED),
+            refusal_at("/accept Steve", text, None, 2),
         ]
     );
 }
@@ -455,12 +455,10 @@ fn accepting_without_a_request_says_who_has_none() {
                 slash_interaction("t1"),
                 "**TIDEWATERRRRRRRR** has no request to join the guild."
             ),
-            entry_at(
-                "Accept",
+            refusal_at(
+                "/accept TIDEWATERRRRRRRR",
                 reply,
-                RED,
                 Some(members_page::BRIDGE_ACCOUNT),
-                &[("Player", "TIDEWATERRRRRRRR"), ("By", "<@7>")],
                 3
             ),
         ]

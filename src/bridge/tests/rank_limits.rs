@@ -162,7 +162,7 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
                 assert_eq!(actions[..1], [refused_officer(&shown)], "{label}");
                 assert_eq!(
                     entry_refusals(&actions),
-                    [(guild_title(name).to_string(), text.to_string())],
+                    [(format!("/{name} {}", arguments.join(" ")), text.to_string())],
                     "{label}"
                 );
             }
@@ -184,15 +184,6 @@ fn a_bridge_account_at_the_lowest_rank_can_give_no_rank() {
     for name in ["promote", "setrank"] {
         let actions = core.handle(slash_as(name, &["Carl", "Member"], ADMIN), later);
         assert_eq!(actions[..1], [refused_officer(text)], "/{name}");
-    }
-}
-
-fn guild_title(name: &str) -> &'static str {
-    match name {
-        "setrank" => "Set Rank",
-        "promote" => "Promote",
-        "demote" => "Demote",
-        _ => "Invite",
     }
 }
 
@@ -259,20 +250,20 @@ fn a_kick_a_mute_and_a_ban_keep_to_the_officers_rank_limit() {
         links: Vec::new(),
         ..named_members()
     };
-    let cases: [(&str, &[&str], Kept, &str, &str); 4] = [
-        ("kick", &["Notch", "spam"], named_members(), "Kick", above),
-        ("mute", &["Notch", "1h"], named_members(), "Mute", above),
-        ("ban", &["Notch", "spam"], named_members(), "Ban", above),
-        ("mute", &["Carl", "1h"], unlinked(), "Mute", no_rank),
+    let cases: [(&str, &[&str], Kept, &str); 4] = [
+        ("kick", &["Notch", "spam"], named_members(), above),
+        ("mute", &["Notch", "1h"], named_members(), above),
+        ("ban", &["Notch", "spam"], named_members(), above),
+        ("mute", &["Carl", "1h"], unlinked(), no_rank),
     ];
-    for (name, arguments, kept, title, text) in cases {
+    for (name, arguments, kept, text) in cases {
         let (mut core, now) = listed_core(kept);
         let actions = core.handle(slash_as(name, arguments, OFFICER_ONLY), now);
         let shown = bold(text, "Notch");
         assert_eq!(actions[..1], [refused_officer(&shown)], "/{name}");
         assert_eq!(
             entry_refusals(&actions),
-            [(title.to_string(), text.to_string())],
+            [(format!("/{name} {}", arguments.join(" ")), text.to_string())],
             "/{name}"
         );
     }

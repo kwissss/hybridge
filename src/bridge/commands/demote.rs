@@ -1,5 +1,6 @@
 use super::guild::{
-    Guild, GuildInput, LineError, RankChange, Reply, in_guild, names_player, officer, plain, player,
+    Done, Guild, GuildInput, LineError, RankChange, Reply, in_guild, names_player, officer, plain,
+    player,
 };
 use super::promote::moved_text;
 use super::{Definition, MEMBER_OR_UUID};
@@ -20,7 +21,7 @@ pub const DEMOTE: Definition = Definition {
             success: |answer| (moved_text(answer, "demoted"), RED),
             rank: Some(RankChange::Down),
             player_check: Some(in_guild),
-            done: Some("Member demoted"),
+            done: Some(Done::RankChange),
             permission: Some(GamePermission::ChangeRanks),
             ..plain("g demote", demote_line, demoted)
         },

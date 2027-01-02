@@ -6,8 +6,8 @@ use super::bans::ban;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::members_page::{feed, list_of, listed};
 use super::moderation::{
-    audit, modal_interaction, officer_slash, press, refusal_card, refused_officer, result,
-    result_refused, said, slash_interaction, submit,
+    modal_interaction, officer_slash, press, refusal_card, refused_officer, result, result_refused,
+    said, slash_interaction, submit,
 };
 use super::*;
 
@@ -28,14 +28,13 @@ fn an_officers_answer_and_audit_entry_escape_the_reply() {
     let (mut core, now) = ready_core_with(steve_named("_Steve_K_"));
     core.handle(officer_slash("invite", &["_Steve_K_"], "t1"), now);
     let answer = "You invited [VIP] _Steve_K_ to your guild. They have 5 minutes to accept.";
-    let reply = "Invited \\_Steve\\_K\\_, who has 5m to accept.";
     let shown = "Hybridge invited **[VIP] \\_Steve\\_K\\_**. They have 5 minutes to accept.";
     let facts = [("Player", "\\_Steve\\_K\\_"), ("By", "<@7>")];
     assert_eq!(
         core.handle(line(answer), now)[..2],
         [
             result(slash_interaction("t1"), shown, GREEN),
-            entry("Player invited", reply, GREEN, Some(STEVE), &facts),
+            log_entry("📨", "Player invited", GREEN, Some(STEVE), &facts, 2),
         ]
     );
 }
@@ -87,32 +86,23 @@ fn an_officers_refusal_escapes_the_name() {
 fn the_audit_entry_of_a_refused_command_shows_its_text_as_typed() {
     let invalid = "That is not a valid player name.";
     let unlinked = "<@8> has no linked Minecraft account. Type their Minecraft name instead.";
-    for (command, arguments, title, text, written) in [
+    for (command, arguments, text, written) in [
         (
             "kick",
             ["bad-name", "*text*"],
-            "Kick",
             invalid,
             "/kick bad-name \\*text\\*",
         ),
         (
             "kick",
             ["[a", "](https://example.com)"],
-            "Kick",
             invalid,
             "/kick \\[a ](https://example.com)",
         ),
-        (
-            "kick",
-            ["<@8>", "*text*"],
-            "Kick",
-            invalid,
-            "/kick <@8> \\*text\\*",
-        ),
+        ("kick", ["<@8>", "*text*"], invalid, "/kick <@8> \\*text\\*"),
         (
             "invite",
             ["<@8>", "*text*"],
-            "Invite",
             unlinked,
             "/invite <@8> \\*text\\*",
         ),
@@ -120,7 +110,7 @@ fn the_audit_entry_of_a_refused_command_shows_its_text_as_typed() {
         let (mut core, now) = ready_core();
         assert_eq!(
             core.handle(officer_slash(command, &arguments, "t1"), now),
-            [refused_officer(text), audit(title, written, text, RED)]
+            [refused_officer(text), refusal_at(written, text, None, 2)]
         );
     }
 }
@@ -349,9 +339,15 @@ fn a_request_that_a_restart_ends_escapes_the_command() {
     ));
     let actions = core.handle(Event::Tick, Instant::now());
     let command = "/kick \\_Steve\\_K\\_ spam";
-    let facts = [("By", "<@7>"), ("Command", command)];
-    let ended = "The bridge restarted, so the request ended.";
-    assert_eq!(actions[1], entry_at("Kick", ended, YELLOW, None, &facts, 0));
+    let facts = [
+        ("Command", command),
+        ("By", "<@7>"),
+        ("Reason", "The bridge restarted"),
+    ];
+    assert_eq!(
+        actions[1],
+        log_entry("⌨️", "Request expired", YELLOW, None, &facts, 0)
+    );
     assert_eq!(
         card_text(&actions[2]),
         format!(
@@ -381,14 +377,13 @@ fn the_audit_entry_of_an_invites_rank_escapes_the_name() {
     );
     let later = joined + Duration::from_secs(1);
     let refused = "Your guild rank does not have permission to use this!";
-    let reply = "Your guild rank does not have permission to use this! \\_Steve\\_K\\_ keeps the \
-                 guild's default rank. Give Veteran with /setrank.";
     let facts = [
-        ("Player", "\\_Steve\\_K\\_"),
-        ("Invited by", "<@7>"),
-        ("Rank", "Veteran"),
+        ("Command", "/setrank \\_Steve\\_K\\_ Veteran"),
+        ("By", "<@7>"),
+        ("Reason", refused),
+        ("What to do", "Give Veteran with /setrank."),
     ];
-    let audit = entry_at("Set Rank", reply, RED, Some(STEVE), &facts, 74);
+    let audit = log_entry("❌", "Command refused", RED, Some(STEVE), &facts, 74);
     let actions = core.handle(line(refused), later);
     assert!(actions.contains(&audit), "{actions:?}");
 }

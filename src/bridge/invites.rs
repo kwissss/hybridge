@@ -2,12 +2,11 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::audit_entries::moderation_entry;
+use super::audit_entries::CommandEntry;
 use super::commands::Definition;
 use super::commands::invite::{INVITE_LASTS, offline_invite};
 use super::commands::set_rank::SETRANK;
 use super::directory::Player;
-use super::discord_text::OutsideText;
 use super::guild_commands::{EntryCommand, Outcome};
 use super::officer_actions::{Lookup, OfficerAction, Work};
 use super::{Action, Core, Part, PlayerUuid, Rank};
@@ -123,9 +122,14 @@ impl Core {
         if let Some(rank) = &invite.rank {
             let line = self.guild_line(&SETRANK, player, Some(uuid), rank.as_str());
             let given = InviteRank {
-                player: player.into(),
-                uuid,
-                officer: invite.officer,
+                entry: CommandEntry::own(
+                    &SETRANK,
+                    player,
+                    rank.as_str(),
+                    uuid,
+                    format!("<@{}>", invite.officer),
+                    String::new(),
+                ),
                 rank: rank.clone(),
             };
             actions = self.run_or_fail(line, given, now);
@@ -137,23 +141,21 @@ impl Core {
 
 // The rank of an officer's invite, once the player joined.
 struct InviteRank {
-    player: String,
-    uuid: PlayerUuid,
-    officer: NonZeroU64,
+    entry: CommandEntry,
     rank: Rank,
 }
 
 impl EntryCommand for InviteRank {
     fn definition(&self) -> &'static Definition {
-        &SETRANK
+        self.entry.definition
     }
 
     fn player(&self) -> &str {
-        &self.player
+        &self.entry.player
     }
 
     fn uuid(&self) -> Option<PlayerUuid> {
-        Some(self.uuid)
+        self.entry.uuid
     }
 
     fn by_officer(&self) -> bool {
@@ -162,39 +164,10 @@ impl EntryCommand for InviteRank {
 
     // A failed rank leaves the player at the guild's default rank, which an officer fixes by
     // hand.
-    fn answered(self: Box<Self>, _: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
-        let Self {
-            player,
-            uuid,
-            officer,
-            rank,
-            ..
-        } = *self;
-        let given = matches!(outcome, Outcome::Answered(_));
-        let (mut reply, color) = outcome.reply();
-        let title = match given {
-            true => "Rank changed",
-            false => {
-                reply = format!(
-                    "{} {player} keeps the guild's default rank. Give {} with /setrank.",
-                    reply.plain(),
-                    rank.as_str()
-                )
-                .into();
-                SETRANK.title
-            }
-        };
-        let facts = [
-            ("Player", OutsideText::from(&player).to_string()),
-            ("Invited by", format!("<@{officer}>")),
-            ("Rank", rank.to_string()),
-        ];
-        vec![moderation_entry(
-            title,
-            &reply.to_string(),
-            color,
-            Some(uuid),
-            &facts,
-        )]
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
+        let failed = !matches!(outcome, Outcome::Answered(_));
+        let to_do = failed.then(|| format!("Give {} with /setrank.", self.rank));
+        let entry = self.entry.outcome_entry(outcome, core.guild_ranks());
+        vec![Action::audit(entry.fact_if("What to do", to_do))]
     }
 }
