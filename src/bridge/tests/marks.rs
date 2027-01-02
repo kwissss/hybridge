@@ -388,18 +388,17 @@ fn the_connection_cards_show_the_online_and_offline_marks() {
     assert_eq!(
         alerts_and_posts(core.handle(Event::Connected(Side::Discord), now)),
         [
-            Action::Alert {
-                tag: None,
-                channel: Some(LOG_CHANNEL),
-                kind: AlertKind::BackOnline,
-                role: None,
-                card: titled(
-                    "Back online",
-                    &format!("{ONLINE} Discord\n{ONLINE} Hypixel"),
+            log_alert(
+                AlertKind::BackOnline,
+                log_card(
+                    ONLINE,
+                    "Bridge is online",
                     GREEN,
-                    &[]
+                    None,
+                    &[("Hypixel", "Connected"), ("Discord", "Connected")],
+                    0
                 ),
-            },
+            ),
             notice(&format!("-# {ONLINE}\u{2002}Bridge is online.")),
         ]
     );

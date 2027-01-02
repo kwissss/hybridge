@@ -1,14 +1,66 @@
 use std::collections::HashSet;
 
 use super::discord_text::OutsideText;
-use super::{Action, AlertKind, Core, RED, alert};
+use super::log_entry::LogEntry;
+use super::{Action, AlertKind, Core, Mark, RED};
+
+// Why a try to get into the game failed. An outage posts an alert about each of them once.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum FailedTry {
+    Connect(String),
+    Closed(String),
+    Login { problem: String, saved_login: bool },
+    TokenUnread(String),
+}
+
+impl FailedTry {
+    fn kind(&self) -> AlertKind {
+        match self {
+            FailedTry::Closed(_) => AlertKind::ConnectionClosed,
+            _ => AlertKind::Problem,
+        }
+    }
+
+    fn entry(&self) -> LogEntry {
+        match self {
+            FailedTry::Connect(error) => {
+                LogEntry::new(Mark::Error, "Connection to Hypixel failed", RED)
+                    .fact("Error", OutsideText::from(error))
+            }
+            FailedTry::Closed(reason) => closed_entry(reason),
+            FailedTry::Login {
+                problem,
+                saved_login,
+            } => {
+                bridge_problem(problem).fact_if("What to do", saved_login.then_some(WRONG_ACCOUNT))
+            }
+            FailedTry::TokenUnread(problem) => bridge_problem(problem).fact(
+                "What to do",
+                "If this keeps happening, restore the database from a backup.",
+            ),
+        }
+    }
+}
+
+pub(super) const WRONG_ACCOUNT: &str =
+    "If you used the wrong account, run `/logout` to get a new link.";
+
+pub(super) fn bridge_problem(error: &str) -> LogEntry {
+    LogEntry::new(Mark::Error, "Problem with the bridge", RED)
+        .fact("Error", OutsideText::from(error))
+}
+
+pub(super) fn closed_entry(reason: &str) -> LogEntry {
+    LogEntry::new(Mark::Error, "Hypixel closed the connection", RED)
+        .fact("Hypixel says", OutsideText::from(reason))
+}
 
 // The time without a connection to Hypixel, which starts anew at each change of the connection and
 // at /logout.
 #[derive(Default)]
 pub(super) struct Outage {
     failed_tries: u32,
-    posted: HashSet<String>,
+    posted: HashSet<FailedTry>,
 }
 
 impl Outage {
@@ -17,45 +69,40 @@ impl Outage {
     }
 
     // Nobody saw the alert, so the next try that fails like it posts again.
-    pub(super) fn alert_lost(&mut self, text: &str) {
-        self.posted.remove(text);
+    pub(super) fn alert_lost(&mut self, failed: &FailedTry) {
+        self.posted.remove(failed);
     }
 
-    // What the alert about the new connection adds.
-    pub(super) fn after_tries(&self) -> String {
-        match self.failed_tries {
-            0 => String::new(),
-            1 => " after 1 failed try".into(),
-            tries => format!(" after {tries} failed tries"),
-        }
+    // For the alert about the new connection.
+    pub(super) fn failed_tries(&self) -> Option<u32> {
+        (self.failed_tries > 0).then_some(self.failed_tries)
     }
 }
 
 impl Core {
-    pub(super) fn connect_failed(&mut self, error: &str) -> Vec<Action> {
+    pub(super) fn connect_failed(&mut self, error: String) -> Vec<Action> {
         self.connections.outage.try_failed();
-        self.failure_alert(
-            AlertKind::Problem,
-            format!("Cannot connect to Hypixel: {}", OutsideText::from(error)),
-        )
-        .into_iter()
-        .collect()
+        let alert = self.failure_alert(FailedTry::Connect(error));
+        alert.into_iter().collect()
     }
 
-    // The alert about a failed try, unless this outage posted the same text already. A session that
+    // The alert about a failed try, unless this outage posted the same one already. A session that
     // was in the game is no try, so its alert always posts and keeps no later one back.
-    pub(super) fn failure_alert(&mut self, kind: AlertKind, text: String) -> Option<Action> {
-        if !self.connections.minecraft() {
-            // Without a log channel, nobody sees the alert.
-            let posts = self.access().log_channel().is_some();
-            let posted = &mut self.connections.outage.posted;
-            if posted.contains(&text) {
-                return None;
-            }
-            if posts {
-                posted.insert(text.clone());
-            }
+    pub(super) fn failure_alert(&mut self, failed: FailedTry) -> Option<Action> {
+        let (kind, entry) = (failed.kind(), failed.entry());
+        if self.connections.minecraft() {
+            return Some(Action::alert(kind, entry));
         }
-        Some(Action::alert(kind, alert(text, RED)))
+        // Without a log channel, nobody sees the alert.
+        let posts = self.access().log_channel().is_some();
+        let posted = &mut self.connections.outage.posted;
+        if posted.contains(&failed) {
+            return None;
+        }
+        if !posts {
+            return Some(Action::alert(kind, entry));
+        }
+        posted.insert(failed.clone());
+        Some(Action::try_alert(failed, kind, entry))
     }
 }

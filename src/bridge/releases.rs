@@ -2,9 +2,10 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::cards::{GREEN, alert};
+use super::cards::GREEN;
+use super::log_entry::LogEntry;
 use super::version_notice::{is_plain, newer};
-use super::{Action, AlertKind, ApiResponse, Core, Fetch, Part};
+use super::{Action, AlertKind, ApiResponse, Button, Card, Core, Fetch, Mark, Part};
 
 const READ_INTERVAL: Duration = Duration::from_secs(24 * 3600);
 const RELEASES: &str = "https://github.com/kwissss/hybridge/releases/tag";
@@ -75,10 +76,19 @@ impl Core {
         let Some(version) = self.releases.waiting.take() else {
             return vec![];
         };
-        let text = format!("Hybridge {version} is out. [View the release]({RELEASES}/{version})");
+        let entry = LogEntry::new(Mark::PageNews, "New release", GREEN)
+            .fact("New version", &version)
+            .fact("Your version", self.settings.version());
+        let card = Card {
+            buttons: vec![Button::link(
+                "See what's new",
+                format!("{RELEASES}/{version}"),
+            )],
+            ..entry.into()
+        };
         self.releases.told = Some(version.clone());
         vec![
-            Action::alert(AlertKind::NewRelease, alert(text, GREEN)),
+            Action::alert(AlertKind::NewRelease, card),
             Action::Save(Part::ToldRelease(Some(version))),
         ]
     }

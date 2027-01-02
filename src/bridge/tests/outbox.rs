@@ -75,10 +75,7 @@ fn an_alert_waits_behind_a_held_post_in_the_log_channel() {
     assert_eq!(posts_and_alerts(problem), []);
     assert_eq!(
         posts_and_alerts(core.handle(uploaded(STEVE, Some(UPLOADED)), now)),
-        [
-            notice(LOG_CHANNEL),
-            alert(AlertKind::Problem, "The proxy is slow.", RED)
-        ]
+        [notice(LOG_CHANNEL), problem_alert("The proxy is slow.", 2)]
     );
 }
 
@@ -88,7 +85,7 @@ fn a_held_post_leaves_the_posts_to_other_channels_alone() {
     let problem = core.handle(Event::Problem("The proxy is slow.".into()), now);
     assert_eq!(
         posts_and_alerts(problem),
-        [alert(AlertKind::Problem, "The proxy is slow.", RED)]
+        [problem_alert("The proxy is slow.", 2)]
     );
 }
 

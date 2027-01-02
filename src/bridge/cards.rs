@@ -178,16 +178,6 @@ pub fn notification(text: &str, player: Option<PlayerUuid>, color: u32) -> Card 
     )
 }
 
-pub fn login_prompt(link: &str) -> Card {
-    Card::titled(
-        "Microsoft login",
-        &format!(
-            "Open {link} in a private browser window, and log in with the bridge account, not your own."
-        ),
-        YELLOW,
-    )
-}
-
 pub fn alert(text: String, color: u32) -> Card {
     Card::new(color, None, vec![text], Vec::new())
 }

@@ -34,7 +34,8 @@ pub(super) enum Outcome {
     Answer(Box<Answer>),
     // A new answer about a player that somebody asked for, with its body.
     PlayerRead(Fetch, String),
-    Alert(String),
+    // Hypixel refuses the key itself for this reason, which it did not do before.
+    KeyRefused(HypixelKey, String),
     // Hypixel refused the fetch with the Guild key for this reason, but not the key itself.
     Refused(Fetch, String),
     // The Guild key does not read the player of this question.
@@ -303,10 +304,7 @@ impl Lookups {
                 let state = self.keys.of_mut(key);
                 let mut outcomes = Vec::new();
                 if !matches!(state, KeyState::Rejected { .. }) {
-                    outcomes.push(Outcome::Alert(format!(
-                        "The Hypixel API refuses the {}, so lookups fail. Hypixel says: {reason}",
-                        key.label()
-                    )));
+                    outcomes.push(Outcome::KeyRefused(key, reason));
                 }
                 *state = KeyState::rejected(now);
                 outcomes.extend(self.failed(&questions, &key.rejected_text(), now));

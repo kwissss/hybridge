@@ -3,9 +3,8 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use super::{ListAnnouncement, REFRESH};
+use super::{ListAnnouncement, MemberList, REFRESH};
 use crate::bridge::directory::{Announcement, Waiting};
-use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_question::guild_alert;
 use crate::bridge::guild_ranks::Rank;
 use crate::bridge::guild_reads::Answer;
@@ -134,6 +133,12 @@ impl GuildCheck {
         if let Some(kept) = &mut self.kept {
             kept.question = None;
         }
+    }
+}
+
+impl MemberList {
+    pub(in crate::bridge) fn kept_guild(&self) -> Option<&str> {
+        self.guild.kept.as_ref().map(|kept| kept.name.as_str())
     }
 }
 
@@ -283,7 +288,7 @@ impl Core {
         check.unchecked = true;
         check.not_failed();
         let mut actions = self.list_not_counted(now);
-        actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        actions.extend(self.account_listed(true, now));
         if pending.is_empty() {
             actions.extend(self.ask_about_guild(guild));
             return actions;

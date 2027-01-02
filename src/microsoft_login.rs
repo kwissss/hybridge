@@ -42,6 +42,8 @@ pub(crate) enum LoginError {
         // refused token stays there until a new login works.
         saved_login: bool,
     },
+    // The database did not give the saved token.
+    TokenUnread(String),
     Stopped,
 }
 
@@ -87,6 +89,7 @@ pub(crate) async fn login(
             Ok(_) => ended(Ended::LoggedIn),
             Err(LoginError::Expired) => ended(Ended::Expired),
             Err(LoginError::Failed { step, .. }) => ended(Ended::Failed(step)),
+            Err(LoginError::TokenUnread(_)) => ended(Ended::Failed(READ_TOKEN_STEP)),
             Err(LoginError::Stopped) => ended(Ended::Stopped),
         }
         result
@@ -196,14 +199,14 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
                     telemetry::log_error!(warn, err, "cannot refresh the cached Microsoft token");
                     ended(Ended::Failed(step));
                     let problem = if refresh_refused(&err) {
-                        "Microsoft no longer accepts the saved login, so the bridge asks for a new one when it next needs it. To log in now, use the login link in the log channel, or /logout if there is none.".into()
+                        Event::SavedLoginRefused
                     } else {
-                        format!(
+                        Event::Problem(format!(
                             "Cannot refresh the cached Microsoft token. The bridge tries again in an hour: {}",
                             login_problem(err)
-                        )
+                        ))
                     };
-                    let _ = events.send(Event::Problem(problem)).await;
+                    let _ = events.send(problem).await;
                 }
             }
         }
@@ -326,15 +329,12 @@ async fn read_token_cache(
     Ok(stored.as_deref().and_then(parse_token_cache))
 }
 
+pub(crate) const READ_TOKEN_STEP: &str = "read_microsoft_token";
+
 pub(crate) fn token_read_failed(err: &rusqlite::Error) -> LoginError {
-    LoginError::Failed {
-        step: "read_microsoft_token",
-        problem: format!(
-            "Hybridge can't read the Microsoft token from {DATABASE}: {err}. It tries again soon, \
-             and if this keeps happening, restore the file from a backup."
-        ),
-        saved_login: false,
-    }
+    LoginError::TokenUnread(format!(
+        "Hybridge can't read the Microsoft token from {DATABASE}: {err}. It tries again soon."
+    ))
 }
 
 pub(crate) fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
@@ -449,29 +449,19 @@ mod tests {
         assert!(!refresh_refused(&unsent.into()));
     }
 
-    // The login loop tries again after its backoff, so the admin only acts on a read that keeps
-    // failing.
     #[test]
     fn a_failed_token_read_says_that_the_login_tries_again() {
         let err = rusqlite::Error::SqliteFailure(
             rusqlite::ffi::Error::new(1),
             Some("no such table: microsoft_token".into()),
         );
-        let LoginError::Failed {
-            step,
-            problem,
-            saved_login,
-        } = token_read_failed(&err)
-        else {
-            panic!("a failed read is no expired code");
+        let LoginError::TokenUnread(problem) = token_read_failed(&err) else {
+            panic!("a failed read is no other failure");
         };
-        assert_eq!(step, "read_microsoft_token");
-        assert!(!saved_login);
         assert_eq!(
             problem,
             "Hybridge can't read the Microsoft token from /config/hybridge.db: no such table: \
-             microsoft_token. It tries again soon, and if this keeps happening, restore the file \
-             from a backup."
+             microsoft_token. It tries again soon."
         );
     }
 }

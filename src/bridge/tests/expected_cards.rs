@@ -12,6 +12,7 @@ pub(super) fn notice(text: &str) -> Action {
 pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {
     Action::Alert {
         tag: None,
+        failed_try: None,
         channel: Some(LOG_CHANNEL),
         kind,
         role: None,
@@ -53,16 +54,12 @@ pub(super) fn log_card(
         Some(uuid) => format!("-# {uuid} · {time}"),
         None => format!("-# {time}"),
     };
-    Card::new(
-        color,
-        None,
-        vec![
-            format!("{icon}{GAP}**{header}**"),
-            facts_section(facts),
-            small,
-        ],
-        Vec::new(),
-    )
+    let header = format!("{icon}{GAP}**{header}**");
+    let sections = match facts {
+        [] => vec![header, small],
+        _ => vec![header, facts_section(facts), small],
+    };
+    Card::new(color, None, sections, Vec::new())
 }
 
 pub(super) fn log_entry(
@@ -79,11 +76,119 @@ pub(super) fn log_entry(
 pub(super) fn log_alert(kind: AlertKind, card: Card) -> Action {
     Action::Alert {
         tag: None,
+        failed_try: None,
         channel: Some(LOG_CHANNEL),
         kind,
         role: None,
         card,
     }
+}
+
+// An alert about the bridge itself, `at` seconds after the tests' wall start.
+pub(super) fn bridge_alert(
+    kind: AlertKind,
+    header: &str,
+    color: u32,
+    facts: &[(&str, &str)],
+    at: u64,
+) -> Action {
+    let icon = match kind {
+        AlertKind::AccountJoined | AlertKind::InvitationAccepted => "✅",
+        AlertKind::BackOnline | AlertKind::Connected => "🟢",
+        AlertKind::BackupWorks | AlertKind::DatabaseWorks | AlertKind::Speaking => "✅",
+        AlertKind::GuildChatTurnedOn => "🗨️",
+        AlertKind::GuildMaster
+        | AlertKind::LoggingOut
+        | AlertKind::LoginExpired
+        | AlertKind::LoginPrompt
+        | AlertKind::OtherGuild
+        | AlertKind::PlayerHistoryGrows
+        | AlertKind::PlayerHistoryShort
+        | AlertKind::Reconnecting => "⚠️",
+        AlertKind::NewRelease => "📰",
+        _ => "❌",
+    };
+    log_alert(kind, log_card(icon, header, color, None, facts, at))
+}
+
+// The alerts without the failed try that the core keeps back during an outage.
+pub(super) fn without_tries(mut actions: Vec<Action>) -> Vec<Action> {
+    for action in &mut actions {
+        if let Action::Alert { failed_try, .. } = action {
+            *failed_try = None;
+        }
+    }
+    actions
+}
+
+// An alert that says only why something happened.
+pub(super) fn problem_alert(error: &str, at: u64) -> Action {
+    let facts = [("Error", error)];
+    bridge_alert(
+        AlertKind::Problem,
+        "Problem with the bridge",
+        RED,
+        &facts,
+        at,
+    )
+}
+
+pub(super) fn disconnected_alert(account: Option<&str>, at: u64) -> Action {
+    let facts: Vec<_> = account
+        .map(|account| ("Account", account))
+        .into_iter()
+        .collect();
+    bridge_alert(
+        AlertKind::Disconnected,
+        "Disconnected from Hypixel",
+        RED,
+        &facts,
+        at,
+    )
+}
+
+pub(super) fn muted_alert(reply: &str, at: u64) -> Action {
+    let facts = [
+        ("Effect", "Discord messages don't reach the game."),
+        ("Hypixel says", reply),
+    ];
+    bridge_alert(AlertKind::Muted, "Bridge account muted", RED, &facts, at)
+}
+
+pub(super) fn unmuted_alert(at: u64) -> Action {
+    let facts = [("Effect", "Discord messages reach the game again.")];
+    let header = "Bridge account no longer muted";
+    bridge_alert(AlertKind::Speaking, header, GREEN, &facts, at)
+}
+
+// Hypixel refuses the key with this name as invalid.
+pub(super) fn key_alert(name: &str, at: u64) -> Action {
+    let reason =
+        format!("Hypixel refuses the {name}, so lookups fail. Hypixel says: Invalid API key");
+    let to_do = match name {
+        "API key" => {
+            "Get a new key. Set it as `HYBRIDGE__HYPIXEL__API_KEY` on the host. Restart Hybridge."
+        }
+        "Guild key" => {
+            "Ask the guild owner for a new Guild key. Set it as `HYBRIDGE__HYPIXEL__GUILD_KEY` on the host. Restart Hybridge."
+        }
+        _ => panic!("{name}"),
+    };
+    let facts = [("Reason", reason.as_str()), ("What to do", to_do)];
+    bridge_alert(
+        AlertKind::ApiKeyRefused,
+        "Hypixel key refused",
+        RED,
+        &facts,
+        at,
+    )
+}
+
+// The bridge stops after a signal.
+pub(super) fn host_stop_alert(at: u64) -> Action {
+    let facts = [("Reason", "The host stopped Hybridge.")];
+    let card = log_card("⚫", "Hybridge is stopping", RED, None, &facts, at);
+    log_alert(AlertKind::Stopping, card)
 }
 
 // The entry about a command of the officer with the ID 7 that Hypixel or Hybridge refused.
@@ -137,42 +242,6 @@ pub(super) fn unchecked_alert(player: &str, error: &str) -> Action {
     let facts = [("Player", player), ("Error", error), ("What to do", to_do)];
     let card = log_card("❌", "Ban check failed", RED, None, &facts, 2);
     log_alert(AlertKind::BanCheckFailed, card)
-}
-
-// An audit entry in one section beside the player's head: the title, the text, a labeled line
-// for each fact, and the footer with the player's UUID and the time, `at` seconds after the
-// tests' wall start.
-pub(super) fn entry_at(
-    title: &str,
-    text: &str,
-    color: u32,
-    player: Option<PlayerUuid>,
-    facts: &[(&str, &str)],
-    at: u64,
-) -> Action {
-    let mut lines = vec![format!("**{title}**")];
-    if !text.is_empty() {
-        lines.push(text.into());
-    }
-    lines.extend(
-        facts
-            .iter()
-            .map(|(label, value)| format!("**{label}:** {value}")),
-    );
-    let time = format!("<t:{}:f>", 1_700_000_000 + at);
-    lines.push(match player {
-        Some(uuid) => format!("-# {uuid} · {time}"),
-        None => format!("-# {time}"),
-    });
-    audited(Card {
-        footnote: None,
-        spaced: false,
-        color: Some(color),
-        head: player.map(CardHead::Thumbnail),
-        waits: None,
-        sections: vec![lines.join("\n")],
-        buttons: Vec::new(),
-    })
 }
 
 pub(super) fn card_to(channel: NonZeroU64, card: Card) -> Action {

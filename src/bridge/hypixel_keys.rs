@@ -2,8 +2,10 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::{RED, alert};
+use super::cards::RED;
+use super::discord_text::OutsideText;
 use super::fetches::Fetch;
+use super::log_entry::LogEntry;
 use super::questions::Question;
 use super::{Action, AlertKind, Block, Cause, Core, Mark, Settings};
 
@@ -44,6 +46,38 @@ impl HypixelKey {
             "Hypixel refuses the bridge's {}. The person who hosts the bridge can replace it.",
             self.label()
         )
+    }
+
+    fn variable(self) -> &'static str {
+        match self {
+            HypixelKey::Application => "HYBRIDGE__HYPIXEL__API_KEY",
+            HypixelKey::Guild => "HYBRIDGE__HYPIXEL__GUILD_KEY",
+        }
+    }
+
+    fn replace_step(self) -> String {
+        format!(
+            "Set it as `{}` on the host. Restart Hybridge.",
+            self.variable()
+        )
+    }
+
+    pub(super) fn refused(self, reason: &str) -> Action {
+        let new = match self {
+            HypixelKey::Application => "Get a new key.",
+            HypixelKey::Guild => "Ask the guild owner for a new Guild key.",
+        };
+        let entry = LogEntry::new(Mark::Error, "Hypixel key refused", RED)
+            .fact(
+                "Reason",
+                format!(
+                    "Hypixel refuses the {}, so lookups fail. Hypixel says: {}",
+                    self.label(),
+                    OutsideText::from(reason)
+                ),
+            )
+            .fact("What to do", format!("{new} {}", self.replace_step()));
+        Action::alert(AlertKind::ApiKeyRefused, entry)
     }
 
     // A small request that only shows whether Hypixel accepts the key.
@@ -192,11 +226,19 @@ impl Core {
         {
             return None;
         }
-        let text = "The Guild key is for another guild than the bridge account's, so the guild data is missing. Ask the guild owner for a Guild key of this guild.";
-        Some(Action::alert(
-            AlertKind::ApiKeyRefused,
-            alert(text.into(), RED),
-        ))
+        let entry = LogEntry::new(Mark::Error, "Guild key for another guild", RED)
+            .fact(
+                "Reason",
+                "The Guild key is for another guild than the bridge account's, so the guild data is missing.",
+            )
+            .fact(
+                "What to do",
+                format!(
+                    "Ask the guild owner for a Guild key of this guild. {}",
+                    HypixelKey::Guild.replace_step()
+                ),
+            );
+        Some(Action::alert(AlertKind::ApiKeyRefused, entry))
     }
 
     // The state of each key that is set, for the overview.

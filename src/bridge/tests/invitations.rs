@@ -7,6 +7,19 @@ use super::*;
 // Shaped like a guild invitation captured on 2026-12-19, with made-up names.
 pub(super) const INVITATION: &str = "-----------------------------------------------------\n[MVP++] Steve has invited you to join their guild, MyGuild!\nClick here to accept or type /guild accept Steve!\n-----------------------------------------------------";
 
+// The alert after the account accepted its first invitation itself.
+pub(super) fn setup_accepted(inviter: &str, guild: &str) -> Action {
+    let facts = [("Guild", guild), ("Inviter", inviter), ("By", "Setup")];
+    let header = "Invitation accepted";
+    bridge_alert(AlertKind::InvitationAccepted, header, YELLOW, &facts, 2)
+}
+
+// The entry after the admin with the ID 7 pressed Accept.
+pub(super) fn admin_accepted(inviter: &str, at: u64) -> Action {
+    let facts = [("Guild", "MyGuild"), ("Inviter", inviter), ("By", "<@7>")];
+    log_entry("✅", "Invitation accepted", GREEN, None, &facts, at)
+}
+
 #[test]
 fn an_account_never_in_a_guild_accepts_an_invitation_at_once() {
     let (mut core, now) = ready_core();
@@ -14,14 +27,7 @@ fn an_account_never_in_a_guild_accepts_an_invitation_at_once() {
         .handle(line(INVITATION), now)
         .into_iter()
         .partition(|action| matches!(action, Action::SendInGame(_)));
-    assert_eq!(
-        rest,
-        [alert(
-            AlertKind::InvitationAccepted,
-            "The bridge account accepts Steve's invitation to join MyGuild.",
-            YELLOW
-        )]
-    );
+    assert_eq!(rest, [setup_accepted("Steve", "MyGuild")]);
     assert_eq!(
         sends_over_time(&mut core, sent, now),
         [Action::SendInGame("g accept Steve".into())]
@@ -163,14 +169,7 @@ fn an_admin_accepts_an_invitation_with_the_button() {
         "{answered:?}"
     );
     assert!(
-        answered.contains(&entry_at(
-            "Invitation accepted",
-            ACCOUNT_JOINED,
-            GREEN,
-            None,
-            &[("Inviter", "Steve"), ("Guild", "MyGuild"), ("By", "<@7>")],
-            2
-        )),
+        answered.contains(&admin_accepted("Steve", 2)),
         "{answered:?}"
     );
 }
@@ -302,14 +301,7 @@ fn the_auto_accept_alert_shows_underscores_in_names_as_typed() {
         .replace("Steve", "Big_Steve")
         .replace("MyGuild", "My_Guild");
     let actions = without_sends(core.handle(line(&invitation), now));
-    assert_eq!(
-        actions,
-        [alert(
-            AlertKind::InvitationAccepted,
-            "The bridge account accepts Big\\_Steve's invitation to join My\\_Guild.",
-            YELLOW
-        )]
-    );
+    assert_eq!(actions, [setup_accepted("Big\\_Steve", "My\\_Guild")]);
 }
 
 // The invitation comes in one packet with dashed lines, as a query's output does.
@@ -319,14 +311,7 @@ fn an_invitation_during_a_query_is_still_an_invitation() {
     let asked = core.handle(slash("guildinfo", 7, "t1"), now);
     assert!(asked.contains(&Action::SendInGame("g info".into())));
     let actions = without_sends(core.handle(line(INVITATION), now));
-    assert_eq!(
-        actions,
-        [alert(
-            AlertKind::InvitationAccepted,
-            "The bridge account accepts Steve's invitation to join MyGuild.",
-            YELLOW
-        )]
-    );
+    assert_eq!(actions, [setup_accepted("Steve", "MyGuild")]);
 }
 
 // Reported, not captured: what Hypixel shows at login for invitations that came while the
@@ -364,11 +349,7 @@ fn an_account_never_in_a_guild_accepts_only_the_first_invitation_from_while_offl
     assert_eq!(
         rest,
         [
-            alert(
-                AlertKind::InvitationAccepted,
-                "The bridge account accepts Steve's invitation to join MyGuild.",
-                YELLOW
-            ),
+            setup_accepted("Steve", "MyGuild"),
             other_offline_invitation(),
         ]
     );
@@ -406,14 +387,7 @@ fn an_account_never_in_a_guild_accepts_an_invitation_from_while_offline() {
         )
         .into_iter()
         .partition(|action| matches!(action, Action::SendInGame(_)));
-    assert_eq!(
-        rest,
-        [alert(
-            AlertKind::InvitationAccepted,
-            "The bridge account accepts Steve's invitation to join MyGuild.",
-            YELLOW
-        )]
-    );
+    assert_eq!(rest, [setup_accepted("Steve", "MyGuild")]);
     assert_eq!(
         sends_over_time(&mut core, sent, now),
         [Action::SendInGame("g accept Steve".into())]
@@ -431,11 +405,7 @@ fn an_invitation_reads_the_same_with_a_glued_divider_or_empty_lines() {
         let (mut core, now) = ready_core();
         let actions = core.handle(line(shape), now);
         assert!(
-            actions.contains(&alert(
-                AlertKind::InvitationAccepted,
-                "The bridge account accepts Steve's invitation to join MyGuild.",
-                YELLOW
-            )),
+            actions.contains(&setup_accepted("Steve", "MyGuild")),
             "{shape}: {actions:?}"
         );
     }

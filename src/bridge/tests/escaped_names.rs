@@ -1,5 +1,6 @@
 // An underscore in a Minecraft name starts italics on Discord, so each name in Discord text shows
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
+use super::account_leaves::outside_with;
 use super::bans::{ban, core_with_ban};
 use super::discord_inputs::slash_in;
 use super::members_page::{edited, list_of, listed};
@@ -192,11 +193,17 @@ fn the_alert_of_a_reconnect_escapes_the_bridge_accounts_name() {
     core.handle(Event::Connected(Side::Minecraft), now);
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let actions = core.handle(Event::Connected(Side::Minecraft), now);
-    let text = "Connected to Hypixel as \\_Bridgy\\_.";
-    assert!(
-        actions.contains(&alert(AlertKind::Connected, text, GREEN)),
-        "{actions:?}"
+    let connected = bridge_alert(
+        AlertKind::Connected,
+        "Connected to Hypixel",
+        GREEN,
+        &[
+            ("Account", r"\_Bridgy\_"),
+            ("Offline", "<t:1700000000:T> to <t:1700000000:T>"),
+        ],
+        0,
     );
+    assert!(actions.contains(&connected), "{actions:?}");
 }
 
 // An error of a library can hold the name of a host or of a file.
@@ -208,35 +215,42 @@ fn the_alert_about_a_failed_connection_shows_the_error_as_it_is() {
         problem: error.into(),
         saved_login,
     };
+    let (problem, error_fact) = ("Problem with the bridge", ("Error", shown));
+    let to_do = |step| ("What to do", step);
     let wrong_account = "If you used the wrong account, run `/logout` to get a new link.";
-    for (event, text) in [
+    let unread = "If this keeps happening, restore the database from a backup.";
+    for (event, header, facts) in [
         (
             Event::ConnectFailed(error.into()),
-            format!("Cannot connect to Hypixel: {shown}"),
+            "Connection to Hypixel failed",
+            vec![error_fact],
         ),
-        (login(false), shown.into()),
-        (login(true), format!("{shown}\n{wrong_account}")),
-        (Event::Problem(error.into()), shown.into()),
+        (login(false), problem, vec![error_fact]),
+        (login(true), problem, vec![error_fact, to_do(wrong_account)]),
+        (
+            Event::TokenUnread(error.into()),
+            problem,
+            vec![error_fact, to_do(unread)],
+        ),
+        (Event::Problem(error.into()), problem, vec![error_fact]),
     ] {
         let mut core = core_from(settings());
         let actions = without_saves(core.handle(event, Instant::now()));
-        assert_eq!(actions, [alert(AlertKind::Problem, &text, RED)]);
+        let expected = bridge_alert(AlertKind::Problem, header, RED, &facts, 0);
+        assert_eq!(without_tries(actions), [expected]);
     }
 }
 
 #[test]
-fn the_alert_of_an_account_outside_a_guild_escapes_the_bridge_accounts_name() {
+fn the_alert_of_an_account_outside_a_guild_has_the_name_to_copy() {
     let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(account_login("some_name_here"), now);
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::Connected(Side::Minecraft), now);
     let actions = core.handle(line(account_leaves::LEFT), now);
-    let text = "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite some\\_name\\_here to your guild in the game, or run /join <guild>. Hypixel says: You left the guild!";
-    assert!(
-        actions.contains(&alert(AlertKind::OutsideGuild, text, RED)),
-        "{actions:?}"
-    );
+    let text = "Invite the account in the game.\n```\n/g invite some_name_here\n```";
+    assert!(actions.contains(&outside_with(text, 0)), "{actions:?}");
 }
 
 // Steve (8), whose name is _Steve_K_, and Alex (9) wait, and the guild has one free slot.

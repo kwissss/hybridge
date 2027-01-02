@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
-    BotAccess, CalculatedNetworth, Fetched, HeadEmoji, HeadUpload, Link, Mark, MessageRef,
-    NetworthFailure, Numbers, PlayerHistoryNews, PlayerUuid, PostOutcome, PostTag, Reaction,
-    StopReason, SyncOutcome,
+    BotAccess, CalculatedNetworth, FailedTry, Fetched, HeadEmoji, HeadUpload, Link, Mark,
+    MessageRef, NetworthFailure, Numbers, PlayerHistoryNews, PlayerUuid, PostOutcome, PostTag,
+    Reaction, StopReason, SyncOutcome,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -49,8 +49,10 @@ pub enum Event {
     GameMenuNotOpen,
     // Why the bridge stops, for its trace.
     ShuttingDown(StopReason),
-    // Something an admin needs to know, such as a kick reason or a login error.
+    // Something an admin needs to know, such as a failed refresh of the saved login.
     Problem(String),
+    // Microsoft no longer accepts the saved login, and no login runs because of that yet.
+    SavedLoginRefused,
     LoginPrompt(String),
     // The login of the bridge account failed.
     LoginFailed {
@@ -58,6 +60,9 @@ pub enum Event {
         // The next try uses the saved token again. Otherwise it can bring a new code.
         saved_login: bool,
     },
+    // The login failed, because the database did not give the saved login. The next try reads it
+    // again.
+    TokenUnread(String),
     // Nobody logged in with the login code before it expired. A new code follows at once.
     LoginExpired,
     DiscordMessage(Box<DiscordMessage>),
@@ -140,8 +145,8 @@ pub enum Event {
     },
     // Discord took the post with this tag, but its answer cannot be read.
     PostedWithoutId(PostTag),
-    // The post of the alert with this text failed, or its job was lost.
-    AlertLost(String),
+    // The post of the alert about this failed try failed, or its job was lost.
+    AlertLost(FailedTry),
     // A call that read or set the slash commands of a server failed, or its job was lost, but
     // Discord did not refuse it.
     CommandsFailed {

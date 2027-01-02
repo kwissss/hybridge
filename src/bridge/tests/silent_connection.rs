@@ -15,12 +15,14 @@ fn decisions(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
-fn silence() -> Vec<Action> {
+fn silence(at: u64) -> Vec<Action> {
     vec![
-        alert(
+        bridge_alert(
             AlertKind::MinecraftSilent,
-            "Hypixel stopped answering, so the bridge is reconnecting.",
-            YELLOW,
+            "Hypixel stopped answering",
+            RED,
+            &[("Effect", "Hybridge is reconnecting to Hypixel.")],
+            at,
         ),
         Action::ReconnectMinecraft,
     ]
@@ -47,7 +49,7 @@ fn a_connection_without_keepalives_for_30_seconds_reconnects() {
         true,
         vec![
             (Event::Tick, 30, vec![]),
-            (Event::Tick, 31, silence()),
+            (Event::Tick, 31, silence(31)),
             (Event::Tick, 32, vec![]),
         ],
     );
@@ -62,7 +64,7 @@ fn keepalives_keep_the_connection() {
             (Event::Tick, 31, vec![]),
             (Event::KeepAlive, 45, vec![]),
             (Event::Tick, 75, vec![]),
-            (Event::Tick, 76, silence()),
+            (Event::Tick, 76, silence(76)),
         ],
     );
 }
@@ -72,7 +74,7 @@ fn a_client_that_does_not_answer_the_reconnect_stops_the_bridge() {
     run(
         true,
         vec![
-            (Event::Tick, 31, silence()),
+            (Event::Tick, 31, silence(31)),
             (Event::Tick, 151, vec![]),
             (
                 Event::Tick,
@@ -86,28 +88,33 @@ fn a_client_that_does_not_answer_the_reconnect_stops_the_bridge() {
 
 #[test]
 fn a_reconnect_that_comes_back_starts_the_watch_again() {
-    let disconnected = || alert(AlertKind::Disconnected, "Disconnected from Hypixel.", RED);
     run(
         true,
         vec![
-            (Event::Tick, 31, silence()),
+            (Event::Tick, 31, silence(31)),
             (
                 Event::Disconnected(Side::Minecraft),
                 32,
-                vec![disconnected()],
+                vec![disconnected_alert(None, 32)],
             ),
             (
                 Event::Connected(Side::Minecraft),
                 40,
-                vec![alert(AlertKind::Connected, "Connected to Hypixel.", GREEN)],
+                vec![bridge_alert(
+                    AlertKind::Connected,
+                    "Connected to Hypixel",
+                    GREEN,
+                    &[("Offline", "<t:1700000032:T> to <t:1700000040:T>")],
+                    40,
+                )],
             ),
             (Event::KeepAlive, 40, vec![]),
             (Event::Tick, 70, vec![]),
-            (Event::Tick, 71, silence()),
+            (Event::Tick, 71, silence(71)),
             (
                 Event::Disconnected(Side::Minecraft),
                 72,
-                vec![disconnected()],
+                vec![disconnected_alert(None, 72)],
             ),
             (Event::Tick, 300, vec![]),
         ],
@@ -121,7 +128,7 @@ fn the_watch_starts_with_the_first_keepalive_of_a_session() {
         vec![
             (Event::Tick, 600, vec![]),
             (Event::KeepAlive, 600, vec![]),
-            (Event::Tick, 631, silence()),
+            (Event::Tick, 631, silence(631)),
         ],
     );
 }

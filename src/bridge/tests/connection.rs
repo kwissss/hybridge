@@ -23,10 +23,12 @@ fn a_forced_reconnect_tells_members() {
     assert_eq!(
         core.handle(Event::Disconnected(Side::Minecraft), now),
         [
-            alert(
+            bridge_alert(
                 AlertKind::Reconnecting,
-                "Reconnecting to Hypixel after /reconnect.",
-                YELLOW
+                "Reconnecting to Hypixel",
+                YELLOW,
+                &[("Reason", "Somebody ran `/reconnect`.")],
+                2
             ),
             Action::SetReadiness(false),
             notice("-# The bridge is reconnecting."),
@@ -298,7 +300,7 @@ fn a_shutdown_has_no_lines_left_to_post() {
     assert_eq!(
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
-            alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
+            host_stop_alert(2),
             notice("-# ⚫\u{2002}Bridge is offline."),
         ]
     );
@@ -386,14 +388,14 @@ fn shutdown_announces_offline_while_ready() {
     assert_eq!(
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
-            alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
+            host_stop_alert(2),
             notice("-# ⚫\u{2002}Bridge is offline.")
         ]
     );
     let (mut core, now) = connected_core();
     assert_eq!(
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
-        [alert(AlertKind::Stopping, "Hybridge is stopping.", RED)]
+        [host_stop_alert(2)]
     );
 }
 
@@ -406,7 +408,7 @@ fn shutdown_marks_queued_messages_as_not_sent() {
     assert_eq!(
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
-            alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
+            host_stop_alert(2),
             rejected(two),
             lost(two, LostReason::Stopping)
         ]

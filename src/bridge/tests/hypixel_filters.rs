@@ -78,10 +78,12 @@ fn guild_chat_turned_off_is_turned_on_again() {
     let actions = core.handle(line(reply), now);
     assert!(actions.contains(&rejected(MESSAGE_ID)), "{actions:?}");
     assert!(
-        actions.contains(&alert(
+        actions.contains(&bridge_alert(
             AlertKind::GuildChatTurnedOn,
-            "Guild chat was turned off for the bridge account, so Hybridge turned it on again.",
-            YELLOW
+            "Guild chat turned on again",
+            YELLOW,
+            &[("Reason", "Guild chat was off for the bridge account.")],
+            3
         )),
         "{actions:?}"
     );

@@ -1,10 +1,9 @@
 use std::time::Instant;
 
-use super::cards::{RED, alert};
 use super::fetches::Fetch;
 use super::lookups::{OUTSIDE_GUILD, Outcome};
 use super::questions::{Answer, Question};
-use super::{Action, AlertKind, Cause, Core, PlayerHistoryEntry};
+use super::{Action, Cause, Core, PlayerHistoryEntry};
 
 // Nobody waits for an answer asked in the background, so its fetch goes again after a short
 // failure.
@@ -99,8 +98,8 @@ impl Core {
                         at: self.wall_time(now),
                     }));
                 }
-                Outcome::Alert(text) => {
-                    actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));
+                Outcome::KeyRefused(key, reason) => {
+                    actions.push(key.refused(&reason));
                 }
                 Outcome::Refused(fetch, cause) => {
                     if matches!(fetch, Fetch::Guild(_)) && cause == OUTSIDE_GUILD {

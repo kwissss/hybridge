@@ -79,10 +79,7 @@ fn a_failed_login_tells_each_admin_to_press_log_in_again() {
         )],
         "{failed:?}"
     );
-    assert!(
-        failed.contains(&alert(AlertKind::Problem, problem, RED)),
-        "{failed:?}"
-    );
+    assert!(without_tries(failed).contains(&problem_alert(problem, 890)));
     // The old code is no use now, so the button comes back with the next one.
     let reopened = open(&mut core, now + Duration::from_secs(891));
     assert!(!format!("{reopened:?}").contains(":login:"), "{reopened:?}");
@@ -108,10 +105,47 @@ fn a_failed_login_with_a_saved_token_names_logout_for_the_wrong_account() {
         RED,
     );
     assert_eq!(edited(&failed), [("b1", &card)], "{failed:?}");
-    let text = "The Minecraft login failed: the account does not own Minecraft\nIf you used the wrong account, run `/logout` to get a new link.";
-    assert!(
-        failed.contains(&alert(AlertKind::Problem, text, RED)),
-        "{failed:?}"
+    let facts = [
+        (
+            "Error",
+            "The Minecraft login failed: the account does not own Minecraft",
+        ),
+        (
+            "What to do",
+            "If you used the wrong account, run `/logout` to get a new link.",
+        ),
+    ];
+    let problem = bridge_alert(
+        AlertKind::Problem,
+        "Problem with the bridge",
+        RED,
+        &facts,
+        60,
+    );
+    assert!(without_tries(failed).contains(&problem));
+}
+
+#[test]
+fn a_saved_login_that_microsoft_refuses_says_how_to_log_in_now() {
+    let mut core = core_from(settings());
+    assert_eq!(
+        without_saves(core.handle(Event::SavedLoginRefused, Instant::now())),
+        [bridge_alert(
+            AlertKind::Problem,
+            "Problem with the bridge",
+            RED,
+            &[
+                (
+                    "Error",
+                    "Microsoft no longer accepts the saved login, so the bridge asks for a new one when it next needs it.",
+                ),
+                (
+                    "What to do",
+                    "To log in now, use the login link in the log channel. If there is none, run `/logout`.",
+                ),
+            ],
+            0,
+        )]
     );
 }
 
@@ -129,18 +163,13 @@ fn an_expired_code_tells_each_admin_to_press_log_in_again_without_a_problem_aler
         "The code expired. Press Log in again to get a new code.",
         RED,
     );
-    let notice = Action::Alert {
-        tag: None,
-        channel: Some(LOG_CHANNEL),
-        kind: AlertKind::LoginExpired,
-        role: None,
-        card: titled(
-            "Microsoft login",
-            "The login code expired. A new code comes next.",
-            YELLOW,
-            &[],
-        ),
-    };
+    let notice = bridge_alert(
+        AlertKind::LoginExpired,
+        "Login code expired",
+        YELLOW,
+        &[("Effect", "A new code comes next.")],
+        890,
+    );
     assert_eq!(edited(&expired), [("b1", &card)], "{expired:?}");
     assert!(expired.contains(&notice), "{expired:?}");
     assert!(

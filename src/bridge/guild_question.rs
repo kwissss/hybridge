@@ -5,6 +5,7 @@ use super::cards::{GREEN, RED};
 use super::commands::{Level, audit_entry, failure_card};
 use super::disabled::notice;
 use super::discord_text::OutsideText;
+use super::log_entry::LogEntry;
 use super::member_list::ListWanted;
 use super::panel_view::Style;
 use super::{
@@ -22,9 +23,17 @@ pub(super) fn guild_button(id: &str) -> Option<&str> {
 
 pub(super) fn guild_alert(kept: &KeptGuild, new: &str) -> Action {
     let (old, name) = (OutsideText::from(&kept.name), OutsideText::from(new));
-    let text = format!(
-        "The bridge account is in **{name}** now. The members of **{old}** keep their roles and records, and Hybridge changes nothing in the guild until an admin confirms it. Then everyone who isn't in **{name}** loses their guild roles and records."
+    let effect = format!(
+        "The members of {old} keep their roles and records, and Hybridge changes nothing in the guild until an admin confirms it. Then everyone who isn't in {name} loses their guild roles and records."
     );
+    let entry = LogEntry::new(Mark::Warning, "Bridge account in another guild", RED)
+        .fact("Before", &old)
+        .fact("After", &name)
+        .fact("Effect", effect)
+        .fact(
+            "What to do",
+            format!("If {name} is your guild now, press {CONFIRM}."),
+        );
     let button = Button {
         id: format!("{GUILD_CONFIRM}{new}"),
         label: CONFIRM,
@@ -34,7 +43,7 @@ pub(super) fn guild_alert(kept: &KeptGuild, new: &str) -> Action {
     };
     let card = Card {
         buttons: vec![button],
-        ..Card::titled("Another guild", &text, RED)
+        ..entry.into()
     };
     Action::alert(AlertKind::OtherGuild, card)
 }

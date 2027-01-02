@@ -21,7 +21,9 @@ use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::bridge::{Event, Logout, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
 use crate::instruments::Queue;
-use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_client};
+use crate::microsoft_login::{
+    LoginError, LoginStop, READ_TOKEN_STEP, blocking, login, login_client,
+};
 use crate::store::Store;
 use crate::telemetry::{FULL_ERROR, Traced, queue_waited};
 use chat_text::chat_text;
@@ -269,9 +271,7 @@ async fn account(
                 problem,
                 saved_login,
             }) => {
-                // The problem can hold the text of an error of reqwest.
-                error!(error = step, "the login failed");
-                error!(target: FULL_ERROR, error = problem, "the login failed");
+                log_failed_login(step, &problem);
                 let failed = Event::LoginFailed {
                     problem,
                     saved_login,
@@ -280,9 +280,21 @@ async fn account(
                 wait(events, try_now, backoff(failures)).await;
                 failures += 1;
             }
+            Err(LoginError::TokenUnread(problem)) => {
+                log_failed_login(READ_TOKEN_STEP, &problem);
+                let _ = events.send(Event::TokenUnread(problem)).await;
+                wait(events, try_now, backoff(failures)).await;
+                failures += 1;
+            }
             Err(LoginError::Stopped) => return None,
         }
     }
+}
+
+fn log_failed_login(step: &str, problem: &str) {
+    // The problem can hold the text of an error of reqwest.
+    error!(error = step, "the login failed");
+    error!(target: FULL_ERROR, error = problem, "the login failed");
 }
 
 fn client_builder() -> ClientBuilder<NoState, ()> {

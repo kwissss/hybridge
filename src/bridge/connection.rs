@@ -1,13 +1,15 @@
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::bridge_account::Probe;
+use super::cards::unix;
 use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
+use super::log_entry::LogEntry;
 use super::outage::Outage;
 use super::silence_watch::{Silence, SilenceWatch};
 use super::stops::StopReason;
 
-use super::{Action, AlertKind, Card, Core, GREEN, Mark, RED, Side, YELLOW, alert, small_lines};
+use super::{Action, AlertKind, Core, GREEN, Mark, RED, Side, YELLOW, small_lines};
 
 pub(super) const ONLINE: &str = "Bridge is online.";
 pub(super) const OFFLINE: &str = "Bridge is offline.";
@@ -31,7 +33,7 @@ pub(super) struct Transition {
 pub(super) struct Connections {
     minecraft: bool,
     discord: bool,
-    // The alert's text for Hypixel's stop reason, after which only /reconnect or /logout starts a
+    // The sentence about Hypixel's stop reason, after which only /reconnect or /logout starts a
     // session.
     stopped: Option<&'static str>,
     // The adapter waits before its next try. Otherwise a try runs, also at the start of the bridge.
@@ -40,6 +42,7 @@ pub(super) struct Connections {
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
     reconnect_deadline: Option<Instant>,
+    minecraft_down_since: Option<Instant>,
     discord_down_since: Option<Instant>,
     discord_down_alerted: bool,
     // The last notice that members saw in the guild channel said the bridge is online.
@@ -110,13 +113,13 @@ impl Connections {
         up: bool,
         logout: bool,
         account: Option<&OutsideText>,
-        online: &str,
+        at: SystemTime,
         now: Instant,
     ) -> Option<Transition> {
         let was_ready = self.ready();
-        let connection = match side {
-            Side::Minecraft => &mut self.minecraft,
-            Side::Discord => &mut self.discord,
+        let (connection, down_since) = match side {
+            Side::Minecraft => (&mut self.minecraft, &mut self.minecraft_down_since),
+            Side::Discord => (&mut self.discord, &mut self.discord_down_since),
         };
         if *connection == up {
             // The adapter ends a /logout with a disconnect too, and that is no failed try.
@@ -126,27 +129,20 @@ impl Connections {
             return None;
         }
         *connection = up;
-        let mut after_tries = String::new();
+        let since = std::mem::replace(down_since, (!up).then_some(now));
+        let mut failed_tries = None;
         if side == Side::Minecraft {
             self.silence.reset();
-            after_tries = std::mem::take(&mut self.outage).after_tries();
+            failed_tries = std::mem::take(&mut self.outage).failed_tries();
         }
-        let name = match side {
-            Side::Minecraft => "Hypixel",
-            Side::Discord => "Discord",
-        };
         let planned = side == Side::Minecraft && !up && std::mem::take(&mut self.reconnecting);
         if side == Side::Minecraft {
             self.reconnect_deadline = planned.then(|| now + RECONNECT_GRACE);
         }
         let quiet = match (side, up) {
-            (Side::Discord, false) => {
-                self.discord_down_since = Some(now);
-                true
-            }
+            (Side::Discord, false) => true,
             (Side::Discord, true) => {
-                self.discord_down_since.take().is_some()
-                    && !std::mem::take(&mut self.discord_down_alerted)
+                since.is_some() && !std::mem::take(&mut self.discord_down_alerted)
             }
             (Side::Minecraft, _) => false,
         };
@@ -157,33 +153,27 @@ impl Connections {
         let mut transition = Transition::default();
         if first {
             if self.came_up.len() == 2 {
-                transition.alert = Some(Action::alert(
-                    AlertKind::BackOnline,
-                    back_online(account, online),
-                ));
+                transition.alert = Some(Action::alert(AlertKind::BackOnline, online(account)));
             }
         } else if !quiet {
-            let (kind, card) = if up {
-                let text = match (side, account) {
-                    (Side::Minecraft, Some(account)) => {
-                        format!("Connected to {name} as {account}{after_tries}.")
-                    }
-                    _ => format!("Connected to {name}{after_tries}."),
-                };
-                (AlertKind::Connected, alert(text, GREEN))
-            } else if planned && logout {
-                let text = "Logging out of Hypixel after /logout.";
-                (AlertKind::LoggingOut, alert(text.into(), YELLOW))
-            } else if planned {
-                let text = "Reconnecting to Hypixel after /reconnect.";
-                (AlertKind::Reconnecting, alert(text.into(), YELLOW))
-            } else {
+            let (kind, entry) = if up {
+                let offline = since.map(|since| offline(at - now.duration_since(since), at));
                 (
-                    AlertKind::Disconnected,
-                    alert(format!("Disconnected from {name}."), RED),
+                    AlertKind::Connected,
+                    connected(side, account, offline, failed_tries),
                 )
+            } else if planned && logout {
+                let entry = LogEntry::new(Mark::Warning, "Logging out of Hypixel", YELLOW)
+                    .fact("Reason", "Somebody ran `/logout`.");
+                (AlertKind::LoggingOut, entry)
+            } else if planned {
+                let entry = LogEntry::new(Mark::Warning, "Reconnecting to Hypixel", YELLOW)
+                    .fact("Reason", "Somebody ran `/reconnect`.");
+                (AlertKind::Reconnecting, entry)
+            } else {
+                (AlertKind::Disconnected, disconnected(side, account))
             };
-            transition.alert = Some(Action::alert(kind, card));
+            transition.alert = Some(Action::alert(kind, entry));
         }
         let ready = self.ready();
         if ready == was_ready {
@@ -223,8 +213,8 @@ impl Connections {
                 .is_some_and(|since| now.duration_since(since) >= DISCORD_ALERT_DELAY)
         {
             self.discord_down_alerted = true;
-            let card = alert("Disconnected from Discord.".into(), RED);
-            transition.alert = Some(Action::alert(AlertKind::Disconnected, card));
+            let entry = disconnected(Side::Discord, None);
+            transition.alert = Some(Action::alert(AlertKind::Disconnected, entry));
         }
         transition
     }
@@ -234,16 +224,56 @@ impl Connections {
     }
 }
 
-fn back_online(account: Option<&OutsideText>, online: &str) -> Card {
+fn online(account: Option<&OutsideText>) -> LogEntry {
     let hypixel = match account {
-        Some(account) => format!("{online} Hypixel: {account}"),
-        None => format!("{online} Hypixel"),
+        Some(account) => format!("Connected as {account}"),
+        None => "Connected".into(),
     };
-    Card::titled(
-        "Back online",
-        &format!("{online} Discord\n{hypixel}"),
-        GREEN,
-    )
+    LogEntry::new(Mark::Online, "Bridge is online", GREEN)
+        .fact("Hypixel", hypixel)
+        .fact("Discord", "Connected")
+}
+
+fn connected(
+    side: Side,
+    account: Option<&OutsideText>,
+    offline: Option<String>,
+    failed_tries: Option<u32>,
+) -> LogEntry {
+    match side {
+        Side::Minecraft => LogEntry::new(Mark::Online, "Connected to Hypixel", GREEN)
+            .fact_if("Account", account)
+            .fact_if("Offline", offline)
+            .fact_if("Failed tries", failed_tries),
+        Side::Discord => LogEntry::new(Mark::Online, "Connected to Discord", GREEN)
+            .fact_if("Offline", offline)
+            .fact(
+                "Effect",
+                "Hybridge sees messages, commands, and buttons on Discord again.",
+            ),
+    }
+}
+
+fn disconnected(side: Side, account: Option<&OutsideText>) -> LogEntry {
+    match side {
+        Side::Minecraft => {
+            LogEntry::new(Mark::Error, "Disconnected from Hypixel", RED).fact_if("Account", account)
+        }
+        Side::Discord => LogEntry::new(Mark::Error, "Disconnected from Discord", RED).fact(
+            "Effect",
+            "Hybridge doesn't see messages, commands, and buttons on Discord.",
+        ),
+    }
+}
+
+// Two times of day, or two dates when they are a day or more apart.
+fn offline(from: SystemTime, to: SystemTime) -> String {
+    let day = Duration::from_secs(24 * 3600);
+    let style = match to.duration_since(from) {
+        Ok(time) if time >= day => "f",
+        _ => "T",
+    };
+    format!("<t:{}:{style}> to <t:{}:{style}>", unix(from), unix(to))
 }
 
 impl Core {
@@ -253,13 +283,10 @@ impl Core {
         }
         let logout = self.logout_reply.is_some();
         let account = self.bridge_account.name();
-        let online = self.mark(Mark::Online);
+        let at = self.wall_time(now);
         let first_discord =
             side == Side::Discord && up && !self.connections.came_up.contains(&side);
-        let Some(transition) = self
-            .connections
-            .set(side, up, logout, account, &online, now)
-        else {
+        let Some(transition) = self.connections.set(side, up, logout, account, at, now) else {
             return vec![];
         };
         if side == Side::Minecraft {
@@ -306,9 +333,9 @@ impl Core {
         actions.extend(transition.alert);
         match self.connections.silence.check(now) {
             Some(Silence::Reconnect) => {
-                let text = "Hypixel stopped answering, so the bridge is reconnecting.";
-                let card = alert(text.into(), YELLOW);
-                actions.push(Action::alert(AlertKind::MinecraftSilent, card));
+                let entry = LogEntry::new(Mark::Error, "Hypixel stopped answering", RED)
+                    .fact("Effect", "Hybridge is reconnecting to Hypixel.");
+                actions.push(Action::alert(AlertKind::MinecraftSilent, entry));
                 actions.push(Action::ReconnectMinecraft);
             }
             Some(Silence::Stop) => actions.push(Action::Stop(StopReason::MinecraftStuck)),

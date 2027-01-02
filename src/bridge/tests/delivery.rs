@@ -1,3 +1,4 @@
+use super::account_leaves::outside_alert;
 use super::lost_replies::{DISCONNECTED, REFUSED, REPEATED, lost_reply};
 use super::own_permissions::read_sent;
 use super::*;
@@ -171,10 +172,7 @@ fn the_alert_quotes_a_rejection_without_its_boundaries_and_empty_lines() {
     core.handle(discord("Alice", "hi"), now);
     let actions = core.handle(line(&packet), now);
     assert!(
-        actions.contains(&alert(AlertKind::Muted,
-            "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: You are currently muted for Inappropriate Content.\nYour mute will expire in 6d 23h 59m\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678",
-            RED
-        )),
+        actions.contains(&muted_alert("You are currently muted for Inappropriate Content.\nYour mute will expire in 6d 23h 59m\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678", 3)),
         "{actions:?}"
     );
 }
@@ -377,13 +375,7 @@ fn a_muted_bridge_account_raises_one_alert() {
                 rejected(one),
                 lost(one, LostReason::Refused),
                 lost_reply(1, REFUSED),
-                alert(
-                    AlertKind::Muted,
-                    &format!(
-                        "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {mute}"
-                    ),
-                    RED,
-                ),
+                muted_alert(mute, 6),
                 Action::SetAccountState(AccountState::Muted),
             ],
         ),
@@ -409,11 +401,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             8,
             vec![
                 Action::RelayedToGame(Chat::Guild),
-                alert(
-                    AlertKind::Speaking,
-                    "The bridge account can speak again.",
-                    GREEN,
-                ),
+                unmuted_alert(8),
                 Action::SetAccountState(AccountState::Speaking),
             ],
         ),
@@ -454,11 +442,7 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
             at(602)
         ),
         [
-            alert(
-                AlertKind::Speaking,
-                "The bridge account can speak again.",
-                GREEN
-            ),
+            unmuted_alert(602),
             Action::SetAccountState(AccountState::Speaking),
         ]
     );
@@ -522,13 +506,7 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
     assert_eq!(
         core.handle(line(reply), later),
         [
-            alert(
-                AlertKind::OutsideGuild,
-                &format!(
-                    "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite TIDEWATERRRRRRRR to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
-                ),
-                RED,
-            ),
+            outside_alert("TIDEWATERRRRRRRR", Some("Quiet Harbor Lanterns"), 4),
             Action::SetAccountState(AccountState::OutsideGuild),
         ]
     );

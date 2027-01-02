@@ -1,9 +1,29 @@
+use super::stop_alerts::alerts;
 use super::*;
 
-const FAILED: &str = "Today's backup of the database failed with `database or disk is full`. Check \
-                      the free disk space and the permissions of the backups folder.";
+fn failed_alert(at: u64) -> Action {
+    let facts = [
+        ("Error", "database or disk is full"),
+        (
+            "What to do",
+            "Check the free disk space. Check the permissions of the backups folder.",
+        ),
+    ];
+    bridge_alert(
+        AlertKind::BackupFailed,
+        "Database backup failed",
+        RED,
+        &facts,
+        at,
+    )
+}
 
-const WORKS: &str = "Backups of the database work again.";
+fn works_alert(first_failure: u64, at: u64) -> Action {
+    let first = format!("<t:{}:f>", 1_700_000_000 + first_failure);
+    let facts = [("First failure", first.as_str())];
+    let header = "Database backups work again";
+    bridge_alert(AlertKind::BackupWorks, header, GREEN, &facts, at)
+}
 
 // Midnight UTC after the wall clock of settings(), which is 2023-11-14 at 22:13:20.
 const TO_MIDNIGHT: Duration = Duration::from_secs(6_400);
@@ -70,17 +90,37 @@ fn a_stop_starts_no_backup() {
 #[test]
 fn failing_backups_alert_once_until_one_works() {
     let (mut core, now) = ready_core_with(settings().with_backups(7));
-    assert_eq!(
-        core.handle(failed(), now),
-        [alert(AlertKind::BackupFailed, FAILED, RED)]
-    );
+    assert_eq!(core.handle(failed(), now), [failed_alert(2)]);
     assert_eq!(started(&mut core, Event::Tick, now), []);
     let tomorrow = now + DAY;
     assert_eq!(started(&mut core, Event::Tick, tomorrow).len(), 1);
     assert_eq!(core.handle(failed(), tomorrow), []);
     assert_eq!(
         core.handle(Event::BackedUp(Ok(())), tomorrow),
-        [alert(AlertKind::BackupWorks, WORKS, GREEN)]
+        [works_alert(2, 2 + 86_400)]
     );
     assert_eq!(core.handle(Event::BackedUp(Ok(())), tomorrow), []);
+}
+
+#[test]
+fn the_end_of_failed_backups_names_the_first_failure_also_after_several_days() {
+    let (mut core, now) = ready_core_with(settings().with_backups(7));
+    core.handle(failed(), now);
+    for day in 1..=3 {
+        assert_eq!(alerts(core.handle(failed(), now + DAY * day)), []);
+    }
+    assert_eq!(
+        alerts(core.handle(Event::BackedUp(Ok(())), now + DAY * 4)),
+        [works_alert(2, 2 + 4 * 86_400)]
+    );
+    // The next failure starts again.
+    let later = now + DAY * 5;
+    assert_eq!(
+        alerts(core.handle(failed(), later)),
+        [failed_alert(2 + 5 * 86_400)]
+    );
+    assert_eq!(
+        alerts(core.handle(Event::BackedUp(Ok(())), later)),
+        [works_alert(2 + 5 * 86_400, 2 + 5 * 86_400)]
+    );
 }

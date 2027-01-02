@@ -1,7 +1,7 @@
 // The card of an invitation from its post to its end.
 use super::invitation_names::NOT_INVITED;
 use super::invitations::{
-    INVITATION, OFFLINE_INVITATIONS, OUTSIDE_GUILD, admin_press, was_in_a_guild,
+    INVITATION, OFFLINE_INVITATIONS, OUTSIDE_GUILD, admin_accepted, admin_press, was_in_a_guild,
 };
 use super::join_requests::edits;
 use super::moderation::{button_interaction, officer_slash};
@@ -64,6 +64,7 @@ pub(super) fn open_card(button: &str, guild: &str, small: &str) -> Card {
 pub(super) fn invitation_alert(card: Card) -> Action {
     Action::Alert {
         tag: Some(PostTag::default()),
+        failed_try: None,
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::Invitation,
         role: None,
@@ -185,15 +186,10 @@ fn the_button_the_game_line_and_the_audit_entry_have_only_the_names() {
         [Action::SendInGame("g accept Steve".into())]
     );
     let answered = core.handle(you_joined(), now + MINUTE / 6);
-    let entry = entry_at(
-        "Invitation accepted",
-        "You joined MyGuild!",
-        GREEN,
-        None,
-        &[("Inviter", "Steve"), ("Guild", "MyGuild"), ("By", "<@7>")],
-        12,
+    assert!(
+        answered.contains(&admin_accepted("Steve", 12)),
+        "{answered:?}"
     );
-    assert!(answered.contains(&entry), "{answered:?}");
 }
 
 #[test]
@@ -521,6 +517,7 @@ fn logged_only(actions: &[Action]) -> PostTag {
     let alert = actions.iter().find_map(|action| match action {
         Action::Alert {
             tag: Some(tag),
+            failed_try: None,
             channel: None,
             kind: AlertKind::Invitation,
             ..
