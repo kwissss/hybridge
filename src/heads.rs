@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use tracing::{Instrument, warn};
 
 use crate::answer_body::{ReadError, read_up_to};
-use crate::bridge::{Art, PlayerUuid, head};
+use crate::bridge::{Art, Mayor, PlayerUuid, head, head_of_texture};
 use crate::telemetry::{self, HttpRequest, Outcome};
 
 const HOST: &str = "nmsr.nickac.dev";
@@ -86,6 +86,11 @@ impl Heads {
 
     pub async fn emoji_image(&self, uuid: PlayerUuid) -> Option<Vec<u8>> {
         self.download("/face/{uuid}", head(uuid)).await
+    }
+
+    pub async fn mayor_image(&self, mayor: Mayor) -> Option<Vec<u8>> {
+        self.download("/face/{texture}", head_of_texture(mayor.texture))
+            .await
     }
 
     async fn download(&self, template: &str, url: String) -> Option<Vec<u8>> {

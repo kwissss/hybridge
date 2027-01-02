@@ -1,12 +1,14 @@
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use super::answer_style::and_list;
 use super::cards::{GREEN, alert, unix};
 use super::discord_text::OutsideText;
 use super::fetches::Fetch;
-use super::skyblock_calendar::{Festival, SkyBlockDay};
-use super::skyblock_election::{Election, OpenElection, Perk};
-use super::{Action, Chat, Core};
+use super::head_emojis::HEAD_GAP;
+use super::mayor_heads::MayorHeads;
+use super::skyblock_calendar::{Festival, MayorVote, SkyBlockDay};
+use super::skyblock_election::{Election, OpenElection, Perk, Politician};
+use super::{Action, Card, Chat, Core};
 
 #[derive(Default)]
 pub(super) struct SkyBlockEvents {
@@ -53,7 +55,11 @@ impl Core {
     }
 
     // None after a failed read.
-    pub(super) fn election_read(&mut self, election: Option<&Election>) -> Vec<Action> {
+    pub(super) fn election_read(
+        &mut self,
+        election: Option<&Election>,
+        now: Instant,
+    ) -> Vec<Action> {
         let fishing = self.news.skyblock_events.fishing_festival_day.take();
         let Some(election) = election else {
             return vec![];
@@ -75,19 +81,21 @@ impl Core {
             if is_later(&mut self.news.skyblock_events.election_year, year)
                 && let Some(open) = &election.open
             {
-                actions.extend(self.election_opened(open));
+                actions.extend(self.election_opened(open, now));
             }
         }
         actions
     }
 
-    fn election_opened(&mut self, election: &OpenElection) -> Vec<Action> {
+    fn election_opened(&mut self, election: &OpenElection, now: Instant) -> Vec<Action> {
         let names: Vec<&str> = (election.candidates.iter())
             .map(|candidate| candidate.name.plain())
             .collect();
         let names = and_list(&names);
         let line = format!("Voting for the next mayor is open. The candidates are {names}.");
-        self.post_skyblock_event(voting_section(election), line)
+        let ends = MayorVote::open_end(self.wall_time(now));
+        let card = voting_card(election, ends, &self.mayor_heads);
+        self.post_skyblock_event(card, line)
     }
 
     fn new_mayor(&mut self, election: &Election) -> Vec<Action> {
@@ -101,25 +109,28 @@ impl Core {
             let perks = and_list(&perk_names(&minister.perks));
             line += &format!(" {} is the minister with {perks}.", minister.name.plain());
         }
-        self.post_skyblock_event(mayor_section(election), line)
+        self.post_skyblock_event(mayor_card(election, &self.mayor_heads), line)
     }
 
     fn festival_started(&mut self, festival: Festival, day: SkyBlockDay) -> Vec<Action> {
         let name = festival.name();
         let end = unix(day.start() + Festival::LENGTH);
         self.post_skyblock_event(
-            format!(
-                "### {} {name} has started\nIt ends at <t:{end}:t>, <t:{end}:R>.",
-                festival.icon()
+            alert(
+                format!(
+                    "### {} {name} has started\nIt ends at <t:{end}:t>, <t:{end}:R>.",
+                    festival.icon()
+                ),
+                GREEN,
             ),
             format!("The {name} has started. It lasts 1h."),
         )
     }
 
-    fn post_skyblock_event(&mut self, section: String, line: String) -> Vec<Action> {
+    fn post_skyblock_event(&mut self, card: Card, line: String) -> Vec<Action> {
         // Pridge shows a line with ": " as a Discord message.
         self.answer_in_game(Some(Chat::Guild), line.replace(": ", " - "));
-        self.post_news(alert(section, GREEN))
+        self.post_news(card)
     }
 }
 
@@ -131,33 +142,39 @@ fn is_later(known: &mut Option<u64>, year: u64) -> bool {
     before.is_some_and(|before| before < year)
 }
 
-fn mayor_section(election: &Election) -> String {
-    let mayor = &election.mayor;
-    let mut section = format!(
-        "### {} is the new mayor{}",
-        mayor.name,
-        perk_lines(&mayor.perks)
-    );
-    if let Some(minister) = &election.minister {
-        section += &format!(
-            "\n### {} is the minister{}",
-            minister.name,
-            perk_lines(&minister.perks),
-        );
-    }
-    section
+fn mayor_card(election: &Election, heads: &MayorHeads) -> Card {
+    let section = |politician: &Politician, office: &str| {
+        format!(
+            "### {}{} is the {office}{}",
+            heads.before(&politician.name, HEAD_GAP),
+            politician.name,
+            perk_lines(&politician.perks)
+        )
+    };
+    let mut sections = vec![section(&election.mayor, "new mayor")];
+    sections.extend((election.minister.iter()).map(|minister| section(minister, "minister")));
+    Card::new(GREEN, None, sections, Vec::new())
 }
 
-fn voting_section(election: &OpenElection) -> String {
-    let mut section = "### Voting for the next mayor is open".to_string();
-    for candidate in &election.candidates {
-        section += &format!(
-            "\n**{}** · {}",
+// Without the end when the SkyBlock calendar has no open vote, because Hypixel's answer can be old.
+fn voting_card(election: &OpenElection, ends: Option<SystemTime>, heads: &MayorHeads) -> Card {
+    let mut sections = vec!["### The mayor election has started".to_string()];
+    sections.extend(election.candidates.iter().map(|candidate| {
+        format!(
+            "{}**{}** · {}",
+            heads.before(&candidate.name, HEAD_GAP),
             candidate.name,
             OutsideText::from(perk_names(&candidate.perks).join(", "))
-        );
+        )
+    }));
+    sections.extend(
+        ends.map(unix)
+            .map(|ends| format!("-# Voting ends <t:{ends}:f>, <t:{ends}:R>")),
+    );
+    Card {
+        spaced: true,
+        ..Card::new(GREEN, None, sections, Vec::new())
     }
-    section
 }
 
 fn perk_names(perks: &[Perk]) -> Vec<&str> {

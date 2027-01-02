@@ -58,7 +58,7 @@ fn the_leader_shows_all_perks_and_the_second_the_one_as_minister() {
     );
     assert_eq!(
         post,
-        "**Cole** leads with 45%, with Mining Fiesta and Molten Forge\n\
+        "**Cole** leads with 45% and brings Mining Fiesta and Molten Forge\n\
          Diaz 20%, would be minister with Shopping Spree\n\
          Marina 15%, Paul 12%, Foxy 8%\n\
          Voting ends <t:1799651700:R>"
@@ -123,7 +123,7 @@ fn an_election_without_a_minister_names_none() {
         );
         assert!(
             post.starts_with(&format!(
-                "**{name}** {leads}, with {perks}\n{other}, Marina 16%\nVoting ends "
+                "**{name}** {leads} and brings {perks}\n{other}, Marina 16%\nVoting ends "
             )),
             "{label}: {post}"
         );
@@ -139,7 +139,7 @@ fn an_election_with_one_candidate_shows_the_leader_alone() {
     );
     assert_eq!(
         post,
-        "**Cole** leads with 100%, with Mining Fiesta and Molten Forge\nVoting ends <t:1799651700:R>"
+        "**Cole** leads with 100% and brings Mining Fiesta and Molten Forge\nVoting ends <t:1799651700:R>"
     );
 }
 
@@ -163,7 +163,7 @@ fn a_colon_in_the_name_of_a_perk_is_a_dash_in_the_game() {
         "Cole leads with 100% (Mining - Fast_er), voting ends in 2d 4h."
     );
     assert!(
-        post.starts_with("**Cole** leads with 100%, with Mining: Fast\\_er\n"),
+        post.starts_with("**Cole** leads with 100% and brings Mining: Fast\\_er\n"),
         "{post}"
     );
 }
@@ -203,7 +203,7 @@ fn a_long_line_loses_the_last_candidates_and_then_the_perks_and_the_bridge_chann
         assert_eq!(
             post,
             format!(
-                "**Cole** leads with 50%, with {perk_name}\n\
+                "**Cole** leads with 50% and brings {perk_name}\n\
                  {name} 30%, would be minister with Shopping Spree\n\
                  Paul 20%\n\
                  Voting ends <t:1799651700:R>"

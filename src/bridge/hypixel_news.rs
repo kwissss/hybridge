@@ -203,7 +203,7 @@ impl Core {
     pub(super) fn election_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
         let json = body.and_then(|body| serde_json::from_str(body).ok());
         let election = json.as_ref().and_then(Election::read);
-        let mut actions = self.election_read(election.as_ref());
+        let mut actions = self.election_read(election.as_ref(), now);
         actions.extend(self.mayor_read(election, now));
         actions.extend(self.forge_election_read(now));
         actions

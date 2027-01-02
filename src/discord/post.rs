@@ -20,7 +20,7 @@ pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
     Art, AsPlayer, Button, ButtonKind, Card, CardHead, ChatPost, HeadEmoji, HeadUpload, Mark,
-    MessageRef, PlayerUuid, PostOutcome, ReactionEmoji, RelayedLines,
+    Mayor, MessageRef, PlayerUuid, PostOutcome, ReactionEmoji, RelayedLines,
 };
 use crate::heads::{Head, Heads, art};
 
@@ -392,6 +392,13 @@ impl Poster {
         self.delete_emoji(application, replaces).await;
         let (_, image) = EMOJI_IMAGES.iter().find(|(name, _)| *name == mark.name())?;
         self.upload_emoji(application, mark.name(), image).await
+    }
+
+    pub async fn upload_mayor_head(&self, mayor: Mayor) -> Option<NonZeroU64> {
+        let application = self.application.id().await?;
+        let image = self.heads.mayor_image(mayor).await?;
+        self.upload_emoji(application, &mayor.emoji_name(), &image)
+            .await
     }
 
     async fn delete_emoji(&self, application: Id<ApplicationMarker>, emoji: Option<NonZeroU64>) {

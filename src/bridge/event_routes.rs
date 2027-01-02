@@ -234,6 +234,7 @@ impl Core {
             Event::HeadEmojis(emojis) => {
                 let mut actions = self.head_emojis_listed(emojis.as_deref());
                 actions.extend(self.marks_listed(emojis.as_deref()));
+                actions.extend(self.mayor_heads_listed(emojis.as_deref()));
                 actions
             }
             Event::HeadEmojiUploaded { uuid, upload } => {
@@ -248,6 +249,7 @@ impl Core {
                 total,
             } => self.networth_calculated(player, &profile, total, now),
             Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),
+            Event::MayorHeadUploaded { mayor, emoji } => self.mayor_head_uploaded(mayor, emoji),
         }
     }
 }
