@@ -25,7 +25,6 @@ impl Group {
     }
 }
 
-// The first names of the groups, up to `count`.
 fn first(groups: &[Group], count: usize) -> String {
     let mut left = count;
     let mut texts = Vec::new();
@@ -47,7 +46,6 @@ fn fits(text: &str, room: usize) -> bool {
     text.chars().count() <= room
 }
 
-// Every name, or as many as fit and a line about the rest.
 fn names_within(groups: &[Group], room: usize) -> String {
     let whole = all_names(groups);
     if fits(&whole, room) {
@@ -61,12 +59,12 @@ fn names_within(groups: &[Group], room: usize) -> String {
         .unwrap_or_default()
 }
 
-// The guild's members by rank. `plain` has the names without their marks, for a card that has no
-// room for them.
+// The guild's members by rank. `unmarked` has the names without the dot and the bold, for a card
+// that has no room for them.
 pub(super) fn members_card(
     title: String,
     groups: &[Group],
-    plain: Option<&[Group]>,
+    unmarked: Option<&[Group]>,
     guild: Option<&OutsideText>,
     number: &str,
 ) -> Card {
@@ -75,8 +73,8 @@ pub(super) fn members_card(
         None => format!("-# {number}"),
     };
     let room = TEXT.saturating_sub(title.chars().count() + small.chars().count());
-    let names = match plain {
-        Some(plain) if !fits(&all_names(groups), room) => names_within(plain, room),
+    let names = match unmarked {
+        Some(unmarked) if !fits(&all_names(groups), room) => names_within(unmarked, room),
         _ => names_within(groups, room),
     };
     let sections = [title, names, small];

@@ -34,35 +34,37 @@ fn list(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let members = core.members_by_rank();
     let total = plural(members.len() as u64, "member");
     let mut online = 0;
-    // Each name as it shows, and without its marks.
     let mut ranks: Vec<(String, Vec<(String, String)>)> = Vec::new();
     for member in members {
         let rank = (member.rank).map_or_else(|| "Rank not known yet".into(), ToString::to_string);
         if ranks.last().is_none_or(|(last, _)| *last != rank) {
             ranks.push((rank, Vec::new()));
         }
-        let plain = member.name.to_string();
+        let unmarked = member.name.to_string();
         let presence = member.uuid.map(|uuid| core.presence(uuid));
         let shown = match presence {
             Some(Presence::Online) => {
                 online += 1;
-                format!("{dot}**{plain}**")
+                format!("{dot}**{unmarked}**")
             }
-            _ => plain.clone(),
+            _ => unmarked.clone(),
         };
         let (_, names) = ranks.last_mut().expect("pushed above");
-        names.push((shown, plain));
+        names.push((shown, unmarked));
     }
-    let (shown, plain): (Vec<Group>, Vec<Group>) = (ranks.into_iter())
+    let (shown, unmarked): (Vec<Group>, Vec<Group>) = (ranks.into_iter())
         .map(|(rank, names)| {
-            let (shown, plain) = names.into_iter().unzip();
-            (Group::counted(&rank, shown), Group::counted(&rank, plain))
+            let (shown, unmarked) = names.into_iter().unzip();
+            (
+                Group::counted(&rank, shown),
+                Group::counted(&rank, unmarked),
+            )
         })
         .unzip();
     let card = members_card(
         format!("**{total}**"),
         &shown,
-        Some(&plain),
+        Some(&unmarked),
         core.listed_guild().as_ref(),
         &format!("{online} online"),
     );

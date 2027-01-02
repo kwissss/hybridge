@@ -215,7 +215,6 @@ fn online_card(
     )
 }
 
-// "21 members"
 fn members(count: Option<u32>) -> String {
     plural(counted(count).into(), "member")
 }
