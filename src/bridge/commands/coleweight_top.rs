@@ -147,7 +147,7 @@ impl Core {
             });
         BoardRow {
             place: format!("#{}", row.place),
-            player: row.uuid,
+            player: Some(row.uuid),
             text: format!("**{name}** · {amount}{history}"),
         }
     }

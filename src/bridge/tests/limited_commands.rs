@@ -100,9 +100,8 @@ fn a_limit_goes_before_an_answer_that_a_command_keeps_of_a_failed_read() {
 
 #[test]
 fn top_week_names_the_wait_or_shows_old_data_and_starts_no_pause() {
-    let old = "The guild earned 500 guild experience in 7 days.\n\
-               1. Steve · 500\n\
-               -# The Hypixel API didn't answer, so the guild data is from <t:1700000003:R>.";
+    let old = "-# 500 guild experience in total · The Hypixel API didn't answer, so the guild \
+               data is from <t:1700000003:R>";
     for (read_before, text) in [
         (
             false,
@@ -121,7 +120,8 @@ fn top_week_names_the_wait_or_shows_old_data_and_starts_no_pause() {
         }
         core.handle(top_week(), now);
         let paused = core.handle(throttled(GUILD, 15), now);
-        assert!(answered(&paused).ends_with(text), "{paused:?}");
+        let card = super::top_week::shown(&paused, "t1");
+        assert!(card.sections.join("\n").ends_with(text), "{paused:?}");
         let reset = now + Duration::from_secs(15);
         assert_eq!(fetches(&core.handle(Event::Tick, reset)), [] as [&Fetch; 0]);
         let after = core.handle(top_week(), reset);

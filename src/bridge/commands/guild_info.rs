@@ -6,6 +6,7 @@ pub const GUILD_INFO: Definition = Definition {
     run: Run::Query(Query {
         line: INFO_LINE,
         learn: Some(|core, lines| core.shown_guild.informed(lines)),
+        facts: None,
     }),
     ..query(
         "guildinfo",
