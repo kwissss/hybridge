@@ -3,9 +3,11 @@ use super::head_emojis::{head, listed, uploaded};
 use super::invites::{INVITED, prefix_invite};
 use super::member_card_buttons::{officer_presses, steve_picked};
 use super::moderation::{
-    officer_slash, press, question, refusal_card, result, said, slash_interaction, submit, updated,
+    officer_slash, press, question, refusal_card, refused_officer, result, said, slash_interaction,
+    submit, updated,
 };
 use super::panel::text;
+use super::rank_limits::slash_as;
 use super::*;
 
 const PROMOTED: &str = "[VIP] Steve was promoted from Member to Officer";
@@ -200,6 +202,16 @@ fn a_refusal_shows_the_head_before_the_name() {
         }),
         "{actions:?}"
     );
+}
+
+#[test]
+fn an_unban_without_the_right_gets_the_refusal_of_the_other_commands() {
+    for command in ["ban", "unban"] {
+        let (mut core, now) = ready_core();
+        let actions = core.handle(slash_as(command, &["Steve", "spam"], &[]), now);
+        let text = format!("Only officers can use /{command}.");
+        assert_eq!(actions[0], refused_officer(&text), "{command}");
+    }
 }
 
 #[test]

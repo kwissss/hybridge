@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::profile_lookups::take_profile;
+use super::unban::UNBAN;
 use super::{Invocation, ModerationCommand, Run};
 use crate::bridge::mentions::mention;
 use crate::bridge::officer_actions::Asker;
@@ -317,8 +318,11 @@ impl Core {
         }
         let level = self.level_for(user, &roles, definition);
         if level < definition.level {
-            let card =
-                commands::failure_card("Not allowed", &self.level_text(user, &roles, definition));
+            let text = self.level_text(user, &roles, definition);
+            let card = match name == UNBAN.name {
+                true => self.refusal(text),
+                false => commands::failure_card("Not allowed", &text),
+            };
             return vec![Action::Respond {
                 interaction,
                 response: Response::PrivateCard(card),
