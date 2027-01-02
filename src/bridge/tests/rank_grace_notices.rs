@@ -32,12 +32,12 @@ fn texts(actions: &[Action]) -> Vec<(u64, &str)> {
     dms.map(|(_, member, text)| (member, text)).collect()
 }
 
-// The cards for the officers.
-pub(super) fn notices(actions: &[Action]) -> Vec<&str> {
+// The cards for the officers, with a line for each divider.
+pub(super) fn notices(actions: &[Action]) -> Vec<String> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::PostCard { channel, card } if *channel == OFFICER_CHANNEL => {
-                Some(card.sections[0].as_str())
+                Some(card.sections.join("\n---\n"))
             }
             _ => None,
         })
@@ -67,16 +67,17 @@ fn each_warned_member_gets_a_dm_and_the_officers_get_one_notice() {
         [
             (
                 CARLS,
-                "**Your guild rank Elite**\n\
-                 Elite asks for a Coleweight place in the top 5,000, and yours is 5,431. \
-                 Get back into the top 5,000 by <t:1700604802:f>, or you lose the rank."
+                "### You may lose your guild rank in Quiet Harbor Lanterns\n\
+                 The rank Elite needs a place in the top 5,000 in Coleweight, but you are #5,431.\n\
+                 To keep the rank, get back into the top 5,000 by <t:1700604802:f>, \
+                 <t:1700604802:R>."
             ),
             (
                 STEVES,
-                "**Your guild rank Officer**\n\
-                 Officer asks for a Coleweight place in the top 100, and your SkyBlock API \
-                 is hidden, so nobody can see your place. Turn the API on by <t:1700604802:f>, or \
-                 you lose the rank."
+                "### You may lose your guild rank in Quiet Harbor Lanterns\n\
+                 The rank Officer needs a place in the top 100 in Coleweight, but your SkyBlock \
+                 API is hidden, so Hybridge can't see your place.\n\
+                 To keep the rank, turn the API on by <t:1700604802:f>, <t:1700604802:R>."
             ),
         ]
     );
@@ -85,9 +86,11 @@ fn each_warned_member_gets_a_dm_and_the_officers_get_one_notice() {
     let answered = answer_dms(&mut guild, &ran, Some(dm_ref()));
     assert_eq!(
         notices(&answered),
-        ["**Automatic ranks**\n\
-          These members have a week to meet the Coleweight place of their rank again:\n\
-          Carl (Elite), Steve (Officer, SkyBlock API hidden)"]
+        ["### Members who no longer meet their rank\n\
+          ---\n\
+          -# They lose the rank in 7 days\n\
+          **Carl** · Elite\n\
+          **Steve** · Officer · SkyBlock API hidden"]
     );
     assert_eq!(notices(&guild.core.handle(Event::Tick, guild.now)), NONE);
     // A period that goes on brings no other warning.
@@ -102,11 +105,13 @@ fn the_notice_names_the_members_without_a_link_and_those_whose_dm_failed() {
     let failed = answer_dms(&mut guild, &ran, None);
     assert_eq!(
         notices(&failed),
-        ["**Automatic ranks**\n\
-          These members have a week to meet the Coleweight place of their rank again:\n\
-          Carl (Elite), Steve (Officer, SkyBlock API hidden)\n\
-          Hybridge couldn't send these members a DM:\n\
-          Carl, Steve"]
+        ["### Members who no longer meet their rank\n\
+          ---\n\
+          -# They lose the rank in 7 days\n\
+          **Carl** · Elite\n\
+          **Steve** · Officer · SkyBlock API hidden\n\
+          ---\n\
+          -# Hybridge couldn't send a DM to Carl and Steve."]
     );
 }
 
@@ -121,17 +126,18 @@ fn a_demoted_member_gets_a_dm_once_hypixel_confirms_it_and_the_officers_a_notice
         texts(&confirmed),
         [(
             CARLS,
-            "**Your guild rank Member**\n\
-             You moved from Elite to Member. Elite asks for a Coleweight place in the top \
-             5,000, and yours is 5,431."
+            "### Your guild rank in Quiet Harbor Lanterns is now Member\n\
+             You lost the rank Elite, because it needs a place in the top 5,000 in Coleweight \
+             and you are #5,431."
         )]
     );
     let answered = answer_dms(&mut guild, &confirmed, Some(dm_ref()));
     assert_eq!(
         notices(&answered),
-        ["**Automatic ranks**\n\
-          These members lost the Coleweight place of their rank and moved down:\n\
-          Carl (Elite → Member)"]
+        ["### Members who no longer meet their rank\n\
+          ---\n\
+          -# They moved to a lower rank\n\
+          **Carl** · Elite → Member"]
     );
     let said = |action: &&Action| matches!(action, Action::SendInGame(line) if line.starts_with("gc ") || line.starts_with("oc "));
     let all = [ran, confirmed, answered];
@@ -148,9 +154,9 @@ fn a_demotion_for_a_hidden_api_says_so_in_the_dm() {
         texts(&confirmed),
         [(
             CARLS,
-            "**Your guild rank Member**\n\
-             You moved from Elite to Member. Elite asks for a Coleweight place in the top \
-             5,000, and your SkyBlock API is hidden, so nobody can see your place."
+            "### Your guild rank in Quiet Harbor Lanterns is now Member\n\
+             You lost the rank Elite, because it needs a place in the top 5,000 in Coleweight \
+             and your SkyBlock API is hidden."
         )]
     );
 }
@@ -165,13 +171,15 @@ fn the_warnings_and_the_demotions_of_a_run_come_in_one_notice() {
     let confirmed = guild.line("[MVP] Carl was demoted from Elite to Member");
     assert_eq!(
         notices(&confirmed),
-        ["**Automatic ranks**\n\
-          These members have a week to meet the Coleweight place of their rank again:\n\
-          Steve (Officer, SkyBlock API hidden)\n\
-          These members lost the Coleweight place of their rank and moved down:\n\
-          Carl (Elite → Member)\n\
-          Hybridge couldn't send these members a DM:\n\
-          Carl, Steve"]
+        ["### Members who no longer meet their rank\n\
+          ---\n\
+          -# They lose the rank in 7 days\n\
+          **Steve** · Officer · SkyBlock API hidden\n\
+          ---\n\
+          -# They moved to a lower rank\n\
+          **Carl** · Elite → Member\n\
+          ---\n\
+          -# Hybridge couldn't send a DM to Carl and Steve."]
     );
 }
 
@@ -181,9 +189,10 @@ fn the_notice_waits_5_minutes_for_a_dm_at_most_and_a_stop_sends_it_at_once() {
         let ran = guild.run(0, &carl_at(Place(5_431)));
         assert_eq!(notices(&ran), NONE);
     };
-    let notice = ["**Automatic ranks**\n\
-          These members have a week to meet the Coleweight place of their rank again:\n\
-          Carl (Elite)"];
+    let notice = ["### Members who no longer meet their rank\n\
+          ---\n\
+          -# They lose the rank in 7 days\n\
+          **Carl** · Elite"];
     let mut guild = linked(&[(CARLS, "Carl")]);
     ran(&mut guild);
     let early = guild.now + Duration::from_secs(290);

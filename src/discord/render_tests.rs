@@ -451,3 +451,15 @@ fn a_notice_by_dm_shows_the_icon_and_the_link_button_also_after_a_press() {
         check_card(name, &card);
     }
 }
+
+#[test]
+fn the_daily_rank_check_shows_its_lists_apart_and_the_button_in_each_direct_message() {
+    let [notice, warned, demoted] = render_samples::rank_check();
+    for (name, card) in [
+        ("rank_check", notice),
+        ("rank_warning_dm", warned),
+        ("rank_loss_dm", demoted),
+    ] {
+        check_card(name, &card);
+    }
+}
