@@ -2,16 +2,18 @@ use std::time::Instant;
 
 use super::failure_card;
 use super::top::TOP;
-use crate::bridge::answer_style::thousands;
-use crate::bridge::cards::GREEN;
+use crate::bridge::answer_style::{plural, thousands};
+use crate::bridge::board_rows::{BoardRow, empty_board};
+use crate::bridge::cards::unix;
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::guild_data::{GuildDataState, guild_data_note, old_guild_data_note};
+use crate::bridge::guild_data::{GuildDataState, old_guild_data_note};
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::{Action, Caller, Card, Cause, CommandAnswer, Core, Requester};
 
 const NO_KEY: &str =
     "Guild experience in 7 days needs a Hypixel key. The person who hosts the bridge can set one.";
 const NOT_IN_GUILD: &str = "The bridge account isn't in a guild.";
+const TITLE: &str = "Top members · last 7 days";
 const SHOWN: usize = 10;
 
 impl Core {
@@ -78,33 +80,34 @@ impl Core {
             .filter_map(|read| read.guild.as_ref())
             .flat_map(|guild| &guild.members)
             .filter(|(_, member)| member.experience > 0)
-            .map(|(uuid, member)| (member.experience, self.shown_name(uuid)))
+            .map(|(uuid, member)| (member.experience, *uuid, self.shown_name(uuid)))
             .collect();
-        members.sort_by(|(most, a), (least, b)| {
+        members.sort_by(|(most, _, a), (least, _, b)| {
             least.cmp(most).then_with(|| a.plain().cmp(b.plain()))
         });
-        let total: u64 = members.iter().map(|(experience, _)| experience).sum();
-        let mut lines = vec![if total == 0 {
-            "Nobody earned guild experience in 7 days.".into()
-        } else {
-            format!(
-                "The guild earned {} guild experience in 7 days.",
-                thousands(total)
-            )
-        }];
-        for (place, (experience, name)) in (1..=SHOWN).zip(&members) {
-            lines.push(format!("{place}. {name} · {}", thousands(*experience)));
-        }
-        if members.len() > SHOWN {
-            lines.push(format!("and {} more.", members.len() - SHOWN));
-        }
-        lines.extend(read.map(|read| {
+        let total: u64 = members.iter().map(|(experience, ..)| experience).sum();
+        let earned = (total > 0).then(|| format!("{} guild experience in total", thousands(total)));
+        let others = members.len().saturating_sub(SHOWN);
+        let others = (others > 0).then(|| plural(others as u64, "more member"));
+        let age = read.map(|read| {
             let at = self.wall_time(read.at);
             match state {
                 GuildDataState::Old(_) => old_guild_data_note(at),
-                _ => guild_data_note(at),
+                _ => format!("Updated <t:{}:R>", unix(at)),
             }
-        }));
-        Card::titled(TOP.title, &lines.join("\n"), GREEN)
+        });
+        let small: Vec<String> = [earned, others, age].into_iter().flatten().collect();
+        if members.is_empty() {
+            return empty_board(TITLE, "Nobody earned guild experience in 7 days.", &small);
+        }
+        let rows: Vec<BoardRow> = (1..=SHOWN)
+            .zip(&members)
+            .map(|(place, (experience, uuid, name))| BoardRow {
+                place: format!("#{place}"),
+                player: Some(*uuid),
+                text: format!("**{name}** · {}", thousands(*experience)),
+            })
+            .collect();
+        self.board_card(TITLE, &rows, &small, Vec::new())
     }
 }

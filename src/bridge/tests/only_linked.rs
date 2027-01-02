@@ -252,8 +252,8 @@ fn a_slash_command_of_a_member_without_a_link_answers_only_on_discord() {
         let (mut core, now) = settled_core_with((only_linked(on), kept));
         let event = slash_with(GUILD_CHANNEL, "pick", &["Dungeons, Slayer"]);
         let actions = core.handle(event, now);
-        let card = answer("Pick", "Alice, I pick Dungeons.", GREEN);
-        assert_eq!(actions[0], reply("t1", card, false));
+        let card = ("Alice, I pick Dungeons.".into(), GREEN);
+        assert_eq!(super::fun::plain_card(&actions), card);
         assert_eq!(sends_over_time(&mut core, actions, now), expected);
     }
 }

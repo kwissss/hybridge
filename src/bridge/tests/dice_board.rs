@@ -1,3 +1,4 @@
+use super::board_heads::plain_places;
 use super::dice_rolls::{answers, count, dice_core, dice_kept, side};
 use super::fun::steve_types;
 use super::interaction_answers::slash_with;
@@ -9,6 +10,10 @@ const MEMBERS: [&str; 5] = ["Steve", "Alex", "Bob", "Carl", "_Eve_"];
 
 fn top_card(core: &mut Core, now: Instant) -> Card {
     answer_card(core.handle(slash_with(OTHER_CHANNEL, "dicetop", &[]), now))
+}
+
+fn plain_sections(card: &Card) -> Vec<String> {
+    card.sections.iter().map(|one| plain_places(one)).collect()
 }
 
 fn top(members: &[&str], rows: Vec<DiceCount>) -> (String, Card) {
@@ -40,16 +45,17 @@ fn dice_top_ranks_the_players_with_ten_rolls_by_profit() {
         "Top dice profit, #1 Dave up 286.7M, #2 Alex up 128.3M, #3 _Eve_ down 6.7M, #3 Steve down 6.7M, #5 Carl down 166.7M, everyone up 364M"
     );
     assert_eq!(
-        card.sections,
+        plain_sections(&card),
         [
-            "**Dice top**\n\
-             #1 Dave · up 286.7M coins\n\
-             #2 Alex · up 128.3M coins\n\
-             #3 \\_Eve\\_ · down 6.7M coins\n\
-             #3 Steve · down 6.7M coins\n\
-             #5 Carl · down 166.7M coins",
-            "**Biggest donor to the Archfiend** · Carl, down 166.7M coins\n\
-             **Everyone together** · up 364M coins after 129 rolls, with 33 sixes and 2 dyes",
+            "### Dice top",
+            "#1 **Dave** · up 286.7M coins\n\
+             #2 **Alex** · up 128.3M coins\n\
+             #3 **\\_Eve\\_** · down 6.7M coins\n\
+             #3 **Steve** · down 6.7M coins\n\
+             #5 **Carl** · down 166.7M coins",
+            "**Biggest donor to the Archfiend** · Carl\n\
+             **Everyone together** · up 364M coins",
+            "-# 129 rolls, 33 sixes, 2 dyes",
         ]
     );
 }
@@ -63,12 +69,13 @@ fn dice_top_shows_ten_members_and_a_donor_below_them() {
         .collect();
     let (mut core, now) = dice_core(&members, dice_kept(&members, rows), &[]);
     let card = top_card(&mut core, now);
-    let lines: Vec<&str> = card.sections[0].lines().collect();
-    assert_eq!(lines.len(), 11, "{lines:?}");
-    assert_eq!(lines[1], "#1 Player1 · down 6.7M coins");
-    assert_eq!(lines[10], "#10 Player10 · down 12.7M coins");
-    let donor = "**Biggest donor to the Archfiend** · Player12, down 14M coins\n";
-    assert!(card.sections[1].starts_with(donor), "{card:?}");
+    let sections = plain_sections(&card);
+    let lines: Vec<&str> = sections[1].lines().collect();
+    assert_eq!(lines.len(), 10, "{lines:?}");
+    assert_eq!(lines[0], "#1 **Player1** · down 6.7M coins");
+    assert_eq!(lines[9], "#10 **Player10** · down 12.7M coins");
+    let donor = "**Biggest donor to the Archfiend** · Player12\n";
+    assert!(sections[2].starts_with(donor), "{card:?}");
 }
 
 #[test]
@@ -92,8 +99,9 @@ fn dice_top_names_no_donor_without_a_loss_or_a_second_member() {
         ),
     ] {
         let (_, card) = top(&MEMBERS, rows);
-        assert_eq!(card.sections[0].lines().count(), 1 + members, "{card:?}");
-        assert!(!card.sections[1].contains("donor"), "{card:?}");
+        assert_eq!(card.sections[1].lines().count(), members, "{card:?}");
+        let facts = &card.sections[2];
+        assert!(facts.starts_with("**Everyone together** · "), "{card:?}");
     }
 }
 
@@ -120,8 +128,8 @@ fn a_player_who_leaves_keeps_their_place() {
     core.handle(line("[MVP+] Alex left the guild!"), now);
     let card = top_card(&mut core, now);
     assert_eq!(
-        card.sections[0],
-        "**Dice top**\n#1 Alex · up 23.3M coins\n#2 Steve · down 6.7M coins"
+        plain_sections(&card)[1],
+        "#1 **Alex** · up 23.3M coins\n#2 **Steve** · down 6.7M coins"
     );
 }
 
@@ -134,7 +142,7 @@ fn the_board_keeps_the_name_of_a_player_who_rolled_long_ago() {
     }
     let (mut core, now) = ready_core_with(kept);
     let card = top_card(&mut core, now);
-    assert!(card.sections[0].contains("#1 Alex"), "{card:?}");
+    assert!(card.sections[1].contains("#1 **Alex**"), "{card:?}");
 }
 
 #[test]

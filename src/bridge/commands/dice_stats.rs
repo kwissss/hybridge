@@ -1,15 +1,14 @@
 use std::time::Instant;
 
 use super::dice_text::{dyes, rolls, sixes, up_or_down, way_and_amount};
-use super::fun::fun;
+use super::fun::{AfterName, fun, named_answer};
 use super::player_commands::{AskedPlayer, PlayerCommand};
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
-use crate::bridge::answer_style::{plural, thousands};
-use crate::bridge::bold::{bold, without_bold};
+use crate::bridge::answer_style::{noun, plural, thousands};
+use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::dice::{Dice, DiceCount, ROLLS_FOR_A_PLACE, Totals};
 use crate::bridge::directory::Player;
-use crate::bridge::discord_text::OutsideText;
 use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, Requester};
 
 pub const DICE_STATS: Definition = fun(
@@ -43,25 +42,27 @@ fn dice_stats(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
 }
 
 // The rolls, the profit, the luck, and the streaks on one of the dice.
-fn dice_fact(dice: Dice, counts: &[DiceCount]) -> (String, String) {
-    let name = dice.rules().name.into();
+fn dice_part(dice: Dice, counts: &[DiceCount]) -> String {
+    let name = dice.rules().name;
     let Some(count) = counts.iter().find(|count| count.dice == dice) else {
-        return (name, "no rolls yet".into());
+        return format!("**{name}**\nNo rolls yet.");
     };
     let expected = count.expected_sixes_in_tenths();
-    let text = format!(
-        "{}, {}\n{}, {}.{} expected\nDry streak: {}, longest {}\n\
-         Longest win streak: {}",
+    let sixes = match count.sixes {
+        0 => "No sixes".into(),
+        some => sixes(some.into()),
+    };
+    format!(
+        "**{name}**\n{}, {}\n{sixes}, {}.{} expected\nDry streak {}, longest {}\n\
+         Longest win streak {}",
         rolls(count.rolls.into()),
         up_or_down(count.profit()),
-        sixes(count.sixes.into()),
         thousands(expected / 10),
         expected % 10,
         rolls(count.dry.into()),
         thousands(count.longest_dry.into()),
         thousands(count.longest_win_streak.into())
-    );
-    (name, text)
+    )
 }
 
 impl Core {
@@ -72,19 +73,21 @@ impl Core {
     ) -> Vec<Action> {
         let counts = self.dice_stats.of(*uuid);
         if counts.is_empty() {
-            let text = format!("{} has no dice rolls yet.", name.plain());
-            let shown = OutsideText::from(&text).to_string();
-            let card = Card::titled(DICE_STATS.title, &shown, GREEN);
-            return self.answer(requester, CommandAnswer::new(text, card));
+            let rest = AfterName {
+                has_result: false,
+                ..AfterName::result(" has no dice rolls yet.")
+            };
+            let answer = named_answer(name.plain(), Some(*uuid), rest, GREEN);
+            return self.answer(requester, answer);
         }
         let totals = Totals::of(counts);
         let missing = u64::from(ROLLS_FOR_A_PLACE).saturating_sub(totals.rolls);
         let board = self.dice_board();
         let placed = board.iter().find(|placed| placed.uuid == *uuid);
-        // The place as the line says it, and as the card does under its own label.
         let (in_line, on_card) = if let Some(placed) = placed {
             let place = format!("{} of {}", bold(placed.place), board.len());
-            (format!("place {place}"), without_bold(&place))
+            let on_card = format!("#{} of {} on the dice board", placed.place, board.len());
+            (format!("place {place}"), on_card)
         } else {
             let more = format!("{} for a place", plural(missing, "more roll"));
             (more.clone(), more)
@@ -97,14 +100,15 @@ impl Core {
             sixes(totals.sixes),
             dyes(totals.sevens)
         );
-        let mut facts = vec![
-            ("Dice profit".to_string(), up_or_down(totals.profit)),
-            ("Place on the dice board".into(), on_card),
-        ];
-        facts.extend(Dice::ALL.map(|dice| dice_fact(dice, counts)));
-        facts.push(("Archfiend Dyes".into(), thousands(totals.sevens)));
-        let title = format!("**{name}**");
-        let card = Card::in_depth(GREEN, Some(*uuid), vec![title], Vec::new()).with_facts(facts);
+        let profit = way_and_amount(totals.profit);
+        let mut first = format!("**{name}** is **{profit}** coins.\n{on_card}");
+        if totals.sevens > 0 {
+            let dyes = noun(totals.sevens, "Archfiend Dye", "Archfiend Dyes");
+            first.push_str(&format!(", {} {dyes}", thousands(totals.sevens)));
+        }
+        let parts = Dice::ALL.map(|dice| dice_part(dice, counts));
+        let sections = std::iter::once(first).chain(parts).collect();
+        let card = Card::in_depth(GREEN, Some(*uuid), sections, Vec::new());
         self.answer(requester, CommandAnswer::new(line, card))
     }
 }

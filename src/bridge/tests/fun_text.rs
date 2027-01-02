@@ -54,7 +54,7 @@ fn picked_with_slash(settings: Settings, options: &str) -> (String, String) {
     else {
         panic!("{actions:?}");
     };
-    let text = card_text(card);
+    let text = card.sections[0].replace("**", "");
     let sent = sends_over_time(&mut core, actions, now);
     (answer_line(&sent), text)
 }

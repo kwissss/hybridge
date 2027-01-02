@@ -4,6 +4,7 @@ use super::chips::{chips_command, count};
 use super::daily::DAILY;
 use super::{Definition, Invocation};
 use crate::bridge::answer_style::shortened;
+use crate::bridge::board_rows::BoardRow;
 use crate::bridge::cards::GREEN;
 use crate::bridge::{Action, Card, CommandAnswer, Core};
 
@@ -43,17 +44,10 @@ fn baltop(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
         })
         .collect();
     let line = format!("Most chips of those who used them, {}", first.join(", "));
-    // Discord counts a list such as "1." itself, so it would hide a shared place.
-    let lines: Vec<String> = (board.iter().take(SHOWN))
-        .map(|placed| {
-            let name = core.shown_name(&placed.uuid);
-            format!("#{} {name} · {}", placed.place, count(placed.balance))
-        })
+    let rows: Vec<BoardRow> = (board.iter().take(SHOWN))
+        .map(|placed| core.board_row(placed.place, placed.uuid, &count(placed.balance)))
         .collect();
-    let text = format!(
-        "{}\n-# Only players who have earned or used chips are on the board.",
-        lines.join("\n")
-    );
-    let card = Card::titled(BALTOP.title, &text, GREEN);
+    let note = "Only players who have earned or used chips are on the board.".into();
+    let card = core.board_card(BALTOP.title, &rows, &[note], Vec::new());
     core.answer(invocation.requester, CommandAnswer::new(line, card))
 }

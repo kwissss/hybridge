@@ -12,7 +12,7 @@ fn a_payment_moves_chips_between_two_players_in_one_save() {
     // Dave is outside the guild.
     for to in ["Alex", "Dave"] {
         let (answer, saved) = steve(vec![], &[], &format!("!pay {to} 200"));
-        let line = format!("Steve paid {to} 200 chips, and now has 300.");
+        let line = format!("Steve paid 200 chips to {to}, and now has 300.");
         assert_eq!(answer, line);
         assert_eq!(saved, [[account("Steve", 300), account(to, 700)]]);
     }
@@ -28,7 +28,7 @@ fn a_mention_names_the_player_who_gets_the_chips_and_never_the_payer() {
         (
             "!pay <@7> 200",
             vec![vec![account("Alex", 300), account("Steve", 700)]],
-            "Alex paid Steve 200 chips, and now has 300.",
+            "Alex paid 200 chips to Steve, and now has 300.",
         ),
         ("!pay <@9> 200", vec![], "You can't pay yourself."),
         (
@@ -69,7 +69,7 @@ fn a_corrected_name_works_three_seconds_after_the_wrong_one() {
         (
             "!pay Alxe 200",
             "!pay Alex 200",
-            "Steve paid Alex 200 chips, and now has 300.",
+            "Steve paid 200 chips to Alex, and now has 300.",
         ),
         ("!bal Alxe", "!bal Alex", "Alex has 500 chips."),
     ] {
@@ -109,8 +109,9 @@ fn a_late_refusal_on_discord_names_the_slash_command() {
     core.handle(steve_types("!bet flip 500"), now);
     let found = core.handle(mojang("Zoe"), now);
     assert!(saves(&found).is_empty(), "{found:?}");
-    let refusal = "Steve, you only have 0 chips. Get more with /daily.";
-    assert_eq!(answer_card(found), answer("Pay", refusal, RED));
+    let refusal = "**Steve**, you only have 0 chips. Get more with /daily.";
+    let card = Card::new(RED, None, vec![refusal.into()], vec![]);
+    assert_eq!(answer_card(found), card);
 }
 
 // Mojang can take a minute to answer, and the game shows nothing until then.
@@ -176,7 +177,7 @@ fn a_payment_that_waits_for_a_name_stops_when_chips_turn_off() {
             (vec![], line)
         } else {
             let paid = vec![account("Steve", 0), account("Zoe", 1_000)];
-            (vec![paid], "Steve paid Zoe 500 chips, and now has 0.")
+            (vec![paid], "Steve paid 500 chips to Zoe, and now has 0.")
         };
         assert_eq!(saves(&found), saved, "{line}");
         let sent = sends_over_time(&mut core, found, now);

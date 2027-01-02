@@ -9,7 +9,25 @@ expression: components
     "components": [
       {
         "type": 10,
-        "content": "**Top Members**\nThe guild earned 91,000 guild experience in 7 days.\n1. player\\_13 · 13,000\n2. player\\_12 · 12,000\n3. player\\_11 · 11,000\n4. player\\_10 · 10,000\n5. player\\_9 · 9,000\n6. player\\_8 · 8,000\n7. player\\_7 · 7,000\n8. player\\_6 · 6,000\n9. player\\_5 · 5,000\n10. player\\_4 · 4,000\nand 3 more.\n-# The guild data is from <t:1700000003:R>."
+        "content": "### Top members · last 7 days"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "#1   **player\\_13** · 13,000\n#2   **player\\_12** · 12,000\n#3   **player\\_11** · 11,000\n#4   **player\\_10** · 10,000\n#5   **player\\_9** · 9,000\n#6   **player\\_8** · 8,000\n#7   **player\\_7** · 7,000\n#8   **player\\_6** · 6,000\n#9   **player\\_5** · 5,000\n#10 **player\\_4** · 4,000"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# 91,000 guild experience in total · 3 more members · Updated <t:1700000003:R>"
       }
     ]
   }

@@ -36,6 +36,7 @@ A bridge channel shows the line of the game, with its result in bold. An answer 
 - Line breaks, such as one line for each entry. A line break can take the place of a comma or a period, so the mayor and the minister show on a line each, and a line that is not a sentence has no period.
 - The gains of rule 11 that the game has no room for.
 - One line of detail in small text (`-#`), at the end. The time of data from Hypixel about a player joins it once the data is 5 minutes old: `-# Tier 10 of 15, 30 kills to tier 11. Updated <t:1700000003:R>.` The text does not have the age of rule 10, because this time says the same.
+  The new balance after a bet, `daily`, or a payment stands there too, in place of the end of the sentence: `-# Steve now has 600 chips.` for `, and now has 600.`
 
 The line in the game always holds the main result, so nobody in the game misses it.
 

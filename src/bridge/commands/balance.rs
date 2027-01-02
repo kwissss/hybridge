@@ -1,10 +1,10 @@
 use std::time::Instant;
 
-use super::chips::{NO_LINK, bold_count, chips_command, same_answer};
-use super::fun::refused;
+use super::chips::{NO_LINK, bold_count, chips_command};
+use super::fun::{AfterName, named_answer, refused};
 use super::player_commands::{AskedPlayer, PlayerCommand};
 use super::{CORRECTION_COOLDOWN, Definition, Invocation, OPTIONAL_PLAYER};
-use crate::bridge::bold::bold;
+use crate::bridge::cards::GREEN;
 use crate::bridge::directory::Player;
 use crate::bridge::{Action, Cause, Core, Requester};
 
@@ -41,7 +41,8 @@ fn balance(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action>
 impl Core {
     pub(super) fn balance_of(&mut self, requester: Requester, player: &Player) -> Vec<Action> {
         let chips = bold_count(self.chips.balance(player.uuid));
-        let line = format!("{} has {chips}.", bold(player.name.plain()));
-        self.answer(requester, same_answer(BALANCE.title, line))
+        let rest = AfterName::result(&format!(" has {chips}."));
+        let answer = named_answer(player.name.plain(), Some(player.uuid), rest, GREEN);
+        self.answer(requester, answer)
     }
 }
