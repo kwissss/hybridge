@@ -7,6 +7,7 @@ use crate::bridge::{Action, Caller, CommandAnswer, Core, PlayerUuid};
 
 pub const UNBAN: Definition = Definition {
     arguments: &[PLAYER_OR_MENTION],
+    untitled_refusal: true,
     ..Definition::new(
         "unban",
         "Unban",
