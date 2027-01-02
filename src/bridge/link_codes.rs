@@ -180,7 +180,7 @@ impl Core {
         let mut actions = self.answer(requester, CommandAnswer::in_game(line));
         actions.extend(linked);
         actions.extend(match sign_up {
-            // Only guild chat takes a code, and the member list can miss its player for a while.
+            // Only the guild's own chats take a code, and the member list can miss its player for a while.
             Some(SignUpPlace::Waitlist) => {
                 let linked = self.linked_sentence(uuid, &player);
                 let in_guild = AfterLink::Refused(IN_GUILD.into());
