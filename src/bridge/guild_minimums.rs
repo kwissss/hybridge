@@ -18,10 +18,10 @@ pub(super) enum NoLevel {
 
 pub(super) enum LevelAnswer {
     NoMinimum,
-    Met { level: u64, min: u16 },
-    Below { level: u64, min: u16 },
-    NoProfile { min: u16 },
-    Failed { min: u16 },
+    Met { level: u64, min: u32 },
+    Below { level: u64, min: u32 },
+    NoProfile { min: u32 },
+    Failed { min: u32 },
 }
 
 pub(super) enum PlaceAnswer {
@@ -57,7 +57,7 @@ impl Settings {
     // An admin can change a minimum while the answer is on its way, so both judge by the settings
     // of now. An answer counts also when its check could no longer run.
     pub(super) fn judge_level<E>(&self, level: Result<Option<u64>, E>) -> LevelAnswer {
-        LevelAnswer::of(self.min_level(), level)
+        LevelAnswer::of(self.min_level().into(), level)
     }
 
     pub(super) fn judge_place<E>(&self, read: &Result<Option<Coleweight>, E>) -> PlaceAnswer {
@@ -67,12 +67,12 @@ impl Settings {
 
 impl LevelAnswer {
     // A minimum of 0 asks for nothing.
-    pub(super) fn of<E>(min: u16, level: Result<Option<u64>, E>) -> Self {
+    pub(super) fn of<E>(min: u32, level: Result<Option<u64>, E>) -> Self {
         match level {
             _ if min == 0 => Self::NoMinimum,
             Err(_) => Self::Failed { min },
             Ok(None) => Self::NoProfile { min },
-            Ok(Some(level)) if level < u64::from(min) => Self::Below { level, min },
+            Ok(Some(level)) if level < min.into() => Self::Below { level, min },
             Ok(Some(level)) => Self::Met { level, min },
         }
     }

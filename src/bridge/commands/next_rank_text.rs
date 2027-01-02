@@ -1,18 +1,23 @@
 use std::time::Instant;
 
-use crate::bridge::answer_style::{and_list, duration, thousands};
+use super::next_rank::Sources;
+use crate::bridge::answer_style::{and_list, decimals, duration, noun, thousands};
 use crate::bridge::auto_rank_checks::ReadValues;
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::unix;
-use crate::bridge::coleweight::{meets_place, top};
+use crate::bridge::coleweight::{Reading, meets_place, top};
+use crate::bridge::discord_text::OutsideText;
+use crate::bridge::guild_minimums::{LevelAnswer, PlaceAnswer};
 use crate::bridge::in_game::GameLine;
-use crate::bridge::rank_rule::has_conditions;
+use crate::bridge::rank_rule::{RankRule, has_conditions};
+use crate::bridge::requirement_lines::{count_line, level_line, place_line_with};
 use crate::bridge::shown_name::ShownName;
-use crate::bridge::{Core, Mark, PlayerUuid, Rank};
+use crate::bridge::{Core, PlayerUuid, Rank};
 
+// A condition of the next rank in the line of the game.
 struct Condition {
-    // The member's own value is bold in the line, and the card shows the text without bold.
+    // The member's own value is bold.
     text: String,
     // For a line of the game that is too long with the whole text.
     short: Option<String>,
@@ -56,8 +61,7 @@ fn condition(
     })
 }
 
-fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Vec<Condition>)> {
-    let rule = prospects.next()?;
+fn conditions(rule: &RankRule, prospects: &Prospects, detail: Option<String>) -> Vec<Condition> {
     let level = condition(
         rule.level,
         prospects.level,
@@ -90,11 +94,10 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
             met: meets_place(prospects.place, lowest),
         }
     });
-    let conditions = [level, days, experience, place];
-    Some((
-        rule.rank.clone(),
-        conditions.into_iter().flatten().collect(),
-    ))
+    [level, days, experience, place]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 // The list after the rank, or nothing for a line that leaves out every condition.
@@ -121,10 +124,11 @@ impl Core {
         name: &ShownName,
         read: &ReadValues,
         given: Option<Rank>,
-        place_detail: Option<String>,
+        sources: &Sources,
         now: Instant,
     ) -> (String, String) {
-        let both = |text: &dyn Fn(&str) -> String| (text(name.plain()), text(&name.to_string()));
+        let shown = format!("**{name}**");
+        let both = |text: &dyn Fn(&str) -> String| (text(name.plain()), text(&shown));
         let fits =
             |line: &str| GameLine::fits_twice(&without_bold(line), self.settings.filtered_words());
         let loss = self.rank_loss_forms(uuid, now);
@@ -161,16 +165,18 @@ impl Core {
                 )
             }));
         }
-        let Some((next, conditions)) = conditions(&prospects, place_detail) else {
+        let Some(rule) = prospects.next() else {
             let own = self.listed_rank(uuid).cloned().unwrap_or_default();
             let text = |name: &str, rank: &str| {
                 format!("{name} has the rank {rank}, and automatic ranks give no higher one.")
             };
             return with_loss((
                 text(&bold(name.plain()), &bold(own.as_str())),
-                text(&name.to_string(), &own.to_string()),
+                text(&shown, &format!("**{own}**")),
             ));
         };
+        let next = &rule.rank;
+        let conditions = conditions(rule, &prospects, self.place_detail(sources));
         let gets = |rank: &str| format!("They get {rank} now.");
         let game_line = |(conditions, length, short_loss): (&[&Condition], Length, bool)| {
             let mut line = format!(
@@ -201,20 +207,61 @@ impl Core {
         .map(game_line);
         let [.., shortest] = &forms;
         let line = forms.iter().find(|line| fits(line)).unwrap_or(shortest);
-        let mut lines = vec![format!("{name}'s next rank is {next}.")];
-        lines.extend(conditions.iter().map(|condition| {
-            let text = without_bold(&condition.text);
-            if condition.met {
-                format!("{} {text}", self.mark(Mark::Success))
-            } else {
-                text
-            }
-        }));
+        let mut lines = vec![format!("{shown}'s next rank is **{next}**.")];
+        lines.extend(self.condition_lines(rule, &prospects, sources));
         lines.extend(match given {
             Some(rank) => Some(gets(&rank.to_string())),
             None => loss.map(|loss| loss.discord),
         });
         (line.clone(), lines.join("\n"))
+    }
+
+    // What the game says after the place that the rank needs.
+    fn place_detail(&self, sources: &Sources) -> Option<String> {
+        match &sources.reading {
+            _ if !self.settings.coleweight() => Some(", Coleweight is off".into()),
+            Some(Reading::Hidden) => Some(", SkyBlock API hidden".into()),
+            _ => (sources.missing)
+                .map(|missing| format!(" and {} more Coleweight", decimals(missing))),
+        }
+    }
+
+    // The conditions of the next rank on the card.
+    fn condition_lines(
+        &self,
+        rule: &RankRule,
+        prospects: &Prospects,
+        sources: &Sources,
+    ) -> Vec<String> {
+        let escaped = |why: &str| OutsideText::from(why).to_string();
+        let level = LevelAnswer::of(rule.level.unwrap_or(0), sources.level.as_ref().copied());
+        let why = sources.level.as_ref().err();
+        let level = level_line(&level, &why.map_or_else(String::new, |why| escaped(why)));
+        let why =
+            (self.members_refusal()).map_or_else(|| escaped(&sources.no_guild_data), String::from);
+        let days = rule.days.map(|least| {
+            let days = noun(least.into(), "day", "days");
+            let asked = format!("{} {days} in the guild", thousands(least.into()));
+            count_line(asked, least, prospects.days, &why)
+        });
+        let experience = rule.experience.map(|least| {
+            let asked = format!("{} guild experience in 7 days", thousands(least.into()));
+            count_line(asked, least, prospects.experience, &why)
+        });
+        // A place that came before Coleweight went off doesn't count.
+        let reading = (sources.reading.as_ref())
+            .filter(|_| self.settings.coleweight())
+            .unwrap_or(&Reading::Failed);
+        let place = place_line_with(
+            &PlaceAnswer::of(rule.global_place, &reading.found()),
+            sources.missing,
+            &self.no_place_reason(reading),
+        );
+        [level, days, experience, place]
+            .into_iter()
+            .flatten()
+            .map(|line| self.marked(line))
+            .collect()
     }
 
     fn rank_loss_forms(&self, uuid: PlayerUuid, now: Instant) -> Option<Loss> {

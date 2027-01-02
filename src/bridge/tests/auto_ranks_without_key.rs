@@ -108,7 +108,7 @@ fn nextrank_without_a_key_says_what_is_missing_and_promotes_nobody() {
         let mut actions = core.handle(asked(player), now);
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(5)));
         assert_eq!(promotions(&actions), Vec::<&str>::new());
-        assert_eq!(card_text(&answer_card(actions)), text);
+        assert_eq!(whole_text(&answer_card(actions)), format!("❌ {text}"));
     }
 }
 

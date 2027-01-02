@@ -1,12 +1,11 @@
 use std::time::{Duration, Instant};
 
-use super::coleweight::COLEWEIGHT;
 use super::player_commands::PlayerCommand;
 use super::{Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::asking::Asking;
 use crate::bridge::bans::until_text;
 use crate::bridge::cards::{GREEN, RED, YELLOW, hypixel_read};
-use crate::bridge::coleweight::{Reading, no_answer};
+use crate::bridge::coleweight::Reading;
 use crate::bridge::directory::Player;
 use crate::bridge::guild_minimums::{Check, NoLevel};
 use crate::bridge::lookup_answers::NO_API_KEY;
@@ -21,14 +20,14 @@ pub const REQUIREMENTS: Definition = Definition {
     ..Definition::new(
         "requirements",
         "Requirements",
-        "Check a player against the guild's minimums",
+        "Check a player against the guild's requirements",
         Level::Everyone,
         Duration::from_secs(10),
         Run::Discord(requirements),
     )
 };
 
-const NO_MINIMUMS: &str = "This guild has no minimums.";
+const NO_REQUIREMENTS: &str = "This guild has no requirements.";
 
 #[derive(Default)]
 pub(in crate::bridge) struct RequirementChecks {
@@ -52,7 +51,7 @@ fn requirements(core: &mut Core, mut invocation: Invocation, now: Instant) -> Ve
         && core.settings.place_check() == Check::NotNeeded;
     // An officer who names a player still learns of a ban.
     if no_minimums && !(for_officer && invocation.argument().is_some()) {
-        let card = Card::titled(REQUIREMENTS.title, NO_MINIMUMS, GREEN);
+        let card = Card::new(GREEN, None, vec![NO_REQUIREMENTS.into()], Vec::new());
         let answer = CommandAnswer::on_discord(card).private();
         return core.answer(invocation.requester, answer);
     }
@@ -154,17 +153,20 @@ impl Core {
         let level_found = level.as_ref().map(|read| read.found);
         let why = level.as_ref().err().map_or("", String::as_str);
         lines.extend(level_line(&self.settings.judge_level(level_found), why));
-        let why = self.switched_off(&COLEWEIGHT).unwrap_or_else(no_answer);
+        let why = self.no_place_reason(&place);
         lines.extend(place_line(&self.settings.judge_place(&place.found()), &why));
         let has = |wanted: Mark| lines.iter().any(|(mark, _)| *mark == wanted);
         let (color, summary) = if lines.is_empty() {
-            (GREEN, NO_MINIMUMS.into())
+            (GREEN, NO_REQUIREMENTS.into())
         } else if has(Mark::Warning) {
             (YELLOW, "Hybridge can't check everything.".into())
         } else if has(Mark::Error) {
-            (RED, format!("{name} doesn't meet the minimums yet."))
+            (
+                RED,
+                format!("**{name}** doesn't meet the requirements yet."),
+            )
         } else {
-            (GREEN, format!("{name} meets the minimums."))
+            (GREEN, format!("**{name}** meets the requirements."))
         };
         if let Some(ban) = self.bans.of(uuid).filter(|_| for_officer) {
             let until = until_text(ban);
@@ -173,17 +175,18 @@ impl Core {
                 format!("{name} is banned from the guild{until}."),
             ));
         }
-        let mut text = format!("**{}**\n{summary}", REQUIREMENTS.title);
-        for (mark, line) in lines {
-            text.push_str(&format!("\n{} {line}", self.mark(mark)));
-        }
+        let text: Vec<String> = [summary]
+            .into_iter()
+            .chain(lines.into_iter().map(|line| self.marked(line)))
+            .collect();
+        let mut sections = vec![text.join("\n")];
         let shows_level = self.settings.level_check() != Check::NotNeeded;
         if let Some(read) = level.ok().filter(|_| shows_level)
             && let Some(age) = self.data_age(read.at, now)
         {
-            text.push_str(&format!("\n-# {}", hypixel_read(age.read_at)));
+            sections.push(format!("-# {}", hypixel_read(age.read_at)));
         }
-        let card = Card::in_depth(color, Some(uuid), vec![text], Vec::new());
+        let card = Card::in_depth(color, Some(uuid), sections, Vec::new());
         self.answer(requester, CommandAnswer::on_discord(card))
     }
 }

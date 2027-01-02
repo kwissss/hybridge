@@ -181,16 +181,16 @@ impl Core {
                 let limit = limited.err();
                 let mut actions = self.answer_top_week(state, limit.as_deref());
                 actions.extend(self.answer_guild_experience(state, limit.as_deref(), now));
-                actions.extend(self.next_rank_guild(false, now));
+                actions.extend(self.next_rank_guild(limit, now));
                 actions
             }
             Answer::Bingo(uuid, read) => self.bingo_read(uuid, &read, now),
             Answer::Guild(read) => {
-                let good = read.is_ok();
+                let failed = read.as_ref().err().cloned();
                 let mut actions = self.guild_data_read(read, now);
                 actions.extend(self.answer_top_week(self.guild_data.state(), None));
                 actions.extend(self.answer_guild_experience(self.guild_data.state(), None, now));
-                actions.extend(self.next_rank_guild(good, now));
+                actions.extend(self.next_rank_guild(failed, now));
                 actions
             }
         }

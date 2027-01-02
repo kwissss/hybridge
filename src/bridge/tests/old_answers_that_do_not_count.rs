@@ -114,10 +114,18 @@ fn nextrank_uses_no_old_answer() {
     let rules = vec![member_start(), rule("Elite", None, None, Some(200))];
     let (mut core, now, _) = logged_in(start(rules));
     let good = |fetch: &Fetch| fetched(fetch.clone(), &profile(ALEX, 18_850));
-    let text = |level: &str| format!("Alex's next rank is Elite.\nSkyBlock level {level} of 200");
+    let text = |level: &str| format!("**Alex**'s next rank is **Elite**.\n{level}");
     let actions = check(&mut core, asked("Alex"), &good, now);
-    assert_eq!(answered(&actions), text("188"));
+    assert_eq!(
+        answered(&actions),
+        text("❌ SkyBlock level 200 (has **188**)")
+    );
     let actions = check(&mut core, asked("Alex"), &failed, now + LATER);
     assert!(fetches(&actions).contains(&&profiles(ALEX)));
-    assert_eq!(answered(&actions), text("unknown"));
+    assert_eq!(
+        answered(&actions),
+        text(
+            "⚠️ SkyBlock level 200 (not checked). The Hypixel API is not available. Try again later."
+        )
+    );
 }

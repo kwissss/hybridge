@@ -159,7 +159,7 @@ impl Facts {
     fn show_level(&mut self, core: &Core, level: &FoundLevel) {
         let why = (level.as_ref().err()).map_or(String::new(), |text| escaped(text));
         let found = (level.as_ref()).map(|read| read.found.as_ref().map(|progress| progress.level));
-        let asked = LevelAnswer::of(self.requirements.level, found);
+        let asked = LevelAnswer::of(self.requirements.level.into(), found);
         let text = match level_line(&asked, &why) {
             Some(line) => core.marked(line),
             None => {
@@ -237,7 +237,7 @@ impl Core {
                 Wanted::ToAsk | Wanted::Asked => {
                     facts.level = waiting(match requirements.level {
                         0 => format!("**SkyBlock level** · {STILL_LOOKING}"),
-                        min => format!("⏳ {} ({STILL_LOOKING})", asked_level(min)),
+                        min => format!("⏳ {} ({STILL_LOOKING})", asked_level(min.into())),
                     });
                 }
                 // Without a key, only a requirement has a line.
@@ -266,7 +266,7 @@ impl Core {
         facts
     }
 
-    fn marked(&self, (mark, text): RequirementLine) -> String {
+    pub(super) fn marked(&self, (mark, text): RequirementLine) -> String {
         format!("{} {text}", self.mark(mark))
     }
 

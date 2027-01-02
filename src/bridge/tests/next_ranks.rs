@@ -95,18 +95,18 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
             "open and met",
             vec![rule("Elite", Some(50_000), Some(300), Some(200))],
             "Alex's next rank is Elite, with SkyBlock level 188 of 200, 231 of 300 days in the guild, and 60,000 of 50,000 guild experience in 7 days.",
-            "Alex's next rank is Elite.\n\
-             SkyBlock level 188 of 200\n\
-             231 of 300 days in the guild\n\
-             ✅ 60,000 of 50,000 guild experience in 7 days",
+            "**Alex**'s next rank is **Elite**.\n\
+             ❌ SkyBlock level 200 (has **188**)\n\
+             ❌ 300 days in the guild (has **231**)\n\
+             ✅ 50,000 guild experience in 7 days (has **60,000**)",
         ),
         (
             "all met",
             vec![rule("Elite", None, Some(231), Some(188))],
             "Alex's next rank is Elite, with SkyBlock level 188 of 188 and 231 of 231 days in the guild. They get Elite now.",
-            "Alex's next rank is Elite.\n\
-             ✅ SkyBlock level 188 of 188\n\
-             ✅ 231 of 231 days in the guild\n\
+            "**Alex**'s next rank is **Elite**.\n\
+             ✅ SkyBlock level 188 (has **188**)\n\
+             ✅ 231 days in the guild (has **231**)\n\
              They get Elite now.",
         ),
         (
@@ -116,8 +116,8 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
                 rule("Officer", Some(60_000), None, None),
             ],
             "Alex's next rank is Elite, with 231 of 200 days in the guild. They get Officer now.",
-            "Alex's next rank is Elite.\n\
-             ✅ 231 of 200 days in the guild\n\
+            "**Alex**'s next rank is **Elite**.\n\
+             ✅ 200 days in the guild (has **231**)\n\
              They get Officer now.",
         ),
         (
@@ -127,8 +127,8 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
                 rule("Officer", None, None, Some(188)),
             ],
             "Alex's next rank is Elite, with 231 of 300 days in the guild. They get Officer now.",
-            "Alex's next rank is Elite.\n\
-             231 of 300 days in the guild\n\
+            "**Alex**'s next rank is **Elite**.\n\
+             ❌ 300 days in the guild (has **231**)\n\
              They get Officer now.",
         ),
         (
@@ -138,7 +138,7 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
                 rule("Guild Master", None, Some(1), None),
             ],
             "Alex's next rank is Officer, with 231 of 300 days in the guild.",
-            "Alex's next rank is Officer.\n231 of 300 days in the guild",
+            "**Alex**'s next rank is **Officer**.\n❌ 300 days in the guild (has **231**)",
         ),
     ];
     for (name, higher, game, discord) in cases {
@@ -150,7 +150,7 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
         assert_eq!(sent, [gc(game)], "{name}");
         let (mut core, now) = with_guild_data(start(rules));
         let card = answer_card(answered(&mut core, asked("Alex"), 18_850, now));
-        assert_eq!(card_text(&card), discord, "{name}");
+        assert_eq!(whole_text(&card), discord, "{name}");
         assert_eq!(card.head, Some(CardHead::Thumbnail(ALEX)), "{name}");
     }
 }
@@ -171,7 +171,7 @@ fn nextrank_without_a_name_looks_up_the_caller() {
     assert_eq!(sends_over_time(&mut core, actions, now), [gc(text)]);
     let (mut core, now) = with_guild_data(start());
     let card = answer_card(core.handle(asked(""), now));
-    assert!(card_text(&card).starts_with("Alex's next rank is Elite."));
+    assert!(whole_text(&card).starts_with("**Alex**'s next rank is **Elite**."));
     // Member 8 has no link.
     let mut event = slash("nextrank", 8, "t2");
     if let Event::SlashCommand(slash) = &mut event {
@@ -209,11 +209,11 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
     let failed = fetched_with_limit(Fetch::Profiles(ALEX), 500, "", None);
     let card = answer_card(core.handle(failed, now));
     assert_eq!(
-        card_text(&card),
-        "Alex's next rank is Elite.\n\
-         SkyBlock level unknown of 200\n\
-         ✅ 231 of 200 days in the guild\n\
-         ✅ 60,000 of 50,000 guild experience in 7 days"
+        whole_text(&card),
+        "**Alex**'s next rank is **Elite**.\n\
+         ⚠️ SkyBlock level 200 (not checked). The Hypixel API is not available. Try again later.\n\
+         ✅ 200 days in the guild (has **231**)\n\
+         ✅ 50,000 guild experience in 7 days (has **60,000**)"
     );
 }
 
@@ -235,8 +235,8 @@ fn guild_experience_is_unknown_during_the_pause_after_a_failed_read() {
     assert!(!fetches(&actions).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
     let card = answer_card(actions);
     assert_eq!(
-        card_text(&card),
-        "Alex's next rank is Elite.\nunknown of 50,000 guild experience in 7 days"
+        whole_text(&card),
+        "**Alex**'s next rank is **Elite**.\n⚠️ 50,000 guild experience in 7 days (not checked). The Hypixel API is not available. Try again later."
     );
 }
 
@@ -259,6 +259,7 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
             None,
             "Alex",
             "Officers give the ranks in this guild.",
+            "Officers give the ranks in this guild.",
         ),
         (
             "no higher rank",
@@ -266,6 +267,7 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
             None,
             "Steve",
             "Steve has the rank Officer, and automatic ranks give no higher one.",
+            "**Steve** has the rank **Officer**, and automatic ranks give no higher one.",
         ),
         (
             "a rank without a rule",
@@ -273,6 +275,7 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
             None,
             "Carl",
             "Automatic ranks don't change Carl's rank.",
+            "Automatic ranks don't change **Carl**'s rank.",
         ),
         (
             "the bridge account",
@@ -280,6 +283,7 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
             None,
             "TIDEWATERRRRRRRR",
             "Automatic ranks don't change TIDEWATERRRRRRRR's rank.",
+            "Automatic ranks don't change **TIDEWATERRRRRRRR**'s rank.",
         ),
         (
             "outside the guild",
@@ -287,6 +291,7 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
             None,
             "Dave",
             "Dave isn't in the guild.",
+            "❌ **Dave** isn't in the guild.",
         ),
         (
             "demoted",
@@ -294,6 +299,7 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
             Some(demoted),
             "Carl",
             "Carl was demoted, so the officers decide on their next rank.",
+            "**Carl** was demoted, so the officers decide on their next rank.",
         ),
         (
             "joined after the member list",
@@ -301,9 +307,10 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
             Some(joined),
             "Dave",
             "Dave's guild rank is not known yet. Try again in a minute.",
+            "❌ **Dave**'s guild rank is not known yet. Try again in a minute.",
         ),
     ];
-    for (name, rules, before, player, text) in cases {
+    for (name, rules, before, player, text, card) in cases {
         let ask = |event: Event| {
             let (settings, kept) = start(rules.clone());
             let settings = settings.with_auto_ranks(name != "off");
@@ -321,7 +328,7 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
         let sent = sends_over_time(&mut core, actions, now);
         assert!(sent.contains(&gc(text)), "{name}: {sent:?}");
         let (_, _, actions) = ask(asked(player));
-        assert_eq!(card_text(&answer_card(actions)), text, "{name}");
+        assert_eq!(whole_text(&answer_card(actions)), card, "{name}");
     }
 }
 
@@ -331,8 +338,8 @@ fn nextrank_before_the_member_list_or_for_no_player_says_so() {
     let (mut core, now) = ready_core_with(start(rules));
     let card = answer_card(core.handle(asked("Alex"), now));
     assert_eq!(
-        card_text(&card),
-        "The bridge has not read the member list yet. Try again in a minute."
+        whole_text(&card),
+        "❌ The bridge has not read the member list yet. Try again in a minute."
     );
     let mut event = slash("nextrank", 8, "t2");
     if let Event::SlashCommand(slash) = &mut event {
@@ -369,7 +376,10 @@ fn a_member_who_leaves_during_the_lookup_gets_no_next_rank() {
     core.handle(line("[MVP+] Alex left the guild!"), now);
     let profile = profile(ALEX, 18_850);
     let actions = core.handle(fetched(Fetch::Profiles(ALEX), &profile), now);
-    assert_eq!(card_text(&answer_card(actions)), "Alex isn't in the guild.");
+    assert_eq!(
+        whole_text(&answer_card(actions)),
+        "❌ **Alex** isn't in the guild."
+    );
 }
 
 #[test]
@@ -403,8 +413,8 @@ fn the_card_escapes_the_name_and_the_game_line_does_not() {
     let (mut core, now) = start();
     let card = answer_card(core.handle(asked("_Alex_"), now));
     assert_eq!(
-        card_text(&card),
-        r"\_Alex\_ was demoted, so the officers decide on their next rank."
+        whole_text(&card),
+        r"**\_Alex\_** was demoted, so the officers decide on their next rank."
     );
 }
 
@@ -459,6 +469,6 @@ fn nextrank_while_automatic_ranks_are_off_asks_a_member_without_a_link_for_no_na
     let text = "Officers give the ranks in this guild.";
     assert_eq!(
         core.handle(asked(""), now),
-        [reply("t1", answer("Next rank", text, GREEN), false)]
+        [reply("t1", untitled(text, GREEN), false)]
     );
 }

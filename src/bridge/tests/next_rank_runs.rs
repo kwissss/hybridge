@@ -50,7 +50,7 @@ fn the_next_daily_run_gives_the_rank_of_a_check_unless_it_asks_for_a_level() {
         let (mut core, now) = with_guild_data(start(rules));
         let card = answer_card(answered(&mut core, asked("Alex"), 20_000, now));
         let promise = by_check.map(|rank| format!("They get {rank} now."));
-        let text = card_text(&card);
+        let text = whole_text(&card);
         let said = text.lines().find(|line| line.starts_with("They get "));
         assert_eq!(said, promise.as_deref(), "{name}");
         let line = by_run.map(|rank| Action::SendInGame(format!("g setrank {ALEX} {rank}")));
@@ -109,7 +109,7 @@ fn nextrank_promises_a_rank_only_when_the_bridge_can_give_it() {
         rule("Elite", None, None, None),
         days("Officer"),
     ];
-    let open_text = "Alex's next rank is Elite.\n✅ 231 of 200 days in the guild";
+    let open_text = "**Alex**'s next rank is **Elite**.\n✅ 200 days in the guild (has **231**)";
     let cases = [
         (
             "no condition",
@@ -144,7 +144,7 @@ fn nextrank_promises_a_rank_only_when_the_bridge_can_give_it() {
     ];
     for (name, (mut core, now), text) in cases {
         let card = answer_card(core.handle(asked("Alex"), now));
-        assert_eq!(card_text(&card), text, "{name}");
+        assert_eq!(whole_text(&card), text, "{name}");
         // The bridge answers no command in the game while it is offline there.
         if name == "offline" {
             continue;
