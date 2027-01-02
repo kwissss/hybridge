@@ -89,7 +89,7 @@ pub(super) fn place_lines(judgement: &Judgement) -> Vec<String> {
             judgement.places_wanted
         ));
     }
-    match judgement.places_failed.len() {
+    match judgement.places_unread.len() {
         0 => {}
         1 => lines.push(
             "-# Couldn't check the Coleweight of 1 member, so they stay at their rank.".into(),

@@ -18,6 +18,8 @@ const FAILED_PAUSE: Duration = Duration::from_secs(60);
 const ONCE_REACHED: &str = "Press Join again once you reach it.";
 const NOT_CHECKED: &str = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
 const PLACE_NOT_CHECKED: &str = "Hybridge couldn't check your Coleweight. Try again in a minute.";
+const NO_COLEWEIGHT: &str =
+    "Hybridge couldn't check your Coleweight, because ninjune.dev has none for you.";
 const HIDDEN_API: &str = "Your SkyBlock API is hidden, so Hybridge can't check your Coleweight. Turn on Skills and Collections in the SkyBlock Menu under Settings, API Settings, then press Join again in a minute.";
 pub(super) const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
 
@@ -182,6 +184,9 @@ impl Core {
                 top(lowest)
             )),
             PlaceAnswer::HiddenApi { .. } => Some(HIDDEN_API.into()),
+            PlaceAnswer::Failed { .. } if *reading == Reading::Refused => {
+                Some(NO_COLEWEIGHT.into())
+            }
             PlaceAnswer::Failed { .. } => Some(PLACE_NOT_CHECKED.into()),
         }
     }

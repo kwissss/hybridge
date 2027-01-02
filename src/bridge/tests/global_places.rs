@@ -1,6 +1,6 @@
 use super::auto_rank_runs::{logged_in, logged_in_with, read, read_list};
 use super::auto_ranks::{members, ranked_list};
-use super::coleweight::{asked, coleweight, throttled};
+use super::coleweight::{GOOD, asked, coleweight, has_none, throttled};
 use super::coleweight_ranks::{
     answer_reads, member_elite_officer, promotions, unchecked, with_coleweight,
 };
@@ -82,6 +82,19 @@ fn a_run_after_a_restart_takes_the_places_that_the_round_saved_with_its_start() 
     let (_, reads, all) = answer_reads(&mut core, listed, later, placed_alex);
     assert_eq!(reads, []);
     assert_eq!(promotions(&all), ["Alex Elite"]);
+}
+
+#[test]
+fn a_round_saves_no_place_for_a_member_without_a_coleweight() {
+    let (mut core, now, started) = logged_in((leaderboards_on(), members(vec![])));
+    let end = round(&mut core, started, now, |uuid| match uuid {
+        CARL => has_none(CARL),
+        uuid => fetched(coleweight(uuid), GOOD),
+    });
+    let saved: Vec<PlayerUuid> = (saved_places(&end.actions).into_iter().flatten())
+        .map(|row| row.uuid)
+        .collect();
+    assert_eq!(saved, [STEVE, ALEX, BOB]);
 }
 
 #[test]

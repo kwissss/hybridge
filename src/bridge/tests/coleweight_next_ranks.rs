@@ -1,6 +1,6 @@
 use super::auto_ranks::{profile, rule};
 use super::coleweight::{
-    asked as asked_service, at_place, changed, coleweight, hidden, turn_coleweight_off,
+    asked as asked_service, at_place, changed, coleweight, has_none, hidden, turn_coleweight_off,
 };
 use super::coleweight_ranks::{placed, with_coleweight};
 use super::lookups::{answered, profiles};
@@ -211,6 +211,11 @@ fn what_is_not_known_is_left_out_and_the_place_still_shows() {
             "a failed read",
             vec![answered(coleweight(ALEX), 502, "")],
             "⚠️ Top 5 in Coleweight (not checked). The Coleweight service didn't answer. Try again later.",
+        ),
+        (
+            "no Coleweight",
+            vec![has_none(ALEX)],
+            "⚠️ Top 5 in Coleweight (not checked). ninjune.dev has no Coleweight for this player.",
         ),
         (
             "a hidden API",

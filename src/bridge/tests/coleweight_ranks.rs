@@ -1,6 +1,6 @@
 use super::auto_rank_runs::{logged_in, logged_in_with, on, read, read_list};
 use super::auto_ranks::rule;
-use super::coleweight::{GOOD, asked, at_place, coleweight, hidden, throttled};
+use super::coleweight::{GOOD, asked, at_place, coleweight, has_none, hidden, throttled};
 use super::fun::steve_types;
 use super::game_lines::GUILD_MASTER;
 use super::lookups::answered;
@@ -109,6 +109,13 @@ pub(super) fn alerts(actions: &[Action]) -> Vec<&Action> {
 pub(super) fn unchecked(names: &str) -> Action {
     let text = format!(
         "Automatic ranks couldn't check the Coleweight of {names}, so they stay at their rank. The next daily run tries again."
+    );
+    alert(AlertKind::AutoRanksUnchecked, &text, YELLOW)
+}
+
+pub(super) fn no_coleweight(names: &str) -> Action {
+    let text = format!(
+        "ninjune.dev has no Coleweight for {names}, so automatic ranks leave them at their rank. They may have no SkyBlock profile."
     );
     alert(AlertKind::AutoRanksUnchecked, &text, YELLOW)
 }
@@ -255,8 +262,11 @@ fn the_alert_names_every_member_whose_read_failed() {
     assert_eq!(alerts(&all), [&unchecked("Alex, Bob, Carl, Steve")]);
 }
 
-// The alert of a run in a guild with these members, whose reads all fail.
-fn assert_names(members: &[&str], expected: &str) {
+// The first run in a guild with these members, whose reads all get this answer.
+pub(super) fn big_guild_run(
+    members: &[&str],
+    answer: impl Fn(PlayerUuid) -> Event,
+) -> (Core, Instant, Vec<Action>) {
     let uuid = |at| PlayerUuid::parse(&format!("{at:032x}")).unwrap();
     let seen: Vec<_> = (members.iter().enumerate())
         .map(|(at, name)| (uuid(at + 1), *name, 1_600_000_000))
@@ -269,10 +279,17 @@ fn assert_names(members: &[&str], expected: &str) {
     let list = || members_with_dots(members, false);
     let (mut core, now, started) = logged_in_with(start, &GUILD_MASTER, list());
     let (later, listed) = read_list(&mut core, started, now, list());
-    let fails = |uuid| answered(coleweight(uuid), 200, r#"{"code":101,"error":"Unknown1."}"#);
-    let (_, read, all) = answer_reads(&mut core, listed, later, fails);
+    let (_, read, all) = answer_reads(&mut core, listed, later, answer);
     assert_eq!(read.len(), members.len());
+    (core, now, all)
+}
+
+fn assert_names(members: &[&str], expected: &str) {
+    let fails = |uuid| answered(coleweight(uuid), 200, r#"{"code":102}"#);
+    let (_, _, all) = big_guild_run(members, fails);
     assert!(all.contains(&unchecked(expected)), "{all:?}");
+    let (_, _, all) = big_guild_run(members, has_none);
+    assert!(all.contains(&no_coleweight(expected)), "{all:?}");
 }
 
 #[test]

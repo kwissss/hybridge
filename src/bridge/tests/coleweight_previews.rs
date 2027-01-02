@@ -1,6 +1,6 @@
 use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::{members, opened, rule};
-use super::coleweight::{asked, at_place, coleweight, throttled};
+use super::coleweight::{asked, at_place, coleweight, has_none, throttled};
 use super::coleweight_ranks::{answer_reads, member_elite_officer, placed, with_coleweight};
 use super::joining_page::private_text;
 use super::lookups::answered;
@@ -124,6 +124,25 @@ fn the_preview_fills_in_as_places_arrive_and_a_failed_read_does_not_block_confir
         [
             "Rank rules · Members › Automatic ranks\n**Before:** Member; Elite with 300 days in the guild\n**After:** Member; Elite with Coleweight place in the top 5,000"
         ]
+    );
+}
+
+#[test]
+fn the_preview_counts_members_without_a_coleweight_with_the_failed_reads() {
+    let (mut core, now) = page(start_and_elite());
+    core.handle(elite_asks_for("5000"), now);
+    let saved = core.handle(panel_press("auto_ranks:save", &[], "b2"), now);
+    let (_, _, all) = answer_reads(&mut core, saved, now, |uuid| match uuid {
+        ALEX => fetched(coleweight(ALEX), &at_place(5_001)),
+        BOB => answered(coleweight(BOB), 502, ""),
+        uuid => has_none(uuid),
+    });
+    let shown = edited(&all[all.len() - 1..]);
+    assert!(
+        shown.ends_with(
+            "-# Couldn't check the Coleweight of 2 members, so they stay at their rank."
+        ),
+        "{shown}"
     );
 }
 

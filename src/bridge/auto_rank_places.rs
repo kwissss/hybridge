@@ -1,8 +1,9 @@
 use std::time::{Instant, SystemTime};
 
+use super::auto_ranks::UnreadPlace;
 use super::cards::{YELLOW, alert};
+use super::coleweight::Unread;
 use super::lost_ranks::RankOutcome;
-use super::shown_name::ShownName;
 use super::sync_runs::first_named;
 use super::{Action, AlertKind, Core, PlayerUuid, Rank};
 
@@ -51,20 +52,43 @@ impl Core {
         self.read_place(missing, now)
     }
 
-    // One alert until a run goes through without a failed read.
-    pub(super) fn places_checked(&mut self, failed: &[ShownName]) -> Option<Action> {
+    // For a run that goes through. A failed read gets one alert until a run has none. A member
+    // without a Coleweight gets one until a run can read their place or does not judge them.
+    pub(super) fn places_checked(&mut self, unread: &[UnreadPlace]) -> Vec<Action> {
+        let (refused, failed): (Vec<&UnreadPlace>, Vec<&UnreadPlace>) =
+            (unread.iter()).partition(|member| matches!(member.why, Unread::Refused));
+        let mut texts = Vec::new();
         let alerted = std::mem::replace(&mut self.auto_ranks.places_alerted, !failed.is_empty());
-        if failed.is_empty() || alerted {
-            return None;
+        if !failed.is_empty() && !alerted {
+            texts.push(format!(
+                "Automatic ranks couldn't check the Coleweight of {}, so they stay at their rank. \
+                 The next daily run tries again.",
+                names(&failed)
+            ));
         }
-        let names = first_named(failed.iter().map(ToString::to_string).collect());
-        let text = format!(
-            "Automatic ranks couldn't check the Coleweight of {names}, so they stay at their \
-             rank. The next daily run tries again."
-        );
-        Some(Action::alert(
-            AlertKind::AutoRanksUnchecked,
-            alert(text, YELLOW),
-        ))
+        let alerted = &mut self.auto_ranks.without_coleweight;
+        alerted.retain(|uuid| unread.iter().any(|member| member.uuid == *uuid));
+        let new: Vec<&UnreadPlace> = (refused.into_iter())
+            .filter(|member| alerted.insert(member.uuid))
+            .collect();
+        if !new.is_empty() {
+            texts.push(format!(
+                "ninjune.dev has no Coleweight for {}, so automatic ranks leave them at their \
+                 rank. They may have no SkyBlock profile.",
+                names(&new)
+            ));
+        }
+        (texts.into_iter())
+            .map(|text| Action::alert(AlertKind::AutoRanksUnchecked, alert(text, YELLOW)))
+            .collect()
     }
+}
+
+fn names(members: &[&UnreadPlace]) -> String {
+    first_named(
+        members
+            .iter()
+            .map(|member| member.name.to_string())
+            .collect(),
+    )
 }
