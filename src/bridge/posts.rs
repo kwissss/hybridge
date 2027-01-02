@@ -130,7 +130,7 @@ impl Core {
             (Waiting::Owner(Owner::Approval(request)), message) => {
                 self.approval_posted(request, message)
             }
-            (Waiting::Owner(Owner::BanCard(uuid)), message) => self.ban_card_posted(uuid, message),
+            (Waiting::Owner(Owner::BanCard(uuid)), _) => self.ban_card_posted(uuid, outcome, now),
             (Waiting::Owner(Owner::Offer), _) => self.offer_dm_sent(tag, outcome, now),
             (Waiting::Owner(Owner::Invitation), message) => {
                 self.invitation_posted(tag, message).into_iter().collect()

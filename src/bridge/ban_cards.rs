@@ -1,5 +1,5 @@
 use std::num::NonZeroU64;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::bans::Ban;
 use super::cards::{GREEN, YELLOW, unix};
@@ -13,10 +13,13 @@ use super::officer_answers::reason_fact;
 use super::officer_replies::Reply;
 use super::posts::Owner;
 use super::{
-    Action, Button, ButtonKind, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
+    Action, Button, ButtonKind, Card, Core, MessageRef, Part, PlayerUuid, Post, PostOutcome, Press,
+    Response,
 };
 
 const KICK: &str = "ban-kick:";
+// The wait before the next try of a card that Discord refused.
+const TRY_AGAIN: Duration = Duration::from_secs(3600);
 const CARD_ENDED: &str = "This card ended. If the player is still in the guild, use `/kick`.";
 
 pub(super) fn ban_kick_button(id: &str) -> Option<PlayerUuid> {
@@ -46,6 +49,8 @@ pub struct BanCards {
     // Bans left to an officer that need a card, until the member list shows the player and a
     // channel can take the card.
     due: Vec<PlayerUuid>,
+    // The players whose card Discord refused, with the time of the next try.
+    refused: Vec<(Instant, PlayerUuid)>,
 }
 
 impl BanCards {
@@ -64,6 +69,7 @@ impl BanCards {
                     post: EditablePost::from_store(post),
                 })
                 .collect(),
+            refused: Vec::new(),
         }
     }
 
@@ -91,13 +97,19 @@ impl Core {
 
     pub(super) fn ban_card_due(&mut self, uuid: PlayerUuid) {
         let cards = &mut self.ban_cards;
+        cards.refused.retain(|(_, refused)| *refused != uuid);
         if !cards.due.contains(&uuid) && !cards.posted.iter().any(|card| card.uuid == uuid) {
             cards.due.push(uuid);
         }
     }
 
-    pub(super) fn ban_cards_tick(&mut self) -> Vec<Action> {
+    pub(super) fn ban_cards_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = self.end_ban_cards();
+        let refused = &mut self.ban_cards.refused;
+        let again: Vec<_> = refused.extract_if(.., |(at, _)| now >= *at).collect();
+        for (_, uuid) in again {
+            self.ban_card_due(uuid);
+        }
         actions.extend(self.post_due_ban_cards());
         actions
     }
@@ -158,11 +170,15 @@ impl Core {
     pub(super) fn ban_card_posted(
         &mut self,
         uuid: PlayerUuid,
-        message: Option<MessageRef>,
+        outcome: PostOutcome,
+        now: Instant,
     ) -> Vec<Action> {
         let posted = &mut self.ban_cards.posted;
-        let Some(message) = message else {
+        let Some(message) = outcome.message() else {
             posted.retain(|card| card.uuid != uuid);
+            if outcome == PostOutcome::Failed {
+                self.ban_cards.refused.push((now + TRY_AGAIN, uuid));
+            }
             return vec![];
         };
         let card = posted.iter_mut().find(|card| card.uuid == uuid);

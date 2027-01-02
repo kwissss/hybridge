@@ -125,3 +125,39 @@ fn the_kick_card_of_an_approved_ban_waits_while_the_bridge_cannot_change_the_gui
         );
     }
 }
+
+#[test]
+fn a_kick_card_of_an_approved_ban_that_discord_refused_comes_again_after_an_hour() {
+    let hour = Duration::from_secs(3600);
+    for (case, answer, again) in [
+        ("refused", PostOutcome::Failed, vec![ban_card_at(3)]),
+        ("without an ID", PostOutcome::WithoutId, vec![]),
+    ] {
+        let (mut core, now) = ranked_core_with((with_approval(), ranked_kept()));
+        let asked = core.handle(officer_slash("ban", &["Steve", "griefing"], "t1"), now);
+        posted_request(&mut core, &asked, now);
+        let approved = core.handle(approve("b9"), now);
+        let answer = match answer {
+            PostOutcome::WithoutId => Event::PostedWithoutId(tag_of(&approved)),
+            _ => posted(&approved, None),
+        };
+        assert_eq!(posts(core.handle(answer, now)), [], "{case}");
+        let early = core.handle(Event::Tick, now + hour - Duration::from_secs(1));
+        assert_eq!(posts(early), [], "{case}");
+        assert_eq!(posts(core.handle(Event::Tick, now + hour)), again, "{case}");
+        let later = core.handle(Event::Tick, now + hour + Duration::from_secs(1));
+        assert_eq!(posts(later), [], "{case}");
+    }
+}
+
+#[test]
+fn a_refused_kick_card_does_not_come_again_after_the_player_left() {
+    let (mut core, now) = ranked_core_with((with_approval(), ranked_kept()));
+    let asked = core.handle(officer_slash("ban", &["Steve", "griefing"], "t1"), now);
+    posted_request(&mut core, &asked, now);
+    let approved = core.handle(approve("b9"), now);
+    core.handle(posted(&approved, None), now);
+    core.handle(line("[VIP] Steve left the guild!"), now);
+    let later = core.handle(Event::Tick, now + Duration::from_secs(3601));
+    assert_eq!(posts(later), []);
+}
