@@ -34,6 +34,7 @@ use crate::bridge::{ByKey, Core, Event, Key, SettingValue, Settings, StopReason}
 use crate::config::{Config, HEALTH_PORT};
 use crate::core_loop::{core_stall, run_core};
 use crate::discord::application::Application;
+use crate::discord::http::CurrentClient;
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::Poster;
@@ -154,8 +155,8 @@ async fn main() -> ExitCode {
         networth.clone(),
     )
     .with_lowest_bins(config.lowest_bins.value.clone());
-    // One client holds one rate limiter, so calls to the same route wait for each other.
-    let discord = Arc::new(twilight_http::Client::new(token.clone()));
+    // It holds one rate limiter, so calls to the same route wait for each other.
+    let discord = Arc::new(CurrentClient::new(token.clone()));
     let application = Arc::new(Application::new(discord.clone()));
     let poster = Arc::new(Poster::new(
         discord.clone(),

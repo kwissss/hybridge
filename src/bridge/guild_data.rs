@@ -57,10 +57,6 @@ impl GuildDataState {
     }
 }
 
-pub(super) fn guild_data_note(at: SystemTime) -> String {
-    format!("-# The guild data is from <t:{}:R>.", unix(at))
-}
-
 // A fact in the small text of a board.
 pub(super) fn old_guild_data_note(at: SystemTime) -> String {
     format!(

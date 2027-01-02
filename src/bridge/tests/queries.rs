@@ -42,15 +42,25 @@ fn shown(title: &str, text: &str) -> Action {
     }
 }
 
+// 2026-11-28 20:37 UTC is 1795898220, by `date -u -d '2026-11-28 20:37' +%s`.
 pub(super) fn info_shown() -> Action {
-    shown(
-        "Guild Info",
-        "```\nQuiet Harbor Lanterns\nCreated: 2026-11-28 20:37 GMT\nMembers: 1/125\nDescription: not set\nMOTD last edited: unknown\nGuild Exp: 0\nGuild Level: 0 (0% to Level 1)\nToday:           0 Guild Experience\nNov 28 2026:   0 Guild Experience\nNov 27 2026:   0 Guild Experience\nNov 26 2026:   0 Guild Experience\nNov 25 2026:   0 Guild Experience\nNov 24 2026:   0 Guild Experience\n```",
-    )
+    Action::EditResponse {
+        interaction: interaction("t1"),
+        card: Card::new(
+            GREEN,
+            None,
+            vec![
+                "**Quiet Harbor Lanterns**".into(),
+                "**Level** · 0 (0% to Level 1)\n**Members** · 1/125\n**Created** · <t:1795898220:D>\n**Guild experience** · 0".into(),
+                "**Guild experience by day**\nToday · 0\nNov 28 · 0\nNov 27 · 0\nNov 26 · 0\nNov 25 · 0\nNov 24 · 0".into(),
+            ],
+            Vec::new(),
+        ),
+    }
 }
 
 #[test]
-fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
+fn guild_info_shows_its_facts_and_learns_the_guild_name() {
     let (mut core, now) = settled_core();
     assert_eq!(
         core.handle(slash("guildinfo", 7, "t1"), now),
@@ -202,7 +212,7 @@ fn chat_during_a_query_takes_its_usual_way() {
     let answer = actions
         .iter()
         .find_map(|action| match action {
-            Action::EditResponse { card, .. } => Some(card_text(card).clone()),
+            Action::EditResponse { card, .. } => Some(card.sections.concat()),
             _ => None,
         })
         .expect("the query answers");
@@ -253,7 +263,7 @@ fn private_messages_and_party_chat_never_count_as_query_output() {
     let answer = actions
         .iter()
         .find_map(|action| match action {
-            Action::EditResponse { card, .. } => Some(card_text(card).clone()),
+            Action::EditResponse { card, .. } => Some(card.sections.concat()),
             _ => None,
         })
         .expect("the query answers");
@@ -404,7 +414,7 @@ fn a_failed_query_leaves_the_same_line_of_another_read_in_its_place() {
 
 // The output is made up, in the frame of a captured answer.
 #[test]
-fn a_member_query_shows_the_guild_experience_of_the_last_guild_data_and_reads_none() {
+fn a_member_query_adds_nothing_from_the_guild_data_and_reads_none() {
     let output = "-----------------------------------------------------\nSteve\nRank: Member\n-----------------------------------------------------";
     let asks = |core: &mut Core, player: &str, reply: &str, now: Instant| {
         let mut member = slash("member", 7, "t1");
@@ -417,7 +427,7 @@ fn a_member_query_shows_the_guild_experience_of_the_last_guild_data_and_reads_no
         actions.pop().expect("the query answers")
     };
     let (mut core, now) = settled_core_with(Kept {
-        player_names: super::player_links::directory_knows(&["Steve", "Bob"]),
+        player_names: super::player_links::directory_knows(&["Steve"]),
         ..Kept::default()
     });
     let without = shown("Guild Member", "```\nSteve\nRank: Member\n```");
@@ -429,18 +439,10 @@ fn a_member_query_shows_the_guild_experience_of_the_last_guild_data_and_reads_no
     core.handle(week, now);
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), now);
     let later = |seconds| now + Duration::from_secs(seconds);
-    assert_eq!(
-        asks(&mut core, "steve", output, later(20)),
-        shown(
-            "Guild Member",
-            "```\nSteve\nRank: Member\n```\n12,345 guild experience in 7 days\n-# The guild data is from <t:1700000003:R>."
-        )
-    );
-    // The guild data does not list Bob, and Hypixel's refusal shows alone.
-    assert_eq!(asks(&mut core, "Bob", output, later(40)), without);
+    assert_eq!(asks(&mut core, "steve", output, later(20)), without);
     let refusal = "Can't find a player by the name of 'Steve'";
     assert_eq!(
-        asks(&mut core, "Steve", refusal, later(60)),
+        asks(&mut core, "Steve", refusal, later(40)),
         shown("Guild Member", refusal)
     );
 }

@@ -41,6 +41,7 @@ mod dragons;
 mod eight_ball;
 pub(super) mod essence;
 mod events;
+mod experience_days;
 mod faction;
 mod fairy_souls;
 mod fetchur;

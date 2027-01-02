@@ -156,6 +156,8 @@ If the alert role is deleted, the alerts still come, and `/config` asks for a ne
 
 After a lost connection, Hybridge reconnects by itself. It waits longer after each try, up to 5 minutes. `/reconnect` ends the wait and tries at once. A try that is not in the game after 60 seconds counts as failed, and the next one starts with the saved login.
 
+After a lost connection to Discord, Hybridge also gets the messages that it missed. One that is 15 seconds old or older doesn't go into the game, and no command in it runs. The author gets a reaction and a reply that asks them to send it again.
+
 While Hybridge is disconnected, the log channel gets the same error of a failed try only once. The alert at the end says how many tries failed, such as "Connected to Hypixel as Steve after 4 failed tries." The logs have every failed try.
 
 Hybridge stops reconnecting in three cases:
