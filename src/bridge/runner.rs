@@ -119,6 +119,10 @@ impl Work {
         }
     }
 
+    fn goes_again(&self) -> bool {
+        !matches!(self, Work::Read { read, .. } if !read.goes_again())
+    }
+
     // A read that only feeds the bridge takes what it read so far, as when its wait runs out.
     fn fail_with(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
         match self {
@@ -295,10 +299,15 @@ impl Runner {
         self.entries.remove(index)
     }
 
-    // The line goes again after the lines that went before it. None when it went twice already.
+    // The line goes again after the lines that went before it. None when it went twice already,
+    // or never goes again.
     pub(super) fn retry(&mut self, queued: LineId) -> Option<Retry> {
-        let index = (self.entries.iter())
-            .position(|entry| entry.queued == queued && entry.sent.is_some() && !entry.retried)?;
+        let index = (self.entries.iter()).position(|entry| {
+            entry.queued == queued
+                && entry.sent.is_some()
+                && !entry.retried
+                && entry.work.goes_again()
+        })?;
         let mut entry = self.entries.remove(index)?;
         let WentOut { line, written, .. } = entry.sent.take()?;
         entry.retried = true;
@@ -365,10 +374,11 @@ impl Core {
         }
     }
 
-    pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
+    pub(super) fn read_in_game(&mut self, read: impl GuildRead) -> LineId {
         let by_officer = read.by_officer();
         let queued = (self.send_queue).push_command(read.kind(), read.line(), by_officer);
         self.runner.push(queued, guild_read(read));
+        queued
     }
 
     // Ahead of the lines that wait, so its answer comes before theirs.

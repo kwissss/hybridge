@@ -93,6 +93,10 @@ _Avoid_: Join date (that is when the player joined the guild)
 A time in which the bridge can't see the guild, because it is not connected to Hypixel or the bridge account is outside the guild. The purge does not count a gap as time that a member was away. The code keeps a gap that ended as a `Downtime`, beside the times when the bridge was not running.
 _Avoid_: Outage (that is only about the connection to Hypixel)
 
+**Missed login**:
+A login of a member whom the bridge has as offline, seen in guild chat or in a full member list without a login notice before it. Three of them from different members, without any login or logout notice between them, show that the guild join and leave notifications of the bridge account are off.
+_Avoid_: Silent login, unseen login
+
 **Outage**:
 The time without a connection to Hypixel, until the bridge connects or an admin uses `/logout`.
 _Avoid_: Gap (that is about a time when the bridge can't see the guild)

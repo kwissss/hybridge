@@ -228,6 +228,12 @@ impl Core {
         let online = match kind {
             Notification::LoggedIn => true,
             Notification::LoggedOut => false,
+            Notification::JoinedGuild => {
+                if let Some(player) = player {
+                    self.missed_logins.joined_or_left(player.uuid);
+                }
+                return vec![];
+            }
             _ => return vec![],
         };
         let Some(player) = player.filter(|player| !self.bridge_account.is(player.uuid)) else {
@@ -235,9 +241,14 @@ impl Core {
         };
         if online {
             self.last_seen.came_online(player.uuid, at);
+            self.missed_logins.logged_in(player.uuid, at);
             self.login_seen(player.uuid);
         } else {
-            self.last_seen.online.remove(&player.uuid);
+            let seen = self.last_seen.online.remove(&player.uuid);
+            // The lookup of the line can take longer than the next login.
+            if seen.is_none_or(|seen| seen <= at) {
+                self.missed_logins.logged_out(player.uuid, at);
+            }
             self.logout_seen(player.uuid, at);
         }
         self.last_seen.write(player.uuid, at);
@@ -305,6 +316,8 @@ impl Core {
     pub(super) fn start_gap(&mut self, now: Instant) {
         let wall = self.wall_time(now);
         self.last_seen.gap.get_or_insert(wall);
+        self.missed_logins.gap();
+        self.drop_notifications_command();
     }
 
     pub(super) fn end_gap(&mut self, now: Instant) {
@@ -352,6 +365,7 @@ impl Core {
         }
         for (at, found) in found {
             if let Ok(player) = found {
+                self.missed_logins.dot(player.uuid);
                 self.last_seen.came_online(player.uuid, at);
                 self.last_seen.write(player.uuid, at);
             }
@@ -391,6 +405,7 @@ impl Core {
     pub(super) fn left_found(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         self.last_seen.online.remove(&uuid);
         self.last_seen.remove(uuid);
+        self.missed_logins.joined_or_left(uuid);
         self.seen_saved()
     }
 }

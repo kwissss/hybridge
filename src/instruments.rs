@@ -326,6 +326,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ReactionLineDone(_) => "reaction_line_done",
         Action::LogUnhandled { .. } => "log_unhandled",
         Action::LogCutList(_) => "log_cut_list",
+        Action::LogNotificationsOff => "log_notifications_off",
         Action::LogRefusedFetch { .. } => "log_refused_fetch",
         Action::LogUnreadRelease { .. } => "log_unread_release",
         Action::LogKeyRequest(_) => "log_key_request",

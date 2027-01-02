@@ -81,6 +81,7 @@ impl Core {
             Event::Disconnected(side) => self.set_connection(side, false, now),
             Event::BridgeAccount { name, uuid } => {
                 self.bridge_account.logged_in(name, uuid);
+                self.notifications_of(uuid);
                 let mut actions = self.end_first_listed(uuid);
                 actions.extend(self.logged_in_replies(now));
                 actions.extend(self.saved_login_stays());
