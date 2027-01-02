@@ -17,7 +17,9 @@ pub(super) fn signed_up(name: &str, players: &[&str]) -> World {
 
 fn results(world: &World) -> Vec<String> {
     let cards = world.posts.iter().map(|card| card.sections.join("\n"));
-    cards.filter(|text| !text.contains("**Started**")).collect()
+    cards
+        .filter(|text| !text.contains("**Started** · "))
+        .collect()
 }
 
 #[test]
@@ -46,7 +48,7 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
     let shown = world.on_discord("");
     assert_eq!(
         shown,
-        "## 🏆 Winter Rush\n**Ends** <t:1700352000:F>, <t:1700352000:R>\n\
+        "## 🏆 Winter Rush\n**Ends** · <t:1700352000:F>, <t:1700352000:R>\n\
          🥇 **Carl** · 1,200\n🥈 **Bob** · 5.5\n🥉 **Alex** · 2\n\
          -# The last daily read was <t:1700179200:R>."
     );
@@ -240,8 +242,8 @@ fn comp_shows_the_next_competition_and_without_any_that_there_is_none() {
     assert_eq!(
         shown,
         "## 🏆 Winter Rush\nWho gains the most coleweight?\n\
-         **Starts** <t:1700092800:F>, <t:1700092800:R>\n**Ends** <t:1700352000:F>\n\
-         **Nobody has signed up yet.**\n-# You need a linked Minecraft account. Run /link first, \
+         **Starts** · <t:1700092800:F>, <t:1700092800:R>\n**Ends** · <t:1700352000:F>\n\
+         Nobody has signed up yet.\n-# You need a linked Minecraft account. Run /link first, \
          or type `!comp join` in guild chat."
     );
 }
@@ -266,16 +268,16 @@ fn the_card_of_a_running_competition_shows_the_first_three() {
     let mut world = signed_up("standings-live-card", &["Steve", "Alex", "Bob", "Carl"]);
     world.go_to(november(16, 0, 10));
     let started = world.posts.last().unwrap();
-    assert_eq!(started.sections.len(), 3);
+    assert_eq!(started.sections.len(), 4);
     world.forget();
     world.weigh(&[(ALEX, 102.0), (BOB, 105.5), (CARL, 101.0), (STEVE, 100.5)]);
     world.go_to(november(17, 0, 10));
     let [(_, card, true)] = &world.edits[..] else {
         panic!("{:?}", world.edits);
     };
-    assert_eq!(card.sections[1], "**4 members have signed up.**");
+    assert_eq!(card.sections[3], "**4** members have signed up.");
     assert_eq!(
-        card.sections[2],
+        card.sections[1],
         "🥇 **Bob** · 5.5\n🥈 **Alex** · 2\n🥉 **Carl** · 1\n\
          -# The last daily read was <t:1700179200:R>."
     );
@@ -309,7 +311,7 @@ fn the_card_with_fewer_than_three_gains_has_the_full_standings() {
     world.weigh(&[(ALEX, 102.0)]);
     world.go_to(november(17, 0, 10));
     let (_, card, _) = world.edits.last().unwrap();
-    assert!(card.sections[2].starts_with("🥇 **Alex** · 2\n-# "));
+    assert!(card.sections[1].starts_with("🥇 **Alex** · 2\n-# "));
     let labels: Vec<&str> = card.buttons.iter().map(|button| button.label).collect();
     assert_eq!(labels, ["Join", "Leave", "Full standings"]);
 }
@@ -332,7 +334,7 @@ fn the_card_after_a_restart_does_not_show_a_player_who_left_the_guild() {
     assert!(!world.edits.is_empty());
     for (_, card, _) in &world.edits {
         assert!(
-            card.sections[2].starts_with("🥇 **Bob** · 1\n-# "),
+            card.sections[1].starts_with("🥇 **Bob** · 1\n-# "),
             "{card:?}"
         );
     }

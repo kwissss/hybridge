@@ -259,7 +259,7 @@ fn after_the_start_only_the_last_day_moves_and_only_to_a_later_one() {
     let [(_, card, true)] = &world.edits[..] else {
         panic!("{:?}", world.edits);
     };
-    assert!(card.sections[0].ends_with("**Ends** <t:1700438400:F>, <t:1700438400:R>"));
+    assert!(card.sections[1].ends_with("**Ends** · <t:1700438400:F>, <t:1700438400:R>"));
     world.weigh(&[(ALEX, 105.0)]);
     world.go_to(november(19, 12, 0));
     let line = world.in_game("Alex", "!comp");

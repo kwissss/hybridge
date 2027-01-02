@@ -73,6 +73,12 @@ pub(super) struct Emoji {
     checked: SystemTime,
 }
 
+impl Emoji {
+    fn shown(&self, uuid: PlayerUuid) -> String {
+        format!("<:{}:{}>", emoji_name(uuid, self.name), self.id)
+    }
+}
+
 pub(super) enum Ready {
     // The head emoji as a card's text shows it.
     Head(String),
@@ -185,6 +191,15 @@ impl Core {
         actions
     }
 
+    // The player's head emoji as a card's text shows it, if the app has it. Asks for no upload.
+    pub(super) fn head_shown(&self, uuid: PlayerUuid) -> Option<String> {
+        let listed = self.head_emojis.listed.as_ref()?;
+        if listed.making_room.values().any(|room| *room == uuid) {
+            return None;
+        }
+        listed.heads.get(&uuid).map(|emoji| emoji.shown(uuid))
+    }
+
     // The player's head emoji as a card's text shows it, or its upload when a card needs it for
     // the first time or its check is due.
     pub(super) fn head_emoji(
@@ -202,8 +217,7 @@ impl Core {
         }
         if let Some(emoji) = listed.heads.get_mut(&uuid) {
             emoji.used = Some(now);
-            let name = emoji_name(uuid, emoji.name);
-            let head = Ready::Head(format!("<:{name}:{}>", emoji.id));
+            let head = Ready::Head(emoji.shown(uuid));
             // The old head shows while its check runs, so no post waits for the check.
             if listed.uploading.contains(&uuid)
                 || wall

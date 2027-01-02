@@ -23,7 +23,7 @@ struct Held {
 }
 
 // What a card waits for before it goes out, which only the core sees.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(super) enum HeadWait {
     // The player's head emoji at the start of the first section. The core puts it in the text
     // before the card goes out, or leaves it out.
@@ -34,6 +34,9 @@ pub(super) enum HeadWait {
     ChatLine(u64),
     // Like ChatLine, for a card of the card look with the large head, as its thumbnail.
     ChatLineThumbnail(u64),
+    // The heads of these players stand in the rows of the card. It does not wait for them, and
+    // the missing ones start to upload once it goes out.
+    Rows(Vec<PlayerUuid>),
 }
 
 impl Core {
@@ -46,7 +49,7 @@ impl Core {
         sections: Vec<String>,
     ) {
         let mut held = self.held_posts.held.iter_mut();
-        let Some(held) = held.find(|held| held.waits == Some(waits)) else {
+        let Some(held) = held.find(|held| held.waits.as_ref() == Some(&waits)) else {
             return;
         };
         let Some(card) = held.action.card_mut() else {
@@ -60,6 +63,7 @@ impl Core {
             HeadWait::Emoji(_) | HeadWait::Notification(_) | HeadWait::ChatLine(_) => {
                 player.map(HeadWait::Emoji)
             }
+            HeadWait::Rows(_) => None,
         };
         card.sections.extend(sections);
     }
@@ -108,11 +112,11 @@ impl Core {
         out: &mut Vec<Action>,
     ) {
         if !blocked.contains(&held.place) {
-            if self.ready(&mut held.action, held.waits, late, now, out) {
+            if self.ready(&mut held.action, held.waits.clone(), late, now, out) {
                 out.push(held.action);
                 return;
             }
-            match self.post_with_blank_mark(held.action, held.waits) {
+            match self.post_with_blank_mark(held.action, held.waits.as_ref()) {
                 BlankMarked::Posted(post) => {
                     out.push(post);
                     return;
@@ -148,6 +152,7 @@ impl Core {
     fn head_for(&mut self, waits: Option<HeadWait>, now: Instant, out: &mut Vec<Action>) -> Ready {
         match waits {
             Some(HeadWait::Emoji(uuid)) => self.head_emoji(uuid, now, out),
+            Some(HeadWait::Rows(players)) => self.upload_row_heads(players, now, out),
             // The lookup of a notification also gives sections such as "Invited by", and the
             // large head is no emoji, so both wait with or without the list of emojis.
             Some(HeadWait::Notification(_) | HeadWait::ChatLineThumbnail(_)) => Ready::Waiting,

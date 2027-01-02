@@ -1,5 +1,6 @@
 use std::time::SystemTime;
 
+use crate::bridge::board_rows::heads_of;
 use crate::bridge::bold::without_bold;
 use crate::bridge::calendar;
 use crate::bridge::cards::{GREEN, unix};
@@ -27,7 +28,7 @@ fn buttons(id: u64, takes_sign_ups: bool) -> Vec<Button> {
         .map(|(action, label)| Button {
             id: format!("{BUTTON}{id}:{action}"),
             label,
-            danger: false,
+            danger: action == "leave",
             emoji: None,
             disabled: action == "join" && !takes_sign_ups,
         })
@@ -72,6 +73,14 @@ pub(super) fn signed_up(count: usize) -> String {
     }
 }
 
+fn signed_up_in_bold(count: usize) -> String {
+    let text = signed_up(count);
+    match text.split_once(' ') {
+        Some((number, rest)) if count > 0 => format!("**{number}** {rest}"),
+        _ => text,
+    }
+}
+
 impl Core {
     // How a member signs up in the game, or None while the game takes no commands.
     fn join_command(&self) -> Option<String> {
@@ -98,16 +107,16 @@ impl Core {
         let (first, end) = (unix(competition.first), unix(competition.end()));
         let mut days = match competition.stage {
             Stage::Planned => {
-                format!("**Starts** <t:{first}:F>, <t:{first}:R>\n**Ends** <t:{end}:F>")
+                format!("**Starts** · <t:{first}:F>, <t:{first}:R>\n**Ends** · <t:{end}:F>")
             }
-            _ => format!("**Started** <t:{first}:F>\n**Ends** <t:{end}:F>, <t:{end}:R>"),
+            _ => format!("**Started** · <t:{first}:F>\n**Ends** · <t:{end}:F>, <t:{end}:R>"),
         };
         let takes_sign_ups = competition.takes_sign_ups(wall);
         if let Some(close) = competition.sign_ups_close().map(unix) {
             days.push_str(&if takes_sign_ups {
-                format!("\n**Sign-ups close** <t:{close}:F>, <t:{close}:R>")
+                format!("\n**Sign-ups close** · <t:{close}:F>, <t:{close}:R>")
             } else {
-                format!("\n**Sign-ups closed** <t:{close}:F>")
+                format!("\n**Sign-ups closed** · <t:{close}:F>")
             });
         }
         let heading = heading(competition);
@@ -115,25 +124,30 @@ impl Core {
             Some(join) => format!("Run /link first, or type `{join}` in guild chat."),
             None => "Run /link first.".into(),
         };
-        let mut sections = vec![
-            format!("{heading}\nWho gains the most coleweight?\n{days}"),
-            format!("**{}**", signed_up(competition.players().count())),
-        ];
+        let mut sections = vec![format!("{heading}\nWho gains the most coleweight?")];
+        let mut heads = None;
         let mut buttons = buttons(competition.id, takes_sign_ups);
         if competition.stage == Stage::Running {
             let board = self.standings(competition);
             let podium = self.podium(&board);
             if !podium.is_empty() {
                 let left_out = board.len() - podium.len();
-                let rows: Vec<String> = podium.into_iter().chain(self.daily_read()).collect();
+                heads = Some(heads_of(&podium));
+                let podium = self.board_rows(&podium).into_iter();
+                let rows: Vec<String> = podium.chain(self.daily_read()).collect();
                 sections.push(rows.join("\n"));
                 buttons.extend(full_button(Board::Competition(competition.id), left_out));
             }
         }
+        sections.push(days);
+        sections.push(signed_up_in_bold(competition.players().count()));
         if takes_sign_ups {
             sections.push(format!("-# You need a linked Minecraft account. {hint}"));
         }
-        Card::new(GREEN, None, sections, buttons)
+        Card {
+            waits: heads,
+            ..Card::new(GREEN, None, sections, buttons)
+        }
     }
 
     fn stage_line(&self, competition: &Competition, wall: SystemTime) -> String {
@@ -199,6 +213,12 @@ impl Core {
             return vec![];
         };
         if stage == Stage::Ended {
+            match outcome.message() {
+                Some(message) => self.competitions.results.push((id, message)),
+                None => {
+                    self.competitions.shown.remove(&id);
+                }
+            }
             let saved = self.competitions.change(id, |competition| {
                 competition.post_due = false;
             });
@@ -253,6 +273,35 @@ impl Core {
             }
         });
         edits.collect()
+    }
+
+    // Only the heads of a result can change, so it gets edits until the last of them came or
+    // failed.
+    pub(super) fn edit_results(&mut self) -> Vec<Action> {
+        let mut edits = Vec::new();
+        for (id, message) in std::mem::take(&mut self.competitions.results) {
+            let shown = self.competitions.shown.remove(&id);
+            let Some(competition) = self.competitions.get(id) else {
+                continue;
+            };
+            let card = self.result_card(competition);
+            if !self.access().can_edit_in(message.channel) {
+                continue;
+            }
+            if shown.as_ref() != Some(&card) {
+                edits.push(Action::EditMessage {
+                    message,
+                    card: card.clone(),
+                    enabled: true,
+                    pings: Vec::new(),
+                });
+            }
+            if self.row_heads_uploading(&card) {
+                self.competitions.shown.insert(id, card);
+                self.competitions.results.push((id, message));
+            }
+        }
+        edits
     }
 
     // The line of each stage goes out once, and waits up to an hour until the bridge account can

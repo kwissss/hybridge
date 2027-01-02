@@ -86,9 +86,9 @@ fn a_gain_is_the_rise_between_the_daily_reads() {
     let at = days.at + Duration::from_secs(10);
     assert_eq!(
         on_discord(&mut days.core, "month", at),
-        "**Coleweight top**\nThe guild gained 18 coleweight in the last 30 days.\n\
+        "### Coleweight top · last 30 days\n\
          #1 **Alex** · 15 in 2 days\n#2 **Bob** · 3 in 1 day\n\
-         -# The last daily read was <t:1700172802:R>."
+         -# The guild gained 18 Coleweight · Last daily read <t:1700172802:R>"
     );
 }
 

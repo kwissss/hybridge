@@ -37,7 +37,7 @@ impl Core {
     pub(super) fn post_with_blank_mark(
         &mut self,
         mut action: Action,
-        waits: Option<HeadWait>,
+        waits: Option<&HeadWait>,
     ) -> BlankMarked {
         let blank = self.mark(Mark::Blank);
         let (Some(HeadWait::Emoji(uuid)), false) = (waits, blank.is_empty()) else {
@@ -62,7 +62,7 @@ impl Core {
             _ => return BlankMarked::Waits(action),
         };
         let before = BlankMarkPost {
-            uuid,
+            uuid: *uuid,
             card: card.clone(),
             pings,
         };
