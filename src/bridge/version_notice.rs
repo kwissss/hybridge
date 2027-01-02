@@ -25,23 +25,23 @@ impl VersionNotice {
         }
     }
 
-    // Without a period at the end, which would read as a part of the version.
-    fn online(&self, named: bool) -> String {
-        if named {
-            format!("{ONLINE} Updated to version {}", self.version)
+    // Both texts with a version end without a period, which would read as a part of the version.
+    pub(super) fn online_notice(&self) -> String {
+        if self.notice_due {
+            format!("Bridge is online · updated to {}", self.version)
         } else {
             ONLINE.into()
         }
     }
 
-    pub(super) fn online_notice(&self) -> String {
-        self.online(self.notice_due)
-    }
-
     // The line that goes out now, so one that waits through a reconnect keeps the version for it.
     fn online_line(&mut self) -> GameLine {
-        let named = std::mem::take(&mut self.line_due);
-        GameLine::chat(Chat::Guild, &self.online(named), &[])
+        let text = if std::mem::take(&mut self.line_due) {
+            format!("{ONLINE} Updated to version {}", self.version)
+        } else {
+            ONLINE.into()
+        };
+        GameLine::chat(Chat::Guild, &text, &[])
     }
 
     // The version is saved with the first online notice or online line that goes out, so a stop

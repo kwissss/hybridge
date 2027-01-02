@@ -29,7 +29,7 @@ fn a_forced_reconnect_tells_members() {
                 YELLOW
             ),
             Action::SetReadiness(false),
-            notice("-# The bridge is reconnecting."),
+            notice("-# ⚠️\u{2002}Bridge is reconnecting."),
         ]
     );
     assert_eq!(
