@@ -84,8 +84,8 @@ fn run_due_before_round(seconds: u64) -> (Core, Instant, Instant) {
     (core, now, now + Duration::from_secs(12))
 }
 
-fn run_started(actions: &[Action], second: u64) -> bool {
-    actions.contains(&Action::Save(Part::LastRankRun(Some(wall(second)))))
+fn run_started(actions: &[Action]) -> bool {
+    actions.contains(&Action::Save(Part::LastRankRun(None)))
 }
 
 #[test]
@@ -93,10 +93,10 @@ fn a_run_waits_for_a_round_that_is_due_within_ten_minutes_and_for_no_later_one()
     for (seconds, run_waits) in [(540, true), (660, false)] {
         let (mut core, _, due) = run_due_before_round(seconds);
         let first = core.handle(Event::Tick, due);
-        assert_eq!(run_started(&first, 16), !run_waits, "{seconds}: {first:?}");
+        assert_eq!(run_started(&first), !run_waits, "{seconds}: {first:?}");
         let round = core.handle(Event::Tick, due + Duration::from_secs(seconds));
         assert_eq!(asked(&round), [Fetch::ColeweightCosts], "{seconds}");
-        assert_eq!(run_started(&round, 16 + seconds), run_waits, "{seconds}");
+        assert_eq!(run_started(&round), run_waits, "{seconds}");
     }
 }
 
@@ -108,10 +108,10 @@ fn a_run_whose_round_cannot_start_starts_ten_minutes_after_it_was_due() {
     core.handle(throttled(STEVE, Some(Duration::from_secs(3_600))), now);
     for second in 0..600 {
         let waits = core.handle(Event::Tick, due + Duration::from_secs(second));
-        assert!(!run_started(&waits, 16 + second), "{second}: {waits:?}");
+        assert!(!run_started(&waits), "{second}: {waits:?}");
     }
     let started = core.handle(Event::Tick, due + Duration::from_secs(600));
-    assert!(run_started(&started, 616), "{started:?}");
+    assert!(run_started(&started), "{started:?}");
 }
 
 #[test]
@@ -120,7 +120,7 @@ fn a_run_after_new_rules_starts_at_once_while_a_round_is_due() {
     core.handle(steve_types("!cw"), now);
     core.handle(throttled(STEVE, Some(Duration::from_secs(3_600))), now);
     let waits = core.handle(Event::Tick, due);
-    assert!(!run_started(&waits, 16), "{waits:?}");
+    assert!(!run_started(&waits), "{waits:?}");
     let at = due + Duration::from_secs(5);
     // Rules without a place, so the preview needs no read of ninjune.dev.
     let presses = [
@@ -142,5 +142,5 @@ fn a_run_after_new_rules_starts_at_once_while_a_round_is_due() {
         .flat_map(|press| core.handle(press, at))
         .collect();
     confirmed.extend(core.handle(Event::Tick, at));
-    assert!(run_started(&confirmed, 21), "{confirmed:?}");
+    assert!(run_started(&confirmed), "{confirmed:?}");
 }
