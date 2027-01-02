@@ -169,7 +169,7 @@ fn without_a_hypixel_key_the_button_gives_a_code_that_signs_up() {
     assert_eq!(signed_up(&world), [BOB]);
 }
 
-// Only guild chat takes a code, whatever the member list shows of the player yet.
+// Only the guild's own chats take a code, whatever the member list shows of the player yet.
 #[test]
 fn a_code_from_a_competition_signs_up_a_member_whom_the_list_lacks() {
     let (mut world, place) = planned("link-code-unlisted");
@@ -360,7 +360,7 @@ fn a_waitlist_that_closed_meanwhile_keeps_the_link() {
     assert!(links_in(&read).is_some());
 }
 
-// Only guild chat takes a code, whatever the member list shows of the player yet.
+// Only the guild's own chats take a code, whatever the member list shows of the player yet.
 #[test]
 fn a_code_from_the_waitlist_links_a_member_who_is_in_the_guild_already() {
     for listed in [true, false] {

@@ -131,7 +131,8 @@ impl Core {
         self.sign_up(open, GONE, action, caller, wall)
     }
 
-    // What a press on Join does, for a member with a new link.
+    // What a press on Join does, for a member with a new link. A caller from the game needs no member
+    // list.
     pub(in crate::bridge) fn join_competition_after_link(
         &mut self,
         caller: &Caller,

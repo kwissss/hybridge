@@ -1,5 +1,6 @@
 // A press on Join without a link gets a button to link. The link then finishes the sign-up, with
-// all the checks of a press.
+// all the checks of a press. Only a code skips the member list, because its player wrote in the
+// guild's own chat.
 use std::fmt::{self, Display};
 use std::time::Instant;
 
