@@ -1,5 +1,7 @@
 use std::fmt;
 use std::future::{IntoFuture, pending};
+use std::ops::Deref;
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
@@ -45,6 +47,92 @@ pub enum Unreadable {
     Body(DeserializeBodyError),
     // The body did not end in time.
     Unfinished(Elapsed),
+}
+
+// How a request or its answer failed. It holds only the kind of twilight's error, because a test
+// cannot make the error.
+pub(super) enum Ended<'a> {
+    Request(&'a ErrorType),
+    // The body of a good answer broke off or is not the expected JSON.
+    UnreadableBody,
+    // The body of a good answer did not end in time.
+    UnfinishedBody,
+}
+
+// Whether a new client replaces the current one after a request of the client with the number `used`.
+// Only an answer that does not come or does not end shows a dead connection: hyper itself drops a
+// connection that breaks. Requests that fail together make one new client.
+pub(super) fn replaces_client(used: u64, current: u64, ended: &Ended) -> bool {
+    let without_end = match ended {
+        Ended::Request(kind) => matches!(
+            kind,
+            ErrorType::RequestTimedOut | ErrorType::RequestCanceled
+        ),
+        Ended::UnreadableBody => false,
+        Ended::UnfinishedBody => true,
+    };
+    without_end && used == current
+}
+
+#[derive(Clone)]
+struct Numbered {
+    number: u64,
+    client: Arc<Client>,
+}
+
+// The client that sends the requests to Discord. twilight notices no dead HTTP/2 connection and has
+// no setting for it, but a new client opens a connection of its own.
+pub struct CurrentClient {
+    // It only makes requests, so it stays the same and has no connection.
+    builder: Client,
+    token: String,
+    current: watch::Sender<Numbered>,
+}
+
+impl CurrentClient {
+    pub fn new(token: String) -> Self {
+        let builder = Client::new(token.clone());
+        let first = Numbered {
+            number: 0,
+            client: Arc::new(client_like(&builder, token.clone())),
+        };
+        Self {
+            builder,
+            token,
+            current: watch::Sender::new(first),
+        }
+    }
+
+    fn replace_after(&self, used: u64, ended: &Ended) {
+        self.current.send_if_modified(|current| {
+            let replaced = replaces_client(used, current.number, ended);
+            if replaced {
+                *current = Numbered {
+                    number: current.number + 1,
+                    client: Arc::new(client_like(&self.builder, self.token.clone())),
+                };
+            }
+            replaced
+        });
+    }
+}
+
+// The request builders of twilight. Only `send` and the functions that read an answer send what they
+// make.
+impl Deref for CurrentClient {
+    type Target = Client;
+
+    fn deref(&self) -> &Client {
+        &self.builder
+    }
+}
+
+// A clone of a rate limiter shares its state, so a new client keeps all known limits.
+fn client_like(client: &Client, token: String) -> Client {
+    Client::builder()
+        .token(token)
+        .ratelimiter(client.ratelimiter().cloned())
+        .build()
 }
 
 impl Error {
@@ -129,7 +217,7 @@ pub(super) fn is_unexpected_json(kind: &DeserializeBodyErrorType) -> bool {
 }
 
 // Sends a request whose answer the bridge does not use, also when Discord sends one.
-pub async fn send<T: Unpin, R>(client: &Client, request: R) -> Result<(), Error>
+pub async fn send<T: Unpin, R>(client: &CurrentClient, request: R) -> Result<(), Error>
 where
     R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
 {
@@ -139,7 +227,7 @@ where
 // The span of a panel's request counts its components, so a slow edit can be matched to a large
 // page.
 pub async fn send_counted<T: Unpin, R>(
-    client: &Client,
+    client: &CurrentClient,
     request: R,
     components: Option<usize>,
 ) -> Result<(), Error>
@@ -150,7 +238,7 @@ where
     Ok(())
 }
 
-pub async fn read_answer<T, R>(client: &Client, request: R) -> Result<T, Error>
+pub async fn read_answer<T, R>(client: &CurrentClient, request: R) -> Result<T, Error>
 where
     T: DeserializeOwned + Unpin,
     R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
@@ -159,7 +247,7 @@ where
 }
 
 pub async fn read_answer_counted<T, R>(
-    client: &Client,
+    client: &CurrentClient,
     request: R,
     components: Option<usize>,
 ) -> Result<T, Error>
@@ -167,26 +255,27 @@ where
     T: DeserializeOwned + Unpin,
     R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
 {
-    let response = responded(client, request, components).await?;
-    read_body(response.model()).await
+    let (response, used) = responded(client, request, components).await?;
+    read_body(client, used, response.model()).await
 }
 
 // An answer that is a list has a type of its own in twilight.
-pub async fn read_list<T, R>(client: &Client, request: R) -> Result<Vec<T>, Error>
+pub async fn read_list<T, R>(client: &CurrentClient, request: R) -> Result<Vec<T>, Error>
 where
     T: DeserializeOwned + Unpin,
     R: TryIntoRequest + IntoFuture<Output = Result<Response<ListBody<T>>, TwilightError>>,
 {
-    let response = responded(client, request, None).await?;
-    read_body(response.models()).await
+    let (response, used) = responded(client, request, None).await?;
+    read_body(client, used, response.models()).await
 }
 
-// A builder's own IntoFuture does the same two steps, without the record.
+// Also gives the number of the client that the answer came from. A builder's own IntoFuture does the
+// same two steps, without the record.
 async fn responded<T: Unpin, R>(
-    client: &Client,
+    client: &CurrentClient,
     request: R,
     components: Option<usize>,
-) -> Result<Response<T>, TwilightError>
+) -> Result<(Response<T>, u64), TwilightError>
 where
     R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
 {
@@ -208,7 +297,7 @@ where
     }
     let result = limited(client, &request).instrument(http.span()).await;
     let (outcome, status) = match &result {
-        Ok(response) => {
+        Ok((response, _)) => {
             let status = response.status().get();
             (Outcome::Status(status), status.to_string())
         }
@@ -234,9 +323,17 @@ where
 }
 
 async fn read_body<T>(
+    client: &CurrentClient,
+    used: u64,
     body: impl Future<Output = Result<T, DeserializeBodyError>>,
 ) -> Result<T, Error> {
-    Ok(timeout(BODY_LIMIT, body).await??)
+    let read = timeout(BODY_LIMIT, body).await;
+    match &read {
+        Ok(Ok(_)) => {}
+        Ok(Err(_)) => client.replace_after(used, &Ended::UnreadableBody),
+        Err(_) => client.replace_after(used, &Ended::UnfinishedBody),
+    }
+    Ok(read??)
 }
 
 struct Try<T> {
@@ -267,30 +364,41 @@ impl<T> Try<T> {
 }
 
 // The rate limiter gives a request another turn only after a 429, so Discord did not take the try
-// before, and the request can go out again.
+// before, and the request can go out again. A try that still waits for its turn when its client is
+// replaced goes out over the new one, because each request on a dead connection holds up its queue
+// until it times out.
 async fn limited<T: Unpin>(
-    client: &Client,
+    client: &CurrentClient,
     request: &Request,
-) -> Result<Response<T>, TwilightError> {
+) -> Result<(Response<T>, u64), TwilightError> {
     let mut pause = FIRST_PAUSE;
     loop {
-        let mut current = Try::new(client, request, move |last| {
-            last.is_none_or(|last| last.elapsed() >= pause)
+        let Numbered {
+            number,
+            client: used,
+        } = client.current.borrow().clone();
+        let newest = client.current.subscribe();
+        let mut current = Try::new(&used, request, move |last| {
+            newest.borrow().number == number && last.is_none_or(|last| last.elapsed() >= pause)
         });
-        if let Some(result) = finished(client, request, &mut current).await {
-            return result;
+        if let Some(result) = finished(&used, request, &mut current).await {
+            // The try that timed out keeps its turn in the rate limiter until it is dropped, so the
+            // next request of its queue already finds the new client.
+            return result
+                .inspect_err(|err| client.replace_after(number, &Ended::Request(err.kind())))
+                .map(|response| (response, number));
         }
         let last = *current.sent.borrow();
         if let Some(last) = last {
             sleep_until(last + pause).await;
+            pause = (pause * 2).min(LONGEST_PAUSE);
         }
-        pause = (pause * 2).min(LONGEST_PAUSE);
     }
 }
 
-// None when the try got a turn before its pause was over. twilight reads an error answer inside the
-// request and without a limit. A wait in the rate limiter has no limit here either, because Discord
-// can ask for a long one.
+// None when the try got a turn before its pause was over, or after its client was replaced. twilight
+// reads an error answer inside the request and without a limit. A wait in the rate limiter has no
+// limit here either, because Discord can ask for a long one.
 async fn finished<T: Unpin>(
     client: &Client,
     request: &Request,
@@ -363,7 +471,48 @@ mod tests {
     use twilight_http::error::ErrorType;
     use twilight_http::response::{DeserializeBodyErrorType, StatusCode};
 
-    use super::{code, is_unexpected_json, status};
+    use super::{Ended, code, is_unexpected_json, replaces_client, status};
+
+    #[test]
+    fn only_an_answer_that_does_not_come_or_does_not_end_replaces_the_current_client() {
+        let body = r#"{"code":0,"message":"an error"}"#;
+        let refused = ErrorType::Response {
+            body: body.into(),
+            error: serde_json::from_str(body).expect("the body is an error of Discord"),
+            status: StatusCode::GATEWAY_UNAVAILABLE,
+        };
+        let page = ErrorType::Parsing {
+            body: b"<html></html>".to_vec(),
+        };
+        for (name, ended, expected) in [
+            (
+                "no answer",
+                Ended::Request(&ErrorType::RequestTimedOut),
+                true,
+            ),
+            (
+                "an error answer that never ends",
+                Ended::Request(&ErrorType::RequestCanceled),
+                true,
+            ),
+            ("a good answer that never ends", Ended::UnfinishedBody, true),
+            (
+                "a lost connection",
+                Ended::Request(&ErrorType::RequestError),
+                false,
+            ),
+            ("an error answer", Ended::Request(&refused), false),
+            ("an error page", Ended::Request(&page), false),
+            (
+                "a body that breaks off or is not JSON",
+                Ended::UnreadableBody,
+                false,
+            ),
+        ] {
+            assert_eq!(replaces_client(3, 3, &ended), expected, "{name}");
+            assert!(!replaces_client(2, 3, &ended), "{name}, on an old client");
+        }
+    }
 
     #[test]
     fn a_refused_request_gives_its_status_and_discords_code() {

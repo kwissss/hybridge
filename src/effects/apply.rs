@@ -25,7 +25,6 @@ pub(super) mod tests {
     use tokio::sync::mpsc;
     use tokio::sync::mpsc::error::TryRecvError;
     use tracing::Instrument;
-    use twilight_http::Client;
 
     use crate::api::Api;
     use crate::bridge::tests::STEVE;
@@ -35,6 +34,7 @@ pub(super) mod tests {
         ReactionEmoji, RelayedLines, SentLine, TraceNote,
     };
     use crate::discord::application::Application;
+    use crate::discord::http::CurrentClient;
     use crate::discord::members::MemberFinder;
     use crate::discord::panel::PanelPoster;
     use crate::discord::post::Poster;
@@ -60,7 +60,7 @@ pub(super) mod tests {
     // No test here runs a job that sends a request.
     pub(in crate::effects) fn effects() -> (Effects, Queues) {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        let client = Arc::new(Client::new("token".into()));
+        let client = Arc::new(CurrentClient::new("token".into()));
         let application = Arc::new(Application::new(client.clone()));
         let (to_minecraft, lines) = mpsc::channel(1);
         let (posts, queued_posts) = mpsc::channel(1);
