@@ -503,11 +503,9 @@ fn the_member_list_s_names_go_to_mojang_ten_to_a_request_and_a_name_left_out_has
         ]
     );
     assert!(
-        answered.contains(&super::moderation::result(
+        answered.contains(&super::moderation::result_refused(
             super::moderation::slash_interaction("t1"),
-            "Ban",
-            "No player is named Member005.",
-            RED
+            "No player is named Member005."
         )),
         "{answered:?}"
     );

@@ -5,11 +5,12 @@ use super::chat_line::{ChatLine, ClassifiedLine};
 use super::chat_posts::WebhookRefusal;
 use super::connection::OFFLINE;
 use super::line_kinds::line_kind;
+use super::officer_answers::answer_card;
 use super::panel::CONFIG;
 use super::unhandled::watchdog_broadcast;
 use super::{
-    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, PostOutcome, Rejection,
-    Response, commands, stops,
+    Action, AlertKind, ChatText, Core, Event, Mark, MessageRef, PostOutcome, Rejection, Response,
+    stops,
 };
 
 impl Core {
@@ -142,8 +143,7 @@ impl Core {
                     let text = format!(
                         "Open {link} in a private browser window, and log in with the bridge account, not your own."
                     );
-                    let card = Card::titled(commands::logout::LOGOUT.title, &text, YELLOW);
-                    actions.extend(self.answer_officer(reply, card));
+                    actions.extend(self.answer_officer(reply, answer_card(text, YELLOW)));
                 }
                 actions
             }

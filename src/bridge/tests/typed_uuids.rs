@@ -5,7 +5,8 @@ use super::escaped_officer_names::admin_slash;
 use super::members_page::fetches;
 use super::mentioned_names::prefix;
 use super::moderation::{
-    MUTED, deferred_privately, officer_slash, press, result, slash_interaction, submit, title,
+    MUTED, deferred_privately, officer_slash, press, result, result_refused, said,
+    slash_interaction, submit,
 };
 use super::player_links::{MOJANG_STEVE, directory_knows, uuid_for};
 use super::*;
@@ -143,7 +144,7 @@ fn a_typed_uuid_that_mojang_does_not_name_runs_no_command() {
             assert_eq!(
                 core.handle(mojang(status), now),
                 [
-                    result(slash_interaction("t1"), &title(command), text, RED),
+                    result_refused(slash_interaction("t1"), text),
                     refusal_at(&written, text, Some(STEVE), 3),
                 ],
                 "{command} {status}"
@@ -165,7 +166,11 @@ fn the_answer_and_the_audit_entry_have_the_name() {
     assert_eq!(
         actions[..2],
         [
-            result(slash_interaction("t1"), "Mute", MUTED, GREEN),
+            result(
+                slash_interaction("t1"),
+                "Hybridge muted **[VIP] Steve** for 1 hour.",
+                RED
+            ),
             log_entry("🗨️", "Member muted", RED, Some(STEVE), &facts, 3),
         ]
     );
@@ -245,7 +250,7 @@ fn a_ban_takes_a_uuid_from_the_command_and_from_the_bans_page() {
                 );
                 actions = core.handle(mojang(200), now);
             }
-            let answered = format!("{actions:?}").contains("Banned **Steve**. Reason: spam");
+            let answered = format!("{actions:?}").contains("Hybridge banned **Steve**");
             assert!(answered, "{label} {named}: {actions:?}");
             let bans = Action::Save(Part::Bans(vec![Ban {
                 at: wall(3),
@@ -263,17 +268,15 @@ fn a_ban_by_uuid_that_is_refused_after_the_wait_says_why() {
     core.handle(officer_slash("ban", &arguments, "t1"), now);
     let text =
         "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month.";
-    assert!(core.handle(mojang(200), now).contains(&result(
-        slash_interaction("t1"),
-        "Ban",
-        text,
-        RED
-    )));
+    assert!(
+        core.handle(mojang(200), now)
+            .contains(&result_refused(slash_interaction("t1"), text))
+    );
 }
 
 #[test]
 fn unban_takes_a_uuid() {
-    let lifted = "Lifted the ban of **Steve**.";
+    let lifted = "Hybridge lifted the ban of **Steve**.";
     for (known, status, text, color) in [
         (true, 200, lifted, GREEN),
         (false, 200, lifted, GREEN),
@@ -293,7 +296,7 @@ fn unban_takes_a_uuid() {
         if known {
             let answer = Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(answer("Unban", text, color)),
+                response: Response::PrivateCard(said(text, color)),
             };
             assert_eq!(actions[0], answer);
         } else {
@@ -305,7 +308,10 @@ fn unban_takes_a_uuid() {
                 ]
             );
             actions = core.handle(mojang(status), now);
-            let answer = result(slash_interaction("t1"), "Unban", text, color);
+            let answer = match color {
+                GREEN => result(slash_interaction("t1"), text, GREEN),
+                _ => result_refused(slash_interaction("t1"), text),
+            };
             assert!(actions.contains(&answer), "{status}: {actions:?}");
         }
         let saved = Action::Save(Part::Bans(vec![]));

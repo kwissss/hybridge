@@ -207,7 +207,11 @@ fn the_reply_to_a_raw_line_does_not_answer_an_officer_whose_same_line_still_wait
         sends(core.handle(echo("Alice: hi"), after(now, 600))),
         [unmute()]
     );
-    let answered = result(slash_interaction("t2"), "Unmute", UNMUTED, GREEN);
+    let answered = result(
+        slash_interaction("t2"),
+        "Hybridge unmuted **[VIP] Steve**.",
+        GREEN,
+    );
     let raw_reply = core.handle(line(UNMUTED), after(now, 700));
     assert!(!raw_reply.contains(&answered), "{raw_reply:?}");
     assert_eq!(core.handle(Event::Tick, after(now, 1_100)), [unmute()]);

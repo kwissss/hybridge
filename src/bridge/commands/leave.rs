@@ -3,6 +3,7 @@ use super::{Definition, Level};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::line_parser::LEFT_GUILD;
+use crate::bridge::officer_actions::OfficerAction;
 
 pub const LEAVE: Definition = Definition {
     level: Level::Admin,
@@ -13,12 +14,14 @@ pub const LEAVE: Definition = Definition {
         &[],
         Guild {
             question: Some(leave_question),
-            name_check: Some(NameCheck {
+            name_check: Some(&NameCheck {
                 title: "Leave the guild",
                 label: "Guild name",
                 action: "leave it",
                 wrong: "guild's name",
                 doing: "Leaving",
+                button: "Leave",
+                cancelled: "leaving",
             }),
             names_guild: true,
             changes_guild: false,
@@ -37,9 +40,9 @@ fn left(reply: &Reply) -> bool {
     reply.line == LEFT_GUILD
 }
 
-pub(in crate::bridge) fn leave_question(guild: &str, _: &str) -> String {
+fn leave_question(leave: &OfficerAction) -> String {
     format!(
         "Leave **{}**? Guild chat stops until the bridge account joins a guild again.",
-        OutsideText::from(guild)
+        OutsideText::from(&leave.player)
     )
 }

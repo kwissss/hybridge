@@ -77,6 +77,7 @@ fn card(sections: &[&str], head: Option<CardHead>, color: Option<u32>) -> Relaye
         buttons: Vec::new(),
         footnote: None,
         spaced: true,
+        undivided_buttons: false,
     })
 }
 
@@ -201,6 +202,7 @@ fn a_post_as_the_player_shows_the_ranks_in_its_name() {
         player: as_player("Steve [SWEAT]"),
         card: Card {
             spaced: false,
+            undivided_buttons: false,
             ..match card(&["hi"], None, color) {
                 RelayedLines::Card(card) => card,
                 _ => unreachable!(),

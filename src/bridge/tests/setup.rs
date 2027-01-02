@@ -428,6 +428,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
             card: Card {
                 footnote: None,
                 spaced: false,
+                undivided_buttons: false,
                 color: Some(GREEN),
                 head: None,
                 waits: None,
@@ -494,6 +495,7 @@ fn the_status_card_names_the_current_problems() {
             card: Card {
                 footnote: None,
                 spaced: false,
+                undivided_buttons: false,
                 color: Some(YELLOW),
                 head: None,
                 waits: None,

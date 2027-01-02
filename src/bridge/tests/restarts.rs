@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use super::accounts::{forcelink, unlink_slash};
-use super::moderation::{deferred_privately, officer_slash, result, slash_interaction};
+use super::moderation::{
+    deferred_privately, officer_slash, refusal_card, result, slash_interaction,
+};
 use super::player_links::mojang;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::roles::{
@@ -81,8 +83,7 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
             deferred_privately("t3"),
             result(
                 slash_interaction("t3"),
-                "Unban",
-                "Lifted the ban of **Steve**.",
+                "Hybridge lifted the ban of **Steve**.",
                 GREEN
             ),
         ]
@@ -259,7 +260,7 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
         ),
         (
             "join-accept:Steve",
-            private("Accept", "Only officers can accept join requests.", RED),
+            Response::PrivateCard(refusal_card("Only officers can accept join requests.")),
         ),
         (
             "join-deny:Steve",
@@ -282,11 +283,13 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
             ),
         ),
         (
+            "confirm:600:kick",
+            Response::UpdateCard(refusal_card("This question expired. Run `/kick` again.")),
+        ),
+        (
             "confirm:600",
-            Response::UpdateCard(answer(
-                "Expired",
-                "This confirmation expired. Run the command again.",
-                RED,
+            Response::UpdateCard(refusal_card(
+                "This question expired. Run the command again.",
             )),
         ),
     ];

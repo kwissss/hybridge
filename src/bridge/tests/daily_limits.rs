@@ -1,5 +1,6 @@
 use super::moderation::{
-    OFFICER, deferred_privately, modal_interaction, officer_slash, press, refused, submit,
+    OFFICER, deferred_privately, modal_interaction, officer_slash, press, refusal_card,
+    refused_officer, submit,
 };
 use super::panel::{PANEL, labels, member_press, panel_of, panel_press, rows};
 use super::*;
@@ -28,7 +29,7 @@ fn a_mute_over_the_limit_is_refused_with_an_alert() {
     assert_eq!(
         core.handle(officer_slash("mute", &["Bob", "1h"], "t1"), now),
         [
-            refused("Mute", text),
+            refused_officer(text),
             refusal_at("/mute Bob 1h", text, None, 3),
             limit_alert("/mute Bob 1h", "2 mutes", None, 3),
         ]
@@ -87,7 +88,7 @@ fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() 
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::PrivateCard(answer("Kick", text, RED)),
+                response: Response::PrivateCard(refusal_card(text)),
             },
             refusal_at("/kick Steve griefing", text, Some(STEVE), 3),
             reached("/kick Steve griefing", Some(STEVE)),
@@ -96,7 +97,7 @@ fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() 
     assert_eq!(
         core.handle(officer_slash("kick", &["Alex", "spam"], "t1"), now),
         [
-            refused("Kick", text),
+            refused_officer(text),
             refusal_at("/kick Alex spam", text, None, 3),
             reached("/kick Alex spam", None),
         ]
@@ -111,7 +112,7 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
     assert_eq!(
         core.handle(officer_slash("ban", &["alex", "griefing"], "t1"), now),
         [
-            refused("Ban", text),
+            refused_officer(text),
             refusal_at("/ban alex griefing", text, None, 3),
             limit_alert("/ban alex griefing", "1 ban", None, 3),
         ]
@@ -145,12 +146,12 @@ fn an_action_counts_for_24_hours_also_after_a_restart() {
     let text = "You reached your daily limit of 2 mutes. You can mute again <t:1700086400:R>.";
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now)[0],
-        refused("Mute", text)
+        refused_officer(text)
     );
     let before = now + Duration::from_secs(86_396);
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), before)[0],
-        refused("Mute", text)
+        refused_officer(text)
     );
     // The oldest mute is 24 hours old now.
     let after = now + Duration::from_secs(86_397);
@@ -172,10 +173,7 @@ fn admins_have_no_limit() {
     assert_eq!(
         core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now),
         [
-            refused(
-                "Mute",
-                "You reached your daily limit of 0 mutes. Ask an admin to raise it."
-            ),
+            refused_officer("You reached your daily limit of 0 mutes. Ask an admin to raise it."),
             refusal_at(
                 "/mute Steve 1h",
                 "You reached your daily limit of 0 mutes. Ask an admin to raise it.",

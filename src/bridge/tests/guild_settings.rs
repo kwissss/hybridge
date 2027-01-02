@@ -1,4 +1,4 @@
-use super::moderation::{officer_slash, slash_interaction};
+use super::moderation::{officer_slash, said, slash_interaction};
 use super::*;
 
 #[test]
@@ -31,11 +31,7 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
             actions[0],
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: answer(
-                    "Slow Chat",
-                    reply.strip_prefix("Guild > ").unwrap_or(reply),
-                    GREEN
-                )
+                card: said(reply.strip_prefix("Guild > ").unwrap_or(reply), GREEN)
             },
             "{reply}"
         );

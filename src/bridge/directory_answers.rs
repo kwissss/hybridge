@@ -96,7 +96,7 @@ impl Core {
     fn announce_to_officers(&mut self, announcement: &Announcement, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for ((officer, requester), found) in self.bans.finding.collect(announcement) {
-            let found = found.map_err(|unknown| unknown.text().to_string());
+            let found = found.map_err(|unknown| unknown.text().to_string().into());
             actions.extend(self.unban_found(officer, requester, found));
         }
         for ((action, reply), found) in self.moderation.finding.collect(announcement) {

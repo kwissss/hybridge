@@ -110,6 +110,7 @@ fn the_audit_card_names_the_admin_who_started_the_run() {
     let card = Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(GREEN),
         head: Some(CardHead::Picture(AVATAR.into())),
         waits: None,

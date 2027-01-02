@@ -161,6 +161,7 @@ mod new_members;
 mod nicknames_page;
 mod officer_action_gates;
 mod officer_actions;
+mod officer_answers;
 mod officer_replies;
 mod online_status;
 mod open_panels;

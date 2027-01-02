@@ -44,6 +44,8 @@ pub struct Card {
     pub footnote: Option<String>,
     // The sections sit apart with a small gap instead of a divider.
     pub spaced: bool,
+    // No divider stands above the buttons, as on a card without a heading.
+    pub undivided_buttons: bool,
 }
 
 // The head that the adapter draws. The card's text names the player.
@@ -71,6 +73,7 @@ impl Card {
             buttons,
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
         }
     }
 
@@ -166,6 +169,7 @@ pub fn small_lines(lines: &[String]) -> Card {
         buttons: Vec::new(),
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
     }
 }
 

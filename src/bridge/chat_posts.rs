@@ -180,6 +180,7 @@ impl LinePost {
             buttons: Vec::new(),
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
         }
     }
 
@@ -203,6 +204,7 @@ impl LinePost {
                 sections.extend((!small.is_empty()).then(|| small.join("\n")));
                 let mut card = Card {
                     spaced: true,
+                    undivided_buttons: false,
                     ..self.card(sections)
                 };
                 self.author.lookup.show_head(head, &mut card);

@@ -37,6 +37,7 @@ fn card(color: u32, section: String) -> Card {
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(color),
         head: None,
         waits: None,

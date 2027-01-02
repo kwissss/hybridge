@@ -1,8 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{
-    Argument, Definition, Kind, Level, MEMBER_OR_UUID, ModerationCommand, Run, failure_card,
-};
+use super::{Argument, Definition, Kind, Level, MEMBER_OR_UUID, ModerationCommand, Run};
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::{Action, Core, Settings};
 
@@ -47,7 +45,8 @@ fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action>
     let refused = reply.clone();
     let started = core.start_ban(&arguments, player, asker, reply, now);
     started.unwrap_or_else(|text| {
-        let answer = core.answer_officer(refused, failure_card(BAN.title, &text));
+        let card = core.refusal(text.as_str());
+        let answer = core.answer_officer(refused, card);
         answer.into_iter().collect()
     })
 }

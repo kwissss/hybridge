@@ -1,6 +1,6 @@
 use super::boop::{BOOPED, slash_boop};
 use super::lost_replies::{TOO_MANY_AT_ONCE, lost_reply};
-use super::moderation::{officer_slash, result, slash_interaction};
+use super::moderation::{officer_slash, result_refused, slash_interaction};
 use super::*;
 
 const UNMUTED: &str = "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve";
@@ -74,7 +74,7 @@ fn a_guild_command_refused_for_speed_goes_again_once_before_it_fails() {
         assert_eq!(
             core.handle(red(refusal), at(1))[..2],
             [
-                result(slash_interaction("t1"), "Unmute", answer, RED),
+                result_refused(slash_interaction("t1"), answer),
                 refusal_at("/unmute Steve", answer, None, 4),
             ],
             "{label}"
@@ -141,7 +141,7 @@ fn a_late_second_refusal_as_too_fast_fails_the_command_and_leaves_the_next_line(
     let refused = core.handle(line(TOO_FAST), at(3100));
     assert_eq!(
         refused[0],
-        result(slash_interaction("t1"), "Unmute", COMMANDS_TOO_FAST, RED)
+        result_refused(slash_interaction("t1"), COMMANDS_TOO_FAST)
     );
     assert!(!refused.contains(&rejected(two)), "{refused:?}");
     let echoed = core.handle(echo("Alice: two"), at(3200));

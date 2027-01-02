@@ -1,6 +1,6 @@
 use super::invitation_cards::{invitation_alert, invited_by, open_card};
 use super::invitations::{OUTSIDE_GUILD, admin_press, was_in_a_guild};
-use super::moderation::{button_interaction, result};
+use super::moderation::{button_interaction, result_refused};
 use super::player_links::directory_knows;
 use super::*;
 
@@ -53,12 +53,7 @@ fn an_expired_invitation_answers_the_button_and_the_next_refusal_does_not() {
     sends_over_time(&mut core, pressed, now);
     let answered = core.handle(line(NOT_INVITED), now);
     assert!(
-        answered.contains(&result(
-            button_interaction("b1"),
-            "Accept invitation",
-            NOT_INVITED,
-            RED
-        )),
+        answered.contains(&result_refused(button_interaction("b1"), NOT_INVITED)),
         "{answered:?}"
     );
     let later = core.handle(line(OUTSIDE_GUILD), now);

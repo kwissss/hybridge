@@ -36,6 +36,7 @@ fn a_game_mute_keeps_the_linked_members_messages_out_of_the_game() {
     assert!(
         actions.contains(&Action::Reply { channel: GUILD_CHANNEL, message: MESSAGE_ID, card: Card { footnote: None,
 spaced: false,
+undivided_buttons: false,
                 color: Some(RED),
                 head: None,
                 waits: None,

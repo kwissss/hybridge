@@ -55,6 +55,7 @@ fn offer_dm_with(head: &str) -> Action {
         member: id(8),
         card: Card { footnote: None,
 spaced: false,
+undivided_buttons: false,
             color: Some(GREEN),
             head: None,
             waits: None,
@@ -75,6 +76,7 @@ pub(super) fn offer_card(text: &str, color: u32, buttons: Vec<Button>) -> Card {
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(color),
         head: None,
         waits: None,

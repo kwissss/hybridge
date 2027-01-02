@@ -1,5 +1,5 @@
 use super::approvals::{SECOND_OFFICER, name_check, press_by, pressed};
-use super::moderation::{KICKED, officer_slash, press, submit, updated};
+use super::moderation::{KICKED, officer_slash, press, refusal_card, submit, updated};
 use super::*;
 
 pub(super) fn ban_card() -> Action {
@@ -158,7 +158,7 @@ fn the_kick_button_of_a_ban_card_asks_as_slash_kick_does_and_the_kick_ends_the_c
         matches!(
             &asked[..],
             [Action::Respond { response: Response::PrivateCard(card), .. }]
-                if card.sections == ["**Kick**\nKick Steve? Reason: griefing"]
+                if card.sections == ["Do you want to kick **Steve** from the guild?\n**Reason** · griefing"]
         ),
         "{asked:?}"
     );
@@ -189,29 +189,22 @@ fn the_kick_button_of_a_ban_card_is_refused_as_slash_kick_is() {
     let roles = [OFFICER_ROLE, UNRANKED].map(|role| NonZeroU64::new(role).unwrap());
     let officers = settings().with_officer_roles(roles.to_vec());
     let cases = [
-        (
-            settings(),
-            99,
-            "Not allowed",
-            "Only officers can use /kick.",
-        ),
+        (settings(), 99, "Only officers can use /kick."),
         (
             officers,
             UNRANKED,
-            "Kick",
             "You can't kick, mute, or ban members without a guild rank or a role with a rank ceiling.",
         ),
         (
             settings().with_kick_limit(Some(0)),
             OFFICER_ROLE,
-            "Kick",
             "You reached your daily limit of 0 kicks. Ask an admin to raise it.",
         ),
     ];
-    for (settings, role, title, text) in cases {
+    for (settings, role, text) in cases {
         let (mut core, now) = card_posted((settings, ranked_kept()));
         let press = press_by(&format!("ban-kick:{STEVE}"), SECOND_OFFICER, role, "b9");
-        let refusal = Response::PrivateCard(answer(title, text, RED));
+        let refusal = Response::PrivateCard(refusal_card(text));
         assert_eq!(core.handle(press, now)[0], pressed("b9", refusal), "{text}");
     }
 }

@@ -5,10 +5,9 @@ use std::time::Instant;
 use super::accept::ACCEPT;
 use super::approvals::PendingApproval;
 use super::guild::{self, GuildInput, LineError, RankChange, Second};
-use super::leave::leave_question;
 use crate::bridge::bridge_account::Accept;
 use crate::bridge::chat_line::Invitation;
-use crate::bridge::commands::{self, Definition, Level, ModerationCommand};
+use crate::bridge::commands::{Definition, Level, ModerationCommand};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
@@ -151,7 +150,7 @@ impl Core {
             reply,
         } = command;
         let audit = self.refused_command(definition, &arguments, known, officer.asker.id, text);
-        let answer = self.answer_officer(reply, commands::failure_card(definition.title, text));
+        let answer = self.answer_officer(reply, self.refusal(text));
         answer.into_iter().chain([audit]).collect()
     }
 
@@ -208,7 +207,6 @@ impl Core {
             ..
         } = command;
         let (player, second) = (input.player, input.second);
-        let question = guild.question.map(|question| question(&player, &second));
         let work = match guild.invites {
             true => Work::Invite {
                 line: Ok(line),
@@ -245,7 +243,7 @@ impl Core {
             lookup,
             reason,
             length,
-            question,
+            question: guild.question,
             rank,
             ..self.asked(definition, &arguments, officer, work)
         };
@@ -273,7 +271,6 @@ impl Core {
             let text = "Hypixel didn't send the guild's name. Run /leave again.";
             return self.leave_failed(&leave, reply, text);
         };
-        leave.question = Some(leave_question(&guild, ""));
         leave.player = guild;
         self.pass_gates(*leave, reply, now)
     }
@@ -284,7 +281,7 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        let card = commands::failure_card(leave.definition.title, text);
+        let card = self.refusal(text);
         let answer = self.answer_officer(reply, card);
         answer
             .into_iter()
@@ -328,15 +325,6 @@ impl Core {
     ) -> Vec<Action> {
         let user = asker.id;
         let arguments = [player.clone()];
-        let refuse = |core: &Core, uuid: Option<PlayerUuid>, text: &str| {
-            vec![
-                Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::PrivateCard(commands::failure_card(definition.title, text)),
-                },
-                core.refused_command(definition, &arguments, uuid, user, text),
-            ]
-        };
         let reply = Reply::New(interaction.clone());
         let officer = match self.pass_level(definition, asker, &arguments, reply, Some(refusal)) {
             Ok((officer, _)) => officer,
@@ -350,11 +338,18 @@ impl Core {
         let Ok(line) = self.guild_line(definition, &player, uuid, "") else {
             return vec![];
         };
-        if !self.connections.minecraft() {
-            return refuse(self, uuid, NOT_CONNECTED);
-        }
-        if let Some(text) = misplaced {
-            return refuse(self, uuid, text);
+        let refused = match self.connections.minecraft() {
+            true => misplaced,
+            false => Some(NOT_CONNECTED),
+        };
+        if let Some(text) = refused {
+            return vec![
+                Action::Respond {
+                    interaction,
+                    response: Response::PrivateCard(self.refusal(text)),
+                },
+                self.refused_command(definition, &arguments, uuid, user, text),
+            ];
         }
         let work = Work::InGame(Ok(line));
         let action = OfficerAction {
