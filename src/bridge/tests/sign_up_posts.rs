@@ -26,7 +26,7 @@ fn a_join_before_discord_named_the_sign_up_message_shows_once_the_id_comes() {
     assert!(named.contains(&saved(&[8], Some(at(61)))), "{named:?}");
     let edit = Action::EditMessage {
         message: at(61),
-        card: sign_up(ONE, "1 player is waiting."),
+        card: sign_up(ONE, "**1** player is waiting."),
         enabled: true,
         pings: Vec::new(),
     };
@@ -43,7 +43,7 @@ fn two_joins_before_the_id_show_both_players() {
     let named = core.handle(posted(&deleted, Some(at(61))), now);
     let edit = Action::EditMessage {
         message: at(61),
-        card: sign_up(super::waitlist::TWO, "2 players are waiting."),
+        card: sign_up(super::waitlist::TWO, "**2** players are waiting."),
         enabled: true,
         pings: Vec::new(),
     };
@@ -191,7 +191,7 @@ fn access_that_comes_back_before_the_id_brings_one_edit_and_no_second_sign_up_me
     assert_eq!(core.handle(sign_up_access(true), now), []);
     let edit = Action::EditMessage {
         message: at(61),
-        card: sign_up(ONE, "1 player is waiting."),
+        card: sign_up(ONE, "**1** player is waiting."),
         enabled: true,
         pings: Vec::new(),
     };
@@ -227,7 +227,7 @@ fn a_queue_that_changes_while_the_bot_is_off_the_server_shows_once_it_is_back() 
     assert_eq!(edits(left), []);
     let mut back = core.handle(sign_up_access(true), now);
     back.extend(core.handle(sign_up_access(true), now));
-    assert_eq!(edits(back), [edited(ONE, "1 player is waiting.")]);
+    assert_eq!(edits(back), [edited(ONE, "**1** player is waiting.")]);
 }
 
 #[test]

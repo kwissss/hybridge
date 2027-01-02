@@ -51,6 +51,7 @@ mod data_ages;
 mod deleted_messages;
 mod departures;
 mod dice;
+mod direct_messages;
 mod directory;
 mod directory_answers;
 mod disabled;

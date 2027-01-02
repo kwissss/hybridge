@@ -27,7 +27,7 @@ spaced: false,
         waits: None,
         sections: vec![
             "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
-            format!("{bar}\n**{waiting}**"),
+            format!("{bar}\n{waiting}"),
             "-# You need a linked Minecraft account. Run /link first.".into(),
         ],
         buttons: sign_up_buttons(),
@@ -46,7 +46,7 @@ fn sign_up_buttons() -> Vec<Button> {
         Button {
             id: "waitlist:leave".into(),
             label: "Leave",
-            kind: ButtonKind::Grey,
+            kind: ButtonKind::Red,
             emoji: None,
             disabled: false,
         },
@@ -244,7 +244,7 @@ fn linked_players_join_and_leave_the_queue() {
         [
             private("You're number 1 on the waitlist. You get a DM when a slot is yours."),
             saved(&[8], Some(sign_up_ref())),
-            edited(ONE, "1 player is waiting."),
+            edited(ONE, "**1** player is waiting."),
             Action::SendInGame("g info".into()),
         ]
     );
@@ -258,7 +258,7 @@ fn linked_players_join_and_leave_the_queue() {
         [
             private("You left the waitlist."),
             saved(&[9], Some(sign_up_ref())),
-            edited(ONE, "1 player is waiting."),
+            edited(ONE, "**1** player is waiting."),
         ]
     );
     assert_eq!(
@@ -307,7 +307,7 @@ fn the_queue_survives_a_restart() {
     });
     assert_eq!(
         core.handle(press("waitlist:join", 8), now)[2],
-        edited(TWO, "2 players are waiting.")
+        edited(TWO, "**2** players are waiting.")
     );
 }
 
@@ -405,7 +405,7 @@ fn officers_see_the_queue_and_remove_a_player() {
         actions[1..],
         [
             saved(&[9], Some(sign_up_ref())),
-            edited(ONE, "1 player is waiting."),
+            edited(ONE, "**1** player is waiting."),
             audited(titled(
                 "Waitlist",
                 "<@7> removed <@8> from the waitlist.",
@@ -417,14 +417,29 @@ fn officers_see_the_queue_and_remove_a_player() {
 }
 
 #[test]
+fn the_waitlist_section_shows_the_count_without_bold() {
+    for (queue, waiting) in [
+        (vec![9], "### Waitlist\n1 player is waiting."),
+        (vec![8, 9], "### Waitlist\n2 players are waiting."),
+    ] {
+        let (settings, kept) = open_waitlist();
+        let waitlist = state(&queue, Some(sign_up_ref()));
+        let (mut core, now) = connected_core_with((settings, Kept { waitlist, ..kept }));
+        let open = member_press("open:joining", &[], &[OFFICER_ROLE], false, "t1");
+        let shown = text(panel_of(&core.handle(open, now)));
+        assert!(shown.contains(waiting), "{shown}");
+    }
+}
+
+#[test]
 fn the_sign_up_message_shows_the_queue_as_a_bar() {
     let cases = [
-        (vec![], ONE, "1 player is waiting."),
-        (vec![9], TWO, "2 players are waiting."),
+        (vec![], ONE, "**1** player is waiting."),
+        (vec![9], TWO, "**2** players are waiting."),
         (
             (10..20).collect(),
             "🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩",
-            "11 players are waiting.",
+            "**11** players are waiting.",
         ),
     ];
     for (queue, bar, waiting) in cases {
@@ -473,7 +488,7 @@ fn a_ban_takes_the_player_off_the_queue() {
     );
     for expected in [
         saved(&[9], Some(sign_up_ref())),
-        edited(ONE, "1 player is waiting."),
+        edited(ONE, "**1** player is waiting."),
     ] {
         assert!(banned.contains(&expected), "{banned:?}");
     }
