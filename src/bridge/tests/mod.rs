@@ -68,6 +68,7 @@ mod coleweight_waitlist;
 mod collection_requests;
 mod collections;
 mod command_gains;
+mod command_names;
 mod commands;
 mod commands_in_flight;
 mod commissions;
