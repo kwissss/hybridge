@@ -76,8 +76,9 @@ impl GuildRead for MemberQuery {
                 if let Some(learn) = self.query.learn {
                     learn(core, &lines);
                 }
+                // The one line of a list without an entry is the whole output too.
                 let facts = (self.query.facts)
-                    .filter(|_| answer.whole())
+                    .filter(|_| answer.whole() || lines.len() == 1)
                     .and_then(|facts| facts(core, &lines, core.wall_time(now)));
                 facts.unwrap_or_else(|| Card::titled(self.definition.title, &shown(&lines), GREEN))
             }

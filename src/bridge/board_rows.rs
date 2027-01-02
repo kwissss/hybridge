@@ -11,7 +11,8 @@ use super::{Action, Button, Card, Core, PlayerUuid};
 pub(super) struct BoardRow {
     // A medal, or a number such as "#4".
     pub place: String,
-    pub player: PlayerUuid,
+    // None for a name of Hypixel whose UUID the bridge does not know.
+    pub player: Option<PlayerUuid>,
     // From the name on, as Discord text.
     pub text: String,
 }
@@ -80,7 +81,20 @@ fn place_spaces(rows: &[BoardRow]) -> Vec<&'static str> {
 
 // The players of these rows, so that the heads that are missing upload once the card goes out.
 pub(super) fn heads_of(rows: &[BoardRow]) -> HeadWait {
-    HeadWait::Rows(rows.iter().map(|row| row.player).collect())
+    HeadWait::Rows(rows.iter().filter_map(|row| row.player).collect())
+}
+
+// A board without rows: a sentence says why there are none.
+pub(super) fn empty_board(title: &str, sentence: &str, small: &[String]) -> Card {
+    Card::new(GREEN, None, sections(title, sentence, small), Vec::new())
+}
+
+fn sections(title: &str, middle: &str, small: &[String]) -> Vec<String> {
+    let mut sections = vec![format!("### {title}"), middle.into()];
+    if !small.is_empty() {
+        sections.push(format!("-# {}", small.join(" · ")));
+    }
+    sections
 }
 
 impl Core {
@@ -95,7 +109,8 @@ impl Core {
                     player,
                     text,
                 } = row;
-                let head = (self.head_shown(*player)).unwrap_or_else(|| self.mark(Mark::Blank));
+                let head = player.and_then(|player| self.head_shown(player));
+                let head = head.unwrap_or_else(|| self.mark(Mark::Blank));
                 let gap = if head.is_empty() { "" } else { " " };
                 format!("{place}{spaces} {head}{gap}{text}")
             })
@@ -111,10 +126,7 @@ impl Core {
         small: &[String],
         buttons: Vec<Button>,
     ) -> Card {
-        let mut sections = vec![format!("### {title}"), self.board_rows(rows).join("\n")];
-        if !small.is_empty() {
-            sections.push(format!("-# {}", small.join(" · ")));
-        }
+        let sections = sections(title, &self.board_rows(rows).join("\n"), small);
         Card {
             waits: Some(heads_of(rows)),
             ..Card::new(GREEN, None, sections, buttons)

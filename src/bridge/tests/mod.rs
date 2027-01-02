@@ -413,6 +413,7 @@ mod throttled_reads;
 mod to_discord;
 mod to_game;
 mod too_fast;
+mod top_today;
 mod top_week;
 mod traps;
 mod typed_uuids;

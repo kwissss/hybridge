@@ -138,7 +138,7 @@ impl Core {
         let name = self.shown_name(&row.uuid);
         BoardRow {
             place: place(row),
-            player: row.uuid,
+            player: Some(row.uuid),
             text: format!("**{name}** · {}", decimals(row.weight)),
         }
     }

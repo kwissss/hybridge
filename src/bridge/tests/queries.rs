@@ -104,12 +104,6 @@ fn officer_queries_are_private_and_read_one_packet() {
 fn a_one_line_answer_or_no_answer_ends_a_query() {
     let cases = [
         (
-            "captured: nobody earned experience",
-            "top",
-            "No one earned guild experience on the 11/29/2026.",
-            "Top Members",
-        ),
-        (
             "captured: no history",
             "history",
             "There is no recent history to display.",

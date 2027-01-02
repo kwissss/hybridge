@@ -128,6 +128,7 @@ mod slow;
 mod status;
 mod timed_list;
 mod top;
+mod top_today;
 mod top_week;
 mod traps;
 mod trees;
