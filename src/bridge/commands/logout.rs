@@ -104,7 +104,7 @@ impl Core {
             self.link_follows()
         );
         let (answer, reply) = self.answer_in_place(reply, answer_card(text, YELLOW));
-        self.logout_reply = Some((Logout::SavedLogin, reply));
+        self.login_replies.logout = Some((Logout::SavedLogin, reply));
         answer
             .into_iter()
             .chain([
@@ -121,7 +121,7 @@ impl Core {
         if self.bridge_account.login_link().is_some() {
             return "There is a new login link already. Press Log in on /config.".into();
         }
-        let why = match self.logout_reply {
+        let why = match self.login_replies.logout {
             Some(_) => "The saved login is removed already.",
             None => "The login changed in the meantime, so nothing was removed.",
         };
@@ -131,7 +131,8 @@ impl Core {
     // The saved login worked just before the removal, so no link comes for its reply.
     pub(in crate::bridge) fn saved_login_stays(&mut self) -> Option<Action> {
         let (_, reply) = self
-            .logout_reply
+            .login_replies
+            .logout
             .take_if(|(logout, _)| *logout == Logout::SavedLogin)?;
         let text = login_stays_text(self.bridge_account.name()?);
         self.answer_officer(reply, answer_card(text, GREEN))

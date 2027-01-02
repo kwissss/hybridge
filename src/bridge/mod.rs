@@ -398,6 +398,7 @@ use runner::Runner;
 pub use send_queue::SEND_INTERVAL;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
+use setup::LoginReplies;
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
 pub use stops::StopReason;
@@ -427,10 +428,7 @@ pub struct Core {
     // The members whose /top week waits for the guild data.
     top_week_asked: Vec<Requester>,
     started: Option<Instant>,
-    // What the last confirmed /logout is for, and its reply, which gets the login link too.
-    logout_reply: Option<(Logout, officer_replies::Reply)>,
-    // The private replies to the presses of Log in, with the time of each press.
-    login_replies: Vec<(Requester, Instant)>,
+    login_replies: LoginReplies,
     recommended_pressed: Vec<Recommended>,
     fetches: FetchQueue,
     lookups: Lookups,
@@ -617,8 +615,7 @@ impl Core {
             online_asked: Vec::new(),
             top_week_asked: Vec::new(),
             started: None,
-            logout_reply: None,
-            login_replies: Vec::new(),
+            login_replies: LoginReplies::default(),
             recommended_pressed,
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),

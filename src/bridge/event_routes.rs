@@ -137,7 +137,7 @@ impl Core {
             Event::LoginPrompt(link) => {
                 let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());
-                if let Some((_, reply)) = self.logout_reply.take() {
+                if let Some((_, reply)) = self.login_replies.logout.take() {
                     // The admin who ran /logout gets the link in the reply.
                     self.bridge_account.prompt_counted = true;
                     let text = format!(

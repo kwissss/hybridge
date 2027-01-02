@@ -222,7 +222,7 @@ impl Core {
         );
         let card = answer_card(text, YELLOW);
         let (answer, reply) = self.answer_in_place(reply, card);
-        self.logout_reply = Some((Logout::Account, reply));
+        self.login_replies.logout = Some((Logout::Account, reply));
         answer
             .into_iter()
             .chain([

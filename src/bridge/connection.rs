@@ -255,7 +255,7 @@ impl Core {
         if side == Side::Discord {
             self.end_groups();
         }
-        let logout = self.logout_reply.is_some();
+        let logout = self.login_replies.logout.is_some();
         let account = self.bridge_account.name();
         let online = self.mark(Mark::Online);
         let first_discord =

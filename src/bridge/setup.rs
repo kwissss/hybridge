@@ -3,15 +3,27 @@ use std::time::{Duration, Instant};
 
 use super::commands::{Level, failure_card};
 use super::head_places::in_code;
+use super::officer_replies::Reply;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::setting::Key;
-use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, Mark, Part, YELLOW};
+use super::{
+    Action, AlertKind, Card, CommandAnswer, Core, GREEN, Logout, Mark, Part, Requester, YELLOW,
+};
 
 const LOGIN: &str = "Microsoft login";
 const WRONG_ACCOUNT: &str = "If you used the wrong account, run `/logout` to get a new link.";
 // Discord refuses an edit with an older interaction token.
 const REPLY_EDITABLE: Duration = Duration::from_secs(15 * 60);
+
+// The private replies that say how a login or a logout ended.
+#[derive(Default)]
+pub(super) struct LoginReplies {
+    // What the last confirmed /logout is for, and its reply, which gets the login link too.
+    pub(super) logout: Option<(Logout, Reply)>,
+    // Those to the presses of Log in, with the time of each press.
+    pub(super) pressed: Vec<(Requester, Instant)>,
+}
 
 // An item of the Recommended list: a setting that the bridge works without. Its button opens the
 // page where it is set.
@@ -305,7 +317,7 @@ impl Core {
 
     fn edit_login_replies(&mut self, card: impl Fn() -> Card, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (requester, pressed) in std::mem::take(&mut self.login_replies) {
+        for (requester, pressed) in std::mem::take(&mut self.login_replies.pressed) {
             if now.duration_since(pressed) < REPLY_EDITABLE {
                 let answer = CommandAnswer::on_discord(card()).private();
                 actions.extend(self.answer(requester, answer));

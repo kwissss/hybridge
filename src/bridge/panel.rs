@@ -290,7 +290,7 @@ impl Core {
                     let requester = Requester::press(press.interaction);
                     let answer = CommandAnswer::on_discord(card).private();
                     let (actions, requester) = self.answer_kept(requester, answer);
-                    self.login_replies.push((requester, now));
+                    self.login_replies.pressed.push((requester, now));
                     return actions;
                 }
             }
