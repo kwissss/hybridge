@@ -40,7 +40,7 @@ const SKYBLOCK_4: &str = "SkyBlock commands are !fetchur, !mayor, !nextmayor, !e
 const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !gexp, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str =
     "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, and !calc.";
-const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata, !dungeons, !dungeon, !catacomb, !ca, !classaverage, and !secrets.";
+const CATACOMBS: &str = "!catacombs [player] [class or floor] [profile]. Show a player's Catacombs level, one class level, or the runs of one floor. Short names are !cata, !dungeons, !dungeon, !catacomb, !ca, !classaverage, and !secrets.";
 const LEVEL: &str = "!level [player] [profile]. Show a player's SkyBlock level. Short names are !lvl, !sblvl, !sblevel, and !skyblocklevel.";
 const FLOOR: &str =
     "!f1 to !f7, !m1 to !m7 [player] [profile]. Show a player's runs of a dungeon floor.";

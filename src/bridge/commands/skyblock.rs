@@ -21,6 +21,15 @@ pub(super) const fn choice(
     }
 }
 
+// A word that the command reads itself with `pick`, because it has more names than the help shows or
+// is of more than one kind.
+pub(super) const fn word(name: &'static str, description: &'static str) -> Argument {
+    Argument {
+        kind: Kind::Text,
+        ..choice(name, description, &[])
+    }
+}
+
 macro_rules! names {
     ($entries:ident) => {{
         let mut names = [""; $entries.len()];
@@ -34,7 +43,7 @@ macro_rules! names {
 }
 pub(super) use names;
 
-// The second argument names one entry. The prefix leaves out a word that names none.
+// The second argument names one entry. A word that names none counts as no word.
 pub(super) fn pick<'a, T>(
     invocation: &Invocation,
     entries: &'a [T],

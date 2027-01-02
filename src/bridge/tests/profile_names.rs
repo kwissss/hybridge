@@ -256,7 +256,10 @@ fn help_shows_the_profile_as_the_last_argument() {
         ("level", "!level [player] [profile]"),
         ("sb", "!sb [player] [profile]"),
         ("skills", "!skills [player] [skill] [profile]"),
-        ("catacombs", "!catacombs [player] [class] [profile]"),
+        (
+            "catacombs",
+            "!catacombs [player] [class or floor] [profile]",
+        ),
         ("slayer", "!slayer [player] [slayer] [profile]"),
         ("f7", "!f1 to !f7, !m1 to !m7 [player] [profile]"),
         ("pb", "!pb [player] [floor] [profile]"),
