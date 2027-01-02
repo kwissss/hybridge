@@ -47,7 +47,7 @@ The success icon confirms a change, the error icon is for a refusal, and an hour
 
 ### A direct message
 
-A member can get it at any time, so it says where it comes from and why. The heading names the guild, and the large picture is the icon of the Discord server. The text says what happened, and what the member can do. After a divider, a small line names the linked account, or gives the time of the request that the message answers. The offer of a slot and the notice after an automatic link have no such line, because their text names the player. Neither does the message about a request that a restart ended, because the bridge does not know its time.
+A member can get it at any time, so it says where it comes from and why. The heading names the guild and has no head, and the large picture is the icon of the Discord server. The text says what happened, and what the member can do. After a divider, a small line names the linked account, or gives the time of the request that the message answers. The offer of a slot and the notice after an automatic link have no such line, because their text names the player. Neither does the message about a request that a restart ended, because the bridge does not know its time.
 
 The buttons do what the message asks for, right in the direct message. The last one is a link, `Open the Discord server`. After a press on `Keep link` or `Unlink`, one sentence without a heading says what happened, and only that link is left.
 

@@ -92,7 +92,6 @@ fn replaced(title: &str, text: &str, color: u32) -> Action {
     }
 }
 
-// A card of one sentence without a heading.
 fn closed(text: &str, color: u32) -> Action {
     Action::Respond {
         interaction: interaction("b1"),

@@ -41,7 +41,6 @@ pub(super) fn on_server(icon: bool) -> Event {
     })
 }
 
-// The member list names the guild, or comes without its name.
 fn core_in(guild: Option<&str>, icon: bool, kept: Kept) -> (Core, Instant) {
     let (mut core, now) = ready_core_with((with_approval(), kept));
     core.handle(on_server(icon), now);
@@ -275,7 +274,6 @@ fn a_press_in_the_dm_keeps_the_picture_and_the_link_button() {
     }
 }
 
-// The notice of a link, what Keep link makes of it, and the message about a denied request.
 pub(super) fn samples() -> [Card; 3] {
     let (mut core, now) = core_in(Some(HARBOR), true, linked());
     let spoken = core.handle(discord("Alice", "hi"), now);

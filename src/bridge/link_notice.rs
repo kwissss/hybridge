@@ -176,7 +176,7 @@ impl Core {
         )
     }
 
-    // The notice after a press of its button. Only the one in a DM has to say where it comes from.
+    // Only a notice in a DM has to say where it comes from.
     fn answered_notice(&self, server: Option<NonZeroU64>, color: u32, text: String) -> Card {
         if server.is_some() {
             return Card::new(color, None, vec![text], Vec::new());

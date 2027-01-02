@@ -11,6 +11,7 @@ pub(super) enum Place {
 
 impl Action {
     // Every card that leaves the core passes here, so a new action names its card or says it has none.
+    // The two cards of a link notice stay out, so neither can have the head of a player.
     pub(super) fn card_mut(&mut self) -> Option<&mut Card> {
         match self {
             Action::PostCard { card, .. }
