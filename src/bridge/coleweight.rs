@@ -105,7 +105,8 @@ impl Reading {
             return Reading::Failed;
         };
         // The service sends its errors with status 200 too, and each one lacks the fields of a
-        // Coleweight. The other codes stand for an outage or a throttle of Hypixel.
+        // Coleweight. Only these two codes are about the player. The codes 429 and 502 stand for a
+        // throttle or an outage of Hypixel, and an unknown code may do so too.
         Self::read(&json).unwrap_or_else(|| match json["code"].as_u64() {
             Some(101 | 404) if json["error"].is_string() => Reading::Refused,
             _ => Reading::Failed,
