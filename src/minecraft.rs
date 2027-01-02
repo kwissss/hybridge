@@ -152,17 +152,29 @@ pub async fn run(
         tokio::pin!(client);
         let log_out = tokio::select! {
             _ = &mut client => {
-                let session = session
-                    .lock()
-                    .expect("no handler panics while it holds the lock");
-                carried_failures = Some(if session.relogin {
-                    info!("the held login does not get into the game, logging in again");
-                    session.failures
-                } else {
-                    // azalea looks up the address only here, and it stops at once when that fails.
-                    error!("the Minecraft client stopped, logging in again");
-                    session.failures + 1
-                });
+                let (failures, problem) = {
+                    let session = session
+                        .lock()
+                        .expect("no handler panics while it holds the lock");
+                    if session.relogin {
+                        info!("the held login does not get into the game, logging in again");
+                        (session.failures, None)
+                    } else {
+                        error!("the Minecraft client stopped, logging in again");
+                        // azalea looks up the address before the first event, and it stops at once
+                        // when that fails.
+                        let problem = if session.client.is_none() {
+                            format!("Cannot find the address of {SERVER}.")
+                        } else {
+                            "The Minecraft client stopped.".into()
+                        };
+                        (session.failures + 1, Some(problem))
+                    }
+                };
+                carried_failures = Some(failures);
+                if let Some(problem) = problem {
+                    let _ = events.send(Event::ConnectFailed(problem)).await;
+                }
                 continue;
             }
             Some(()) = start.recv() => {
