@@ -118,7 +118,8 @@ pub(super) enum StoredName {
 }
 
 impl Core {
-    // The join line is the only thing that sends a read, and a failed one gets no second try.
+    // Apart from a press on Join, only the join line sends a read, and a failed one gets no second
+    // try.
     pub(super) fn read_joined_profile(
         &mut self,
         uuid: PlayerUuid,

@@ -162,7 +162,18 @@ fn a_press_that_can_link_nobody_sends_no_read() {
         world.handle(DISCONNECT);
     };
     let nothing = |_: &mut World| {};
-    let cases: [(&str, &str, &str, Before); 7] = [
+    let no_key = |world: &mut World| {
+        world.settings = world.settings.clone().with_lookups(false);
+        world.start_again();
+        world.wait(5);
+    };
+    // His stored name fits and can't link, so nobody looks at Bob.
+    let dave_banned = |world: &mut World| {
+        dave_joined(world, "bob");
+        world.handle(slash_as("ban", &["Dave", "griefing"], &[ADMIN_ROLE]));
+        assert_eq!(world.kept().join_links.len(), 1);
+    };
+    let cases: [(&str, &str, &str, Before); 9] = [
         ("off", "bob", "Bob", turns_off),
         ("nobody", "someone", "Somebody", nothing),
         ("two-names", "bob", "Carl", nothing),
@@ -170,13 +181,20 @@ fn a_press_that_can_link_nobody_sends_no_read() {
         ("linked", "steve", "Steve", nothing),
         ("banned", "carl", "Carl", banned),
         ("cooldown", "bob", "Bob", on_way),
+        ("no-key", "bob", "Bob", no_key),
+        ("stored", "bob", "Bob", dave_banned),
     ];
     for (case, username, name, before) in cases {
         let (mut world, place) = planned(&format!("auto-join-no-{case}"));
         before(&mut world);
         let pressed = offers_link(&mut world, &place, username, name);
         assert_eq!(sent(&pressed), [], "{case}");
+        // The answer comes at once, because the press asks nobody.
+        assert_eq!(answered_last(&pressed), None, "{case}");
     }
+    let (mut world, place) = planned("auto-join-no-case");
+    let pressed = world.handle(joins(&place, "bob", "Bob"));
+    assert_eq!(sent(&pressed), [(BOBS, APPLICATION)]);
 }
 
 // Two players whose profiles name the account are a conflict. One of them has its name, too.
@@ -256,10 +274,11 @@ fn a_press_reads_the_profile_of_one_player_also_with_both_keys() {
 #[test]
 fn what_changes_during_the_read_counts() {
     let admin = &[ADMIN_ROLE];
-    for case in ["off", "banned", "left", "taken"] {
+    for case in ["nothing", "off", "banned", "left", "taken"] {
         let (mut world, place) = planned(&format!("auto-join-during-{case}"));
         world.handle(joins(&place, "bob", "Bob"));
         match case {
+            "nothing" => {}
             "off" => turns_off(&mut world),
             "banned" => {
                 world.handle(slash_as("ban", &["Bob", "griefing"], admin));
@@ -272,6 +291,10 @@ fn what_changes_during_the_read_counts() {
             }
         }
         let read = world.handle(fetched(BOBS, &named(Some("bob"))));
+        if case == "nothing" {
+            assert_eq!(link_of_9(&world), Some(BOB));
+            continue;
+        }
         assert_eq!(*answered(&read), link_first(&place), "{case}");
         assert_eq!(link_of_9(&world), None, "{case}");
         assert_eq!(signed_up(&world), [], "{case}");
