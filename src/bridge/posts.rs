@@ -10,7 +10,7 @@ use super::{Action, Card, Core, PlayerUuid, PostOutcome, Stage};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
 // The default tag is never a real one, so tests can leave the tag out.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PostTag(u64);
 
 #[derive(Debug, PartialEq)]
@@ -103,6 +103,9 @@ impl Core {
             return vec![];
         };
         let message = outcome.message();
+        if matches!(waiting, Waiting::Ended(_)) {
+            self.join_cards.ended_named(tag, message);
+        }
         match (waiting, message) {
             (Waiting::Ended(card), Some(message)) => vec![Action::EditMessage {
                 message,

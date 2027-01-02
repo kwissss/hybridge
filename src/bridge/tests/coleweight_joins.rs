@@ -1,24 +1,23 @@
 use super::auto_accept::accept_audit;
 use super::auto_ranks::profile;
 use super::coleweight::{GOOD, asked, at_place, coleweight, coleweight_on, hidden, throttled};
-use super::join_requests::{
-    CARD, JOINED, NO_STATS, NOT_BANNED, READ, REQUEST, request_card, request_post,
-};
+use super::join_requests::{CARD, JOINED, REQUEST, request_card, request_post};
 use super::lookups::{answered, profiles};
 use super::panel::{member_press, panel_press};
 use super::player_links::{MOJANG_STEVE, directory_knows, link};
 use super::*;
 
-pub(super) const LINKED: &str = "🔗 Linked to <@8>.";
-const LEVEL: &str = "📈 SkyBlock level 200.";
-pub(super) const GOOD_LINE: &str = "⛏️ 727.59 Coleweight (Banana), place 17,745.";
+pub(super) const LINKED: &str = "-# Linked to <@8>";
+const LEVEL: &str = "**SkyBlock level** · 200";
+const READ: &str = "-# Linked to <@8> · Updated <t:1700000002:R>";
+pub(super) const GOOD_LINE: &str = "**Coleweight** · 727.59 (#17,745)";
 // Five seconds after connected_core.
-const READ_LATE: &str = "-# Updated <t:1700000007:R>.";
-const HIDDEN_LINE: &str = "⛏️ No Coleweight, because the SkyBlock API is hidden.";
+const READ_LATE: &str = "-# Linked to <@8> · Updated <t:1700000007:R>";
+const HIDDEN_LINE: &str = "**Coleweight** · SkyBlock API is hidden";
 const FAILED_LINE: &str =
-    "⛏️ Couldn't check the Coleweight. The Coleweight service didn't answer. Try again later.";
-const LEVEL_WAITS: &str = "📈 Still looking up the SkyBlock level.";
-const COLEWEIGHT_WAITS: &str = "⛏️ Still looking up the Coleweight.";
+    "**Coleweight** · not checked. The Coleweight service didn't answer. Try again later.";
+const LEVEL_WAITS: &str = "**SkyBlock level** · still looking it up";
+const COLEWEIGHT_WAITS: &str = "**Coleweight** · still looking it up";
 
 pub(super) fn seconds(count: u64) -> Duration {
     Duration::from_secs(count)
@@ -55,17 +54,15 @@ pub(super) fn accepts(actions: &[Action]) -> bool {
     super::auto_accept::accepts(actions)
 }
 
-// The card of Steve's request with these lines under the link and the ban.
-fn card(lines: &[&str], note: &str) -> Action {
-    let facts = [&[LINKED, NOT_BANNED], lines].concat();
-    known(request_post("Steve", &facts, note, true), STEVE)
+// The card of Steve's request with these lines under its heading.
+fn card(lines: &[&str], below: &str) -> Action {
+    known(request_post("Steve", lines, below, true), STEVE)
 }
 
-fn edited(lines: &[&str], note: &str) -> Action {
-    let facts = [&[LINKED, NOT_BANNED], lines].concat();
+fn edited(lines: &[&str], below: &str) -> Action {
     let edit = Action::EditMessage {
         message: CARD,
-        card: request_card("Steve", &facts, note, true),
+        card: request_card("Steve", lines, below, true),
         enabled: true,
         pings: Vec::new(),
     };
@@ -73,7 +70,7 @@ fn edited(lines: &[&str], note: &str) -> Action {
 }
 
 fn not_taken(why: &str) -> String {
-    format!("Auto-accept didn't take this player, because {why}.")
+    format!("⚠️ Hybridge didn't accept Steve automatically, because it {why}.")
 }
 
 #[test]
@@ -90,22 +87,10 @@ fn the_card_shows_the_coleweight_without_a_minimum_place() {
         assert_eq!(posts(request), [], "{label}");
         assert_eq!(
             posts(core.handle(answer, now)),
-            [card(&[line], "")],
+            [card(&[line, LINKED], "")],
             "{label}"
         );
     }
-}
-
-#[test]
-fn the_card_escapes_the_name_of_the_profile() {
-    let (mut core, now) = connected_core_with(linked_steve(officers_decide()));
-    core.handle(line_of_request(), now);
-    let body = super::coleweight::changed(|body| body["profile"] = "**<@7>**".into());
-    let line = r"⛏️ 727.59 Coleweight (\*\*\<\@7>\*\*), place 17,745.";
-    assert_eq!(
-        posts(core.handle(fetched(coleweight(STEVE), &body), now)),
-        [card(&[line], "")]
-    );
 }
 
 pub(super) fn line_of_request() -> Event {
@@ -131,7 +116,7 @@ fn the_card_shows_the_level_and_the_coleweight_once_both_are_there() {
         assert_eq!(posts(core.handle(first, now)), []);
         assert_eq!(
             posts(core.handle(second, now)),
-            [card(&[LEVEL, NO_STATS, READ, GOOD_LINE], "")]
+            [card(&[LEVEL, GOOD_LINE, READ], "")]
         );
     }
 }
@@ -143,15 +128,18 @@ fn the_card_goes_out_three_seconds_after_the_request_and_each_late_answer_edits_
     assert_eq!(posts(core.handle(Event::Tick, now + seconds(2))), []);
     let post = core.handle(Event::Tick, now + seconds(3));
     core.handle(posted(&post, Some(CARD)), now + seconds(3));
-    assert_eq!(posts(post), [card(&[LEVEL_WAITS, COLEWEIGHT_WAITS], "")]);
+    assert_eq!(
+        posts(post),
+        [card(&[LEVEL_WAITS, COLEWEIGHT_WAITS, LINKED], "")]
+    );
     let level = fetched(profiles(STEVE), &profile(STEVE, 20_000));
     assert_eq!(
         without_player_history(core.handle(level, now + seconds(5))),
-        [edited(&[LEVEL, NO_STATS, READ_LATE, COLEWEIGHT_WAITS], "")]
+        [edited(&[LEVEL, COLEWEIGHT_WAITS, READ_LATE], "")]
     );
     assert_eq!(
         core.handle(answered(coleweight(STEVE), 502, ""), now + seconds(9)),
-        [edited(&[LEVEL, NO_STATS, READ_LATE, FAILED_LINE], "")]
+        [edited(&[LEVEL, FAILED_LINE, READ_LATE], "")]
     );
 }
 
@@ -163,7 +151,7 @@ fn a_slow_level_does_not_hold_up_the_card_either() {
     assert_eq!(posts(core.handle(Event::Tick, now + seconds(2))), []);
     assert_eq!(
         posts(core.handle(Event::Tick, now + seconds(3))),
-        [card(&[LEVEL_WAITS], "")]
+        [card(&[LEVEL_WAITS, LINKED], "")]
     );
 }
 
@@ -183,7 +171,7 @@ fn the_three_seconds_start_with_the_request_and_not_with_the_name() {
     let (mut core, now) = connected_core_with(without_name());
     core.handle(line_of_request(), now);
     assert_eq!(posts(core.handle(mojang(), now + seconds(2))), []);
-    let waits = [card(&[COLEWEIGHT_WAITS], "")];
+    let waits = [card(&[COLEWEIGHT_WAITS, LINKED], "")];
     assert_eq!(posts(core.handle(Event::Tick, now + seconds(3))), waits);
     // Without the UUID, the bans cannot be checked, so there is no card before the name.
     let (mut core, now) = connected_core_with(without_name());
@@ -203,7 +191,7 @@ fn an_answer_before_discord_names_the_card_still_edits_it() {
     assert_eq!(core.handle(good, now + seconds(4)), []);
     assert_eq!(
         core.handle(posted(&post, Some(CARD)), now + seconds(5)),
-        [edited(&[GOOD_LINE], "")]
+        [edited(&[GOOD_LINE, LINKED], "")]
     );
 }
 
@@ -212,7 +200,7 @@ fn while_coleweight_is_off_a_request_asks_nobody_and_the_card_says_nothing() {
     let (mut core, now) = connected_core_with(linked_steve(settings().with_lookups(false)));
     let request = core.handle(line_of_request(), now);
     assert_eq!(asked(&request), []);
-    assert_eq!(posts(request), [card(&[], "")]);
+    assert_eq!(posts(request), [card(&[LINKED], "")]);
 }
 
 #[test]
@@ -236,35 +224,31 @@ fn auto_accept_takes_a_player_at_the_minimum_place() {
 
 #[test]
 fn auto_accept_leaves_a_player_without_the_place_to_the_officers() {
-    let missed = "they're at Coleweight place 5,001, and the guild asks for the top 5,000";
-    let hidden_api = "their SkyBlock API is hidden, so their Coleweight place isn't known";
-    let failed = "Hybridge couldn't check the Coleweight";
-    let line_5001 = "⛏️ 727.59 Coleweight (Banana), place 5,001.";
-    for (label, answer, line, why) in [
+    for (label, answer, line, below) in [
         (
             "missed",
             fetched(coleweight(STEVE), &at_place(5_001)),
-            line_5001,
-            missed,
+            "❌ Top 5,000 in Coleweight (is **#5,001**)",
+            String::new(),
         ),
         (
             "hidden",
             fetched(coleweight(STEVE), &hidden()),
-            HIDDEN_LINE,
-            hidden_api,
+            "⚠️ Top 5,000 in Coleweight (SkyBlock API is hidden)",
+            String::new(),
         ),
         (
             "failed",
             answered(coleweight(STEVE), 502, ""),
-            FAILED_LINE,
-            failed,
+            "⚠️ Top 5,000 in Coleweight (not checked). The Coleweight service didn't answer. Try again later.",
+            not_taken("couldn't check the Coleweight"),
         ),
     ] {
         let (mut core, now) = connected_core_with(linked_steve(least_5000()));
         core.handle(line_of_request(), now);
         assert_eq!(
             untagged(core.handle(answer, now)),
-            [card(&[line], &not_taken(why))],
+            [card(&[line, LINKED], &below)],
             "{label}"
         );
     }
@@ -275,23 +259,25 @@ fn a_slow_answer_leaves_the_request_to_the_officers_and_accepts_nobody_later() {
     let level_200 = coleweight_on().with_auto_accept(true).with_min_level(200);
     let level = fetched(profiles(STEVE), &profile(STEVE, 20_000));
     let place = fetched(coleweight(STEVE), &at_place(100));
-    let good = "⛏️ 727.59 Coleweight (Banana), place 100.";
     for (label, settings, answer, why, waits, now_there) in [
         (
             "the Coleweight",
             least_5000(),
             place,
-            "the Coleweight didn't come in time",
-            vec![COLEWEIGHT_WAITS],
-            vec![good],
+            "didn't get the Coleweight in time",
+            vec!["⏳ Top 5,000 in Coleweight (still looking it up)", LINKED],
+            vec!["✅ Top 5,000 in Coleweight (is **#100**)", LINKED],
         ),
         (
             "the level",
             level_200.with_coleweight(false),
             level,
-            "the SkyBlock level didn't come in time",
-            vec![LEVEL_WAITS],
-            vec![LEVEL, NO_STATS, "-# Updated <t:1700000006:R>."],
+            "didn't get the SkyBlock level in time",
+            vec!["⏳ SkyBlock level 200 (still looking it up)", LINKED],
+            vec![
+                "✅ SkyBlock level 200 (has **200**)",
+                "-# Linked to <@8> · Updated <t:1700000006:R>",
+            ],
         ),
     ] {
         let (mut core, now) = connected_core_with(linked_steve(settings));
@@ -334,17 +320,12 @@ fn auto_accept_needs_the_level_and_the_place() {
     let (mut core, now) = connected_core_with(linked_steve(both));
     core.handle(line_of_request(), now);
     assert_eq!(posts(core.handle(level(19_900), now)), []);
-    let low = not_taken("their SkyBlock level is 199, below the minimum of 200");
     let lines = [
-        "📈 SkyBlock level 199.",
-        NO_STATS,
+        "❌ SkyBlock level 200 (has **199**)",
+        "✅ Top 5,000 in Coleweight (is **#1,234**)",
         READ,
-        "⛏️ 727.59 Coleweight (Banana), place 1,234.",
     ];
-    assert_eq!(
-        untagged(core.handle(place(1_234), now)),
-        [card(&lines, &low)]
-    );
+    assert_eq!(untagged(core.handle(place(1_234), now)), [card(&lines, "")]);
 }
 
 #[test]
@@ -362,8 +343,8 @@ fn a_minimum_place_with_coleweight_off_leaves_the_request_to_the_officers() {
     let (mut core, now) = connected_core_with(linked_steve(off));
     let request = core.handle(line_of_request(), now);
     assert_eq!(asked(&request), []);
-    let why = "there's a minimum Coleweight place, but Coleweight is off";
-    assert_eq!(posts(request), [card(&[], &not_taken(why))]);
+    let not_checked = "⚠️ Top 5,000 in Coleweight (not checked). Coleweight is off. An admin can turn it on in /config.";
+    assert_eq!(posts(request), [card(&[not_checked, LINKED], "")]);
 }
 
 #[test]

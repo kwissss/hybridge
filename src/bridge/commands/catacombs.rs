@@ -60,10 +60,6 @@ fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
     core.start_lookup(lookup, invocation, now)
 }
 
-pub(super) fn catacombs_level(member: &Value) -> usize {
-    level_of(catacombs_xp(member), &DUNGEON_XP)
-}
-
 fn catacombs_xp(member: &Value) -> u64 {
     found_xp(member).unwrap_or(0)
 }

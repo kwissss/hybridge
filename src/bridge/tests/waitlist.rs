@@ -1,5 +1,5 @@
 use super::invite_ranks::ranked_guild;
-use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_post};
+use super::join_requests::{NOT_LINKED, REQUEST, request_post};
 use super::member_list::read_list;
 use super::panel::{PANEL, member_press, panel_of, panel_press, text};
 use super::player_links::{id, link, press};
@@ -313,7 +313,6 @@ fn the_queue_survives_a_restart() {
 
 #[test]
 fn join_requests_show_the_place_on_the_waitlist() {
-    const LINKED: &str = "🔗 Linked to <@8>.";
     let queued = |queue: Vec<u64>, auto_accept| {
         let (settings, kept) = open_waitlist();
         (
@@ -331,8 +330,8 @@ fn join_requests_show_the_place_on_the_waitlist() {
             known(
                 request_post(
                     "Steve",
-                    &[LINKED, NOT_BANNED, "⏳ Number 2 on the waitlist."],
-                    "",
+                    &["-# Linked to <@8>"],
+                    "⏳ Steve is number 2 on the waitlist.",
                     true,
                 ),
                 STEVE,
@@ -354,12 +353,8 @@ fn join_requests_show_the_place_on_the_waitlist() {
             known(
                 request_post(
                     "Steve",
-                    &[
-                        NOT_LINKED,
-                        NOT_BANNED,
-                        "⏳ Not on the waitlist, and 1 player is waiting.",
-                    ],
-                    "",
+                    &[NOT_LINKED],
+                    "⏳ Steve isn't on the waitlist, but 1 player is waiting.",
                     true,
                 ),
                 STEVE,

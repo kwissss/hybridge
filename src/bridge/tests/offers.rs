@@ -1,5 +1,5 @@
 use super::head_emojis::{head, listed};
-use super::join_requests::{NOT_BANNED, REQUEST, request_post};
+use super::join_requests::{REQUEST, request_post};
 use super::player_links::{id, uuid_for};
 use super::queries::INFO;
 use super::waitlist::{ONE, edited, open_waitlist, sign_up_ref, state};
@@ -325,12 +325,8 @@ fn an_open_offer_keeps_its_slot_from_a_player_outside_the_waitlist() {
         [known(
             request_post(
                 "Steve",
-                &[
-                    "🔗 Linked to <@8>.",
-                    NOT_BANNED,
-                    "⏳ Not on the waitlist. Offers hold the free slots.",
-                ],
-                "",
+                &["-# Linked to <@8>"],
+                "⏳ Steve isn't on the waitlist. The free slots are reserved for players with an offer.",
                 true
             ),
             STEVE

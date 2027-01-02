@@ -1,6 +1,4 @@
-use super::catacombs::catacombs_level;
 use super::skills::{skill_experience, skill_levels};
-use super::slayer::slayer_levels;
 use super::{Argument, Invocation, Kind};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::bold;
@@ -119,19 +117,9 @@ pub(super) fn average_level(levels: &Levels) -> f64 {
     levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / levels.len() as f64
 }
 
-// The levels for the card of a join request, where the Catacombs stop at level 50.
-pub fn levels_line(member: &serde_json::Value) -> String {
-    let average = skill_experience(member).map(|all| {
-        let average = average_level(&skill_levels(member, all));
-        format!("Skill average {average:.1}")
-    });
-    let slayers: Vec<String> = (slayer_levels(member).iter())
-        .map(|(_, level)| level.to_string())
-        .collect();
-    let mut parts: Vec<String> = average.into_iter().collect();
-    parts.push(format!("Catacombs {}", catacombs_level(member)));
-    parts.push(format!("Slayers {}", slayers.join("/")));
-    parts.join(" · ")
+// None while the player's skills API is off.
+pub fn skill_average(member: &serde_json::Value) -> Option<f64> {
+    skill_experience(member).map(|all| average_level(&skill_levels(member, all)))
 }
 
 pub(in crate::bridge) fn api_off(api: &str, player: &str, profile: &str) -> String {

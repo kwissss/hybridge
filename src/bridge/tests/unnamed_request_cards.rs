@@ -1,6 +1,6 @@
 use super::escaped_officer_names::admin_slash;
 use super::expired_requests::{offers_invite, without_button};
-use super::join_requests::{CARD, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, edits, without_key};
+use super::join_requests::{CARD, JOINED, NOT_LINKED, REQUEST, edits, skycrypt, without_key};
 use super::moderation::officer_slash;
 use super::*;
 
@@ -36,7 +36,7 @@ fn a_request_card_from_while_mojang_was_down_ends_when_its_player_joins() {
     let says_joined = |edits: &[Action]| {
         edits.iter().any(|edit| {
             matches!(edit, Action::EditMessage { message: CARD, card, .. }
-                if card.sections[0].contains("**Steve** joined the guild."))
+                if card.sections[0].contains("[VIP] Steve joined the guild"))
         })
     };
     let named = edits_after_the_join(200);
@@ -75,11 +75,8 @@ fn a_request_card_ends_as_joined_once_a_later_lookup_names_its_player() {
             color: Some(GREEN),
             head: Some(CardHead::Thumbnail(STEVE)),
             waits: None,
-            sections: vec![
-                "## ✅ Join request\n**Steve** joined the guild.".into(),
-                format!("{NOT_LINKED}\n{NOT_BANNED}"),
-            ],
-            buttons: vec![],
+            sections: vec![format!("### [VIP] Steve joined the guild\n{NOT_LINKED}")],
+            buttons: vec![skycrypt("Steve")],
         },
         enabled: false,
         pings: Vec::new(),
@@ -170,7 +167,7 @@ fn a_card_that_discord_refused_leaves_the_invite_button_to_the_older_card() {
 #[test]
 fn a_request_card_ends_as_joined_once_a_lookup_of_the_uuid_names_its_player() {
     let says_joined = |actions: Vec<Action>| {
-        format!("{:?}", edits(actions)).contains("**Steve** joined the guild.")
+        format!("{:?}", edits(actions)).contains("[VIP] Steve joined the guild")
     };
     let uuid_named = || {
         let fetch = Fetch::NameOfUuid(STEVE);
@@ -241,7 +238,7 @@ fn a_request_keeps_the_players_name_when_only_the_lookup_of_the_uuid_answers() {
     core.handle(uuid_named, now);
     let card = format!("{:?}", core.handle(mojang(500), now));
     assert!(
-        card.contains("**Steve** wants to join the guild.") && card.contains("join-accept:Steve"),
+        card.contains("[VIP] Steve wants to join the guild") && card.contains("join-accept:Steve"),
         "{card}"
     );
 }
@@ -302,7 +299,7 @@ fn ends_as_joined(steps: &[Step], by_uuid: bool) -> bool {
         }
         false => names_steve(&mut core, now),
     };
-    format!("{:?}", edits(named)).contains("**Steve** joined the guild.")
+    format!("{:?}", edits(named)).contains("[VIP] Steve joined the guild")
 }
 
 #[test]

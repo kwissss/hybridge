@@ -1,4 +1,4 @@
-use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_card, request_post};
+use super::join_requests::{NOT_LINKED, REQUEST, request_card, request_post};
 use super::moderation::{KICKED, OFFICER, officer_slash, press, submit};
 use super::player_links::{MOJANG_STEVE, directory_knows, uuid_for};
 use super::*;
@@ -94,9 +94,9 @@ fn a_kicker_who_renames_later_shows_under_the_new_name() {
         [steve_left(1_700_000_002, kicked_by(Some(boss())))]
     );
     core.handle(mojang_boss("BigBoss"), now);
-    let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
+    let mut card = request_card("Steve", &[NOT_LINKED], "", true);
     card.sections
-        .push("👢 Kicked on <t:1700000002:f> by **BigBoss** in the game.".into());
+        .push("👢 BigBoss kicked Steve in the game on <t:1700000002:f>.".into());
     assert_eq!(
         untagged(without_saves(core.handle(line(REQUEST), now))),
         [known(
@@ -119,9 +119,9 @@ fn a_kicker_whom_mojang_does_not_know_leaves_a_kick_without_a_kicker() {
     );
     let no_player = fetched_with_limit(Fetch::UuidOfName("boss".into()), 404, "", None);
     assert_eq!(departures(core.handle(no_player, now)), []);
-    let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
+    let mut card = request_card("Steve", &[NOT_LINKED], "", true);
     card.sections
-        .push("👢 Kicked on <t:1700000002:f> in the game.".into());
+        .push("👢 Steve was kicked in the game on <t:1700000002:f>.".into());
     assert_eq!(
         untagged(without_saves(core.handle(line(REQUEST), now))),
         [known(
@@ -182,11 +182,11 @@ fn a_join_request_shows_the_leaves_and_kicks_of_the_player() {
         [Action::Fetch(Fetch::UuidOfName("steve".into()))]
     );
     let history = [
-        "🚪 Left the guild on <t:1600000000:f>.",
-        "👢 Kicked on <t:1650000000:f> by **Boss** in the game.",
-        "👢 Kicked on <t:1690000000:f> by <@7>. Reason: spam",
+        "🚪 Steve left the guild on <t:1600000000:f>.",
+        "👢 Boss kicked Steve in the game on <t:1650000000:f>.",
+        "👢 <@7> kicked Steve on <t:1690000000:f>. Reason: spam",
     ];
-    let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
+    let mut card = request_card("Steve", &[NOT_LINKED], "", true);
     card.sections.push(history.join("\n"));
     assert_eq!(
         untagged(without_saves(core.handle(mojang_steve(), now))),
@@ -215,14 +215,14 @@ fn a_long_history_shows_the_latest_five_departures() {
     ));
     core.handle(line(REQUEST), now);
     let history = [
-        "🚪 Left the guild on <t:1600000003:f>.",
-        "🚪 Left the guild on <t:1600000004:f>.",
-        "🚪 Left the guild on <t:1600000005:f>.",
-        "🚪 Left the guild on <t:1600000006:f>.",
-        "🚪 Left the guild on <t:1600000007:f>.",
+        "🚪 Steve left the guild on <t:1600000003:f>.",
+        "🚪 Steve left the guild on <t:1600000004:f>.",
+        "🚪 Steve left the guild on <t:1600000005:f>.",
+        "🚪 Steve left the guild on <t:1600000006:f>.",
+        "🚪 Steve left the guild on <t:1600000007:f>.",
         "-# 2 earlier departures are not shown.",
     ];
-    let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
+    let mut card = request_card("Steve", &[NOT_LINKED], "", true);
     card.sections.push(history.join("\n"));
     assert_eq!(
         untagged(without_saves(core.handle(mojang_steve(), now))),
@@ -252,10 +252,7 @@ fn a_player_without_departures_gets_no_history() {
     core.handle(line(REQUEST), now);
     assert_eq!(
         untagged(without_saves(core.handle(mojang_steve(), now))),
-        [known(
-            request_post("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
-            STEVE
-        )]
+        [known(request_post("Steve", &[NOT_LINKED], "", true), STEVE)]
     );
 }
 
@@ -266,9 +263,9 @@ fn a_new_name_after_the_leave_keeps_the_history() {
     core.handle(line("[VIP] OldSteve left the guild!"), now);
     core.handle(mojang("OldSteve"), now);
     core.handle(line(REQUEST), now);
-    let mut card = request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true);
+    let mut card = request_card("Steve", &[NOT_LINKED], "", true);
     card.sections
-        .push("🚪 Left the guild on <t:1700000002:f>.".into());
+        .push("🚪 Steve left the guild on <t:1700000002:f>.".into());
     let actions = core.handle(mojang("Steve"), now);
     assert!(
         !actions

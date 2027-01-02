@@ -1,0 +1,43 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 15548997,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "### [VIP] Steve's request was denied\n**SkyBlock level** · 552\n**Skill average** · 55.7\n-# Denied by <@7> <t:1700000002:R>"
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "attachment://head.png"
+          }
+        }
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "label": "SkyCrypt",
+            "style": 5,
+            "url": "https://sky.shiiyu.moe/stats/Steve"
+          }
+        ]
+      }
+    ]
+  }
+]

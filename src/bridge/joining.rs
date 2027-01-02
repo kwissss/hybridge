@@ -10,7 +10,7 @@ use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::guild_commands::{EntryCommand, Outcome};
-use super::guild_minimums::{Check, NoLevel};
+use super::guild_minimums::Check;
 use super::in_game::GameLine;
 use super::join_cards::JoinCheck;
 use super::join_checks::{JoinChecks, Wanted, waits_until};
@@ -149,7 +149,8 @@ impl Core {
                 let check = JoinCheck {
                     uuid: None,
                     ban,
-                    note: String::new(),
+                    same_account: None,
+                    not_taken: None,
                 };
                 return self.join_request_unnamed(player, check, &text, requested, now);
             }
@@ -301,19 +302,19 @@ impl Core {
     pub(super) fn join_decision(&self, uuid: PlayerUuid, now: Instant) -> Decision {
         if let Some(ban) = self.bans.of(uuid) {
             return Decision::Officers(JoinCheck {
-                uuid: Some(uuid),
                 ban: Ok(Some(ban.reason.clone())),
-                note: String::new(),
+                ..JoinCheck::unbanned(uuid)
             });
         }
         let member = self.link_of_uuid(uuid).map(|link| link.discord);
         if let Some(ban) = member.and_then(|member| self.ban_of(member, now)) {
-            let player = self.shown_name(&ban.uuid);
-            let note = format!("Their Discord account is also linked to a ban of {player}.");
-            return Decision::Officers(JoinCheck::unbanned(uuid, note));
+            return Decision::Officers(JoinCheck {
+                same_account: Some(ban.uuid),
+                ..JoinCheck::unbanned(uuid)
+            });
         }
         if self.guild_refusal().is_some() {
-            return Decision::Officers(JoinCheck::unbanned(uuid, ""));
+            return Decision::Officers(JoinCheck::unbanned(uuid));
         }
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.holds_offer(uuid) {
@@ -325,23 +326,17 @@ impl Core {
             || !self.settings.auto_accept()
             || !self.can_run(Feature::AutoAccept)
         {
-            return Decision::Officers(JoinCheck::unbanned(uuid, ""));
+            return Decision::Officers(JoinCheck::unbanned(uuid));
         }
-        let checks = (self.settings.level_check(), self.settings.place_check());
-        let why = match checks {
-            _ if self.link_of_uuid(uuid).is_none() => "they have no linked Discord account",
-            (Check::CannotRun(NoLevel::NoKey), _) => {
-                "there's no Hypixel API key to check the SkyBlock level"
-            }
-            (Check::CannotRun(NoLevel::GuildKeyAlone), _) => {
-                "the Guild key reads only guild members and the API key is missing"
-            }
-            (_, Check::CannotRun(())) => {
-                "there's a minimum Coleweight place, but Coleweight is off"
-            }
-            _ => return Decision::Minimums,
-        };
-        Decision::not_taken(uuid, why)
+        // The card shows a missing link and a check that can't run.
+        let can_check = self.link_of_uuid(uuid).is_some()
+            && !matches!(self.settings.level_check(), Check::CannotRun(_))
+            && !matches!(self.settings.place_check(), Check::CannotRun(()));
+        if can_check {
+            Decision::Minimums
+        } else {
+            Decision::Officers(JoinCheck::unbanned(uuid))
+        }
     }
 
     pub(super) fn join_decided(
@@ -386,13 +381,6 @@ pub(super) enum Decision {
     // With the reason for the audit entry.
     Accept(String),
     Officers(JoinCheck),
-}
-
-impl Decision {
-    pub(super) fn not_taken(uuid: PlayerUuid, why: &str) -> Self {
-        let note = format!("Auto-accept didn't take this player, because {why}.");
-        Self::Officers(JoinCheck::unbanned(uuid, note))
-    }
 }
 
 // How the bridge found a banned player in the guild.

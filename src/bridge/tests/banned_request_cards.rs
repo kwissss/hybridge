@@ -33,7 +33,7 @@ fn a_card_that_waits_for_the_level_shows_a_ban_from_the_meantime() {
         let text = format!("{posted:?}");
         assert!(text.contains("wants to join the guild"), "control: {text}");
         (
-            text.contains("Banned: griefing"),
+            text.contains("**Banned** · griefing"),
             text.contains("join-accept:Steve"),
         )
     };
@@ -48,12 +48,12 @@ fn a_posted_card_loses_the_accept_button_at_a_ban() {
     let bans = vec![ban("griefing", None)];
     let (mut core, now) = ready_core_with((settings, Kept { bans, ..kept }));
     let before = format!("{:?}", core.handle(line(REQUEST), now));
-    assert!(before.contains("Banned: griefing") && !before.contains("join-accept:Steve"));
+    assert!(before.contains("**Banned** · griefing") && !before.contains("join-accept:Steve"));
 
     let (mut core, now) = ready_core_with(without_key());
     request_posted(&mut core, now);
     let edited = edits(ban_steve(&mut core, now));
-    let without_accept = |edit: &Action| matches!(edit, Action::EditMessage { message: CARD, card, .. } if card.buttons.is_empty());
+    let without_accept = |edit: &Action| matches!(edit, Action::EditMessage { message: CARD, card, .. } if card.buttons.iter().all(|button| button.label != "Accept"));
     assert!(
         edited.iter().any(without_accept),
         "the card keeps the button: {edited:?}"
@@ -66,7 +66,12 @@ fn shows_ban() -> Action {
         message: CARD,
         card: Card {
             head: Some(CardHead::Thumbnail(STEVE)),
-            ..request_card("Steve", &[NOT_LINKED, "🚫 Banned: griefing"], "", false)
+            ..request_card(
+                "Steve",
+                &["🚫 **Banned** · griefing", NOT_LINKED],
+                "",
+                false,
+            )
         },
         enabled: true,
         pings: Vec::new(),
@@ -138,7 +143,7 @@ fn an_unban_changes_no_card() {
     ban_steve(&mut core, now);
     let unban = admin_slash("unban", &["Steve"], "t3");
     assert_eq!(edits(core.handle(unban, now)), []);
-    let facts = format!("{NOT_LINKED}\n🚫 Banned: griefing");
+    let facts = format!("🚫 **Banned** · griefing\n{NOT_LINKED}");
     assert_eq!(
         edits(core.handle(Event::Tick, now + EXPIRY)),
         [Action::EditMessage {

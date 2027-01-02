@@ -137,9 +137,18 @@ pub(crate) fn join_request() -> Card {
 
 // The same card once the request expired, with the Invite button in place of Accept.
 pub(crate) fn expired_join_request() -> Card {
+    ended_request(|core, now| core.handle(Event::Tick, now + Duration::from_secs(300)))
+}
+
+// The same card after an officer pressed Deny.
+pub(crate) fn denied_join_request() -> Card {
+    let deny = super::denied_requests::deny(super::join_requests::CARD);
+    ended_request(|core, now| core.handle(deny, now))
+}
+
+fn ended_request(end: impl FnOnce(&mut Core, Instant) -> Vec<Action>) -> Card {
     let (_, mut core, now) = requested();
-    let expired = core.handle(Event::Tick, now + Duration::from_secs(300));
-    expired
+    end(&mut core, now)
         .into_iter()
         .find_map(|action| match action {
             Action::EditMessage { card, .. } => Some(card),

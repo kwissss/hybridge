@@ -164,7 +164,7 @@ fn a_join_request_that_no_key_reads_says_so_within_the_minute_after_a_failed_rea
     let outside = core.handle(refused(profiles(STEVE), OUTSIDE), now);
     assert_eq!(sent(&outside), []);
     let shown = format!("{outside:?}");
-    let level = format!("Couldn't check the SkyBlock level. {ONLY_MEMBERS}");
+    let level = format!("SkyBlock level 200 (not checked). {ONLY_MEMBERS}");
     assert!(shown.contains(&level), "{shown}");
 }
 

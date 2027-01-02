@@ -1,5 +1,5 @@
 use super::auto_accept::auto_accept;
-use super::join_requests::{NO_STATS, NOT_BANNED, READ, polarblunk_request, request_post};
+use super::join_requests::{polarblunk_request, request_post};
 use super::lookups::{answers, prefix_from};
 use super::player_links::MOJANG_POLARBLUNK;
 use super::*;
@@ -36,11 +36,8 @@ fn auto_accept_takes_a_player_whose_best_profile_has_the_minimum_level() {
 #[test]
 fn the_join_request_card_shows_the_level_of_the_best_profile() {
     let facts = [
-        "🔗 Linked to <@9>.",
-        NOT_BANNED,
-        "📈 SkyBlock level 539.",
-        NO_STATS,
-        READ,
+        "**SkyBlock level** · 539",
+        "-# Linked to <@9> · Updated <t:1700000002:R>",
     ];
     let card = request_post("PolarBlunk", &facts, "", true);
     let (settings, kept) = auto_accept(0);
@@ -61,14 +58,10 @@ fn a_deleted_profile_with_a_higher_level_does_not_count() {
         new_profile_selected(POLARBLUNK).replace(r#""leveling":{"experience":53923}"#, deleted);
     assert!(profiles.contains("deletion_notice"));
     let facts = [
-        "🔗 Linked to <@9>.",
-        NOT_BANNED,
-        "📈 SkyBlock level 285.",
-        NO_STATS,
-        READ,
+        "❌ SkyBlock level 286 (has **285**)",
+        "-# Linked to <@9> · Updated <t:1700000002:R>",
     ];
-    let note = "Auto-accept didn't take this player, because their SkyBlock level is 285, below the minimum of 286.";
-    let card = request_post("PolarBlunk", &facts, note, true);
+    let card = request_post("PolarBlunk", &facts, "", true);
     assert_eq!(
         polarblunk_asks(auto_accept(286), &profiles),
         [known(card, POLARBLUNK)]

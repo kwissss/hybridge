@@ -20,12 +20,7 @@ pub(super) fn polarblunk_request() -> Event {
     line(&REQUEST.replace("[VIP] Steve", "[MVP+] PolarBlunk"))
 }
 
-pub(super) const NOT_LINKED: &str = "🔗 Not linked to a Discord account.";
-pub(super) const NOT_BANNED: &str = "✅ Not banned.";
-// A profile with no field but its level, and so no skill experience.
-pub(super) const NO_STATS: &str = "Catacombs 0 · Slayers 0/0/0/0/0/0";
-// Hypixel answers as soon as connected_core is there.
-pub(super) const READ: &str = "-# Updated <t:1700000002:R>.";
+pub(super) const NOT_LINKED: &str = "-# Not linked to a Discord account";
 
 // Hypixel reads /guild accept as a join request only inside a guild, so an accept waits until
 // the member list shows the account in one.
@@ -33,24 +28,43 @@ fn in_guild_core() -> (Core, Instant) {
     settled_core()
 }
 
-fn accept_button(player: &str) -> Button {
+fn button(id: String, label: &'static str, kind: ButtonKind) -> Button {
     Button {
-        id: format!("join-accept:{player}"),
-        label: "Accept",
-        kind: ButtonKind::Grey,
+        id,
+        label,
+        kind,
         emoji: None,
         disabled: false,
     }
 }
 
-// The card of a pending join request, with one fact on each line.
-pub(super) fn request_card(player: &str, facts: &[&str], note: &str, accept: bool) -> Card {
-    let mut sections = vec![
-        format!("## 📨 Join request\n**{player}** wants to join the guild."),
-        facts.join("\n"),
+pub(super) fn skycrypt(player: &str) -> Button {
+    let address = format!("https://sky.shiiyu.moe/stats/{player}");
+    button(address, "SkyCrypt", ButtonKind::Link)
+}
+
+// The card of a pending join request, with the lines under its heading, of which the small one is
+// the last, and the part below the divider.
+pub(super) fn request_card(player: &str, facts: &[&str], below: &str, accept: bool) -> Card {
+    let rank = if player == "PolarBlunk" {
+        "MVP+"
+    } else {
+        "VIP"
+    };
+    let mut sections = vec![format!(
+        "### [{rank}] {player} wants to join the guild\n{}",
+        facts.join("\n")
+    )];
+    if !below.is_empty() {
+        sections.push(below.into());
+    }
+    let mut buttons = vec![
+        button(format!("join-deny:{player}"), "Deny", ButtonKind::Red),
+        skycrypt(player),
     ];
-    if !note.is_empty() {
-        sections.push(note.into());
+    if accept {
+        let id = format!("join-accept:{player}");
+        buttons.insert(0, button(id, "Accept", ButtonKind::Green));
     }
     Card {
         footnote: None,
@@ -59,18 +73,14 @@ pub(super) fn request_card(player: &str, facts: &[&str], note: &str, accept: boo
         head: None,
         waits: None,
         sections,
-        buttons: if accept {
-            vec![accept_button(player)]
-        } else {
-            vec![]
-        },
+        buttons,
     }
 }
 
-pub(super) fn request_post(player: &str, facts: &[&str], note: &str, accept: bool) -> Action {
+pub(super) fn request_post(player: &str, facts: &[&str], below: &str, accept: bool) -> Action {
     untagged_post(Post::Card {
         channel: OFFICER_CHANNEL,
-        card: request_card(player, facts, note, accept),
+        card: request_card(player, facts, below, accept),
     })
 }
 
@@ -90,7 +100,7 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
     let post = |channel| {
         let post = untagged_post(Post::Card {
             channel,
-            card: request_card("Steve", &[NOT_LINKED, NOT_BANNED], "", true),
+            card: request_card("Steve", &[NOT_LINKED], "", true),
         });
         known(post, STEVE)
     };
@@ -161,12 +171,8 @@ fn without_a_key_the_card_has_no_skyblock_level() {
         [known(
             request_post(
                 "Steve",
-                &[
-                    "🔗 Linked to <@8>.",
-                    NOT_BANNED,
-                    "⏳ Number 2 on the waitlist."
-                ],
-                "",
+                &["-# Linked to <@8>"],
+                "⏳ Steve is number 2 on the waitlist.",
                 true
             ),
             STEVE
@@ -205,11 +211,8 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
             request_post(
                 "PolarBlunk",
                 &[
-                    "🔗 Linked to <@9>.",
-                    NOT_BANNED,
-                    "📈 SkyBlock level 539.",
-                    NO_STATS,
-                    READ
+                    "**SkyBlock level** · 539",
+                    "-# Linked to <@9> · Updated <t:1700000002:R>",
                 ],
                 "",
                 true
@@ -245,11 +248,8 @@ fn the_card_names_the_player_whom_the_first_lookup_found() {
             request_post(
                 "PolarBlunk",
                 &[
-                    "🔗 Linked to <@9>.",
-                    NOT_BANNED,
-                    "📈 SkyBlock level 539.",
-                    NO_STATS,
-                    "-# Updated <t:1700000003:R>."
+                    "**SkyBlock level** · 539",
+                    "-# Linked to <@9> · Updated <t:1700000003:R>",
                 ],
                 "",
                 true
@@ -272,9 +272,8 @@ fn a_level_that_cannot_be_found_says_why_on_the_card() {
         [request_post(
             "Steve",
             &[
+                "**SkyBlock level** · not checked. The Mojang API is not available. Try again later.",
                 NOT_LINKED,
-                NOT_BANNED,
-                "📈 Couldn't check the SkyBlock level. The Mojang API is not available. Try again later."
             ],
             "",
             true
@@ -292,7 +291,7 @@ pub(super) const CARD: MessageRef = MessageRef {
     message: NonZeroU64::new(70).unwrap(),
 };
 
-fn ended(header: &str, color: u32) -> Action {
+fn ended(heading: &str, color: u32) -> Action {
     Action::EditMessage {
         message: CARD,
         card: Card {
@@ -301,8 +300,8 @@ fn ended(header: &str, color: u32) -> Action {
             color: Some(color),
             head: Some(CardHead::Thumbnail(STEVE)),
             waits: None,
-            sections: vec![header.into(), format!("{NOT_LINKED}\n{NOT_BANNED}")],
-            buttons: vec![],
+            sections: vec![format!("{heading}\n{NOT_LINKED}")],
+            buttons: vec![skycrypt("Steve")],
         },
         enabled: false,
         pings: Vec::new(),
@@ -317,15 +316,12 @@ pub(super) fn edits(actions: Vec<Action>) -> Vec<Action> {
 }
 
 #[test]
-fn the_card_says_that_the_player_joined_and_loses_its_button() {
+fn the_card_says_that_the_player_joined_and_keeps_only_the_link() {
     let (mut core, now) = connected_core_with(without_key());
     assert_eq!(request_posted(&mut core, now), []);
     assert_eq!(
         edits(core.handle(line(JOINED), now)),
-        [ended(
-            "## ✅ Join request\n**Steve** joined the guild.",
-            GREEN
-        )]
+        [ended("### [VIP] Steve joined the guild", GREEN)]
     );
     assert_eq!(
         edits(core.handle(Event::Tick, now + Duration::from_secs(300))),
@@ -356,10 +352,7 @@ fn a_player_who_joins_before_discord_names_the_card_still_gets_it_changed() {
     core.handle(line(JOINED), now);
     assert_eq!(
         core.handle(posted(&post, Some(CARD)), now),
-        [ended(
-            "## ✅ Join request\n**Steve** joined the guild.",
-            GREEN
-        )]
+        [ended("### [VIP] Steve joined the guild", GREEN)]
     );
 }
 
