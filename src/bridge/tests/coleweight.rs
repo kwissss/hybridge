@@ -433,7 +433,7 @@ fn help_lists_coleweight_only_while_it_is_on() {
         else {
             panic!("{actions:?}");
         };
-        let text = card_text(card);
+        let text = card.sections.join("\n");
         assert_eq!(text.contains("`/coleweight`"), listed, "{text}");
         assert_eq!(text.contains("oleweight"), listed, "{text}");
         let shown = super::help_pages::listed(&settings, "!", "skyblock");

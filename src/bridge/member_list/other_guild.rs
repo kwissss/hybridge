@@ -153,6 +153,12 @@ impl Core {
             && kept.is_some_and(|kept| kept.name != name)
     }
 
+    // The guild of the last list that counted, whose members the bridge shows.
+    pub(in crate::bridge) fn listed_guild(&self) -> Option<OutsideText> {
+        let kept = self.member_list.guild.kept.as_ref()?;
+        Some(OutsideText::from(&kept.name))
+    }
+
     // The kept guild and the one that the bridge asks about, until an admin confirms it.
     pub(in crate::bridge) fn guild_asked_about(&self) -> Option<(&str, &str)> {
         let kept = self.member_list.guild.kept.as_ref()?;

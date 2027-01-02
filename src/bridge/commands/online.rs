@@ -1,16 +1,18 @@
-use std::fmt;
 use std::time::{Duration, Instant};
 
+use super::grouped_names::{Group, members_card};
 use super::{Argument, Category, Definition, Invocation, Kind, Level, Run};
-use crate::bridge::bold::{bold, without_bold};
-use crate::bridge::cards::GREEN;
+use crate::bridge::answer_style::plural;
+use crate::bridge::bold::bold;
 use crate::bridge::chat_line::{ChatLine, ListLine};
-use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_commands::NO_ANSWER;
 use crate::bridge::guild_reads::{Answer, GuildList, GuildRead};
 use crate::bridge::head_places::in_code;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, commands, line_parser};
+use crate::bridge::{
+    Action, Card, CommandAnswer, Core, Mark, Rank, Requester, commands, line_parser,
+};
 
 pub const ONLINE: Definition = Definition {
     category: Some(Category::Guild),
@@ -137,15 +139,11 @@ fn groups<'a>(list: &'a GuildList, options: &OnlineOptions) -> Vec<&'a (Rank, Ve
         .collect()
 }
 
-fn nobody(rank: impl fmt::Display) -> String {
+fn nobody(rank: &str) -> String {
     format!("Nobody with the rank {rank} is online.")
 }
 
-fn count(
-    list: &GuildList,
-    rank: Option<impl fmt::Display>,
-    groups: &[&(Rank, Vec<String>)],
-) -> String {
+fn count(list: &GuildList, rank: Option<&str>, groups: &[&(Rank, Vec<String>)]) -> String {
     let online: usize = groups.iter().map(|(_, members)| members.len()).sum();
     match rank {
         Some(rank) => format!("{} with the rank {rank} online.", bold(online)),
@@ -179,35 +177,47 @@ impl OnlineOptions {
     }
 }
 
-// A list too long for one card ends with the number of members that it leaves out, as /list
-// does.
-pub fn online_card(list: &GuildList, options: &OnlineOptions) -> Card {
-    let title = format!(
-        "Online Members: {} of {}",
-        counted(list.online),
-        counted(list.total)
-    );
+fn online_card(
+    list: &GuildList,
+    options: &OnlineOptions,
+    guild: Option<&OutsideText>,
+    dot: &str,
+) -> Card {
     let groups = groups(list, options);
-    if let Some(rank) = &options.rank
-        && groups.is_empty()
-    {
-        return Card::titled(&title, &nobody(rank), GREEN);
-    }
-    if options.count {
-        let text = without_bold(&count(list, options.rank.as_ref(), &groups));
-        return Card::titled(&title, &text, GREEN);
-    }
-    let shown: Vec<(String, Vec<String>)> = groups
-        .into_iter()
+    let title = match &options.rank {
+        Some(typed) => {
+            let online: usize = groups.iter().map(|(_, members)| members.len()).sum();
+            // The guild can write the rank in other capitals than the member typed.
+            let rank = groups.first().map_or(typed, |(rank, _)| rank);
+            format!(
+                "{} online with the rank {rank}",
+                plural(online as u64, "member")
+            )
+        }
+        None => format!("{} online", members(list.online)),
+    };
+    let shown: Vec<Group> = (groups.into_iter())
+        .filter(|_| !options.count)
         .map(|(rank, members)| {
-            let members = members
-                .iter()
-                .map(|member| format!("`{}`", in_code(member)));
-            (format!("**{rank}**"), members.collect())
+            let names = members.iter().map(|named| {
+                let name = named.rsplit(' ').next().unwrap_or(named);
+                format!("`{}`", in_code(name))
+            });
+            Group::counted(&rank.to_string(), names.collect())
         })
         .collect();
-    let text = grouped(&shown, format!("**{title}**\n").len());
-    Card::titled(&title, &text, GREEN)
+    members_card(
+        format!("{dot}**{title}**"),
+        &shown,
+        None,
+        guild,
+        &members(list.total),
+    )
+}
+
+// "21 members"
+fn members(count: Option<u32>) -> String {
+    plural(counted(count).into(), "member")
 }
 
 impl Core {
@@ -217,13 +227,14 @@ impl Core {
         if let Some(name) = &list.name {
             self.shown_guild.name_shown(name.clone());
         }
+        let dot = self.mark(Mark::Online);
         let mut actions = Vec::new();
         for (requester, options) in requesters {
             if !whole {
                 actions.extend(self.fail_online(requester, NO_ANSWER));
                 continue;
             }
-            let card = online_card(&list, &options);
+            let card = online_card(&list, &options, self.shown_guild.name(), &dot);
             let mut answer = CommandAnswer::new(game_line(&list, &options, true), card);
             if has_list(&list, &options) {
                 answer = answer.listed(game_line(&list, &options, false));

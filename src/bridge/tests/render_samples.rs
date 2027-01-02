@@ -93,8 +93,8 @@ pub(crate) fn logout_confirmation() -> Card {
     }
 }
 
-// /list for a full guild of names that escape their underscores, which ends in a count of the
-// rest close to Discord's limit of text.
+// /list for a full guild of names that escape their underscores, which shows every name close to
+// Discord's limit of text.
 pub(crate) fn long_member_list() -> Card {
     let (names, list) = full_guild(|index| format!("{}{index:04}", "_".repeat(12)));
     let (mut core, later) = full_guild_core(&names, list);

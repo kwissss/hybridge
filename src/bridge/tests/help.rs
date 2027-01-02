@@ -91,7 +91,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     else {
         panic!("{actions:?}");
     };
-    let text = card_text(card);
+    let text = card.sections.join("\n");
     assert!(text.contains("`/boop`"), "{text}");
     assert!(text.contains("**Fun**\n`!calc`\n"), "{text}");
     for name in fun {
@@ -101,29 +101,31 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
 
 // The private card of /help.
 fn help_card(settings: Settings) -> String {
-    card_text(&super::help_cards::card_for(settings, ""))
+    super::help_cards::card_for(settings, "")
+        .sections
+        .join("\n---\n")
 }
 
 #[test]
 fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
     assert_eq!(
         help_card(settings()),
-        "`/help level` explains one command, and `/help guild` all commands of a category.\n\
-         -# Commands with `!` work in the bridge channels, and `!help level` does too.\n\
+        "### Help\n`/help level` explains one command, and `/help guild` all commands of a category.\n\
+         -# Commands with `!` work in the bridge channels, and `!help level` does too.\n---\n\
          **SkyBlock**\n\
-         `!level`, `!sb`, `!profiles`, `!skills`, `!catacombs`, `!slayer`, `!bestiary`, `!f1 to !f7, !m1 to !m7`, \
-         `!pb`, `!kuudra`, `!lastrun`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!museum`, `!collection`, `!sack`, `!deaths`, `!kills`, `!damage`, `!ap`, `!diana`, `!dragons`, `!gifts`, `!chocolate`, `!pet`, `!dojo`, `!faction`, `!rift`, `!fishing`, `!minions`, `!garden`, `!jacob`, `!safari`, `!shards`, `!traps`, `!powder`, `!hotm`, `!nucleus`, `!scatha`, `!corpses`, `!commissions`, `!ores`, `!fossils`, `!hotf`, `!trees`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
-         `!events`, `!bingo`, `!firesale`, `!weather`, `!bz`, `!ah`\n\
+         `!level` · `!sb` · `!profiles` · `!skills` · `!catacombs` · `!slayer` · `!bestiary` · `!f1 to !f7, !m1 to !m7` · \
+         `!pb` · `!kuudra` · `!lastrun` · `!trophyfish` · `!essence` · `!purse` · `!networth` · `!museum` · `!collection` · `!sack` · `!deaths` · `!kills` · `!damage` · `!ap` · `!diana` · `!dragons` · `!gifts` · `!chocolate` · `!pet` · `!dojo` · `!faction` · `!rift` · `!fishing` · `!minions` · `!garden` · `!jacob` · `!safari` · `!shards` · `!traps` · `!powder` · `!hotm` · `!nucleus` · `!scatha` · `!corpses` · `!commissions` · `!ores` · `!fossils` · `!hotf` · `!trees` · `!forge` · `!fetchur` · `!mayor` · `!nextmayor` · \
+         `!events` · `!bingo` · `!firesale` · `!weather` · `!bz` · `!ah`\n\n\
          **Guild**\n\
-         `/online`, `!seen`, `!guildof`, `!guild`, `/list`, `!gexp`, `/nextrank`, `/requirements`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
-         `/top`, `/member`, `/link`, `/unlink`, `/inactivity`, `/back`\n\
+         `/online` · `!seen` · `!guildof` · `!guild` · `/list` · `!gexp` · `/nextrank` · `/requirements` · `/boop` · `/status` · `/guildinfo` · `/quest` · \
+         `/top` · `/member` · `/link` · `/unlink` · `/inactivity` · `/back`\n\n\
          **Fun**\n\
-         `/8ball`, `/coinflip`, `/dice`, `/pick`, `/dicestats`, `/dicetop`, `!calc`\n\
+         `/8ball` · `/coinflip` · `/dice` · `/pick` · `/dicestats` · `/dicetop` · `!calc`\n\n\
          **For officers**\n\
-         `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`, `/accept`, \
-         `/slow`, `/history`, `/log`, `/ban`, `/unban`\n\
+         `/mute` · `/unmute` · `/invite` · `/kick` · `/promote` · `/demote` · `/setrank` · `/accept` · \
+         `/slow` · `/history` · `/log` · `/ban` · `/unban`\n\n\
          **For admins**\n\
-         `/reconnect`, `/logout`, `/leave`, `/join`, `/forcelink`\n\
+         `/reconnect` · `/logout` · `/leave` · `/join` · `/forcelink`\n---\n\
          -# Hybridge is not affiliated with Hypixel, and Hypixel does not endorse it."
     );
 }

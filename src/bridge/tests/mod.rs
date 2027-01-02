@@ -443,7 +443,7 @@ use discord_inputs::{
 use expected_cards::{
     alert, answer, audited, card_text, card_to, chat_post, entry, entry_at, entry_refusals,
     facts_of, facts_section, join_card, known, line_card_to, login_card, notice, notification,
-    reply, said_card, steve_joined, titled,
+    reply, said_card, sectioned, status_card, steve_joined, titled,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,

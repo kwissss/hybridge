@@ -46,11 +46,12 @@ fn list_shows_every_member_by_rank_with_a_dot_on_the_online_members() {
     assert_eq!(
         card_of(&actions).sections,
         [
-            "## Guild Members\n4 members, 2 online.".to_string(),
-            "### Guild Master\n🟢 TIDEWATERRRRRRRR\n\
-             ### Officer\n🟢 Steve\n\
-             ### Member\nAlex, Bob"
+            "**4 members**".to_string(),
+            "**Guild Master** · 1\n🟢**TIDEWATERRRRRRRR**\n\n\
+             **Officer** · 1\n🟢**Steve**\n\n\
+             **Member** · 2\nAlex · Bob"
                 .to_string(),
+            "-# Quiet Harbor Lanterns · 2 online".to_string(),
         ]
     );
 }
@@ -64,10 +65,7 @@ fn list_counts_a_guild_of_one_member_in_the_singular() {
     ]);
     let later = read_list(&mut core, alone, now);
     let actions = core.handle(slash("list", 9, "t1"), later);
-    assert_eq!(
-        card_of(&actions).sections[0],
-        "## Guild Members\n1 member, 1 online."
-    );
+    assert_eq!(card_of(&actions).sections[0], "**1 member**");
 }
 
 #[test]
@@ -77,10 +75,7 @@ fn a_private_message_with_dots_adds_nobody_to_the_member_list() {
     list.insert(5, listed("From [VIP] Mallory: [MVP] Mallory ●  ", &[true]));
     let later = read_list(&mut core, list, now);
     let actions = core.handle(slash("list", 9, "t1"), later);
-    assert_eq!(
-        card_of(&actions).sections[0],
-        "## Guild Members\n4 members, 2 online."
-    );
+    assert_eq!(card_of(&actions).sections[0], "**4 members**");
 }
 
 // A dot that lost its color shows fewer online names than the online count, so the old list
@@ -106,10 +101,7 @@ fn a_member_list_whose_online_dots_do_not_add_up_keeps_the_old_one() {
     list[count] = line("Online Members: 2");
     feed(&mut core, list, later + Duration::from_secs(6));
     let actions = core.handle(slash("list", 9, "t1"), later + Duration::from_secs(6));
-    assert_eq!(
-        card_of(&actions).sections[0],
-        "## Guild Members\n4 members, 2 online."
-    );
+    assert_eq!(card_of(&actions).sections[0], "**4 members**");
 }
 
 // The login's read of the member list is on its way.
@@ -169,43 +161,84 @@ fn a_guild_of_125_members_with_the_longest_names_fits_in_one_message() {
     let (mut core, later) = full_guild_core(&names, list);
     let actions = core.handle(slash("list", 9, "t1"), later);
     let card = card_of(&actions);
-    assert_eq!(
-        card.sections[0],
-        "## Guild Members\n125 members, 125 online."
-    );
+    assert_eq!(card.sections[0], "**125 members**");
     for name in &names {
-        assert!(card.sections[1].contains(&format!("🟢 {name}")), "{name}");
+        assert!(
+            card.sections[1].contains(&format!("🟢**{name}**")),
+            "{name}"
+        );
     }
     // Discord allows 4000 characters of text in a message with layout components.
     assert!(text_length(card) <= 4000, "{}", text_length(card));
 }
 
+// The longest names that differ: 12 underscores, each with its escape, and a number.
+fn underscored(index: usize) -> String {
+    format!("{}{index:04}", "_".repeat(12))
+}
+
 #[test]
-fn online_names_with_uploaded_marks_end_in_a_count_of_the_rest_within_the_text_limit() {
-    let (names, list) = full_guild(|index| format!("LongestNameN{index:04}"));
-    let (mut core, later) = full_guild_core(&names, list);
-    list_long_marks(&mut core, later);
-    let actions = core.handle(slash("list", 9, "t1"), later);
-    let card = card_of(&actions);
-    // Each name takes 48 bytes with its mark and the comma before it, so 81 fit after the 41 of
-    // the summary, the heading, and room for the last line.
-    let last = "<:online:1200000000000000003> LongestNameN0080\nand 44 more.";
-    assert!(card.sections[1].ends_with(last), "{}", card.sections[1]);
-    assert!(text_length(card) <= 4000, "{}", text_length(card));
+fn a_full_guild_past_the_text_limit_shows_every_name_without_the_dots_and_the_bold() {
+    for (names, long_marks) in [
+        (full_guild(|index| format!("LongestNameN{index:04}")), true),
+        (full_guild(underscored), false),
+    ] {
+        let (names, list) = names;
+        let (mut core, later) = full_guild_core(&names, list);
+        if long_marks {
+            list_long_marks(&mut core, later);
+        }
+        let actions = core.handle(slash("list", 9, "t1"), later);
+        let card = card_of(&actions);
+        let shown = names.join(" · ").replace('_', "\\_");
+        assert_eq!(
+            card.sections,
+            [
+                "**125 members**".to_string(),
+                format!("**Guild Master** · 125\n{shown}"),
+                "-# Quiet Harbor Lanterns · 125 online".to_string(),
+            ]
+        );
+        assert!(text_length(card) <= 4000, "{}", text_length(card));
+    }
 }
 
 #[test]
 fn names_past_the_text_limit_end_in_a_count_of_the_rest() {
-    let (names, list) = full_guild(|index| format!("{}{index:04}", "_".repeat(12)));
+    let (names, list) = full_guild(|index| format!("{}{index:02x}", "_".repeat(14)));
     let (mut core, later) = full_guild_core(&names, list);
     let actions = core.handle(slash("list", 9, "t1"), later);
     let card = card_of(&actions);
-    // Each name escapes its underscores and has the online dot, which counts as its 4 bytes, so
-    // it takes 33 bytes. After the 41 of the summary, the heading, and room for the last line,
-    // 112 names fit in 4000.
-    let last = format!("🟢 {}0111\nand 13 more.", "\\_".repeat(12));
+    // Each name takes 30 characters with its escapes, and 3 for the dot between two names. After
+    // the 15 and 37 of the first and the small line, the 23 of the heading, and the 12 of the last
+    // line, 118 names fit in 4000.
+    let last = format!(" · {}75\nand 7 more.", "\\_".repeat(14));
     assert!(card.sections[1].ends_with(&last), "{}", card.sections[1]);
     assert!(text_length(card) <= 4000, "{}", text_length(card));
+}
+
+// Hypixel names the guild at the top of each list, so only a list without that line shows it.
+#[test]
+fn list_without_a_known_guild_name_ends_with_the_number_alone() {
+    let (mut core, now) = steve_known();
+    let mut list = four_members();
+    list.remove(1);
+    let later = read_list(&mut core, list, now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(card_of(&actions).sections[2], "-# 2 online");
+}
+
+#[test]
+fn list_escapes_the_guilds_name() {
+    let (mut core, now) = steve_known();
+    let mut list = four_members();
+    list[1] = line("Guild Name: _Ember_Fall_");
+    let later = read_list(&mut core, list, now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections[2],
+        "-# \\_Ember\\_Fall\\_ · 2 online"
+    );
 }
 
 #[test]
@@ -213,7 +246,7 @@ fn list_from_a_bridge_channel_stays_out_of_the_game() {
     let (mut core, now) = steve_known();
     let later = read_list(&mut core, four_members(), now);
     let actions = core.handle(slash_in(GUILD_CHANNEL, "list", None), later);
-    assert!(matches!(card_of(&actions).sections[..], [_, _]));
+    assert!(matches!(card_of(&actions).sections[..], [_, _, _]));
     assert_eq!(sends_over_time(&mut core, actions, later), []);
 }
 
@@ -284,12 +317,13 @@ fn a_player_whom_mojang_cannot_name_shows_by_the_name_of_the_join() {
     assert_eq!(
         card_of(&actions).sections,
         [
-            "## Guild Members\n5 members, 2 online.".to_string(),
-            "### Guild Master\n🟢 TIDEWATERRRRRRRR\n\
-             ### Officer\n🟢 Steve\n\
-             ### Member\nAlex, Bob\n\
-             ### Rank not known yet\nStevie"
+            "**5 members**".to_string(),
+            "**Guild Master** · 1\n🟢**TIDEWATERRRRRRRR**\n\n\
+             **Officer** · 1\n🟢**Steve**\n\n\
+             **Member** · 2\nAlex · Bob\n\n\
+             **Rank not known yet** · 1\nStevie"
                 .to_string(),
+            "-# Quiet Harbor Lanterns · 2 online".to_string(),
         ]
     );
 }
@@ -305,10 +339,7 @@ fn requests_while_a_read_is_on_its_way_join_it() {
     feed(&mut core, four_members(), now + Duration::from_secs(6));
     guild_info_sent(&mut core, now + Duration::from_secs(6));
     let answered = core.handle(slash("list", 9, "t1"), now + Duration::from_secs(11));
-    assert_eq!(
-        card_of(&answered).sections[0],
-        "## Guild Members\n4 members, 2 online."
-    );
+    assert_eq!(card_of(&answered).sections[0], "**4 members**");
 }
 
 const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
@@ -361,10 +392,7 @@ fn a_guild_level_up_while_the_member_list_is_read_is_posted_and_the_list_still_r
     feed(&mut core, four_members(), now + Duration::from_secs(6));
     guild_info_sent(&mut core, now + Duration::from_secs(6));
     let actions = core.handle(slash("list", 9, "t1"), now + Duration::from_secs(11));
-    assert_eq!(
-        card_of(&actions).sections[0],
-        "## Guild Members\n4 members, 2 online."
-    );
+    assert_eq!(card_of(&actions).sections[0], "**4 members**");
 }
 
 // Nobody asks for a player here, so a read of a profile would be a lookup on a schedule.
@@ -435,7 +463,7 @@ fn a_transfer_of_the_guild_master_rank_reads_the_list_with_the_new_ranks() {
     let before = core.handle(slash("list", 9, "t1"), later);
     assert_eq!(
         card_of(&before).sections[1],
-        "### Guild Master\n🟢 Alex\n### Officer\n🟢 Steve"
+        "**Guild Master** · 1\n🟢**Alex**\n\n**Officer** · 1\n🟢**Steve**"
     );
     let transfer = line("[MVP+] Alex transferred Guild Master rank to [MVP+] Steve");
     let transferred = core.handle(transfer, later);
@@ -445,6 +473,6 @@ fn a_transfer_of_the_guild_master_rank_reads_the_list_with_the_new_ranks() {
     let after = core.handle(slash("list", 9, "t2"), later + Duration::from_secs(10));
     assert_eq!(
         card_of(&after).sections[1],
-        "### Guild Master\n🟢 Steve\n### Officer\n🟢 Alex"
+        "**Guild Master** · 1\n🟢**Steve**\n\n**Officer** · 1\n🟢**Alex**"
     );
 }
