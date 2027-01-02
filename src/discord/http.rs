@@ -375,13 +375,13 @@ async fn limited<T: Unpin>(
     loop {
         let Numbered {
             number,
-            client: used,
+            client: sender,
         } = client.current.borrow().clone();
         let newest = client.current.subscribe();
-        let mut current = Try::new(&used, request, move |last| {
+        let mut current = Try::new(&sender, request, move |last| {
             newest.borrow().number == number && last.is_none_or(|last| last.elapsed() >= pause)
         });
-        if let Some(result) = finished(&used, request, &mut current).await {
+        if let Some(result) = finished(&sender, request, &mut current).await {
             // The try that timed out keeps its turn in the rate limiter until it is dropped, so the
             // next request of its queue already finds the new client.
             return result
