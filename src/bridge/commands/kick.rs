@@ -1,3 +1,4 @@
+use super::approval_cards::RequestWords;
 use super::guild::{
     Credited, Done, Guild, GuildInput, LineError, NameCheck, RankChange, Reply, Second, in_guild,
     names_player, officer, plain, player,
@@ -18,6 +19,13 @@ const PLAIN_UUID_LENGTH: usize = 32;
 pub const KICK: Definition = Definition {
     limit: Some(DailyLimit::Kick),
     approval: Some(Settings::kick_approval),
+    request: Some(&RequestWords {
+        asks: "Kick",
+        noun: "kick",
+        doing: "Kicking",
+        done: "kicked",
+        place: " from the guild",
+    }),
     ..officer(
         "kick",
         "Kick",

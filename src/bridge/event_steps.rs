@@ -61,7 +61,7 @@ impl Core {
         actions.extend(self.expire_bans(now));
         actions.extend(self.save_linked_mutes(now));
         if !stopping {
-            actions.extend(self.ban_cards_tick());
+            actions.extend(self.ban_cards_tick(now));
         }
         actions.extend(self.expire_inactivity_notices(now));
         actions.extend(self.join_checks_tick(now));

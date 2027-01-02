@@ -1,3 +1,4 @@
+use super::approval_cards::RequestWords;
 use super::guild::{
     Done, Guild, GuildInput, LineError, RankChange, Reply, in_guild, names_player, officer, plain,
     player,
@@ -10,8 +11,17 @@ use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::line_parser::Subject;
 
+pub(super) const DEMOTION: &RequestWords = &RequestWords {
+    asks: "Demote",
+    noun: "demotion",
+    doing: "Demoting",
+    done: "demoted",
+    place: "",
+};
+
 pub const DEMOTE: Definition = Definition {
     approval: Some(Settings::demote_approval),
+    request: Some(DEMOTION),
     ..officer(
         "demote",
         "Demote",

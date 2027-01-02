@@ -51,16 +51,18 @@ fn a_restart_ends_each_kept_request() {
     assert_eq!(
         core.handle(Event::Tick, Instant::now()),
         [
-            Action::EditMessage {
-                message: post(),
-                card: answer(
-                    "Demote",
-                    "This request ended, because the bridge restarted.",
-                    YELLOW
-                ),
-                enabled: true,
-                pings: Vec::new(),
-            },
+            known(
+                Action::EditMessage {
+                    message: post(),
+                    card: untitled(
+                        "### This request ended\n**Command** · /demote Steve\nThe bridge restarted, so the command did not run.\n-# Requested by <@7>",
+                        YELLOW
+                    ),
+                    enabled: false,
+                    pings: Vec::new(),
+                },
+                STEVE
+            ),
             log_entry(
                 "⌨️",
                 "Request expired",

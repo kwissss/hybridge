@@ -182,7 +182,7 @@ fn the_approval_request_has_the_name() {
     let (mut core, now) = ready_core_with((asks, ranked_kept()));
     read_ranks(&mut core, now);
     let actions = untagged(core.handle(officer_slash("demote", &[IN_CAPITALS], "t1"), now));
-    let request = waits(600, "Demote", "/demote Steve");
+    let request = waits(600, "Demote Steve?", "");
     assert!(actions.contains(&request), "{actions:?}");
 }
 

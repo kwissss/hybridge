@@ -45,6 +45,8 @@ pub(super) struct OfficerAction {
     pub(super) question: Option<Question>,
     // Checked against the officer's rank limit, until the officer passes it.
     pub(super) rank: Option<RankAsked>,
+    // The rank of a /setrank that demotes, once it passes that limit.
+    pub(super) lower_rank: Option<Rank>,
     pub(super) work: Work,
     // Where the outcome in the game goes, once the action runs.
     pub(super) reply: Option<Reply>,
@@ -156,6 +158,7 @@ impl OfficerAction {
             approval: Approval::NotNeeded,
             question: None,
             rank: None,
+            lower_rank: None,
             work,
             reply: None,
             invitation: None,
@@ -187,15 +190,6 @@ impl OfficerAction {
             self.command = format!("/{} {name}{rest}", self.definition.name).into();
         }
         self.player = name;
-    }
-
-    // What the second officer sees once their approval starts the action.
-    pub(super) fn running(&self) -> String {
-        let approver = match self.approval {
-            Approval::By(approver) => format!("<@{approver}>"),
-            _ => String::new(),
-        };
-        format!("{approver} approved it. Running {}…", self.command)
     }
 }
 
@@ -243,14 +237,14 @@ impl EntryCommand for OfficerAction {
         let line = outcome.text().to_string();
         let explain = guild::of(self.definition).explain;
         let outcome = outcome.map(|line| explain(&self.player, line));
-        let card = core.outcome_card(&self, &line, &outcome);
         let saved = core.keep_invite(&self, &outcome, now);
         let ended = core.invited_from_card(&self, &outcome);
         if !matches!(outcome, Outcome::Answered(_)) {
             core.left_open(&self);
         }
+        let reply = self.reply.clone();
+        let answer = reply.and_then(|reply| core.answer_outcome(reply, &self, &line, &outcome));
         let audit = self.outcome_entry(outcome, core.guild_ranks(), core.wall_time(now));
-        let answer = (self.reply).and_then(|reply| core.answer_officer(reply, card));
         (answer.into_iter())
             .chain([audit])
             .chain(saved)

@@ -1,4 +1,6 @@
-use super::approvals::{SECOND_OFFICER, press_by, waits, with_approval};
+use super::approvals::{
+    SECOND_OFFICER, posted_request, press_by, request_edit, taken, waits, with_approval,
+};
 use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
@@ -102,30 +104,30 @@ fn each_entry_point_posts_the_same_approval_request() {
             "slash demote",
             officer_slash("demote", &["Steve"], "t1"),
             600,
-            "Demote",
-            "/demote Steve",
+            "Demote Steve?",
+            "",
         ),
         (
             "slash ban",
             officer_slash("ban", &["Steve", "spam"], "t1"),
             600,
-            "Ban",
-            "/ban Steve spam",
+            "Ban Steve from the guild?",
+            "**Reason** · spam\n",
         ),
         (
             "Bans page",
             bans_page_form(&["Steve", "spam"]),
             901,
-            "Ban",
-            "/ban Steve spam",
+            "Ban Steve from the guild?",
+            "**Reason** · spam\n",
         ),
     ];
-    for (label, event, id, title, command) in rows {
+    for (label, event, id, heading, facts) in rows {
         let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
         read_ranks(&mut core, now);
         open_bans_page(&mut core, now);
         let actions = untagged(core.handle(event, now));
-        assert_eq!(actions[1..], [waits(id, title, command)], "{label}");
+        assert_eq!(actions[1..], [waits(id, heading, facts)], "{label}");
         let Action::Respond { response, .. } = &actions[0] else {
             panic!("{label}: {actions:?}");
         };
@@ -153,7 +155,8 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
     }
     core.handle(second, now);
     let alex = format!(r#"{{"id":"{}","name":"Alex"}}"#, uuid_for("Alex"));
-    core.handle(fetched(Fetch::UuidOfName("alex".into()), &alex), now);
+    let asked = core.handle(fetched(Fetch::UuidOfName("alex".into()), &alex), now);
+    posted_request(&mut core, &asked, now);
     core.handle(
         press_by("approve:600", SECOND_OFFICER, ADMIN_ROLE, "b1"),
         now,
@@ -164,12 +167,17 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
         now,
     );
     assert_eq!(
-        actions[..3],
+        actions[..4],
         [
-            Action::Respond {
-                interaction: interaction(700, "b2"),
-                response: Response::UpdateCard(refused_card("<@7> reached their daily limit.")),
-            },
+            taken("b2"),
+            known(
+                request_edit(
+                    "### The ban of Alex failed\n**Reason for the ban** · spam\n**Why** · <@7> reached their daily limit.\n-# Requested by <@7> · Approved by <@9> <t:1700000002:R>",
+                    RED,
+                    true
+                ),
+                ALEX
+            ),
             refusal_at("/ban Alex spam", text, Some(ALEX), 2),
             limit_alert("/ban Alex spam", "1 ban", Some(ALEX), 2),
         ]

@@ -2,9 +2,10 @@ use std::num::NonZeroU64;
 
 use super::cards::YELLOW;
 use super::commands::guild;
+use super::guild_commands::Outcome;
 use super::head_emojis::HEAD_GAP;
 use super::officer_actions::OfficerAction;
-use super::officer_answers::answer_card;
+use super::officer_answers::{Refusal, answer_card};
 use super::refusals::HOURGLASS;
 use super::{Action, Card, Core, Interaction, MessageRef, Response};
 
@@ -17,8 +18,9 @@ pub(super) enum Reply {
     // The name check form, or the red button of a question without one, whose answer replaces
     // the question.
     NameCheck(Interaction),
-    // A second officer's press on the approval request, whose answer replaces the request.
-    Approved(Interaction),
+    // The approval request with this ID, which a second officer approved. Its card shows how the
+    // action ends.
+    Approved(NonZeroU64),
     // A response that was deferred or already shown, which the answer edits.
     Deferred(Interaction),
     // A command with the prefix in a bridge channel, which a reply in the channel answers.
@@ -37,15 +39,15 @@ pub(super) enum Reply {
 impl Reply {
     // The ID that a question or an approval request waits under. None for an origin that cannot
     // ask, because no interaction carries its buttons: a command with the prefix, which only
-    // /g invite is and which asks nothing, and the purge, whose kicks ask nothing.
+    // /g invite is and which asks nothing, and the purge and an approved request, whose actions
+    // ask nothing.
     pub(super) fn asks(&self) -> Option<NonZeroU64> {
         match self {
             Reply::New(interaction)
             | Reply::NameCheck(interaction)
-            | Reply::Approved(interaction)
             | Reply::Deferred(interaction)
             | Reply::Card { interaction, .. } => Some(interaction.id),
-            Reply::Message(_) | Reply::Purge => None,
+            Reply::Approved(_) | Reply::Message(_) | Reply::Purge => None,
         }
     }
 
@@ -69,59 +71,35 @@ impl Reply {
             | Reply::Card { .. } => (None, self),
         }
     }
-
-    // As runs_now, but a new slash command defers, because the outcome comes later from the
-    // game.
-    pub(super) fn runs_in_game(self, action: &OfficerAction) -> (Option<Action>, Reply) {
-        if let Reply::New(_) = self {
-            return self.waits();
-        }
-        self.runs_now(action)
-    }
-
-    // The line while the action runs, which replaces the name check's question or the approval
-    // request, and the reply that its outcome goes to.
-    pub(super) fn runs_now(self, action: &OfficerAction) -> (Option<Action>, Reply) {
-        let replace = |interaction: Interaction, card: Card| {
-            let running = Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::UpdateCard(card),
-            };
-            (Some(running), Reply::Deferred(interaction))
-        };
-        match self {
-            Reply::NameCheck(interaction) => {
-                let doing = guild::name_check(action.definition).doing;
-                let text = format!("{HOURGLASS}{HEAD_GAP}{doing} {}…", action.shown_player());
-                replace(interaction, answer_card(text, YELLOW))
-            }
-            Reply::Approved(interaction) => {
-                let title = action.definition.title;
-                replace(interaction, Card::titled(title, &action.running(), YELLOW))
-            }
-            Reply::New(_)
-            | Reply::Deferred(_)
-            | Reply::Message(_)
-            | Reply::Purge
-            | Reply::Card { .. } => (None, self),
-        }
-    }
-
-    // The answer goes to a second officer, who did not ask.
-    pub(super) fn to_approver(&self) -> bool {
-        match self {
-            Reply::Approved(_) => true,
-            Reply::New(_)
-            | Reply::NameCheck(_)
-            | Reply::Deferred(_)
-            | Reply::Message(_)
-            | Reply::Purge
-            | Reply::Card { .. } => false,
-        }
-    }
 }
 
 impl Core {
+    // The line while the action runs in the game, and the reply that its outcome goes to. A new
+    // slash command defers, because the outcome comes later. The line replaces the question of
+    // the name check, and shows on the card of an approved request.
+    pub(super) fn runs_in_game(
+        &mut self,
+        reply: Reply,
+        action: &OfficerAction,
+    ) -> (Option<Action>, Reply) {
+        match reply {
+            Reply::New(_) => reply.waits(),
+            Reply::NameCheck(interaction) => {
+                let doing = guild::name_check(action.definition).doing;
+                let text = format!("{HOURGLASS}{HEAD_GAP}{doing} {}…", action.shown_player());
+                let running = Action::Respond {
+                    interaction: interaction.clone(),
+                    response: Response::UpdateCard(answer_card(text, YELLOW)),
+                };
+                (Some(running), Reply::Deferred(interaction))
+            }
+            Reply::Approved(id) => (self.approved_runs(id), reply),
+            Reply::Deferred(_) | Reply::Message(_) | Reply::Purge | Reply::Card { .. } => {
+                (None, reply)
+            }
+        }
+    }
+
     // The question before the action runs, with its red button and Cancel under `id`. The member card
     // draws its own buttons under its line.
     pub(super) fn ask_officer(
@@ -136,7 +114,7 @@ impl Core {
                 interaction,
                 response: Response::PrivateCard(question),
             }),
-            Reply::NameCheck(interaction) | Reply::Approved(interaction) => Some(Action::Respond {
+            Reply::NameCheck(interaction) => Some(Action::Respond {
                 interaction,
                 response: Response::UpdateCard(question),
             }),
@@ -148,7 +126,7 @@ impl Core {
                 self.card_asks(panel, card, id, command, &question);
                 None
             }
-            Reply::Message(_) | Reply::Purge => None,
+            Reply::Approved(_) | Reply::Message(_) | Reply::Purge => None,
         }
     }
 
@@ -163,7 +141,7 @@ impl Core {
                 }),
                 Reply::Deferred(interaction),
             ),
-            Reply::NameCheck(interaction) | Reply::Approved(interaction) => (
+            Reply::NameCheck(interaction) => (
                 Some(Action::Respond {
                     interaction: interaction.clone(),
                     response: Response::UpdateCard(card),
@@ -178,7 +156,7 @@ impl Core {
                 Reply::Deferred(interaction),
             ),
             Reply::Message(origin) => (Some(origin.reply(card)), reply),
-            Reply::Purge => (None, reply),
+            Reply::Approved(_) | Reply::Purge => (None, reply),
             Reply::Card {
                 panel,
                 card: opened,
@@ -198,13 +176,11 @@ impl Core {
                 interaction,
                 response: Response::PrivateCard(card),
             }),
-            Reply::Approved(interaction) => Some(Action::Respond {
-                interaction,
-                response: Response::UpdateCard(card),
-            }),
             Reply::Deferred(interaction) => Some(Action::EditResponse { interaction, card }),
             Reply::Message(origin) => Some(origin.reply(card)),
-            Reply::Purge => None,
+            // The card of an approved request ends through `refuse_officer`, `answer_outcome`, and
+            // `run_ban`, because it has its own look.
+            Reply::Approved(_) | Reply::Purge => None,
             Reply::Card {
                 panel,
                 card: opened,
@@ -214,5 +190,28 @@ impl Core {
                 None
             }
         }
+    }
+
+    pub(super) fn refuse_officer(&mut self, reply: Reply, refusal: Refusal) -> Option<Action> {
+        if let Reply::Approved(id) = reply {
+            return self.approved_failed(id, refusal.logged);
+        }
+        let card = self.refusal(refusal);
+        self.answer_officer(reply, card)
+    }
+
+    // The outcome in the game, with Hypixel's own line if there is one.
+    pub(super) fn answer_outcome(
+        &mut self,
+        reply: Reply,
+        action: &OfficerAction,
+        line: &str,
+        outcome: &Outcome,
+    ) -> Option<Action> {
+        if let Reply::Approved(id) = reply {
+            return self.approved_answered(id, action, line, outcome);
+        }
+        let card = self.outcome_card(action, line, outcome);
+        self.answer_officer(reply, card)
     }
 }

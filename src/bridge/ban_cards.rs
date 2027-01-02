@@ -1,23 +1,26 @@
 use std::num::NonZeroU64;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::bans::Ban;
-use super::cards::{GREEN, YELLOW};
-use super::commands::{ModerationCommand, failure_card, kick};
+use super::cards::{GREEN, YELLOW, unix};
+use super::commands::{ModerationCommand, kick};
 use super::discord_text::OutsideText;
 use super::editable_post::EditablePost;
 use super::limits::DailyLimit;
 use super::member_list::Membership;
 use super::officer_actions::{Asker, OfficerAction};
+use super::officer_answers::reason_fact;
 use super::officer_replies::Reply;
 use super::posts::Owner;
 use super::{
-    Action, Button, ButtonKind, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
+    Action, Button, ButtonKind, Card, Core, MessageRef, Part, PlayerUuid, Post, PostOutcome, Press,
+    Response,
 };
 
 const KICK: &str = "ban-kick:";
-const TITLE: &str = "Banned player";
-const CARD_ENDED: &str = "This card ended. If the player is still in the guild, use /kick.";
+// The wait before the next try of a card that Discord refused.
+const TRY_AGAIN: Duration = Duration::from_secs(3600);
+const CARD_ENDED: &str = "This card ended. If the player is still in the guild, use `/kick`.";
 
 pub(super) fn ban_kick_button(id: &str) -> Option<PlayerUuid> {
     PlayerUuid::parse(id.strip_prefix(KICK)?)
@@ -31,6 +34,10 @@ pub struct BanCard {
     pub post: MessageRef,
 }
 
+fn banned_by(ban: &Ban) -> String {
+    format!("-# Banned by <@{}> <t:{}:R>", ban.officer, unix(ban.at))
+}
+
 struct Posted {
     uuid: PlayerUuid,
     post: EditablePost,
@@ -42,6 +49,8 @@ pub struct BanCards {
     // Bans left to an officer that need a card, until the member list shows the player and a
     // channel can take the card.
     due: Vec<PlayerUuid>,
+    // The players whose card Discord refused, with the time of the next try.
+    refused: Vec<(Instant, PlayerUuid)>,
 }
 
 impl BanCards {
@@ -60,6 +69,7 @@ impl BanCards {
                     post: EditablePost::from_store(post),
                 })
                 .collect(),
+            refused: Vec::new(),
         }
     }
 
@@ -80,17 +90,27 @@ impl Core {
     // Discord. If it was a kick, its player may be banned and stay in the guild.
     pub(super) fn left_open(&mut self, action: &OfficerAction) {
         let kick = matches!(action.definition.limit, Some(DailyLimit::Kick));
-        let Some(uuid) = action.player_uuid().filter(|_| kick) else {
-            return;
-        };
+        if let Some(uuid) = action.player_uuid().filter(|_| kick) {
+            self.ban_card_due(uuid);
+        }
+    }
+
+    pub(super) fn ban_card_due(&mut self, uuid: PlayerUuid) {
         let cards = &mut self.ban_cards;
+        cards.refused.retain(|(_, refused)| *refused != uuid);
         if !cards.due.contains(&uuid) && !cards.posted.iter().any(|card| card.uuid == uuid) {
             cards.due.push(uuid);
         }
     }
 
-    pub(super) fn ban_cards_tick(&mut self) -> Vec<Action> {
+    pub(super) fn ban_cards_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = self.end_ban_cards();
+        let (bans, refused) = (&self.bans, &mut self.ban_cards.refused);
+        refused.retain(|(_, uuid)| bans.left_to_officer(*uuid).is_some());
+        let again: Vec<_> = refused.extract_if(.., |(at, _)| now >= *at).collect();
+        for (_, uuid) in again {
+            self.ban_card_due(uuid);
+        }
         actions.extend(self.post_due_ban_cards());
         actions
     }
@@ -114,10 +134,13 @@ impl Core {
     fn ended_ban_card(&self, uuid: PlayerUuid) -> Card {
         let name = self.shown_name(&uuid);
         let text = match self.bans.of(uuid) {
-            Some(_) => format!("**{name}** is no longer in the guild."),
-            None => format!("The ban of **{name}** ended."),
+            Some(ban) => format!(
+                "### {name} is no longer in the guild\n**Reason for the ban** · {}\n{}",
+                OutsideText::from(&ban.reason),
+                banned_by(ban)
+            ),
+            None => format!("### The ban of {name} ended"),
         };
-        let text = format!("**{TITLE}**\n{text}");
         Card::in_depth(GREEN, Some(uuid), vec![text], Vec::new())
     }
 
@@ -131,7 +154,7 @@ impl Core {
         let Some(ban) = self.bans.left_to_officer(uuid) else {
             return vec![Action::Respond {
                 interaction: press.interaction,
-                response: Response::UpdateCard(failure_card(TITLE, CARD_ENDED)),
+                response: Response::PrivateCard(self.refusal(CARD_ENDED)),
             }];
         };
         let kick = ModerationCommand {
@@ -148,11 +171,15 @@ impl Core {
     pub(super) fn ban_card_posted(
         &mut self,
         uuid: PlayerUuid,
-        message: Option<MessageRef>,
+        outcome: PostOutcome,
+        now: Instant,
     ) -> Vec<Action> {
         let posted = &mut self.ban_cards.posted;
-        let Some(message) = message else {
+        let Some(message) = outcome.message() else {
             posted.retain(|card| card.uuid != uuid);
+            if outcome == PostOutcome::Failed {
+                self.ban_cards.refused.push((now + TRY_AGAIN, uuid));
+            }
             return vec![];
         };
         let card = posted.iter_mut().find(|card| card.uuid == uuid);
@@ -199,10 +226,10 @@ impl Core {
 
     fn ban_card(&self, ban: &Ban) -> Card {
         let text = format!(
-            "**{TITLE}**\n**{}** is banned but still in the guild.\nBanned by <@{}>. Reason: {}",
+            "### {} is banned but still in the guild\n{}\n{}",
             self.shown_name(&ban.uuid),
-            ban.officer,
-            OutsideText::from(&ban.reason)
+            reason_fact(&ban.reason),
+            banned_by(ban)
         );
         let kick = Button {
             id: format!("{KICK}{}", ban.uuid),

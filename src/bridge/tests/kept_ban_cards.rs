@@ -1,5 +1,5 @@
 use super::ban_cards::{
-    CARD, LEFT, LIFTED, ban_card, card_posted, edits, ended, posts, steve_banned,
+    CARD, LEFT, LIFTED, ban_card_at, card_posted, edits, ended, posts, steve_banned,
 };
 use super::bans::{ban, steve_a_member};
 use super::members_page::{feed, officer_opens};
@@ -11,6 +11,11 @@ fn left_to_officer() -> Ban {
         left_to_officer: true,
         ..ban("griefing", None)
     }
+}
+
+// The ban of `left_to_officer` is a second older than the one of `steve_banned`.
+fn left_text() -> String {
+    LEFT.replace("1700000003", "1700000002")
 }
 
 // The next member list after the first one, 2 minutes later.
@@ -28,7 +33,10 @@ fn a_restart_posts_one_ban_card_for_a_banned_player_who_is_still_in_the_guild() 
         bans: vec![left_to_officer()],
         ..ranked_kept()
     });
-    assert_eq!(posts(feed(&mut core, steve_a_member(), now)), [ban_card()]);
+    assert_eq!(
+        posts(feed(&mut core, steve_a_member(), now)),
+        [ban_card_at(2)]
+    );
     assert_eq!(posts(next_list(&mut core, steve_a_member(), now)), []);
 }
 
@@ -61,7 +69,10 @@ fn a_ban_card_waits_for_a_channel_that_the_bot_can_post_in() {
     });
     core.handle(officer_channel(false), now);
     assert_eq!(posts(feed(&mut core, steve_a_member(), now)), []);
-    assert_eq!(posts(core.handle(officer_channel(true), now)), [ban_card()]);
+    assert_eq!(
+        posts(core.handle(officer_channel(true), now)),
+        [ban_card_at(2)]
+    );
 }
 
 fn kept_card() -> BanCard {
@@ -102,14 +113,14 @@ fn a_ban_card_from_before_a_restart_stays_the_only_one_and_ends() {
     let (mut core, now) = ready_core_with(kept(vec![left_to_officer()]));
     assert_eq!(posts(feed(&mut core, steve_a_member(), now)), []);
     let left = core.handle(line("[VIP] Steve left the guild!"), now);
-    assert_eq!(edits(left), [ended(LEFT)]);
+    assert_eq!(edits(left), [ended(&left_text())]);
     // Steve left while the bridge was off, so the first member list ends the card.
     let (mut core, now) = ready_core_with(kept(vec![left_to_officer()]));
     let mut actions = Vec::new();
     for text in ONLINE_LIST {
         actions.extend(core.handle(line(text), now));
     }
-    assert_eq!(edits(actions), [ended(LEFT)]);
+    assert_eq!(edits(actions), [ended(&left_text())]);
     // The ban ended while the bridge was off.
     let over = Ban {
         until: Some(wall(0) - Duration::from_secs(1)),

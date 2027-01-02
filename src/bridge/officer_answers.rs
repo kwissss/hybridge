@@ -30,7 +30,15 @@ pub struct HypixelAnswer<'a> {
     uuid: Option<PlayerUuid>,
 }
 
-impl HypixelAnswer<'_> {
+impl<'a> HypixelAnswer<'a> {
+    pub(super) fn new(action: &'a OfficerAction, line: &'a str) -> Self {
+        Self {
+            line,
+            player: &action.player,
+            uuid: action.player_uuid(),
+        }
+    }
+
     pub(super) fn player(&self) -> String {
         bold_player(self.uuid, self.player)
     }
@@ -39,6 +47,10 @@ impl HypixelAnswer<'_> {
     // Hypixel can know the player by an older name, which the current one replaces. None when the
     // part is no player.
     pub(super) fn named(&self, part: &str) -> Option<String> {
+        Some(bold_player(self.uuid, self.ranked(part)?))
+    }
+
+    fn ranked(&self, part: &str) -> Option<String> {
         let part = part.strip_suffix('!').unwrap_or(part);
         let name = skip_bracketed(part);
         if !valid_player_name(name) {
@@ -49,7 +61,15 @@ impl HypixelAnswer<'_> {
             true => name,
             false => self.player,
         };
-        Some(bold_player(self.uuid, format!("{rank}{name}")))
+        Some(format!("{rank}{name}"))
+    }
+
+    // The player of a line such as "[VIP] Steve was kicked from the guild by …", for a card with
+    // the large head.
+    pub(super) fn ranked_player(&self) -> OutsideText {
+        let named = self.line.split_once(" was ");
+        let ranked = named.and_then(|(player, _)| self.ranked(player));
+        ranked.unwrap_or_else(|| self.player.into()).into()
     }
 
     // The player whom the line names between the two texts, when it has nothing else.
@@ -147,11 +167,7 @@ impl Core {
         outcome: &Outcome,
     ) -> Card {
         let guild = guild::of(action.definition);
-        let answer = HypixelAnswer {
-            line,
-            player: &action.player,
-            uuid: action.player_uuid(),
-        };
+        let answer = HypixelAnswer::new(action, line);
         match outcome {
             Outcome::Answered(_) => {
                 let (text, color) = (guild.success)(&answer);

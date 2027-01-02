@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use super::approval_cards::RequestWords;
 use super::{Argument, Definition, Kind, Level, MEMBER_OR_UUID, ModerationCommand, Run};
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::{Action, Core, Settings};
@@ -24,6 +25,13 @@ pub const BAN: Definition = Definition {
     ],
     limit: Some(DailyLimit::Ban),
     approval: Some(Settings::ban_approval),
+    request: Some(&RequestWords {
+        asks: "Ban",
+        noun: "ban",
+        doing: "Banning",
+        done: "banned",
+        place: " from the guild",
+    }),
     ..Definition::new(
         "ban",
         "Ban",

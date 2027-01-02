@@ -1,5 +1,6 @@
 pub(super) mod accept;
 mod accessory_power;
+mod approval_cards;
 pub(super) mod approvals;
 mod auctions;
 mod back;

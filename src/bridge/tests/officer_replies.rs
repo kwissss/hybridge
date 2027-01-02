@@ -1,4 +1,4 @@
-use super::approvals::{SECOND_OFFICER, press_by, with_approval};
+use super::approvals::{SECOND_OFFICER, posted_request, press_by, with_approval};
 use super::invites::{INVITED, named, prefix_invite};
 use super::member_card_buttons::{card_line, officer_presses, officer_submits, steve_picked};
 use super::moderation::{KICKED, officer_slash, press, submit};
@@ -14,6 +14,8 @@ enum Kind {
     Update,
     Deferred,
     Edit,
+    // The card of the approval request.
+    Request,
     Reply,
     Form,
     // The member card's line, on the redrawn panel.
@@ -33,6 +35,7 @@ fn kinds(actions: &[Action]) -> Vec<Kind> {
                 Response::Card(_) | Response::Suggestions(_) | Response::Unchanged => None,
             },
             Action::EditResponse { .. } => Some(Kind::Edit),
+            Action::EditMessage { .. } => Some(Kind::Request),
             Action::Reply { .. } => Some(Kind::Reply),
             Action::PanelRespond {
                 response: PanelResponse::Update(panel),
@@ -112,12 +115,13 @@ fn a_name_check_replaces_its_question_except_for_a_wrong_name() {
 #[test]
 fn an_approval_replaces_the_request_and_edits_it_with_the_outcome() {
     let (mut core, now) = ranked_core_with((with_approval(), ranked_kept()));
-    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    let asked = core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    posted_request(&mut core, &asked, now);
     let approve = press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9");
     let ran = core.handle(approve, now);
-    assert_eq!(kinds(&ran), [Kind::Update], "run");
+    assert_eq!(kinds(&ran), [Kind::Request], "run");
     let answered = core.handle(line(DEMOTED), now);
-    assert_eq!(kinds(&answered), [Kind::Edit], "outcome");
+    assert_eq!(kinds(&answered), [Kind::Request], "outcome");
 }
 
 #[test]
