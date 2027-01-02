@@ -96,7 +96,6 @@ pub(super) fn control_press(interaction: Interaction, control: impl Into<String>
         user: NonZeroU64::new(7).unwrap(),
         username: "alice".into(),
         name: "Alice".into(),
-        avatar: String::new(),
         roles: Vec::new(),
         manager: false,
         server: Some(SERVER),

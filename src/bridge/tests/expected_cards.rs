@@ -137,6 +137,28 @@ pub(super) fn unchecked_alert(player: &str, error: &str) -> Action {
     log_alert(AlertKind::BanCheckFailed, card)
 }
 
+// The link message or the sign-up message that Discord did not take.
+pub(super) fn not_posted(kind: AlertKind, header: &str, channel: u64, at: u64) -> Action {
+    let channel = format!("<#{channel}>");
+    let to_do = "Check that the bot can view and post in that channel.";
+    let facts = [("Channel", channel.as_str()), ("What to do", to_do)];
+    log_alert(kind, log_card("❌", header, RED, None, &facts, at))
+}
+
+// The same message once it is up without an ID.
+pub(super) fn not_updatable(
+    kind: AlertKind,
+    icon: &str,
+    header: &str,
+    channel: u64,
+    at: u64,
+) -> Action {
+    let channel = format!("<#{channel}>");
+    let to_do = "Delete the message. Hybridge posts a new one at the next restart.";
+    let facts = [("Channel", channel.as_str()), ("What to do", to_do)];
+    log_alert(kind, log_card(icon, header, YELLOW, None, &facts, at))
+}
+
 // An audit entry in one section beside the player's head: the title, the text, a labeled line
 // for each fact, and the footer with the player's UUID and the time, `at` seconds after the
 // tests' wall start.

@@ -2,7 +2,8 @@ use super::accounts::forcelink;
 use super::join_requests::JOINED;
 use super::offer_endings::offer_dm_closed_by_join;
 use super::offers::{
-    INVITED, audit, core_with_offer, core_with_offer_dm, dm_ref, ended, feed, info, saved_offers,
+    INVITED, core_with_offer, core_with_offer_dm, dm_ref, ended, feed, info, offer_ended,
+    saved_offers, slot_offered,
 };
 use super::player_links::{id, press};
 use super::*;
@@ -50,13 +51,10 @@ fn a_join_ends_each_offer_of_the_player_and_closes_both_dms() {
     let (mut core, now, second_dm) = core_with_two_offers();
     core.handle(posted(&second_dm, Some(second_dm_ref())), now);
     let joined = core.handle(line(JOINED), now);
-    let second_ended = audit(
-        "The offer of <@9> (Steve) ended, because they joined the guild.",
-        YELLOW,
-    );
+    let second_ended = offer_ended("Steve", 9, "They joined the guild.", 10);
     for expected in [
         offer_dm_closed_by_join(),
-        ended("they joined the guild"),
+        ended("They joined the guild.", 10),
         second_dm_closed_by_join(),
         second_ended,
         saved_offers(&[], vec![]),
@@ -95,7 +93,7 @@ fn a_join_that_ends_two_offers_gives_the_other_slot_to_the_next_player() {
     assert!(sent.contains(&guild_info_read()), "{sent:?}");
     let read = later + Duration::from_secs(6);
     let offered = feed(&mut core, info("Members: 124/125"), read);
-    let next = audit("Offered <@10> (Alex) a slot until <t:1700086421:f>.", GREEN);
+    let next = slot_offered(("Alex", ALEX), 10, 21);
     assert!(offered.contains(&next), "{offered:?}");
 }
 
@@ -107,7 +105,7 @@ fn a_join_that_ends_one_offer_reads_no_free_slots() {
     let later = now + Duration::from_secs(5);
     let joined = core.handle(line(JOINED), later);
     assert!(
-        joined.contains(&ended("they joined the guild")),
+        joined.contains(&ended("They joined the guild.", 7)),
         "{joined:?}"
     );
     let sent = sends_over_time(&mut core, joined, later);

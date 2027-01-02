@@ -234,7 +234,7 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
     assert_eq!(
         audits(&confirmed),
         [
-            "Rank rules · Members › Automatic ranks\n**Before:** none\n**After:** Member; Elite with 200 days in the guild"
+            "Rank rules · Members › Automatic ranks\n**Before** · none\n**After** · Member; Elite with 200 days in the guild"
         ]
     );
     // Automatic ranks are off, so nothing runs.

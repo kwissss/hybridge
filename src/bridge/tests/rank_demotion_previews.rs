@@ -85,7 +85,9 @@ fn turning_the_switch_on_shows_the_members_at_risk_and_confirm_gives_them_a_week
     let confirmed = core.handle(panel_press("auto_ranks:confirm", &[], "b3"), at);
     assert_eq!(
         audits(&confirmed),
-        ["Demotions for a lost place · Members › Automatic ranks\n**Before:** off\n**After:** on"]
+        [
+            "Demotions for a lost place · Members › Automatic ranks\n**Before** · off\n**After** · on"
+        ]
     );
     assert!(confirmed.contains(&Action::Save(Part::RanksAdopted(true))));
     // The run starts at once, and the places of the preview still count.
@@ -172,7 +174,9 @@ fn turning_the_switch_off_needs_no_preview() {
     let pressed = core.handle(panel_press(SWITCH, &[], "b1"), now);
     assert_eq!(
         audits(&pressed),
-        ["Demotions for a lost place · Members › Automatic ranks\n**Before:** on\n**After:** off"]
+        [
+            "Demotions for a lost place · Members › Automatic ranks\n**Before** · on\n**After** · off"
+        ]
     );
 }
 

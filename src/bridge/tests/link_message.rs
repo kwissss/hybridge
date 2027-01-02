@@ -244,10 +244,11 @@ fn a_link_message_that_cannot_be_posted_alerts() {
     let post = core.handle(both_channels(), now);
     assert_eq!(
         core.handle(posted(&post, None), now),
-        [alert(
+        [not_posted(
             AlertKind::LinkMessageNotPosted,
-            "Hybridge could not post the link message in <#80>. Check that the bot can view and post in that channel.",
-            RED
+            "Link message not posted",
+            80,
+            0
         )]
     );
 }
@@ -260,10 +261,12 @@ fn a_link_message_without_an_id_alerts_that_it_cannot_change() {
     let post = core.handle(both_channels(), now);
     assert_eq!(
         core.handle(Event::PostedWithoutId(tag_of(&post)), now),
-        [alert(
+        [not_updatable(
             AlertKind::LinkMessageWithoutId,
-            "The link message in <#80> is up, but Hybridge can't update it. You can delete it, because a new one comes at the next restart.",
-            YELLOW
+            "🔗",
+            "Link message can't be updated",
+            80,
+            0
         )]
     );
 }

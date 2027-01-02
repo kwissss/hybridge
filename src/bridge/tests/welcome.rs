@@ -106,7 +106,7 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
     let actions = core.handle(panel_press("toggle:joining.welcome", &[], "b1"), now);
     assert_eq!(
         audits(&actions),
-        ["Welcome message · Members › Joining\n**Before:** off\n**After:** on"]
+        ["Welcome message · Members › Joining\n**Before** · off\n**After** · on"]
     );
     let shown = text(panel_of(&actions));
     assert!(shown.contains("**↳ Welcome message**"), "{shown}");
@@ -146,7 +146,7 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
     assert_eq!(
         audits(&actions),
         [
-            "Welcome template · Members › Joining\n**Before:** `Welcome to the guild, {player}!`\n**After:** `Hi {player}, have fun`"
+            "Welcome template · Members › Joining\n**Before** · `Welcome to the guild, {player}!`\n**After** · `Hi {player}, have fun`"
         ]
     );
     assert_eq!(

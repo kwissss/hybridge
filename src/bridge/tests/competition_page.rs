@@ -89,7 +89,7 @@ fn the_page_lists_the_competitions_and_plans_a_new_one() {
     assert_eq!(
         audits(&planned),
         [
-            "Competition \\*Winter\\* Rush · Members › Competitions\n**Before:** none\n**After:** \
+            "Competition \\*Winter\\* Rush · Members › Competitions\n**Before** · none\n**After** · \
              2023-11-16 to 2023-11-18 UTC"
         ]
     );
@@ -204,8 +204,8 @@ fn the_name_and_the_days_change_until_the_start() {
     assert_eq!(
         audits(&changed),
         [
-            "Competition Winter Rush · Members › Competitions\n**Before:** Winter Rush, \
-             2023-11-16 to 2023-11-18 UTC\n**After:** Ice Rush, 2023-11-17 to 2023-11-19 UTC"
+            "Competition Winter Rush · Members › Competitions\n**Before** · Winter Rush, \
+             2023-11-16 to 2023-11-18 UTC\n**After** · Ice Rush, 2023-11-17 to 2023-11-19 UTC"
         ]
     );
     world.wait(5);
@@ -300,8 +300,8 @@ fn an_admin_cancels_a_competition_after_a_question() {
     assert_eq!(
         audits(&cancelled),
         [
-            "Competition Winter Rush · Members › Competitions\n**Before:** 2023-11-16 to \
-             2023-11-18 UTC\n**After:** cancelled"
+            "Competition Winter Rush · Members › Competitions\n**Before** · 2023-11-16 to \
+             2023-11-18 UTC\n**After** · cancelled"
         ]
     );
     world.on_page(PAGE, &format!("{PAGE}:cancelled:{spring}"), &[]);

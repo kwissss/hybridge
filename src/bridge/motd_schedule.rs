@@ -275,28 +275,31 @@ impl Core {
         self.schedule_over(&text)
     }
 
-    // The schedule's save is done. The text is for its audit entry.
+    // The schedule's save is done. The text says in its entry how far the schedule came, and is
+    // empty after an admin cancelled it meanwhile. `complete` is false after a refused step.
     pub(super) fn schedule_written(
         &mut self,
         purpose: Purpose,
         before: &[String],
         after: &[String],
-    ) -> (String, Vec<Action>) {
+        complete: bool,
+    ) -> (&'static str, Vec<Action>) {
         let Some(schedule) = self.motd.schedule.as_mut() else {
-            return (String::new(), vec![]);
+            return ("", vec![]);
         };
         if purpose == Purpose::Start && schedule.end.is_some() {
             schedule.previous = Some(before.to_vec());
             schedule.lines = after.to_vec();
             let saved = Action::Save(Part::MotdSchedule(Some(schedule.clone())));
-            return ("The scheduled MOTD started.".into(), vec![saved]);
+            return ("started", vec![saved]);
         }
         self.motd.schedule = None;
         let text = match purpose {
-            Purpose::Start => "The scheduled MOTD started, and it stays.",
-            _ => "The scheduled MOTD ended, and the old MOTD is back.",
+            Purpose::Start => "started, and it stays",
+            _ if complete => "ended, and the old MOTD is back",
+            _ => "ended",
         };
-        (text.into(), vec![Action::Save(Part::MotdSchedule(None))])
+        (text, vec![Action::Save(Part::MotdSchedule(None))])
     }
 
     fn schedule_over(&mut self, text: &str) -> Vec<Action> {

@@ -44,9 +44,9 @@ fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() 
     assert_eq!(
         audits(&actions),
         [
-            "Auto-accept · Members › Joining\n**Before:** on\n**After:** off",
-            "Welcome message · Members › Joining\n**Before:** on\n**After:** off",
-            "Welcome template · Members › Joining\n**Before:** `Hi {player}`\n**After:** `Welcome to the guild, {player}!`",
+            "Auto-accept · Members › Joining\n**Before** · on\n**After** · off",
+            "Welcome message · Members › Joining\n**Before** · on\n**After** · off",
+            "Welcome template · Members › Joining\n**Before** · `Hi {player}`\n**After** · `Welcome to the guild, {player}!`",
         ]
     );
 }
@@ -243,11 +243,11 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "player",
-                    "Chat look · Chat › Chat look\n**Before:** card\n**After:** as the player",
+                    "Chat look · Chat › Chat look\n**Before** · card\n**After** · as the player",
                 ),
                 (
                     "card",
-                    "Chat look · Chat › Chat look\n**Before:** as the player\n**After:** card",
+                    "Chat look · Chat › Chat look\n**Before** · as the player\n**After** · card",
                 ),
             ],
         ),
@@ -263,15 +263,15 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "large",
-                    "Card head · Chat › Chat look\n**Before:** small\n**After:** large",
+                    "Card head · Chat › Chat look\n**Before** · small\n**After** · large",
                 ),
                 (
                     "off",
-                    "Card head · Chat › Chat look\n**Before:** large\n**After:** off",
+                    "Card head · Chat › Chat look\n**Before** · large\n**After** · off",
                 ),
                 (
                     "small",
-                    "Card head · Chat › Chat look\n**Before:** off\n**After:** small",
+                    "Card head · Chat › Chat look\n**Before** · off\n**After** · small",
                 ),
             ],
         ),
@@ -283,11 +283,11 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "card",
-                    "Player message · Chat › Chat look\n**Before:** text\n**After:** card",
+                    "Player message · Chat › Chat look\n**Before** · text\n**After** · card",
                 ),
                 (
                     "text",
-                    "Player message · Chat › Chat look\n**Before:** card\n**After:** text",
+                    "Player message · Chat › Chat look\n**Before** · card\n**After** · text",
                 ),
             ],
         ),
@@ -304,19 +304,19 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "plus",
-                    "Chat color · Chat › Chat look\n**Before:** Hypixel rank\n**After:** + of MVP+",
+                    "Chat color · Chat › Chat look\n**Before** · Hypixel rank\n**After** · + of MVP+",
                 ),
                 (
                     "guild_rank",
-                    "Chat color · Chat › Chat look\n**Before:** + of MVP+\n**After:** guild rank",
+                    "Chat color · Chat › Chat look\n**Before** · + of MVP+\n**After** · guild rank",
                 ),
                 (
                     "none",
-                    "Chat color · Chat › Chat look\n**Before:** guild rank\n**After:** none",
+                    "Chat color · Chat › Chat look\n**Before** · guild rank\n**After** · none",
                 ),
                 (
                     "rank",
-                    "Chat color · Chat › Chat look\n**Before:** none\n**After:** Hypixel rank",
+                    "Chat color · Chat › Chat look\n**Before** · none\n**After** · Hypixel rank",
                 ),
             ],
         ),
@@ -328,11 +328,11 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "none",
-                    "Link format · Chat › Messages\n**Before:** Pridge\n**After:** [link] and [image]",
+                    "Link format · Chat › Messages\n**Before** · Pridge\n**After** · [link] and [image]",
                 ),
                 (
                     "pridge",
-                    "Link format · Chat › Messages\n**Before:** [link] and [image]\n**After:** Pridge",
+                    "Link format · Chat › Messages\n**Before** · [link] and [image]\n**After** · Pridge",
                 ),
             ],
         ),
@@ -348,15 +348,15 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             &[
                 (
                     "on",
-                    "Login notices · Chat › Guild notifications\n**Before:** grouped\n**After:** all",
+                    "Login notices · Chat › Guild notifications\n**Before** · grouped\n**After** · all",
                 ),
                 (
                     "off",
-                    "Login notices · Chat › Guild notifications\n**Before:** all\n**After:** off",
+                    "Login notices · Chat › Guild notifications\n**Before** · all\n**After** · off",
                 ),
                 (
                     "grouped",
-                    "Login notices · Chat › Guild notifications\n**Before:** off\n**After:** grouped",
+                    "Login notices · Chat › Guild notifications\n**Before** · off\n**After** · grouped",
                 ),
             ],
         ),

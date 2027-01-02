@@ -1,7 +1,8 @@
 // Promotions and demotions that wait, because the place of a rank in the guild is not known.
-use super::cards::{YELLOW, alert};
+use super::cards::YELLOW;
 use super::coleweight::meets_place;
 use super::disabled::notice;
+use super::log_entry::LogEntry;
 use super::rank_records::GracePeriod;
 use super::rank_rule::has_conditions;
 use super::{Action, AlertKind, Core, Mark, Rank, RankRule};
@@ -35,13 +36,16 @@ impl Core {
             alerted: alerted.or_else(|| new.clone()),
         };
         new?;
-        let text = "Automatic ranks can hold back promotions and demotions, because Hybridge \
-                    doesn't know the guild's ranks. Open the Automatic ranks page in `/config` to \
-                    read them.";
-        Some(Action::alert(
-            AlertKind::AutoRankUnknown,
-            alert(text.into(), YELLOW),
-        ))
+        let entry = LogEntry::new(Mark::PageAutoRanks, "Automatic ranks wait", YELLOW)
+            .fact(
+                "Reason",
+                "Hybridge doesn't know the guild's ranks, so promotions and demotions can wait.",
+            )
+            .fact(
+                "What to do",
+                "Open the Automatic ranks page in `/config`, so that Hybridge reads them.",
+            );
+        Some(Action::alert(AlertKind::AutoRankUnknown, entry))
     }
 
     // A rank that the daily run would give if it knew the rank's place.

@@ -157,17 +157,9 @@ fn rename_saves_the_setting_and_renames_one_member_at_a_time() {
     let shown = text(panel_of(&actions));
     assert!(shown.contains("Renaming members… 0 of 1 done."), "{shown}");
     let done = core.handle(super::renamed(id(7), true, NicknameResult::Done), now);
-    let entry = done
-        .iter()
-        .find_map(|action| match action {
-            Action::Audit { card, .. } => card.sections.first().cloned(),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("{done:?}"));
-    assert!(
-        entry.starts_with("**Nickname sync**\nRenamed 1 member.\n"),
-        "{entry}"
-    );
+    let facts = [("Members checked", "1")];
+    let entry = log_entry("📛", "Nickname sync finished", GREEN, None, &facts, 2);
+    assert!(done.contains(&entry), "{done:?}");
 }
 
 #[test]

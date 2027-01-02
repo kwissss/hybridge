@@ -1,7 +1,7 @@
 use super::accounts::forcelink;
 use super::invites::{INVITED, in_channel, named, prefix_invite};
 use super::moderation::{OFFICER, deferred_privately, result, slash_interaction};
-use super::panel::{AVATAR, open, panel_of, panel_press, text};
+use super::panel::{open, panel_of, panel_press, text};
 use super::setting_entries::audits;
 use super::*;
 
@@ -134,23 +134,14 @@ fn each_change_on_the_page_is_saved_and_audited() {
         saved(&given),
         [&Part::RolePermissions(vec![helper(&["invite"], None)])]
     );
-    let entry = Card {
-        footnote: None,
-        spaced: false,
-        color: Some(YELLOW),
-        head: Some(CardHead::Picture(AVATAR.into())),
-        waits: None,
-        sections: vec![
-            "**Setting changed**\n\
-            Commands for <@&30> · Staff › Permissions\n\
-            **Before:** none\n\
-            **After:** /invite\n\
-            -# By <@7> · <t:1700000002:f>"
-                .into(),
-        ],
-        buttons: Vec::new(),
-    };
-    assert!(given.contains(&audited(entry)), "{given:?}");
+    let facts = [
+        ("Setting", "Commands for <@&30> · Staff › Permissions"),
+        ("Before", "none"),
+        ("After", "/invite"),
+        ("By", "<@7>"),
+    ];
+    let entry = log_entry("🎚️", "Setting changed", YELLOW, None, &facts, 2);
+    assert!(given.contains(&entry), "{given:?}");
     let shown = text(panel_of(&given));
     assert!(
         shown.contains("<@&30> · /invite · no rank ceiling"),
@@ -167,7 +158,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
     assert_eq!(
         audits(&ceiling),
         [
-            "Highest rank that <@&30> may give · Staff › Permissions\n**Before:** none\n**After:** Member"
+            "Highest rank that <@&30> may give · Staff › Permissions\n**Before** · none\n**After** · Member"
         ]
     );
     let taken = core.handle(panel_press("permissions:command:invite", &[], "t6"), now);
@@ -177,14 +168,14 @@ fn each_change_on_the_page_is_saved_and_audited() {
     );
     assert_eq!(
         audits(&taken),
-        ["Commands for <@&30> · Staff › Permissions\n**Before:** /invite\n**After:** none"]
+        ["Commands for <@&30> · Staff › Permissions\n**Before** · /invite\n**After** · none"]
     );
     let cleared = core.handle(panel_press("permissions:rank", &["none"], "t7"), now);
     assert_eq!(saved(&cleared), [&Part::RolePermissions(vec![])]);
     assert_eq!(
         audits(&cleared),
         [
-            "Highest rank that <@&30> may give · Staff › Permissions\n**Before:** Member\n**After:** none"
+            "Highest rank that <@&30> may give · Staff › Permissions\n**Before** · Member\n**After** · none"
         ]
     );
     let shown = text(panel_of(&cleared));
@@ -293,7 +284,7 @@ fn an_officer_role_loses_a_command_that_an_admin_turns_off_and_gets_it_back() {
     assert_eq!(
         audits(&off),
         [
-            "Commands for <@&21> · Staff › Permissions\n**Before:** every moderation command\n**After:** every moderation command but /invite"
+            "Commands for <@&21> · Staff › Permissions\n**Before** · every moderation command\n**After** · every moderation command but /invite"
         ]
     );
     let text = "Your roles can't use /invite.";

@@ -130,19 +130,37 @@ pub(super) fn answer_steps(
     (sent, actions)
 }
 
-pub(super) fn audit_fields(actions: &[Action]) -> (u32, Vec<(String, String)>) {
-    let audits: Vec<&Card> = actions
-        .iter()
+// The one entry about a save, at any time: its icon and header, its color, and its facts.
+pub(super) fn motd_entry(actions: &[Action]) -> (String, u32, Vec<(String, String)>) {
+    let entries: Vec<&Card> = (actions.iter())
         .filter_map(|action| match action {
             Action::Audit { card, .. } => Some(card),
             _ => None,
         })
         .collect();
-    let [card] = audits.as_slice() else {
+    let [card] = entries.as_slice() else {
         panic!("not one audit entry: {actions:?}");
     };
-    assert!(card.sections[0].starts_with("**MOTD**"), "{card:?}");
-    (card.color.unwrap(), facts_of(card))
+    assert_eq!(card.sections.len(), 3, "{card:?}");
+    (
+        card.sections[0].clone(),
+        card.color.unwrap(),
+        facts_of(card),
+    )
+}
+
+pub(super) fn changed(facts: &[(&str, &str)]) -> (String, u32, Vec<(String, String)>) {
+    (format!("📝{GAP}**MOTD changed**"), YELLOW, owned(facts))
+}
+
+pub(super) fn not_saved(facts: &[(&str, &str)]) -> (String, u32, Vec<(String, String)>) {
+    (format!("❌{GAP}**MOTD not saved**"), RED, owned(facts))
+}
+
+fn owned(facts: &[(&str, &str)]) -> Vec<(String, String)> {
+    (facts.iter())
+        .map(|&(label, value)| (label.into(), value.into()))
+        .collect()
 }
 
 #[test]

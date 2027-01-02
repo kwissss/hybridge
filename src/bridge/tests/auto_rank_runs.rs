@@ -173,6 +173,16 @@ fn the_run_waits_while_the_account_is_outside_a_guild() {
     assert!(ran(&joined), "{joined:?}");
 }
 
+pub(super) const MISSED: [(&str, &str); 2] = [
+    ("Reason", "Hybridge couldn't look up every member."),
+    ("Effect", "Hybridge tries again in an hour."),
+];
+
+pub(super) fn skipped(facts: &[(&str, &str)], at: u64) -> Action {
+    let card = log_card("📈", "Automatic ranks skipped", YELLOW, None, facts, at);
+    log_alert(AlertKind::AutoRanksSkipped, card)
+}
+
 #[test]
 fn the_run_skips_the_day_while_a_rank_above_the_start_has_no_condition() {
     let rules = vec![
@@ -184,9 +194,15 @@ fn the_run_skips_the_day_while_a_rank_above_the_start_has_no_condition() {
     assert!(started.contains(&Action::Save(Part::LastRankRun(None))));
     let (later, listed) = read(&mut core, started, now);
     assert!(
-        listed.contains(&alert(AlertKind::AutoRanksSkipped,
-            "Automatic ranks skipped today's run. Elite needs a condition. Set one on the Automatic ranks page.",
-            YELLOW
+        listed.contains(&skipped(
+            &[
+                ("Reason", "Elite needs a condition."),
+                (
+                    "What to do",
+                    "Set a condition for Elite on the Automatic ranks page in `/config`."
+                )
+            ],
+            10
         )),
         "{listed:?}"
     );
@@ -203,12 +219,7 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_after_a_failed_lookup() {
     let found = fetched(dave.clone(), MOJANG_DAVE);
     let no_player = fetched_with_limit(dave.clone(), 404, "", None);
     let failed = fetched_with_limit(dave, 500, "", None);
-    let skipped = alert(
-        AlertKind::AutoRanksSkipped,
-        "Automatic ranks skipped this run. Hybridge couldn't look up every member. It tries again \
-         in an hour.",
-        YELLOW,
-    );
+    let skipped = skipped(&MISSED, 16);
     for (answer, promoted) in [(found, true), (no_player, true), (failed, false)] {
         let (mut core, now, started) = logged_in(only_alex_has_the_days(rules.clone()));
         let (later, listed) = read_list(&mut core, started, now, list_with_dave());

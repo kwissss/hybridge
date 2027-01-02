@@ -3,7 +3,6 @@ use super::*;
 
 pub(super) const PANEL: u64 = 900;
 const MEMBER: u64 = 7;
-pub(super) const AVATAR: &str = "https://cdn.discordapp.com/embed/avatars/1.png";
 
 pub(super) fn member_press(
     control: &str,
@@ -35,7 +34,6 @@ pub(super) fn member_press(
     Event::Press(Press {
         values: values.iter().map(|&value| value.into()).collect(),
         user: NonZeroU64::new(MEMBER).unwrap(),
-        avatar: AVATAR.into(),
         roles,
         manager,
         ..control_press(
@@ -196,7 +194,7 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
     );
     assert_eq!(
         audits(&actions),
-        ["Officer channel · Chat › Channels\n**Before:** <#43>\n**After:** <#99>"]
+        ["Officer channel · Chat › Channels\n**Before** · <#43>\n**After** · <#99>"]
     );
     let relayed = core.handle(line("Officer > [MVP+] Steve [Officer]: hi"), now);
     let later = core.handle(Event::Tick, now + Duration::from_secs(2));
@@ -293,7 +291,7 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
     );
     assert_eq!(
         audits(&actions),
-        ["Filtered words · Chat › Messages\n**Added:** 1\n**Removed:** 1"]
+        ["Filtered words · Chat › Messages\n**Added** · 1\n**Removed** · 1"]
     );
     let messages = core.handle(panel_press("area:messages", &[], "b4"), now);
     let shown = text(panel_of(&messages));
@@ -328,7 +326,7 @@ fn a_prefix_with_spaces_is_refused_privately() {
     let actions = core.handle(panel_press("text:commands.prefix", &["?"], "b2"), now);
     assert_eq!(
         audits(&actions),
-        ["Command prefix · Chat › Commands\n**Before:** `!`\n**After:** `?`"]
+        ["Command prefix · Chat › Commands\n**Before** · `!`\n**After** · `?`"]
     );
 }
 

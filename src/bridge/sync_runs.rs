@@ -4,13 +4,17 @@ use std::num::NonZeroU64;
 use super::answer_style::plural;
 use super::cards::{GREEN, YELLOW};
 use super::disabled::Feature;
+use super::log_entry::LogEntry;
 use super::panel_pages::{Answer, Area};
 use super::panel_view::{Block, Style, page_button};
 use super::role_answers::Failure;
-use super::{Action, Card, Core, NicknameResult, SyncOutcome};
+use super::{Action, Core, Mark, NicknameResult, SyncOutcome};
 
 // A summary names at most this many members and roles for each reason, so it fits in a card.
 const NAMED: usize = 10;
+// The characters of the refusals in an entry. A member can have many refused roles, and the card
+// holds 4,000 with the other facts.
+const REFUSALS: usize = 2400;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum RunKind {
@@ -18,9 +22,11 @@ pub(super) enum RunKind {
     Roles,
 }
 
-// The words of a run's audit entry, summary, and progress.
+// The words of a run's entry, summary, and progress.
 struct RunWords {
-    title: &'static str,
+    icon: Mark,
+    finished: &'static str,
+    stopped: &'static str,
     // Before the members whom the run synced.
     synced: &'static str,
     // What a member whom the run did not reach keeps.
@@ -32,13 +38,17 @@ impl RunKind {
     fn words(self) -> RunWords {
         match self {
             RunKind::Nicknames => RunWords {
-                title: "Nickname sync",
+                icon: Mark::PageNicknames,
+                finished: "Nickname sync finished",
+                stopped: "Nickname sync stopped",
                 synced: "Renamed",
                 kept: "nickname",
                 progress: "Renaming members…",
             },
             RunKind::Roles => RunWords {
-                title: "Role sync",
+                icon: Mark::PageRoleSync,
+                finished: "Role sync finished",
+                stopped: "Role sync stopped",
                 synced: "Synced the roles of",
                 kept: "roles",
                 progress: "Syncing roles…",
@@ -111,6 +121,8 @@ impl Core {
         let refused = |(_, why): &(NonZeroU64, Failure)| why.refused().next().is_some();
         let run = (self.role_sync.run.as_mut()).filter(|run| run.failed.iter().any(refused))?;
         run.stopped = true;
+        // The new run reaches them.
+        run.not_reached = 0;
         let run = self.role_sync.run.as_ref()?;
         Some(self.summary_entry(run))
     }
@@ -126,8 +138,7 @@ impl Core {
                 return true;
             };
             self.forget_undone_refusals(*member, not_taken);
-            matches!(failure, Failure::Roles { failed: true, .. })
-                || failure.refused().next().is_some()
+            failure.failed_otherwise() || failure.refused().next().is_some()
         });
         run.done += failures - run.failed.len();
         self.role_sync.run = Some(run);
@@ -260,14 +271,66 @@ impl Core {
     }
 
     fn summary_entry(&self, run: &SyncRun) -> Action {
-        let color = if run.failed.is_empty() && !run.stopped {
-            GREEN
-        } else {
-            YELLOW
+        let words = run.kind.words();
+        let (header, color) = match run.stopped {
+            true => (words.stopped, YELLOW),
+            false if run.failed.is_empty() => (words.finished, GREEN),
+            false => (words.finished, YELLOW),
         };
-        let title = run.kind.words().title;
-        let summary = self.sync_summary(run);
-        Action::audit(Card::entry(color, None, title, &summary, &[], ""))
+        let refusals = self.refusals(run);
+        let to_do = (!refusals.is_empty()).then_some("Change these roles by hand.");
+        let not_reached = (run.not_reached > 0).then_some(run.not_reached);
+        Action::audit(
+            LogEntry::new(words.icon, header, color)
+                .fact("Members checked", run.done + run.failed.len())
+                .fact_if(
+                    "Not on the server",
+                    self.failed_names(run, Failure::not_on_server),
+                )
+                .fact("Refused by Discord", refusals)
+                .fact_if(
+                    "Not changed",
+                    self.failed_names(run, Failure::failed_otherwise),
+                )
+                .fact_if("Not reached", not_reached)
+                .fact_if("What to do", to_do),
+        )
+    }
+
+    // One line for each member, such as `<@&31> for <@7> (Steve)`.
+    fn refusals(&self, run: &SyncRun) -> String {
+        let refused: Vec<String> = (run.failed.iter())
+            .filter(|(_, failure)| failure.refused().next().is_some())
+            .map(|(member, failure)| {
+                let roles: Vec<String> = (failure.refused())
+                    .map(|role| format!("<@&{role}>"))
+                    .collect();
+                let link = self.links.of_discord(*member);
+                let name =
+                    link.map_or_else(String::new, |link| format!(" ({})", self.link_name(link)));
+                format!("{} for <@{member}>{name}", roles.join(", "))
+            })
+            .collect();
+        let mut length = 0;
+        let fits = (refused.iter().take(NAMED))
+            .take_while(|line| {
+                length += line.chars().count();
+                length <= REFUSALS
+            })
+            .count();
+        let mut lines = refused[..fits].to_vec();
+        if fits < refused.len() {
+            lines.push(format!("and {} more", refused.len() - fits));
+        }
+        lines.join("\n")
+    }
+
+    fn failed_names(&self, run: &SyncRun, wanted: fn(&Failure) -> bool) -> Option<String> {
+        self.synced_names(
+            (run.failed.iter())
+                .filter(|(_, failure)| wanted(failure))
+                .map(|(member, _)| *member),
+        )
     }
 
     fn sync_summary(&self, run: &SyncRun) -> String {
@@ -278,15 +341,8 @@ impl Core {
             first = format!("Stopped. {first}");
         }
         let mut lines = vec![first];
-        let failed = |wanted: fn(&Failure) -> bool| {
-            self.synced_names(
-                run.failed
-                    .iter()
-                    .filter(|(_, failure)| wanted(failure))
-                    .map(|(member, _)| *member),
-            )
-        };
-        if let Some(names) = failed(|failure| matches!(failure, Failure::NotOnServer)) {
+        let failed = |wanted| self.failed_names(run, wanted);
+        if let Some(names) = failed(Failure::not_on_server) {
             lines.push(format!("-# Not on the Discord server: {names}."));
         }
         if let Some(names) = failed(|failure| failure.refused().next().is_some()) {
@@ -300,9 +356,7 @@ impl Core {
                 "-# Discord refused to change {roles} for {names}. Change their roles by hand."
             ));
         }
-        if let Some(names) =
-            failed(|failure| matches!(failure, Failure::Roles { failed: true, .. }))
-        {
+        if let Some(names) = failed(Failure::failed_otherwise) {
             lines.push(format!(
                 "-# Discord didn't take the changes for {names}. The next sync tries again."
             ));

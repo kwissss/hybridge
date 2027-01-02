@@ -5,12 +5,13 @@ use super::commands::failure_card;
 use super::connection::NOT_CONNECTED;
 use super::discord_text::OutsideText;
 use super::events::GameMenu;
+use super::log_entry::LogEntry;
 use super::panel_pages::Control;
 use super::panel_view::{Block, Style, button};
 use super::send_queue::LineId;
-use super::{Action, Card, CardHead, CommandAnswer, Core, GREEN, Press, RED, Requester, YELLOW};
+use super::{Action, Card, CommandAnswer, Core, GREEN, Mark, Press, RED, Requester, YELLOW};
 
-// The name of Hypixel's item, and the title of the replies and of the audit entry.
+// The name of Hypixel's item, and the title of the replies.
 const TITLE: &str = "Private Message Privacy";
 const MENU: &str = "Social Settings";
 // Starts the text line of the current value.
@@ -21,15 +22,37 @@ const WARNING: &str = "The bridge account leaves Limbo, opens a menu in a lobby,
 const STARTED: &str = "Started. The result shows here within a minute.";
 const CLOSED: &str = "The menu closed or changed before the click.";
 const BUSY: &str = "The bridge is already on it. Try again in a minute.";
-// The next steps of a stop. They also say where the account is, unless the reason does.
-const RETRY: &str = "The bridge account goes back to Limbo, so try again in a minute.";
+
+// The next step of a stop.
+struct Next {
+    // Also says where the account is, unless the reason does.
+    reply: &'static str,
+    // For the entry.
+    to_do: &'static str,
+}
+
+const RETRY: Next = Next {
+    reply: "The bridge account goes back to Limbo, so try again in a minute.",
+    to_do: "Try again in a minute.",
+};
 // Without location events, each run ends like this.
-const RETRY_NO_LOBBY: &str = "The bridge account goes back to Limbo, so try again in a minute. If it happens again, use /privacy in the game on that account.";
-const RETRY_NOW: &str = "Try again.";
-const RETRY_CONNECTED: &str = "Try again once the bridge is connected.";
+const RETRY_NO_LOBBY: Next = Next {
+    reply: "The bridge account goes back to Limbo, so try again in a minute. If it happens again, use /privacy in the game on that account.",
+    to_do: "Try again in a minute. If it happens again, use `/privacy` in the game on the bridge account.",
+};
+const RETRY_NOW: Next = Next {
+    reply: "Try again.",
+    to_do: "Try again.",
+};
+const RETRY_CONNECTED: Next = Next {
+    reply: "Try again once the bridge is connected.",
+    to_do: "Try again once the bridge is connected.",
+};
 // Another run would find the same menu.
-const BY_HAND: &str =
-    "The bridge account goes back to Limbo. Use /privacy in the game on that account instead.";
+const BY_HAND: Next = Next {
+    reply: "The bridge account goes back to Limbo. Use /privacy in the game on that account instead.",
+    to_do: "Use `/privacy` in the game on the bridge account.",
+};
 
 // Each counts from when the line went out.
 const LOBBY_WAIT: Duration = Duration::from_secs(10);
@@ -130,7 +153,6 @@ enum Place {
 struct Run {
     requester: Requester,
     admin: NonZeroU64,
-    avatar: String,
     started: Instant,
     stage: Stage,
     // The container of the menu that is open, whichever menu it is.
@@ -255,7 +277,6 @@ impl Core {
         self.message_privacy.run = Some(Run {
             requester,
             admin: press.user,
-            avatar: press.avatar.clone(),
             started: now,
             stage: Stage::Waiting,
             open: None,
@@ -282,7 +303,7 @@ impl Core {
             Stage::Leaving(line) if line.unanswered(LOBBY_WAIT, now) => {
                 let saw = "The bridge account didn't reach a lobby in 10 seconds.";
                 let place = Place::OnItsWayBack;
-                return self.stop_message_privacy_at(saw, RETRY_NO_LOBBY, place, now);
+                return self.stop_message_privacy_at(saw, &RETRY_NO_LOBBY, place, now);
             }
             Stage::Opening(line) if line.unanswered(MENU_WAIT, now) => {
                 "Hypixel didn't open the menu in 5 seconds."
@@ -338,7 +359,7 @@ impl Core {
             Stage::Waiting | Stage::Leaving(_) => vec![],
             Stage::Opening(_) | Stage::Reading(_) | Stage::Clicked { .. } if in_limbo => {
                 let saw = "Hypixel moved the bridge account back to Limbo.";
-                self.stop_message_privacy_at(saw, RETRY_NOW, Place::InLimbo, now)
+                self.stop_message_privacy_at(saw, &RETRY_NOW, Place::InLimbo, now)
             }
             _ => vec![],
         }
@@ -359,7 +380,7 @@ impl Core {
         let seen = match shown(menu, now) {
             Ok(seen) => seen,
             Err(saw) => {
-                return self.stop_message_privacy_at(&saw, BY_HAND, Place::OnItsWayBack, now);
+                return self.stop_message_privacy_at(&saw, &BY_HAND, Place::OnItsWayBack, now);
             }
         };
         run.first.get_or_insert(seen.value);
@@ -427,18 +448,24 @@ impl Core {
             run.stage = Stage::Reading(shown);
             return vec![];
         }
-        let result = match run.first {
+        let entry = |header| LogEntry::new(Mark::PageBridge, header, YELLOW);
+        let (result, entry) = match run.first {
             Some(first) if first != Privacy::None => {
-                format!(
-                    "{TITLE} was {} and is now {}.",
-                    first.name(),
-                    shown.value.name()
-                )
+                let (first, now) = (first.name(), shown.value.name());
+                let entry = entry("Message privacy changed")
+                    .fact("Before", first)
+                    .fact("After", now);
+                (format!("{TITLE} was {first} and is now {now}."), entry)
             }
-            _ => "It was None already. Nothing was clicked.".into(),
+            _ => {
+                let nothing = "Nothing was clicked.";
+                let entry = entry("Message privacy already None").fact("Result", nothing);
+                (format!("It was None already. {nothing}"), entry)
+            }
         };
+        let entry = entry.fact("By", format!("<@{}>", run.admin));
         let reply = Card::titled(TITLE, &result, GREEN);
-        self.end_message_privacy(&result, reply, Place::OnItsWayBack, now)
+        self.end_message_privacy(entry, reply, Place::OnItsWayBack, now)
     }
 
     pub(super) fn game_menu_not_open(&mut self, now: Instant) -> Vec<Action> {
@@ -453,7 +480,7 @@ impl Core {
     pub(super) fn message_privacy_disconnected(&mut self, now: Instant) -> Vec<Action> {
         self.message_privacy.returning = None;
         let saw = "The bridge lost the connection to Hypixel.";
-        self.stop_message_privacy_at(saw, RETRY_CONNECTED, Place::Offline, now)
+        self.stop_message_privacy_at(saw, &RETRY_CONNECTED, Place::Offline, now)
     }
 
     pub(super) fn message_privacy_stopping(&mut self, now: Instant) -> Vec<Action> {
@@ -462,17 +489,17 @@ impl Core {
             self.limbo.disconnected();
         }
         let saw = "The bridge stopped.";
-        self.stop_message_privacy_at(saw, RETRY_CONNECTED, Place::Offline, now)
+        self.stop_message_privacy_at(saw, &RETRY_CONNECTED, Place::Offline, now)
     }
 
     fn stop_message_privacy(&mut self, saw: &str, now: Instant) -> Vec<Action> {
-        self.stop_message_privacy_at(saw, RETRY, Place::OnItsWayBack, now)
+        self.stop_message_privacy_at(saw, &RETRY, Place::OnItsWayBack, now)
     }
 
     fn stop_message_privacy_at(
         &mut self,
         saw: &str,
-        next: &str,
+        next: &Next,
         place: Place,
         now: Instant,
     ) -> Vec<Action> {
@@ -482,14 +509,18 @@ impl Core {
         let last = run.last.map_or(String::new(), |last| {
             format!(" The menu showed {} last.", last.name())
         });
-        let result = format!("{saw}{last} {next}");
-        let reply = failure_card(TITLE, &result);
-        self.end_message_privacy(&result, reply, place, now)
+        let reason = format!("{saw}{last}");
+        let entry = LogEntry::new(Mark::Error, "Message privacy not set to None", RED)
+            .fact("By", format!("<@{}>", run.admin))
+            .fact("Reason", &reason)
+            .fact("What to do", next.to_do);
+        let reply = failure_card(TITLE, &format!("{reason} {}", next.reply));
+        self.end_message_privacy(entry, reply, place, now)
     }
 
     fn end_message_privacy(
         &mut self,
-        result: &str,
+        entry: LogEntry,
         reply: Card,
         place: Place,
         now: Instant,
@@ -514,14 +545,6 @@ impl Core {
                 self.return_to_limbo(now);
             }
         }
-        let entry = Card::entry(
-            reply.color.unwrap_or(RED),
-            Some(CardHead::Picture(run.avatar)),
-            TITLE,
-            result,
-            &[],
-            &format!("By <@{}>", run.admin),
-        );
         let answer = CommandAnswer::on_discord(reply).private();
         actions.extend(self.answer(run.requester, answer));
         actions.push(Action::audit(entry));

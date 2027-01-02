@@ -1,10 +1,11 @@
 use std::time::{Instant, SystemTime};
 
-use super::cards::{YELLOW, alert};
+use super::cards::YELLOW;
+use super::log_entry::LogEntry;
 use super::lost_ranks::RankOutcome;
 use super::shown_name::ShownName;
 use super::sync_runs::first_named;
-use super::{Action, AlertKind, Core, PlayerUuid, Rank};
+use super::{Action, AlertKind, Core, Mark, PlayerUuid, Rank};
 
 impl Core {
     // A round that is on goes on, and the run takes its places.
@@ -58,13 +59,12 @@ impl Core {
             return None;
         }
         let names = first_named(failed.iter().map(ToString::to_string).collect());
-        let text = format!(
-            "Automatic ranks couldn't check the Coleweight of {names}, so they stay at their \
-             rank. The next daily run tries again."
-        );
-        Some(Action::alert(
-            AlertKind::AutoRanksUnchecked,
-            alert(text, YELLOW),
-        ))
+        let entry = LogEntry::new(Mark::PageAutoRanks, "Coleweight not checked", YELLOW)
+            .fact("Members", names)
+            .fact(
+                "Effect",
+                "They stay at their rank. The next daily run tries again.",
+            );
+        Some(Action::alert(AlertKind::AutoRanksUnchecked, entry))
     }
 }

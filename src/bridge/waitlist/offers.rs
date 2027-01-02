@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Change, Eligibility};
-use crate::bridge::cards::{GREEN, RED, YELLOW, alert, unix};
+use crate::bridge::cards::{GREEN, RED, YELLOW, unix};
 use crate::bridge::chat_line::Notification;
 use crate::bridge::commands::Definition;
 use crate::bridge::commands::invite::INVITE;
@@ -12,12 +12,13 @@ use crate::bridge::editable_post::EditablePost;
 use crate::bridge::guild_commands::{EntryCommand, Outcome};
 use crate::bridge::guild_info::GuildInfoRead;
 use crate::bridge::head_places::in_code;
+use crate::bridge::log_entry::LogEntry;
 use crate::bridge::member_list::ListWanted;
 use crate::bridge::posts::Owner;
 use crate::bridge::send_queue::LineId;
 use crate::bridge::{
-    Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, PostOutcome, PostTag,
-    Press, Response, line_parser,
+    Action, AlertKind, Button, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostOutcome,
+    PostTag, Press, Response, line_parser,
 };
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -71,11 +72,11 @@ pub(super) enum End {
 impl End {
     fn reason(self) -> &'static str {
         match self {
-            Self::Later => "they pressed Later",
-            Self::Declined => "they pressed No thanks",
-            Self::Joined => "they joined the guild",
-            Self::Banned => "they got banned",
-            Self::Expired => "24 hours passed",
+            Self::Later => "They pressed Later.",
+            Self::Declined => "They pressed No thanks.",
+            Self::Joined => "They joined the guild.",
+            Self::Banned => "They got banned.",
+            Self::Expired => "24 hours passed.",
         }
     }
 
@@ -280,14 +281,18 @@ impl Core {
             "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
                 .into(),
         ];
-        let audit = format!("Offered <@{member}> ({player}) a slot until {ends}.");
+        let entry = LogEntry::new(Mark::PageJoining, "Slot offered", GREEN)
+            .about(Some(uuid))
+            .fact("Player", &player)
+            .fact("Member", format!("<@{member}>"))
+            .fact("Until", ends);
         let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
         let (tag, dm) = self.posts.post(Owner::Offer, Post::Dm { member, card });
         held.dm = Some(EditablePost::new(tag));
         self.waitlist.offers.push(held);
         // After the offer, because a failed invite names its slot.
         let mut actions = self.invite_on_own(player.plain(), uuid, member);
-        actions.extend([dm, Action::audit(Card::titled("Waitlist", &audit, GREEN))]);
+        actions.extend([dm, Action::audit(entry)]);
         actions
     }
 
@@ -313,24 +318,21 @@ impl Core {
 
     // The offer holds the slot either way, so the officers can reach the player another way.
     fn invite_answered(&self, member: NonZeroU64, player: &str, outcome: Outcome) -> Vec<Action> {
-        let (why, color) = match outcome {
+        let why: OutsideText = match outcome {
             Outcome::Answered(_) => return vec![],
-            Outcome::Failed(reply) => (reply.into(), RED),
-            outcome => outcome.reply(),
+            Outcome::Failed(reply) => reply.into(),
+            outcome => outcome.reply().0,
         };
         let Some(index) = self.waitlist.offer_index(member) else {
             return vec![];
         };
         let offer = &self.waitlist.offers[index];
-        let text = format!(
-            "Hybridge couldn't invite {}, who keeps their waitlist slot until {}. {why}",
-            OutsideText::from(player),
-            self.offer_end(offer)
-        );
-        vec![Action::alert(
-            AlertKind::OfferInviteFailed,
-            alert(text, color),
-        )]
+        let entry = LogEntry::new(Mark::Error, "Invite for an offer failed", RED)
+            .uuid(Some(offer.uuid))
+            .fact("Player", OutsideText::from(player))
+            .fact("Until", self.offer_end(offer))
+            .fact("Reason", why);
+        vec![Action::alert(AlertKind::OfferInviteFailed, entry)]
     }
 
     pub(in crate::bridge) fn offer_dm_sent(
@@ -356,13 +358,13 @@ impl Core {
             return vec![];
         }
         let offer = &self.waitlist.offers[index];
-        let text = format!(
-            "Hybridge couldn't DM <@{}> about their waitlist offer. Tell them {} has a slot until {}.",
-            offer.member,
-            self.shown_name(&offer.uuid),
-            self.offer_end(offer)
-        );
-        vec![Action::alert(AlertKind::OfferDmFailed, alert(text, RED))]
+        let entry = LogEntry::new(Mark::Error, "Offer not delivered", RED)
+            .uuid(Some(offer.uuid))
+            .fact("Player", self.shown_name(&offer.uuid))
+            .fact("Member", format!("<@{}>", offer.member))
+            .fact("Until", self.offer_end(offer))
+            .fact("What to do", "Tell the member that they have a slot.");
+        vec![Action::alert(AlertKind::OfferDmFailed, entry)]
     }
 
     pub(in crate::bridge) fn offer_dms_deleted(
@@ -479,13 +481,12 @@ impl Core {
         for invite in &offer.invites {
             self.withdraw(*invite);
         }
-        let text = format!(
-            "The offer of <@{}> ({}) ended, because {}.",
-            offer.member,
-            self.shown_name(&offer.uuid),
-            end.reason()
-        );
-        actions.push(Action::audit(Card::titled("Waitlist", &text, YELLOW)));
+        let entry = LogEntry::new(Mark::PageJoining, "Offer ended", YELLOW)
+            .about(Some(offer.uuid))
+            .fact("Player", self.shown_name(&offer.uuid))
+            .fact("Member", format!("<@{}>", offer.member))
+            .fact("Reason", end.reason());
+        actions.push(Action::audit(entry));
         actions
     }
 

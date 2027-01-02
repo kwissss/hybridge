@@ -68,12 +68,12 @@ fn a_protected_rank_in_another_case_shows_once_as_chosen_and_its_button_removes_
     let actions = core.handle(panel_press("purge:protect:Officer", &[], "b2"), now);
     assert_eq!(
         audits(&actions),
-        ["Protected ranks · Members › Purge\n**Before:** officer\n**After:** none"]
+        ["Protected ranks · Members › Purge\n**Before** · officer\n**After** · none"]
     );
     let actions = core.handle(panel_press("purge:protect:member", &[], "b3"), now);
     assert_eq!(
         audits(&actions),
-        ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Member"]
+        ["Protected ranks · Members › Purge\n**Before** · none\n**After** · Member"]
     );
 }
 
@@ -108,7 +108,7 @@ fn a_rank_role_in_another_case_shows_once_and_a_new_role_replaces_it() {
     assert_eq!(
         audits(&actions),
         [
-            "Rank roles · Members › Role sync › Rank roles\n**Before:** officer <@&5>\n**After:** Officer <@&6>"
+            "Rank roles · Members › Role sync › Rank roles\n**Before** · officer <@&5>\n**After** · Officer <@&6>"
         ]
     );
 }

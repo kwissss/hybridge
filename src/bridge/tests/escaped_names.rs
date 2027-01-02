@@ -3,7 +3,7 @@
 use super::bans::{ban, core_with_ban};
 use super::discord_inputs::slash_in;
 use super::members_page::{edited, list_of, listed};
-use super::offers::{OFFER_END, info, queued};
+use super::offers::{info, queued};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::waitlist::private;
@@ -251,8 +251,8 @@ fn a_waitlist_offer_escapes_the_name_in_its_dm_and_audit_entry() {
         card.sections[1],
         "Hybridge invited **\\_Steve\\_K\\_**. Accept it in the game within 5 minutes of logging in, or run `/guild join Quiet Harbor Lanterns`."
     );
-    let text = format!("Offered <@8> (\\_Steve\\_K\\_) a slot until {OFFER_END}.");
-    assert_eq!(untagged(dm)[1], offers::audit(&text, GREEN));
+    let offered = offers::slot_offered(("\\_Steve\\_K\\_", STEVE), 8, 2);
+    assert_eq!(untagged(dm)[1], offered);
     assert_eq!(
         invite_sent(&mut core, now),
         [Action::SendInGame(format!("g invite {STEVE}"))]
@@ -264,19 +264,14 @@ fn a_waitlist_offers_alerts_escape_the_name() {
     let (mut core, now, dm) = steve_k_offered();
     invite_sent(&mut core, now);
     let later = now + Duration::from_secs(3);
-    let text = format!(
-        "Hybridge couldn't invite \\_Steve\\_K\\_, who keeps their waitlist slot until {OFFER_END}. \\_Steve\\_K\\_ is in another guild. They must leave it first."
-    );
+    let why = "\\_Steve\\_K\\_ is in another guild. They must leave it first.";
     assert_eq!(
         core.handle(line("[VIP] _Steve_K_ is already in another guild!"), later),
-        [alert(AlertKind::OfferInviteFailed, &text, RED)]
-    );
-    let text = format!(
-        "Hybridge couldn't DM <@8> about their waitlist offer. Tell them \\_Steve\\_K\\_ has a slot until {OFFER_END}."
+        [offers::invite_failed("\\_Steve\\_K\\_", why, 5)]
     );
     assert_eq!(
         core.handle(posted(&dm, None), later),
-        [alert(AlertKind::OfferDmFailed, &text, RED)]
+        [offers::not_delivered("\\_Steve\\_K\\_", 5)]
     );
 }
 
@@ -290,12 +285,9 @@ fn a_waitlist_offers_buttons_escape_the_name() {
         core.handle(player_links::press("offer:invite", 8), later)[0],
         private(text)
     );
-    let ended = "The offer of <@8> (\\_Steve\\_K\\_) ended, because they pressed Later.";
+    let ended = offers::offer_ended("\\_Steve\\_K\\_", 8, "They pressed Later.", 5);
     let actions = core.handle(player_links::press("offer:later", 8), later);
-    assert!(
-        actions.contains(&offers::audit(ended, YELLOW)),
-        "{actions:?}"
-    );
+    assert!(actions.contains(&ended), "{actions:?}");
 }
 
 // A webhook posts as the player under a plain-text username, which shows no markdown.

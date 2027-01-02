@@ -51,8 +51,6 @@ pub struct Card {
 pub enum CardHead {
     // Large beside the first section, on a card about one player in depth.
     Thumbnail(PlayerUuid),
-    // A picture from this URL beside the first section, such as a Discord member's avatar.
-    Picture(String),
 }
 
 impl Card {

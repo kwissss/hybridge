@@ -287,18 +287,9 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
     );
     let alex = super::renamed(id(ALEX_MEMBER), true, NicknameResult::Kept);
     let ended = core.handle(alex, now);
-    let entry = ended
-        .iter()
-        .find_map(|action| match action {
-            Action::Audit { card, .. } => card.sections.first().cloned(),
-            _ => None,
-        })
-        .unwrap_or_else(|| panic!("{ended:?}"));
-    // The entry's last line is its time.
-    assert_eq!(
-        entry.rsplit_once('\n').map(|(text, _)| text),
-        Some("**Role sync**\nSynced the roles of 2 members.")
-    );
+    let facts = [("Members checked", "2")];
+    let entry = log_entry("🎭", "Role sync finished", GREEN, None, &facts, 2);
+    assert!(ended.contains(&entry), "{ended:?}");
     // Alex can lose the role that kept the name, so the next sync tries the rename again.
     guild_info_sent(&mut core, now);
     let later = now + Duration::from_secs(6 * 3600);
