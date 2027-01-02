@@ -60,7 +60,7 @@ pub(super) struct Listed {
     pub(super) making_room: HashMap<PlayerUuid, PlayerUuid>,
     pub(super) marks_uploading: usize,
     // An upload that failed is not tried again until the next start.
-    failed: HashSet<PlayerUuid>,
+    pub(super) failed: HashSet<PlayerUuid>,
 }
 
 pub(super) struct Emoji {
@@ -192,16 +192,23 @@ impl Core {
         actions
     }
 
-    // The player's head emoji, if it is there. It starts no upload and no check.
-    pub(super) fn head_there(&mut self, uuid: PlayerUuid, now: Instant) -> Option<String> {
-        let listed = self.head_emojis.listed.as_mut()?;
+    // The player's head emoji as a card's text shows it, if the app has it. Asks for no upload.
+    pub(super) fn head_shown(&self, uuid: PlayerUuid) -> Option<String> {
+        let listed = self.head_emojis.listed.as_ref()?;
         if listed.making_room.values().any(|room| *room == uuid) {
             return None;
         }
-        let emoji = listed.heads.get_mut(&uuid)?;
-        emoji.used = Some(now);
+        let emoji = listed.heads.get(&uuid)?;
         let name = emoji_name(uuid, emoji.name);
         Some(format!("<:{name}:{}>", emoji.id))
+    }
+
+    // Like head_shown, for a card that takes the head, so it goes later when the limit is near.
+    pub(super) fn head_there(&mut self, uuid: PlayerUuid, now: Instant) -> Option<String> {
+        let head = self.head_shown(uuid)?;
+        let listed = self.head_emojis.listed.as_mut()?;
+        listed.heads.get_mut(&uuid)?.used = Some(now);
+        Some(head)
     }
 
     // The player's head emoji as a card's text shows it, or its upload when a card needs it for

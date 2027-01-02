@@ -2,7 +2,7 @@ use std::time::{Instant, SystemTime};
 
 use crate::bridge::answer_style::{decimals, duration};
 use crate::bridge::bold::{bold, on_discord, without_bold};
-use crate::bridge::cards::{GREEN, unix};
+use crate::bridge::cards::{GREEN, YELLOW, unix};
 use crate::bridge::commands::{Invocation, failure_card};
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
@@ -160,6 +160,11 @@ impl Core {
         };
         let (id, name) = (competition.id, competition.name_in_game());
         let player = self.shown_name(&uuid);
+        let title = OutsideText::from(&competition.name);
+        let card = |color: u32, does: &str, after: &str| {
+            let text = format!("**{player}** {does} **{title}**{after}");
+            Card::new(color, Some(uuid), vec![text], Vec::new())
+        };
         let player = player.plain();
         if action == SignUp::Join && competition.removed_players.contains(&uuid) {
             let removed = format!("{player} was removed from {name}. Ask an admin to change that.");
@@ -176,8 +181,10 @@ impl Core {
             }
             (SignUp::Join, false) => {
                 let signed = format!("{player} signed up for {name}. It");
-                let (line, live) = next_change(competition, wall).told(&signed, ".");
-                told(Ok(line)).posted_as(live)
+                let change = next_change(competition, wall);
+                let (line, post) = change.told(&signed, ".");
+                let when = format!(". It {} {}.", change.does, change.live);
+                CommandAnswer::new(line, card(GREEN, "signed up for", &when)).posted_as(post)
             }
             (SignUp::Leave, true) if !competition.takes_sign_ups(wall) => {
                 let left = |name: &str| {
@@ -187,19 +194,22 @@ impl Core {
                     )
                 };
                 let line = left(&self.name_that_fits(&name, left));
-                let card = OutsideText::from(left(&name)).to_string();
-                CommandAnswer::new(line, Card::titled(TITLE, &card, GREEN))
+                let closed = ", and can't sign up again, because sign-ups are closed.";
+                CommandAnswer::new(line, card(YELLOW, "is no longer signed up for", closed))
             }
             (SignUp::Leave, true) => {
-                told(Ok(format!("{player} is no longer signed up for {name}.")))
+                let line = format!("{player} is no longer signed up for {name}.");
+                CommandAnswer::new(line, card(YELLOW, "is no longer signed up for", "."))
             }
             (SignUp::Join, true) => {
-                let answer = format!("{player} is already signed up for {name}.");
-                return (told(Ok(answer)), None);
+                let line = format!("{player} is already signed up for {name}.");
+                let card = card(GREEN, "is already signed up for", ".");
+                return (CommandAnswer::new(line, card), None);
             }
             (SignUp::Leave, false) => {
-                let answer = format!("{player} isn't signed up for {name}.");
-                return (told(Ok(answer)), None);
+                let line = format!("{player} isn't signed up for {name}.");
+                let card = card(GREEN, "isn't signed up for", ".");
+                return (CommandAnswer::new(line, card), None);
             }
         };
         let saved = self.competitions.change(id, |competition| {
@@ -319,6 +329,7 @@ impl Core {
                 .unwrap_or_else(|| told(&first))
         };
         let mut buttons = Vec::new();
+        let mut heads = None;
         let rows = if board.is_empty() {
             signed_up(0)
         } else if first.is_empty() {
@@ -326,15 +337,21 @@ impl Core {
         } else {
             let left_out = board.len().saturating_sub(SHOWN);
             buttons.extend(full_button(Board::Competition(competition.id), left_out));
-            self.standing_rows(&board)
+            let (rows, shown) = self.standing_rows(&board);
+            heads = Some(shown);
+            rows
         };
         let end = unix(end);
         let mut sections = vec![
-            format!("{heading}\n**Ends** <t:{end}:F>, <t:{end}:R>"),
+            format!("{heading}\n**Ends** · <t:{end}:F>, <t:{end}:R>"),
             rows,
         ];
         sections.extend(self.daily_read());
-        CommandAnswer::new(line, Card::new(GREEN, None, sections, buttons)).posted_as(post)
+        let card = Card {
+            waits: heads,
+            ..Card::new(GREEN, None, sections, buttons)
+        };
+        CommandAnswer::new(line, card).posted_as(post)
     }
 
     // The name of a competition, cut until the game shows the whole line with it. The rest of the

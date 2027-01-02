@@ -6,8 +6,9 @@ use super::{
     failure_card,
 };
 use crate::bridge::answer_style::{decimals, plural};
+use crate::bridge::board_rows::BoardRow;
 use crate::bridge::bold::bold;
-use crate::bridge::cards::GREEN;
+use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::coleweight_gains::{MONTH, Ranked, WEEK};
 use crate::bridge::full_standings::{Board, Standings, full_button};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Key, PlayerUuid, Settings};
@@ -64,6 +65,13 @@ fn nobody(text: &str) -> CommandAnswer {
 // The days of a gains board.
 fn last_days(period: u32) -> String {
     format!("the last {period} days")
+}
+
+fn board_title(period: Option<u32>) -> String {
+    let title = COLEWEIGHT_TOP.title;
+    period.map_or(title.into(), |period| {
+        format!("{title} · last {period} days")
+    })
 }
 
 impl Core {
@@ -131,33 +139,35 @@ impl Core {
     }
 
     // Discord counts a list such as "1." itself, so it would hide a shared place.
-    fn top_row(&self, row: &Ranked, period: Option<u32>) -> String {
+    fn top_row(&self, row: &Ranked, period: Option<u32>) -> BoardRow {
         let (name, amount) = (self.shown_name(&row.uuid), decimals(row.weight));
         let history = (period.and_then(|period| self.short_days(row.uuid, period)))
             .map_or(String::new(), |days| {
                 format!(" in {}", plural(days.into(), "day"))
             });
-        format!("#{} **{name}** · {amount}{history}", row.place)
+        BoardRow {
+            place: format!("#{}", row.place),
+            player: row.uuid,
+            text: format!("**{name}** · {amount}{history}"),
+        }
     }
 
     fn top_card(&self, board: &[Ranked], period: Option<u32>) -> Card {
-        let total = period.map(|period| {
+        let gained = period.map(|_| {
             let total = decimals(board.iter().map(|row| row.weight).sum());
-            let days = last_days(period);
-            format!("The guild gained {total} Coleweight in {days}.")
+            format!("The guild gained {total} Coleweight")
         });
-        let mut lines: Vec<String> = total.into_iter().collect();
-        lines.extend((board.iter().take(SHOWN)).map(|row| self.top_row(row, period)));
         let left_out = board.len().saturating_sub(SHOWN);
-        if left_out > 0 {
-            lines.push(format!("and {left_out} more."));
-        }
-        lines.extend(self.daily_read());
+        let others = (left_out > 0).then(|| plural(left_out as u64, "more member"));
+        let read = (self.coleweight_gains.counted())
+            .map(|at| format!("Last daily read <t:{}:R>", unix(at)));
+        let small: Vec<String> = [gained, others, read].into_iter().flatten().collect();
+        let rows: Vec<BoardRow> = (board.iter().take(SHOWN))
+            .map(|row| self.top_row(row, period))
+            .collect();
         let button = full_button(period.map_or(Board::Weights, Board::Gains), left_out);
-        Card {
-            buttons: button.into_iter().collect(),
-            ..Card::titled(COLEWEIGHT_TOP.title, &lines.join("\n"), GREEN)
-        }
+        let buttons = button.into_iter().collect();
+        self.board_card(&board_title(period), &rows, &small, buttons)
     }
 
     // The full standings, or the answer without them. The card can be older than a restart or
@@ -175,10 +185,7 @@ impl Core {
         }
         let board = (self.top_board(period)).map_err(|none| Box::new(nobody(&none)))?;
         let own = board.iter().position(|row| Some(row.uuid) == reader);
-        let mut top = format!("**{}**", COLEWEIGHT_TOP.title);
-        if let Some(period) = period {
-            top.push_str(&format!("\nThe gains of {}.", last_days(period)));
-        }
+        let mut top = format!("### {}", board_title(period));
         if let Some(row) = own.map(|index| &board[index]) {
             let (place, amount) = (row.place, decimals(row.weight));
             top.push_str(&match period {

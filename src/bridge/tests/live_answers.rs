@@ -279,7 +279,7 @@ fn a_long_competition_name_is_cut_in_the_bridge_channel_as_in_the_game_but_not_o
     assert_eq!(
         world.on_discord("leave"),
         format!(
-            "**Competition**\nAlex is no longer signed up for {name}, and can't sign up again, \
+            "**Alex** is no longer signed up for **{name}**, and can't sign up again, \
              because sign-ups are closed."
         )
     );

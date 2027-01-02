@@ -277,7 +277,7 @@ impl Core {
             Tone::Good => GREEN,
             Tone::Bad => RED,
         };
-        if let Some(text) = self.mute_text(line, waits) {
+        if let Some(text) = self.mute_text(line, waits.as_ref()) {
             return Card {
                 // The head has its place in the text, so nothing goes to the start of the card.
                 waits: waits.filter(|waits| matches!(waits, HeadWait::Notification(_))),
@@ -310,7 +310,7 @@ impl Core {
     }
 
     // None for a line that is no mute, or that the bridge cannot take apart.
-    fn mute_text(&self, line: &Line, waits: Option<HeadWait>) -> Option<String> {
+    fn mute_text(&self, line: &Line, waits: Option<&HeadWait>) -> Option<String> {
         let mute = MuteLine::read(line.kind, &line.text)?;
         let name = skip_bracketed(mute.by);
         let by = match &line.officer {
@@ -328,7 +328,7 @@ impl Core {
         };
         let head = match waits {
             Some(HeadWait::Notification(_)) => awaited_head_place(),
-            Some(HeadWait::Emoji(uuid)) => head_place(Some(uuid)),
+            Some(&HeadWait::Emoji(uuid)) => head_place(Some(uuid)),
             _ => String::new(),
         };
         let player = OutsideText::from(mute.player);
