@@ -105,11 +105,15 @@ The setting `guild_notifications.logins` decides how Discord shows logins and lo
 
 Each year, on the date when a member joined the guild, Hybridge posts the anniversary in the guild channel and in guild chat, and no setting turns this off. Without a [Hypixel key](setup.md#hypixel-keys), it knows only the dates of members who joined while it ran.
 
-With `discord.auto_link`, Hybridge links a player who joins the guild and whose Hypixel profile names their Discord account. It needs a [Hypixel key](setup.md#hypixel-keys), and it reads the profile once, when the player joins, so it reads nobody who is already in the guild. An old name with a tag, such as `name#1234`, links nobody. After their next message in a bridge channel, the linked member gets a note with the buttons Keep link and Unlink.
+With `discord.auto_link`, Hybridge links a player who joins the guild and whose Hypixel profile names their Discord account. It needs a [Hypixel key](setup.md#hypixel-keys), and it reads the profile once after the player joins. An old name with a tag, such as `name#1234`, links nobody. After their next message in a bridge channel, the linked member gets a note with the buttons Keep link and Unlink.
 
 Hybridge stores the player's UUID and the Discord username from the profile for 7 days. It searches the Discord server for that username once an hour, and after each start or lost connection to Hypixel as soon as it has read the member list, so a player who joins the server later is linked too. While the bridge account is outside a guild, Hybridge searches for nobody and links nobody this way. The searches go on once the account is in a guild again and the member list is read.
 
 The name goes sooner when the player gets a link or leaves the guild, when the account already has a link, or when you turn the setting off. If two stored players name the same account, Hybridge links neither.
+
+Auto-link also helps a guild member without a link who presses Join on a [competition](commands.md#competitions). If a stored name is their Discord username, Hybridge links that player at once. Otherwise it reads the profile of the one guild member who has the same name as their Discord username or their name on the server, and links them only when that profile names their username. It reads nobody else who is already in the guild.
+
+The answer to the press names the player and has the button Unlink, which also takes the sign-up back while sign-ups are open. After Unlink, a press does not link that member again until the next restart. When Hybridge links nobody, the answer has the button Link my account.
 
 With `discord.link_channel`, Hybridge posts the link message in that channel. It has two buttons, and only the member who presses one sees the answer:
 

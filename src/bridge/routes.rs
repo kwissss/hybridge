@@ -7,6 +7,7 @@ use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
 use super::commands::help::help_button;
 use super::commands::invitation::invitation_button;
+use super::competitions::auto_links::UndoAutoLink;
 use super::competitions::cards::competition_button;
 use super::full_standings::standings_button;
 use super::guild_question::guild_button;
@@ -92,6 +93,9 @@ impl Core {
         }
         if let Some((competition, action)) = competition_button(&id) {
             return self.competition_pressed(press, competition, action, now);
+        }
+        if let Some(undo) = UndoAutoLink::parse(&id) {
+            return self.undo_auto_link(press, undo, now);
         }
         if let Some(pressed) = standings_button(&id) {
             return self.standings_pressed(press, pressed, now);

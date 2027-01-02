@@ -145,11 +145,14 @@ impl Core {
                 actions
             }
             Answer::DiscordName(uuid, read) if !everybody => {
-                self.profile_link_limited(uuid, &read, now)
+                let mut actions = self.profile_link_limited(uuid, &read, now);
+                actions.extend(self.join_press_read(uuid, &read, now));
+                actions
             }
             Answer::DiscordName(uuid, read) => {
                 let mut actions = self.profile_link_answered(uuid, &read, now);
                 actions.extend(self.joined_profile_read(uuid, &read));
+                actions.extend(self.join_press_read(uuid, &read, now));
                 actions.extend(self.profile_name_read(uuid, &read, now));
                 actions
             }

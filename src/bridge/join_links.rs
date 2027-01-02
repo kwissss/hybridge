@@ -67,6 +67,10 @@ impl JoinLinks {
         };
     }
 
+    pub(super) fn listed(&self) -> bool {
+        self.listed
+    }
+
     pub(super) fn list_came(&mut self) {
         self.listed = true;
     }
@@ -103,8 +107,19 @@ impl Searches {
     }
 }
 
+// The players whose stored name is the username of a member.
+pub(super) enum StoredName {
+    Nobody,
+    // One of them can have left the guild, or no link can follow.
+    NotSure,
+    Player(PlayerUuid),
+    // Two players have the name, which staff settle.
+    Conflict,
+}
+
 impl Core {
-    // The join line is the only thing that sends a read, and a failed one gets no second try.
+    // Apart from a press on Join, only the join line sends a read, and a failed one gets no second
+    // try.
     pub(super) fn read_joined_profile(
         &mut self,
         uuid: PlayerUuid,
@@ -212,7 +227,7 @@ impl Core {
         None
     }
 
-    fn can_link_member(&self, uuid: PlayerUuid) -> bool {
+    pub(super) fn can_link_member(&self, uuid: PlayerUuid) -> bool {
         self.membership(uuid) == Membership::In && self.can_auto_link(uuid)
     }
 
@@ -234,28 +249,34 @@ impl Core {
         }
     }
 
-    // The bridge's server has this account. Two players with its name are a conflict, which staff
-    // settle.
-    pub(super) fn account_found(&mut self, member: NonZeroU64, username: &str) -> Vec<Action> {
-        let named = |name: &JoinLink| name.username.eq_ignore_ascii_case(username);
+    pub(super) fn stored_name(&self, username: &str) -> StoredName {
         let players: Vec<PlayerUuid> = (self.join_links.names.iter())
-            .filter(|name| named(name))
+            .filter(|name| name.username.eq_ignore_ascii_case(username))
             .map(|name| name.uuid)
             .collect();
         let unsure = |uuid: &PlayerUuid| self.membership(*uuid).leave_as_is();
         match players[..] {
-            [] => vec![],
-            _ if self.links.of_discord(member).is_some() => {
-                Vec::from_iter(self.join_links.forget_names(named))
-            }
-            // One of them can have left the guild.
-            _ if !self.join_links.listed || players.iter().any(unsure) => vec![],
-            [uuid] if self.can_link_member(uuid) => self.auto_link(Link {
+            [] => StoredName::Nobody,
+            _ if !self.join_links.listed || players.iter().any(unsure) => StoredName::NotSure,
+            [uuid] if self.can_link_member(uuid) => StoredName::Player(uuid),
+            [_] => StoredName::NotSure,
+            _ => StoredName::Conflict,
+        }
+    }
+
+    // The bridge's server has this account.
+    pub(super) fn account_found(&mut self, member: NonZeroU64, username: &str) -> Vec<Action> {
+        let has_link = self.links.of_discord(member).is_some();
+        match self.stored_name(username) {
+            StoredName::Player(uuid) if !has_link => self.auto_link(Link {
                 discord: member,
                 uuid,
             }),
-            [_] => vec![],
-            _ => Vec::from_iter(self.join_links.forget_names(named)),
+            StoredName::NotSure if !has_link => vec![],
+            _ => {
+                let named = |name: &JoinLink| name.username.eq_ignore_ascii_case(username);
+                Vec::from_iter(self.join_links.forget_names(named))
+            }
         }
     }
 
@@ -263,12 +284,18 @@ impl Core {
     // member never hears about.
     fn auto_link(&mut self, link: Link) -> Vec<Action> {
         let mut actions = vec![self.link_notices.add(link.clone())];
-        actions.extend(self.make_link(link.clone()).0);
+        actions.extend(self.make_auto_link(&link));
+        actions
+    }
+
+    // Without the notice, for a member who hears about the link in another way.
+    pub(super) fn make_auto_link(&mut self, link: &Link) -> Vec<Action> {
+        let (mut actions, _) = self.make_link(link.clone());
         let reason = format!(
             "{}'s Hypixel profile names their Discord account.",
-            self.link_name(&link)
+            self.link_name(link)
         );
-        actions.push(self.linked_entry(&link, &[], "Auto-link", &reason));
+        actions.push(self.linked_entry(link, &[], "Auto-link", &reason));
         actions
     }
 }

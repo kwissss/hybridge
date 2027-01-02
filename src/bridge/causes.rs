@@ -14,6 +14,8 @@ pub enum Cause {
     Command(&'static str, Person),
     TopWeek(Person),
     Waitlist(NonZeroU64),
+    // A press on Join of a competition, which looks for the member's own player.
+    CompetitionJoin(NonZeroU64),
     // The level check of the player who wants to join.
     JoinRequest(NamedPlayer),
     GuildJoin(NamedPlayer),
@@ -61,6 +63,7 @@ impl Cause {
             Cause::Command(name, _) => name,
             Cause::TopWeek(_) => "top week",
             Cause::Waitlist(_) => "waitlist",
+            Cause::CompetitionJoin(_) => "competition join",
             Cause::JoinRequest(_) => "join request",
             Cause::GuildJoin(_) => "guild join",
             Cause::MemberCard(_) => "member card",
@@ -79,7 +82,10 @@ impl Cause {
     // and a player who joins hears nothing of the read.
     pub(super) fn answers_a_person(&self) -> bool {
         match self {
-            Cause::Command(..) | Cause::TopWeek(_) | Cause::Waitlist(_) => true,
+            Cause::Command(..)
+            | Cause::TopWeek(_)
+            | Cause::Waitlist(_)
+            | Cause::CompetitionJoin(_) => true,
             Cause::JoinRequest(_)
             | Cause::GuildJoin(_)
             | Cause::MemberCard(_)
@@ -103,6 +109,7 @@ impl Cause {
                 Some(Person::Game(player.clone()))
             }
             Cause::Waitlist(member)
+            | Cause::CompetitionJoin(member)
             | Cause::MemberCard(member)
             | Cause::LinkMembers(member)
             | Cause::Purge(member)

@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use crate::bridge::answer_style::{decimals, duration};
@@ -74,17 +75,44 @@ impl Core {
         action: SignUp,
         now: Instant,
     ) -> Vec<Action> {
+        let linked = (self.needs_link(press.user, competition, action, now))
+            .and_then(|id| self.auto_link_at_join(&press, id, now));
+        linked.unwrap_or_else(|| {
+            let requester = Requester::press(press.interaction);
+            self.answer_card_press(press.user, competition, action, requester, now)
+        })
+    }
+
+    // The competition that only the missing link keeps the member out of, as far as is known.
+    fn needs_link(
+        &self,
+        member: NonZeroU64,
+        competition: Option<u64>,
+        action: SignUp,
+        now: Instant,
+    ) -> Option<u64> {
         let wall = self.wall_time(now);
-        let requester = Requester::press(press.interaction);
-        let joins = competition.filter(|id| {
+        competition.filter(|id| {
             action == SignUp::Join
+                && self.links.of_discord(member).is_none()
                 && (self.competitions.get(*id)).is_some_and(|one| one.takes_sign_ups(wall))
-        });
-        if let Some(id) = joins.filter(|_| self.links.of_discord(press.user).is_none()) {
+        })
+    }
+
+    pub(super) fn answer_card_press(
+        &mut self,
+        member: NonZeroU64,
+        competition: Option<u64>,
+        action: SignUp,
+        requester: Requester,
+        now: Instant,
+    ) -> Vec<Action> {
+        if let Some(id) = self.needs_link(member, competition, action, now) {
             let card = link_first(SignUpPlace::Competition(id));
             return self.answer(requester, CommandAnswer::on_discord(card).private());
         }
-        let signed = self.sign_up_on_card(&Caller::Discord(press.user), competition, action, wall);
+        let caller = Caller::Discord(member);
+        let signed = self.sign_up_on_card(&caller, competition, action, self.wall_time(now));
         let (answer, saved) = self.or_refusal(signed);
         let mut actions = self.answer(requester, answer.private());
         actions.extend(saved);

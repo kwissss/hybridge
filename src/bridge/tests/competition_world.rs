@@ -145,6 +145,10 @@ impl World {
         self.handle(account_login("TIDEWATERRRRRRRR"));
     }
 
+    pub fn now(&self) -> SystemTime {
+        self.now
+    }
+
     pub fn at(&self) -> Instant {
         let (start, time) = self.start;
         start + self.now.duration_since(time).unwrap()
@@ -360,8 +364,12 @@ impl World {
     }
 
     // What the database holds.
+    pub fn kept(&self) -> Kept {
+        self.store.kept(self.now).unwrap()
+    }
+
     pub fn stored(&self) -> Vec<Competition> {
-        self.store.kept(self.now).unwrap().competitions
+        self.kept().competitions
     }
 }
 
