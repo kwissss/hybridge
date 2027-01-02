@@ -105,7 +105,8 @@ impl Core {
 
     pub(super) fn ban_cards_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = self.end_ban_cards();
-        let refused = &mut self.ban_cards.refused;
+        let (bans, refused) = (&self.bans, &mut self.ban_cards.refused);
+        refused.retain(|(_, uuid)| bans.left_to_officer(*uuid).is_some());
         let again: Vec<_> = refused.extract_if(.., |(at, _)| now >= *at).collect();
         for (_, uuid) in again {
             self.ban_card_due(uuid);

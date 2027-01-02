@@ -152,6 +152,30 @@ fn a_ban_card_that_discord_refused_comes_again_after_the_next_unanswered_kick() 
     assert_eq!(posts(expired), [ban_card()]);
 }
 
+#[test]
+fn a_refused_ban_card_does_not_come_again_for_a_later_ban() {
+    let (mut core, now) = steve_banned(ranked_kept());
+    let now = now + Duration::from_secs(60);
+    let actions = core.handle(Event::Tick, now);
+    core.handle(posted(&actions, None), now);
+    core.handle(officer_slash("unban", &["Steve"], "t2"), now);
+    let asked = core.handle(officer_slash("ban", &["Steve", "griefing"], "t3"), now);
+    let question = asked.iter().find_map(|action| match action {
+        Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        } => card
+            .buttons
+            .iter()
+            .find(|button| button.id.starts_with("cancel:")),
+        _ => None,
+    });
+    let cancel = question.expect("a question about the kick").id.clone();
+    core.handle(press(&cancel, "b1"), now);
+    let later = core.handle(Event::Tick, now + Duration::from_secs(3600));
+    assert_eq!(posts(later), []);
+}
+
 fn pressed_kick(token: &str) -> Event {
     press(&format!("ban-kick:{STEVE}"), token)
 }
