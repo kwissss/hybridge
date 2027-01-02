@@ -19,7 +19,6 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 pub(super) const UNDO: &str = "-# If this isn't your account, run `/unlink`.";
 
-// Who wants a code.
 pub(super) struct CodeWanted {
     pub(super) member: NonZeroU64,
     // The player reads this name after !link, because members choose their display name freely.
