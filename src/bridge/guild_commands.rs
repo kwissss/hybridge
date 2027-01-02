@@ -141,6 +141,7 @@ impl<T: EntryCommand> GuildCommand for T {
 }
 
 // What a guild command in flight gets once.
+#[derive(Clone)]
 pub(super) enum Outcome {
     // Hypixel's reply, in Hybridge's words where the command's `Guild` has its own.
     Answered(String),

@@ -1,7 +1,7 @@
 use super::auto_rank_runs::on;
 use super::auto_ranks::rule;
 use super::invitations::INVITATION;
-use super::moderation::{audit, audit_at, officer_slash, press, slash_interaction};
+use super::moderation::{officer_slash, press, slash_interaction};
 use super::unhandled_lines::LOGIN_MOTD;
 use super::*;
 
@@ -56,7 +56,7 @@ fn each_feature_has_a_rule_for_a_standing_that_is_not_known_yet() {
             refused(
                 slash_interaction("t1"),
                 "Accept",
-                audit("Accept", "/accept Steve", NOT_KNOWN, RED),
+                refusal_at("/accept Steve", NOT_KNOWN, None, 2),
             ),
         ),
         (
@@ -69,7 +69,7 @@ fn each_feature_has_a_rule_for_a_standing_that_is_not_known_yet() {
             refused(
                 press_interaction(),
                 "Accept",
-                audit("Accept", "/accept Steve", NOT_KNOWN, RED),
+                refusal_at("/accept Steve", NOT_KNOWN, None, 2),
             ),
         ),
         (
@@ -83,7 +83,7 @@ fn each_feature_has_a_rule_for_a_standing_that_is_not_known_yet() {
             refused(
                 press_interaction(),
                 "Accept invitation",
-                audit_at("Accept invitation", "/g accept Steve", NOT_KNOWN, RED, 2),
+                refusal_at("/g accept Steve", NOT_KNOWN, None, 2),
             ),
         ),
         // An account that was never in a guild takes its first invitation, for the setup.

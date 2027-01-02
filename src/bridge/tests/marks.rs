@@ -24,7 +24,7 @@ const WARNING: &str = "<:warning:7000008>";
 const ERROR_ID: u64 = 7_000_009;
 const BANNED: &str = "<:banned:7000010>";
 
-pub(super) const MARKS: [(&str, u64); 14] = [
+pub(super) const MARKS: [(&str, u64); 16] = [
     ("setup_done", DONE_ID),
     ("setup_todo", TODO_ID),
     ("setup_next", NEXT_ID),
@@ -36,6 +36,8 @@ pub(super) const MARKS: [(&str, u64); 14] = [
     ("error", ERROR_ID),
     ("banned", 7_000_010),
     ("link", 7_000_011),
+    ("request", 7_000_012),
+    ("joined", 7_000_014),
     ("kicked", 7_000_015),
     ("left", 7_000_016),
     ("blank", 7_000_039),
@@ -114,6 +116,8 @@ fn the_marks_that_the_app_lacks_are_uploaded_once_at_the_start() {
         Mark::Error,
         Mark::Banned,
         Mark::Link,
+        Mark::JoinRequest,
+        Mark::Joined,
         Mark::Kicked,
         Mark::Left,
         Mark::Blank,

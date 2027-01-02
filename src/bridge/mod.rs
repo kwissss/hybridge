@@ -127,6 +127,7 @@ mod link_suggestions;
 mod links;
 mod list_announcements;
 mod list_lookups;
+mod log_entry;
 mod login_notices;
 mod lookup_answers;
 mod lookups;

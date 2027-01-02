@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::answer_style::thousands;
+use super::answer_style::{and_list, thousands};
 use super::coleweight::{Coleweight, Reading, top};
 use super::guild_minimums::{Check, LevelAnswer, PlaceAnswer};
 use super::join_card_facts::Progress;
@@ -241,15 +241,19 @@ impl Core {
         let late = match (&level, &place) {
             (Some(Err(why)), _) | (_, Some(Err(why))) => return Some(Err(*why)),
             (Some(Ok(level)), Some(Ok(place))) => {
-                let member = link.discord;
-                return Some(Ok(match (level, place) {
-                    (Some(level), Some(place)) => {
-                        format!("Linked to <@{member}>, not banned, {level}, and {place}.")
-                    }
-                    (Some(one), None) | (None, Some(one)) => {
-                        format!("Linked to <@{member}>, not banned, and {one}.")
-                    }
-                    (None, None) => format!("Linked to <@{member}>, and not banned."),
+                let player = self.shown_name(&pending.uuid);
+                let linked = format!("{player} is linked to <@{}>", link.discord);
+                let met: Vec<&str> = [level, place]
+                    .into_iter()
+                    .flatten()
+                    .map(String::as_str)
+                    .collect();
+                return Some(Ok(match met[..] {
+                    [] => format!("{linked} and isn't banned."),
+                    _ => format!(
+                        "{linked}, isn't banned, and meets the requirements: {}.",
+                        and_list(&met)
+                    ),
                 }));
             }
             (None, None) => "didn't get the SkyBlock level and the Coleweight in time",
@@ -266,7 +270,7 @@ impl Core {
             match self.settings.judge_level(level) {
                 LevelAnswer::NoMinimum => Ok(None),
                 LevelAnswer::Met { level, min } => {
-                    Ok(Some(format!("SkyBlock level {level} of at least {min}")))
+                    Ok(Some(format!("SkyBlock level {min} (has {level})")))
                 }
                 LevelAnswer::Below { .. } | LevelAnswer::NoProfile { .. } => Err(None),
                 LevelAnswer::Failed { .. } => Err(Some("couldn't check the SkyBlock level")),
@@ -280,9 +284,9 @@ impl Core {
         coleweight.outcome(needed, |read| match self.settings.judge_place(read) {
             PlaceAnswer::NoMinimum => Ok(None),
             PlaceAnswer::Met { place, lowest } => Ok(Some(format!(
-                "Coleweight place {} in {}",
-                at(place),
-                top(lowest)
+                "Coleweight place in {} (has {})",
+                top(lowest),
+                at(place)
             ))),
             PlaceAnswer::NotMet { .. } | PlaceAnswer::HiddenApi { .. } => Err(None),
             PlaceAnswer::Failed { .. } => Err(Some("couldn't check the Coleweight")),

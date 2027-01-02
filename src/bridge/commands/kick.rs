@@ -1,14 +1,15 @@
 use super::guild::{
-    Credited, Guild, GuildInput, LineError, NameCheck, RankChange, Reply, Second, in_guild,
+    Credited, Done, Guild, GuildInput, LineError, NameCheck, RankChange, Reply, Second, in_guild,
     names_player, officer, plain, player,
 };
 use super::{Argument, Definition, Kind, MEMBER_OR_UUID};
-use crate::bridge::Settings;
+use crate::bridge::cards::RED;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::line_parser::Subject;
+use crate::bridge::{Mark, Settings};
 
 // The characters of a UUID without dashes.
 const PLAIN_UUID_LENGTH: usize = 32;
@@ -41,7 +42,11 @@ pub const KICK: Definition = Definition {
             }),
             rank: Some(RankChange::Kept),
             player_check: Some(in_guild),
-            done: Some("Member kicked"),
+            done: Some(Done::Entry {
+                header: "Member kicked",
+                icon: Mark::Kicked,
+                color: RED,
+            }),
             permission: Some(GamePermission::Kick),
             second: Second::Reason,
             credit: Credited::Kicker,

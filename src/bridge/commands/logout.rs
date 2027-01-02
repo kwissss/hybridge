@@ -11,8 +11,8 @@ use crate::bridge::officer_replies;
 use crate::bridge::outage::Outage;
 use crate::bridge::{Action, Card, Core, Logout};
 
-// Like a moderation command, a logout asks for a typed name first and leaves an audit entry. After
-// a saved login failed, the name can be unknown, and then a button is enough.
+// Like a moderation command, a logout asks for a typed name first and leaves an entry in the log
+// channel. After a saved login failed, the name can be unknown, and then a button is enough.
 pub const LOGOUT: Definition = Definition {
     level: Level::Admin,
     ..officer(
@@ -90,7 +90,7 @@ impl Core {
             let (answer, _) = self.answer_in_place(reply, Card::titled(title, &why, RED));
             return answer
                 .into_iter()
-                .chain([request.audit(&why, RED)])
+                .chain([request.refused_entry(&why)])
                 .collect();
         }
         self.bridge_account.logged_out();
@@ -102,7 +102,7 @@ impl Core {
         answer
             .into_iter()
             .chain([
-                request.audit("Removed the saved login. A new login starts.", GREEN),
+                request.ran_entry("Removed the saved login. A new login starts."),
                 Action::Logout(Logout::SavedLogin),
             ])
             .collect()

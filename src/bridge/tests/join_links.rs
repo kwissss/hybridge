@@ -87,12 +87,21 @@ fn a_profile_that_names_a_server_member_makes_the_link_the_audit_entry_and_the_n
     assert_eq!(names_saved(&linked), Some(&[][..]));
     let notices = Action::Save(Part::LinkNotices(vec![steve.clone()]));
     assert!(linked.contains(&notices), "{linked:?}");
-    let audit = entry(
-        "Auto-link",
-        "<@9> is linked to Steve, because Steve's Hypixel profile names their Discord account.",
+    let audit = log_entry(
+        "🔗",
+        "Account linked",
         GREEN,
         Some(STEVE),
-        &[],
+        &[
+            ("Player", "Steve"),
+            ("Member", "<@9>"),
+            ("By", "Auto-link"),
+            (
+                "Reason",
+                "Steve's Hypixel profile names their Discord account.",
+            ),
+        ],
+        2,
     );
     assert!(linked.contains(&audit), "{linked:?}");
 

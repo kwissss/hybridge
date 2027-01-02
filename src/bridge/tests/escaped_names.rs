@@ -106,11 +106,10 @@ fn the_audit_entry_of_a_purge_kick_escapes_the_reply() {
     let kicked = "[MVP+] _Alex_1_ was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
     let facts = [
         ("Player", "\\_Alex\\_1\\_"),
-        ("By", "<@7>"),
+        ("By", "Purge, started by <@7>"),
         ("Reason", "Did not meet the stay conditions"),
     ];
-    let reply = "[MVP+] \\_Alex\\_1\\_ was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
-    let audit = entry_at("Member kicked", reply, GREEN, Some(ALEX), &facts, 16);
+    let audit = log_entry("👢", "Member kicked", RED, Some(ALEX), &facts, 16);
     let later = now + Duration::from_secs(6);
     let actions = core.handle(line(kicked), later);
     assert!(actions.contains(&audit), "{actions:?}");
@@ -126,20 +125,23 @@ fn steve_k_found() -> Event {
 fn the_kick_of_a_banned_player_who_joins_escapes_the_alert_and_the_audit_entry() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
     core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
-    let alert_text =
-        "\\_Steve\\_K\\_ joined the guild but is banned, so Hybridge kicks them. Reason: griefing";
     let actions = core.handle(steve_k_found(), now);
     assert!(
-        actions.contains(&alert(AlertKind::BannedJoinKicked, alert_text, RED)),
+        actions.contains(&banned_alert(
+            AlertKind::BannedJoinKicked,
+            "\\_Steve\\_K\\_",
+            "griefing",
+            2
+        )),
         "{actions:?}"
     );
     let kicked = "[VIP] _Steve_K_ was kicked from the guild by [MVP+] TIDEWATERRRRRRRR!";
-    let reply = "[VIP] \\_Steve\\_K\\_ was kicked from the guild by [MVP+] TIDEWATERRRRRRRR!";
     let facts = [
         ("Player", "\\_Steve\\_K\\_"),
-        ("Reason", "Banned: griefing"),
+        ("By", "Ban list"),
+        ("Reason", "griefing"),
     ];
-    let audit = entry_at("Member kicked", reply, GREEN, Some(STEVE), &facts, 2);
+    let audit = log_entry("👢", "Member kicked", RED, Some(STEVE), &facts, 2);
     let actions = core.handle(line(kicked), now);
     assert!(actions.contains(&audit), "{actions:?}");
 }
@@ -158,9 +160,13 @@ fn a_banned_player_who_joins_while_kicks_are_off_escapes_the_alert() {
         kicked,
     );
     let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), kicked);
-    let text = "\\_Steve\\_K\\_ joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
     assert!(
-        actions.contains(&alert(AlertKind::BannedJoinNotKicked, text, RED)),
+        actions.contains(&banned_alert(
+            AlertKind::BannedJoinNotKicked,
+            "\\_Steve\\_K\\_",
+            "griefing",
+            4
+        )),
         "{actions:?}"
     );
 }
@@ -170,9 +176,9 @@ fn a_join_that_the_ban_check_cannot_check_escapes_the_alert() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
     core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
     let actions = core.handle(no_player("_steve_k_"), now);
-    let text = "Hybridge could not check whether \\_Steve\\_K\\_ is banned. No player is named \\_Steve\\_K\\_.";
+    let error = "No player is named \\_Steve\\_K\\_.";
     assert!(
-        actions.contains(&alert(AlertKind::BanCheckFailed, text, YELLOW)),
+        actions.contains(&unchecked_alert("\\_Steve\\_K\\_", error)),
         "{actions:?}"
     );
 }

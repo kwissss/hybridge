@@ -1,5 +1,5 @@
 use super::guild::{
-    Guild, GuildInput, LineError, RankChange, Reply, Second, in_guild, names_player, officer,
+    Done, Guild, GuildInput, LineError, RankChange, Reply, Second, in_guild, names_player, officer,
     plain, player, valid_name,
 };
 use super::{Argument, Definition, Kind, MEMBER_OR_UUID};
@@ -24,7 +24,7 @@ pub const SETRANK: Definition = officer(
     Guild {
         rank: Some(RankChange::Named),
         player_check: Some(in_guild),
-        done: Some("Rank changed"),
+        done: Some(Done::RankChange),
         permission: Some(GamePermission::ChangeRanks),
         second: Second::Rank,
         ..plain("g setrank", setrank_line, rank_set)

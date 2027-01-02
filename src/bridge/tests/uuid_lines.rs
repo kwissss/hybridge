@@ -264,14 +264,7 @@ fn a_reply_that_holds_the_uuid_shows_the_name() {
             actions,
             [
                 result(slash_interaction("t1"), "Mute", text, RED),
-                entry_at(
-                    "Mute",
-                    text,
-                    RED,
-                    Some(STEVE),
-                    &[("Player", "Steve"), ("By", "<@7>")],
-                    3
-                ),
+                refusal_at("/mute Steve 1h", text, Some(STEVE), 3),
             ]
         );
     }

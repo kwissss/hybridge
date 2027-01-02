@@ -398,8 +398,8 @@ pub(super) fn notice(warning: &str, bold: &str, rest: &str) -> String {
     format!("{warning} **{bold}** {rest}")
 }
 
-// The page, the member card, and the alert about a banned player's join say who can grant a
-// permission in the game. The overview leaves it out to stay short.
+// The page and the member card say who can grant a permission in the game. The overview leaves it
+// out to stay short.
 pub(super) const WHO_GRANTS_IT: &str = "The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
 pub(super) const WHO_GRANTS_THEM: &str = "The Guild Master can add them to that rank, or a member with Change ranks can move the bridge account to a rank that has them.";
 

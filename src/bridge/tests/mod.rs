@@ -215,6 +215,7 @@ mod link_review;
 mod links;
 mod listed_requests;
 mod live_answers;
+mod log_entries;
 mod login_hold;
 mod login_notices;
 mod login_replies;
@@ -451,9 +452,10 @@ use discord_inputs::{
     slash_with_roles, user,
 };
 use expected_cards::{
-    alert, answer, audited, card_text, card_to, chat_post, entry, entry_at, entry_refusals,
-    facts_of, facts_section, join_card, known, line_card_to, login_card, notice, notification,
-    reply, said_card, steve_joined, titled,
+    alert, answer, audited, banned_alert, card_text, card_to, chat_post, entry_at, entry_refusals,
+    entry_texts, facts_of, facts_section, join_card, known, limit_alert, line_card_to, log_entry,
+    login_card, notice, notification, refusal_at, reply, said_card, steve_joined, titled,
+    unchecked_alert,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,

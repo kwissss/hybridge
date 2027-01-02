@@ -215,10 +215,10 @@ fn auto_accept_takes_a_player_at_the_minimum_place() {
         core.handle(answer, now),
         [Action::SendInGame(format!("g accept {STEVE}"))]
     );
-    let reason = "Linked to <@8>, not banned, and Coleweight place 5,000 in the top 5,000.";
+    let reason = "Steve is linked to <@8>, isn't banned, and meets the requirements: Coleweight place in the top 5,000 (has 5,000).";
     assert_eq!(
         core.handle(line(JOINED), now)[0],
-        accept_audit("Steve", reason, JOINED, GREEN, 2)
+        accept_audit("Steve", reason, 2)
     );
 }
 
@@ -311,10 +311,10 @@ fn auto_accept_needs_the_level_and_the_place() {
     let first = core.handle(level(20_000), now);
     assert!(!accepts(&first), "{first:?}");
     assert!(accepts(&core.handle(place(1_234), now)));
-    let reason = "Linked to <@8>, not banned, SkyBlock level 200 of at least 200, and Coleweight place 1,234 in the top 5,000.";
+    let reason = "Steve is linked to <@8>, isn't banned, and meets the requirements: SkyBlock level 200 (has 200) and Coleweight place in the top 5,000 (has 1,234).";
     assert_eq!(
         core.handle(line(JOINED), now)[0],
-        accept_audit("Steve", reason, JOINED, GREEN, 2)
+        accept_audit("Steve", reason, 2)
     );
     // The level misses, and the card still waits for the Coleweight.
     let (mut core, now) = connected_core_with(linked_steve(both));

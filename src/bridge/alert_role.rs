@@ -1,3 +1,4 @@
+use super::log_entry::small_line;
 use super::{Action, AlertKind, Core};
 
 impl Core {
@@ -21,8 +22,14 @@ impl Core {
                     || !std::mem::replace(&mut self.bridge_account.prompt_counted, true))
             {
                 *pinged = Some(role);
-                card.sections.push(format!("<@&{role}>"));
-                card.spaced = true;
+                let mention = format!("<@&{role}>");
+                match small_line(card) {
+                    Some(small) => small.push_str(&format!("\n{mention}")),
+                    None => {
+                        card.sections.push(mention);
+                        card.spaced = true;
+                    }
+                }
             }
         }
     }

@@ -1,14 +1,15 @@
 use std::time::Instant;
 
-use super::audit_entries::moderation_entry;
+use super::audit_entries::refused;
 use super::cards::{GREEN, RED};
 use super::commands::accept::ACCEPT;
-use super::commands::{audit_entry, failure_card};
+use super::commands::failure_card;
 use super::discord_text::OutsideText;
 use super::join_card_facts::Denial;
 use super::join_cards::{DENY, Pressed, Stage, denied_heading, joined_heading, skycrypt_button};
+use super::log_entry::LogEntry;
 use super::member_list::Membership;
-use super::{Action, Card, Core, PlayerUuid, Press, Response};
+use super::{Action, Card, Core, Mark, PlayerUuid, Press, Response};
 
 const TITLE: &str = "Deny";
 
@@ -33,11 +34,11 @@ fn already_denied(press: &Press, title: &str, denial: Denial) -> Vec<Action> {
 }
 
 fn denied_entry(player: &str, uuid: Option<PlayerUuid>, denial: Denial) -> Action {
-    let facts = [
-        ("Player", OutsideText::from(player).to_string()),
-        ("By", format!("<@{}>", denial.by)),
-    ];
-    moderation_entry("Join request denied", "", RED, uuid, &facts)
+    let entry = LogEntry::new(Mark::Error, "Join request denied", RED)
+        .about(uuid)
+        .fact("Player", OutsideText::from(player))
+        .fact("By", format!("<@{}>", denial.by));
+    Action::audit(entry)
 }
 
 // A denial stays in the bridge, because no command of Hypixel for it is known. The request runs
@@ -46,8 +47,8 @@ impl Core {
     pub(super) fn deny_pressed(&mut self, press: Press, player: &str, now: Instant) -> Vec<Action> {
         if self.level_for(press.user, &press.roles, &ACCEPT) < ACCEPT.level {
             let text = "Only officers can deny join requests.";
-            let pressed = format!("Pressed Deny on {}'s request", OutsideText::from(player));
-            let entry = audit_entry(TITLE, press.user, &pressed, text, RED);
+            let pressed = format!("Deny on {}'s request", OutsideText::from(player));
+            let entry = refused(&pressed, &format!("<@{}>", press.user), text);
             return vec![
                 respond(&press, Response::PrivateCard(failure_card(TITLE, text))),
                 Action::audit(entry),

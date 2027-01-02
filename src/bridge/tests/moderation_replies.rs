@@ -15,14 +15,7 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
         core.handle(line(HIGHER_RANK), now),
         [
             result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED),
-            entry_at(
-                "Mute",
-                HIGHER_RANK,
-                RED,
-                None,
-                &[("Player", "Boss"), ("By", "<@7>")],
-                3
-            ),
+            refusal_at("/mute Boss 1h", HIGHER_RANK, None, 3),
         ]
     );
 }
@@ -66,14 +59,7 @@ fn a_late_refusal_answers_the_command_sent_before_a_query() {
         core.handle(line(HIGHER_RANK), later),
         [
             result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED),
-            entry_at(
-                "Mute",
-                HIGHER_RANK,
-                RED,
-                None,
-                &[("Player", "Boss"), ("By", "<@7>")],
-                4
-            ),
+            refusal_at("/mute Boss 1h", HIGHER_RANK, None, 4),
         ]
     );
 }
@@ -122,14 +108,7 @@ fn hypixel_has_ten_seconds_after_the_send() {
                 "Hypixel did not answer.",
                 YELLOW
             ),
-            entry_at(
-                "Unmute",
-                NO_ANSWER,
-                YELLOW,
-                None,
-                &[("Player", "Steve"), ("By", "<@7>")],
-                13
-            ),
+            refusal_at("/unmute Steve", NO_ANSWER, None, 13),
         ]
     );
     assert_eq!(
@@ -141,14 +120,7 @@ fn hypixel_has_ten_seconds_after_the_send() {
                 "Hypixel did not answer.",
                 YELLOW
             ),
-            entry_at(
-                "Unmute",
-                NO_ANSWER,
-                YELLOW,
-                None,
-                &[("Player", "Alex"), ("By", "<@7>")],
-                14
-            ),
+            refusal_at("/unmute Alex", NO_ANSWER, None, 14),
         ]
     );
 }
