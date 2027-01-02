@@ -1,6 +1,7 @@
 pub mod application;
 mod card;
 mod gateway_close;
+pub mod gateway_members;
 pub mod http;
 mod intents;
 mod linked_members;
@@ -43,15 +44,15 @@ use crate::bridge::{
 use crate::instruments::{Instruments, Queue};
 use crate::telemetry::{self, Linked};
 use application::Application;
-use http::CurrentClient;
+use gateway_members::GatewayMembers;
 use message::discord_message;
 use slash_commands::{arguments, focused};
 
 pub async fn run_gateway(
     token: String,
     test_webhook: Option<NonZeroU64>,
-    client: Arc<CurrentClient>,
     application: Arc<Application>,
+    members: Arc<GatewayMembers>,
     events: mpsc::Sender<Event>,
     priority: Linked<Event>,
     instruments: Instruments,
@@ -62,7 +63,7 @@ pub async fn run_gateway(
         let config = ConfigBuilder::new(token.clone(), intents).queue(queue.clone());
         Shard::with_config(ShardId::ONE, config.build())
     };
-    let mut intents = intents::login_intents(&client).await;
+    let mut intents = intents::login_intents(&application.client).await;
     let mut shard = shard_with(intents);
     let cache = DefaultInMemoryCache::builder()
         .resource_types(panel::CACHED)
@@ -80,6 +81,7 @@ pub async fn run_gateway(
         | EventTypeFlags::GUILD_DELETE
         | EventTypeFlags::MEMBER_ADD
         | EventTypeFlags::MEMBER_UPDATE
+        | EventTypeFlags::MEMBER_CHUNK
         | EventTypeFlags::CHANNEL_CREATE
         | EventTypeFlags::CHANNEL_UPDATE
         | EventTypeFlags::CHANNEL_DELETE
@@ -98,7 +100,14 @@ pub async fn run_gateway(
             shard = shard_with(intents);
             continue;
         };
-        // The member stays out of the cache, which needs only the bot's own member.
+        // These members stay out of the cache, which needs only the bot's own member.
+        let item = match item {
+            Ok(GatewayEvent::MemberChunk(chunk)) => {
+                members.hand_over(chunk);
+                continue;
+            }
+            item => item,
+        };
         if let Ok(GatewayEvent::MemberAdd(joined)) = &item {
             // A lost join would leave the member without their join roles.
             let _ = priority.send(Event::JoinedServer {
@@ -126,13 +135,14 @@ pub async fn run_gateway(
         }
         let event = match item {
             Ok(GatewayEvent::Ready(ready)) => {
+                members.connected(shard.sender());
                 own_id = Some(ready.user.id);
                 application.seed(ready.application.id);
                 panel::forget_missing_servers(&cache, &ready);
                 let servers = ready.guilds.iter().map(|guild| guild.id.into_nonzero());
                 let _ = priority.send(Event::Servers(servers.collect()));
-                let members = intents.contains(Intents::GUILD_MEMBERS);
-                let _ = priority.send(Event::MembersIntent(members));
+                let intent = intents.contains(Intents::GUILD_MEMBERS);
+                let _ = priority.send(Event::MembersIntent(intent));
                 let _ = priority.send(Event::Connected(Side::Discord));
                 continue;
             }
@@ -186,10 +196,12 @@ pub async fn run_gateway(
                 Event::Press(press)
             }
             Ok(GatewayEvent::Resumed) => {
+                members.connected(shard.sender());
                 let _ = priority.send(Event::Connected(Side::Discord));
                 continue;
             }
             Ok(GatewayEvent::GatewayClose(frame)) => {
+                members.disconnected();
                 let (code, reason) = frame
                     .as_ref()
                     .map_or((None, None), |f| (Some(f.code), Some(&f.reason)));
@@ -415,6 +427,8 @@ fn shown_name(user: &User, nick: Option<String>) -> String {
 
 #[cfg(test)]
 mod interaction_tests;
+#[cfg(test)]
+mod linked_members_tests;
 #[cfg(test)]
 mod members_tests;
 #[cfg(test)]

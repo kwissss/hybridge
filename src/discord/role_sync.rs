@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
+use super::gateway_members::GatewayMembers;
 use super::http::{CurrentClient, Error, read_answer, send};
 use super::linked_members::LinkedMembers;
 use crate::bridge::{
@@ -316,18 +317,19 @@ impl QueuedJob {
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
 pub fn spawn(
     client: Arc<CurrentClient>,
+    gateway: Arc<GatewayMembers>,
     priority: Linked<Event>,
 ) -> (mpsc::Sender<Traced<QueuedJob>>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::channel::<Traced<QueuedJob>>(ROLE_QUEUE);
-    let syncer = Arc::new(RoleSyncer::new(client.clone()));
+    let syncer = Arc::new(RoleSyncer::new(client));
     let worker = tokio::spawn(async move {
         let mut linked = LinkedMembers::default();
         while let Some(queued) = queue.recv().await {
             let (job, span) = queued.start(crate::instruments::Queue::RoleSync);
             match job {
                 QueuedJob::ReadLinkedMembers { server, members } => {
-                    let client = client.clone();
-                    let read = async move { LinkedMembers::read(&client, server, &members).await };
+                    let gateway = gateway.clone();
+                    let read = async move { gateway.read(server, &members).await };
                     linked =
                         (tokio::spawn(read.instrument(span.clone())).await).unwrap_or_default();
                 }
