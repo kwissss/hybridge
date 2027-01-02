@@ -13,7 +13,8 @@ pub(super) fn at(message: u64) -> MessageRef {
     }
 }
 
-const LINK_ONLY: &str = "## 🔗 Link your account\nPress **Link my account** to connect your Minecraft account to Discord.";
+pub(super) const HEADING: &str = "## 🔗 Link your account";
+const LINK_ONLY: &str = "Press **Link my account** to link your Minecraft account to Discord.";
 const CLOSED: &str = "## 🔗 Link your account\nThis message is closed. Run /link instead.";
 
 fn button(id: &str, label: &'static str) -> Button {
@@ -26,7 +27,7 @@ fn button(id: &str, label: &'static str) -> Button {
     }
 }
 
-fn card(color: u32, text: &str, buttons: Vec<Button>) -> Card {
+fn card(color: u32, sections: &[&str], buttons: Vec<Button>) -> Card {
     Card {
         footnote: None,
         spaced: false,
@@ -34,7 +35,7 @@ fn card(color: u32, text: &str, buttons: Vec<Button>) -> Card {
         color: Some(color),
         head: None,
         waits: None,
-        sections: vec![text.into()],
+        sections: sections.iter().map(|section| section.to_string()).collect(),
         buttons,
     }
 }
@@ -44,7 +45,7 @@ pub(super) fn link_button() -> Button {
 }
 
 pub(super) fn link_only() -> Card {
-    card(GREEN, LINK_ONLY, vec![link_button()])
+    card(GREEN, &[HEADING, LINK_ONLY], vec![link_button()])
 }
 
 pub(super) fn post_in(channel: u64, card: Card) -> Action {
@@ -61,7 +62,7 @@ pub(super) fn saved(message: Option<MessageRef>) -> Action {
 fn closes(message: MessageRef) -> Action {
     Action::EditMessage {
         message,
-        card: card(RED, CLOSED, vec![link_button()]),
+        card: card(RED, &[CLOSED], vec![link_button()]),
         enabled: false,
         pings: Vec::new(),
     }

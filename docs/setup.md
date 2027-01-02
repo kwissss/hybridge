@@ -106,7 +106,7 @@ When a member changes their Minecraft name, Hypixel's member list can show the o
 
 ## Link message
 
-Members can link their account and check their rank with buttons in a channel:
+Members can link their account and check their progress with buttons in a channel:
 
 1. Make a channel that members can read, and let the bot view it and send messages there.
 2. On the Role sync page of `/config`, pick it as the link channel. Hybridge then posts [the link message](configuration.md#settings) there.

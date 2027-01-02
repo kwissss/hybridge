@@ -1,7 +1,8 @@
-// What Check my rank on the link message does.
+// What Check my progress on the link message does for a guild member.
 use super::auto_rank_runs::{logged_in, logged_in_with};
 use super::auto_ranks::{guild, profile, ranked_list, rule};
 use super::coleweight_ranks::promotions;
+use super::link_message::link_button;
 use super::members_page::fetches;
 use super::next_rank_promotions::{answered, check, failed, outcome};
 use super::next_ranks::{asked, member_start, start};
@@ -40,7 +41,7 @@ fn privately(card: Card) -> [Action; 1] {
 }
 
 #[test]
-fn check_my_rank_shows_only_the_member_what_nextrank_shows() {
+fn check_my_progress_shows_only_the_member_what_nextrank_shows() {
     let text = "Alex's next rank is Elite.\nSkyBlock level 200 of 201";
     let (mut core, now) = ready(alex_asks(201));
     let checked = check(&mut core, press(RANK, 7), &alexs, now);
@@ -56,7 +57,7 @@ fn check_my_rank_shows_only_the_member_what_nextrank_shows() {
 }
 
 #[test]
-fn check_my_rank_promotes_and_the_entry_names_the_member() {
+fn check_my_progress_promotes_and_the_entry_names_the_member() {
     let (mut core, now) = ready(alex_asks(200));
     let checked = check(&mut core, press(RANK, 7), &alexs, now);
     assert!(
@@ -79,23 +80,17 @@ fn check_my_rank_promotes_and_the_entry_names_the_member() {
 }
 
 #[test]
-fn an_unlinked_member_always_gets_the_link_hint() {
+fn an_unlinked_member_always_gets_the_link_button() {
     let (on, _) = alex_asks(200);
     let off = on.clone().with_auto_ranks(false);
     let without_key = on.clone().with_lookups(false);
-    let way = " Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name.";
-    for (settings, way) in [(on, way), (off, way), (without_key, "")] {
+    for settings in [on, off, without_key] {
         let (mut core, now) = ready((settings, alex_asks(200).1));
-        let text = format!("To link, run /link here, then type `!link <code>` in guild chat.{way}");
         let hint = Card {
-            buttons: vec![Button {
-                id: "link-code".into(),
-                label: "Get a link code",
-                danger: false,
-                emoji: None,
-                disabled: false,
-            }],
-            ..answer("Link", &text, YELLOW)
+            sections: vec!["Link your Minecraft account first.".into()],
+            buttons: vec![link_button()],
+            undivided_buttons: true,
+            ..answer("", "", YELLOW)
         };
         for _ in 0..2 {
             assert_eq!(
@@ -137,33 +132,26 @@ fn a_second_press_at_once_after_a_failed_read_sends_no_request() {
 }
 
 #[test]
-fn an_old_rank_button_says_why_the_bridge_gives_no_ranks() {
+fn an_old_rank_button_shows_the_requirements_while_the_bridge_gives_no_ranks() {
     let (on, _) = alex_asks(200);
     let off = on.clone().with_auto_ranks(false);
     let without_key = on.with_lookups(false);
-    for (settings, text, color) in [
-        (off, "Officers give the ranks in this guild.", GREEN),
-        (
-            without_key,
-            "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.",
-            RED,
-        ),
-    ] {
+    for settings in [off, without_key] {
         let (mut core, now) = ready((settings, alex_asks(200).1));
-        assert_eq!(
-            core.handle(press(RANK, 7), now),
-            privately(answer("Next rank", text, color)).as_slice()
-        );
+        let none = answer("Requirements", "This guild has no minimums.", GREEN);
+        assert_eq!(core.handle(press(RANK, 7), now), privately(none).as_slice());
     }
 }
 
 #[test]
-fn an_account_that_may_not_change_ranks_answers_without_a_promotion() {
-    let (mut core, now, _) = logged_in_with(alex_asks(200), &NO_PERMISSIONS, ranked_list());
+fn an_account_that_may_not_change_ranks_shows_the_requirements_without_a_promotion() {
+    let (settings, kept) = alex_asks(200);
+    let start = (settings.with_min_level(200), kept);
+    let (mut core, now, _) = logged_in_with(start, &NO_PERMISSIONS, ranked_list());
     let checked = check(&mut core, press(RANK, 7), &alexs, now);
     assert_eq!(
         answered(&checked),
-        "Alex's next rank is Elite.\n✅ SkyBlock level 200 of 200"
+        "Alex meets the minimums.\n✅ SkyBlock level 200, needs 200"
     );
     assert_eq!(outcome(&mut core, checked, now), (None, vec![]));
 }
