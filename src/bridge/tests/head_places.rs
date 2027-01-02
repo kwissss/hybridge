@@ -8,7 +8,7 @@ use super::*;
 const BLANK: &str = "<:blank:950>";
 const MUTE: &str = "[MVP+] Alex has muted [VIP] Steve for 1h";
 
-fn blank_uploaded() -> Event {
+pub(super) fn blank_uploaded() -> Event {
     Event::MarkUploaded {
         mark: Mark::Blank,
         emoji: NonZeroU64::new(950),
@@ -24,7 +24,7 @@ fn members() -> Kept {
 }
 
 // The app has these heads and the blank mark.
-fn heads_core(kept: Kept, heads: &[(&str, u64)]) -> (Core, Instant) {
+pub(super) fn heads_core(kept: Kept, heads: &[(&str, u64)]) -> (Core, Instant) {
     let (mut core, now) = ready_core_with(kept);
     core.handle(listed(heads), now);
     core.handle(blank_uploaded(), now);
@@ -32,11 +32,11 @@ fn heads_core(kept: Kept, heads: &[(&str, u64)]) -> (Core, Instant) {
 }
 
 // Inside a line, a normal space follows a head.
-fn inline(uuid: PlayerUuid, id: u64) -> String {
+pub(super) fn inline(uuid: PlayerUuid, id: u64) -> String {
     head(uuid, id).replace('\u{2002}', " ")
 }
 
-fn message(id: u64) -> MessageRef {
+pub(super) fn message(id: u64) -> MessageRef {
     MessageRef {
         channel: GUILD_CHANNEL,
         message: NonZeroU64::new(id).unwrap(),
@@ -44,7 +44,7 @@ fn message(id: u64) -> MessageRef {
 }
 
 // The texts of the cards that go to the guild channel.
-fn shown(actions: &[Action]) -> Vec<&str> {
+pub(super) fn shown(actions: &[Action]) -> Vec<&str> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::PostCard { channel, card }
@@ -66,7 +66,7 @@ fn shown(actions: &[Action]) -> Vec<&str> {
         .collect()
 }
 
-fn edits(actions: &[Action]) -> Vec<(u64, &str)> {
+pub(super) fn edits(actions: &[Action]) -> Vec<(u64, &str)> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::EditMessage { message, card, .. } => {
@@ -77,7 +77,7 @@ fn edits(actions: &[Action]) -> Vec<(u64, &str)> {
         .collect()
 }
 
-fn uploads(actions: &[Action]) -> Vec<PlayerUuid> {
+pub(super) fn uploads(actions: &[Action]) -> Vec<PlayerUuid> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::UploadHeadEmoji { uuid, .. } => Some(*uuid),

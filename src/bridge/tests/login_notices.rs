@@ -33,6 +33,12 @@ fn off_posts_no_login_notices_and_other_guild_notifications_still_post() {
     let promoted = "[VIP] Steve was promoted from Member to Officer";
     assert_eq!(
         without_saves(core.handle(line(promoted), now)),
-        [card_to(GUILD_CHANNEL, notification(promoted, GREEN))]
+        [card_to(
+            GUILD_CHANNEL,
+            guild_notifications::notification_text(
+                "**[VIP] Steve** was promoted from Member to Officer",
+                GREEN
+            )
+        )]
     );
 }

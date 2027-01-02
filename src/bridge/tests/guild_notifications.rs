@@ -25,31 +25,31 @@ fn guild_notifications_become_compact_cards() {
         ("Guild > Steve left.", login_card("", "Steve", "left.", RED)),
         (
             "[MVP+] Alex left the guild!",
-            notification("[MVP+] Alex left the guild!", RED),
+            notification_text("**[MVP+] Alex** left the guild!", RED),
         ),
         (
             "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
-            notification(
-                "[VIP] Steve was kicked from the guild by [MVP++] Boss!",
+            notification_text(
+                "**[VIP] Steve** was kicked from the guild by [MVP++] Boss!",
                 RED,
             ),
         ),
         (
             "[VIP] Steve was promoted from Member to Officer",
-            notification("[VIP] Steve was promoted from Member to Officer", GREEN),
+            notification_text("**[VIP] Steve** was promoted from Member to Officer", GREEN),
         ),
         (
             "-----------------------------------------------------\n[VIP] Steve was promoted from Member to Officer\n\n-----------------------------------------------------",
-            notification("[VIP] Steve was promoted from Member to Officer", GREEN),
+            notification_text("**[VIP] Steve** was promoted from Member to Officer", GREEN),
         ),
         (
             "[VIP] Steve was demoted from Officer to Member",
-            notification("[VIP] Steve was demoted from Officer to Member", RED),
+            notification_text("**[VIP] Steve** was demoted from Officer to Member", RED),
         ),
         (
             "[MVP+] Alex transferred Guild Master rank to [MVP+] Steve",
-            notification(
-                "[MVP+] Alex transferred Guild Master rank to [MVP+] Steve",
+            notification_text(
+                "[MVP+] Alex transferred Guild Master rank to **[MVP+] Steve**",
                 GREEN,
             ),
         ),
@@ -63,24 +63,27 @@ fn guild_notifications_become_compact_cards() {
         ),
         (
             "[MVP++] Boss has muted the guild chat for 30m",
-            notification("[MVP++] Boss has muted the guild chat for 30m", RED),
+            notification_text("[MVP++] Boss muted the guild chat for **30m**", RED),
         ),
         (
             "[MVP++] Boss has unmuted the guild chat!",
-            notification("[MVP++] Boss has unmuted the guild chat!", GREEN),
+            notification_text("[MVP++] Boss unmuted the guild chat", GREEN),
         ),
-        (LEVEL_UP, guild_news("The Guild has reached Level 12!")),
+        (
+            LEVEL_UP,
+            notification_text("The guild has reached level **12**!", GREEN),
+        ),
         (
             "GUILD QUEST TIER 2 COMPLETED!",
-            guild_news("GUILD QUEST TIER 2 COMPLETED!"),
+            notification_text("Guild quest tier **2** completed!", GREEN),
         ),
         (
             "Guild > [MVP++] Boss gifted the MVP+ rank to Steve!",
-            notification("[MVP++] Boss gifted the MVP+ rank to Steve!", GREEN),
+            notification_text("[MVP++] Boss gifted the MVP+ rank to **Steve**!", GREEN),
         ),
         (
             "[MVP++] Boss gifted 30 Days of MVP++ to Steve!",
-            notification("[MVP++] Boss gifted 30 Days of MVP++ to Steve!", GREEN),
+            notification_text("[MVP++] Boss gifted 30 Days of MVP++ to **Steve**!", GREEN),
         ),
     ];
     for (text, expected) in cases {
@@ -165,10 +168,6 @@ fn a_guild_notification_comes_after_the_lines_before_it() {
             login_card("", "Steve", "left.", RED)
         )]
     );
-}
-
-pub(super) fn guild_news(text: &str) -> Card {
-    notification(text, GREEN)
 }
 
 #[test]

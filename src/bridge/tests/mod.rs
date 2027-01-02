@@ -276,6 +276,7 @@ mod next_ranks;
 mod nickname_previews;
 mod nicknames;
 mod notice_dms;
+mod notification_looks;
 mod nucleus;
 mod offer_endings;
 mod offers;
