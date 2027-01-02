@@ -299,7 +299,7 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let wrong = core.handle(card_input("check:901", &["Alex"], &[OFFICER_ROLE]), later);
     assert_eq!(
         card_line(panel_of(&wrong)),
-        "❌ That is not the player's name. Type **Steve** to kick them."
+        "❌\u{2002}That is not the player's name. Type **Steve** to kick them."
     );
     let kicked = core.handle(card_input("check:901", &["Steve"], &[OFFICER_ROLE]), later);
     assert_eq!(
@@ -358,12 +358,12 @@ fn a_kick_that_nobody_confirms_on_the_card_says_so() {
     let expired = core.handle(Event::Tick, later + Duration::from_secs(61));
     assert_eq!(
         card_line(edited_panel(&expired)),
-        "❌ This question expired. Run `/kick` again."
+        "❌\u{2002}This question expired. Run `/kick` again."
     );
 }
 
 fn refusal(text: &str) -> String {
-    format!("❌ {text}")
+    format!("❌\u{2002}{text}")
 }
 
 #[test]
@@ -462,7 +462,7 @@ fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
     let refusal = "Your guild rank does not have permission to use this!";
     let refused = core.handle(line(refusal), later + Duration::from_secs(2));
     let card = edited_panel(&refused);
-    assert_eq!(card_line(card), format!("❌ {refusal}"));
+    assert_eq!(card_line(card), format!("❌\u{2002}{refusal}"));
     assert_eq!(
         grey(card),
         (

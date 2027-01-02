@@ -1,6 +1,4 @@
-use super::moderation::{
-    modal_interaction, officer_slash, press, refusal_card, said, slash_interaction, submit,
-};
+use super::moderation::{modal_interaction, officer_slash, press, said, slash_interaction, submit};
 use super::*;
 
 fn admin_slash(name: &str, arguments: &[&str]) -> Event {
@@ -52,7 +50,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         core.handle(submit("TEST Guild"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::PrivateCard(refusal_card(
+            response: Response::PrivateCard(refused_card(
                 "That is not the guild's name. Type **Quiet Harbor Lanterns** to leave it."
             )),
         }]
@@ -152,7 +150,7 @@ fn leave_without_an_answer_says_so_and_audits_it() {
         [
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: refusal_card(text)
+                card: refused_card(text)
             },
             refusal_at("/leave", text, None, 12),
         ]
@@ -175,7 +173,7 @@ fn leave_waiting_through_an_outage_says_the_bridge_is_not_connected() {
     for expected in [
         Action::EditResponse {
             interaction: slash_interaction("t1"),
-            card: refusal_card(text),
+            card: refused_card(text),
         },
         refusal_at("/leave", text, None, 27),
     ] {
@@ -219,7 +217,7 @@ fn join_sends_a_request_to_the_guild() {
         actions.first(),
         Some(&Action::Respond {
             interaction: slash_interaction("t1"),
-            response: Response::PrivateCard(refusal_card("That is not a valid guild name.")),
+            response: Response::PrivateCard(refused_card("That is not a valid guild name.")),
         })
     );
 }
@@ -330,7 +328,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         [
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: refusal_card(already)
+                card: refused_card(already)
             },
             refusal_at("/join SomeGuild", already, None, 3),
         ]
@@ -346,7 +344,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
         [
             Action::EditResponse {
                 interaction: modal_interaction(),
-                card: refusal_card(master)
+                card: refused_card(master)
             },
             refusal_at("/leave", master, None, 3),
         ]

@@ -1,4 +1,4 @@
-use super::moderation::{question, refusal_card, said};
+use super::moderation::{question, said};
 use super::*;
 
 pub(super) fn admin_slash(name: &str, token: &str) -> Event {
@@ -55,7 +55,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
         core.handle(submit("Steve"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::PrivateCard(refusal_card(
+            response: Response::PrivateCard(refused_card(
                 "That is not the bridge account's name. Type **Bridgy** to log it out."
             )),
         }]
@@ -122,7 +122,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     };
     assert_eq!(
         card_text(card),
-        "❌ No bridge account is logged in. Press Log in on /config once it shows."
+        "❌\u{2002}No bridge account is logged in. Press Log in on /config once it shows."
     );
 }
 
@@ -140,7 +140,7 @@ fn logout_after_a_login_prompt_that_came_by_itself_has_no_account_to_log_out() {
         refused[0],
         Action::Respond {
             interaction: super::moderation::slash_interaction("t1"),
-            response: Response::PrivateCard(refusal_card(
+            response: Response::PrivateCard(refused_card(
                 "No bridge account is logged in. Press Log in on /config once it shows."
             )),
         }

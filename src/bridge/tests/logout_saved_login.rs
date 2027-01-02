@@ -5,7 +5,7 @@ use super::*;
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
 const QUESTION: &str = "The saved login doesn't work. Remove it and get a new login link?";
 const NO_ACCOUNT: &str =
-    "❌ No bridge account is logged in. Press Log in on /config once it shows.";
+    "❌\u{2002}No bridge account is logged in. Press Log in on /config once it shows.";
 const REMOVING: &str =
     "⏳ Removing the saved login. The login link follows here and in the log channel.";
 
@@ -242,7 +242,10 @@ fn a_press_after_the_login_changed_says_why_and_sends_no_logout() {
         core.handle(event, now);
         assert_eq!(
             core.handle(press("confirm:600", "b1"), now),
-            [replaced("b1", &format!("❌ {why}"), RED), refusal(why)]
+            [
+                replaced("b1", &format!("❌\u{2002}{why}"), RED),
+                refusal(why)
+            ]
         );
     }
 }
@@ -271,7 +274,10 @@ fn a_press_after_another_admin_removed_the_saved_login_sends_no_logout() {
     let why = "The saved login is removed already. Press Log in on /config once it shows.";
     assert_eq!(
         core.handle(press("confirm:600", "b2"), now),
-        [replaced("b2", &format!("❌ {why}"), RED), refusal(why)]
+        [
+            replaced("b2", &format!("❌\u{2002}{why}"), RED),
+            refusal(why)
+        ]
     );
     // The link still goes to the admin who removed it.
     let prompted = core.handle(Event::LoginPrompt(LINK.into()), now);

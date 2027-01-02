@@ -1,8 +1,8 @@
 use super::bans::steve;
 use super::daily_limits::counted;
 use super::moderation::{
-    KICKED, modal_interaction, officer_slash, press, question, refusal_card, result,
-    result_refused, said, slash_interaction, submit, updated,
+    KICKED, modal_interaction, officer_slash, press, question, result, result_refused, said,
+    slash_interaction, submit, updated,
 };
 use super::panel::{member_press, panel_press};
 use super::player_links::steve_stored;
@@ -50,7 +50,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         core.handle(submit("Alex"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::PrivateCard(refusal_card(
+            response: Response::PrivateCard(refused_card(
                 "That is not the player's name. Type **Steve** to kick them."
             )),
         }]
@@ -105,7 +105,7 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
             kick_ended("Command cancelled", 3),
         ]
     );
-    let gone = updated(refusal_card(
+    let gone = updated(refused_card(
         "This question expired. Run the command again.",
     ));
     assert_eq!(core.handle(press("confirm:600", "b1"), now), [gone]);
@@ -117,7 +117,7 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
     assert_eq!(
         core.handle(press("confirm:600", "b1"), later),
         [
-            updated(refusal_card("This question expired. Run `/kick` again.")),
+            updated(refused_card("This question expired. Run `/kick` again.")),
             kick_ended("Command expired", 63),
         ]
     );

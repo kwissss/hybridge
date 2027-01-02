@@ -1,5 +1,5 @@
 use super::moderation::{
-    HIGHER_RANK, MUTED, officer_slash, refusal_card, result, result_refused, slash_interaction,
+    HIGHER_RANK, MUTED, officer_slash, result, result_refused, slash_interaction,
 };
 use super::rank_limits::slash_as;
 use super::*;
@@ -164,7 +164,7 @@ fn hypixels_refusals_come_back_to_the_officer() {
             actions.first(),
             Some(&Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: refusal_card(refusal.trim_end_matches('-'))
+                card: refused_card(refusal.trim_end_matches('-'))
             }),
             "{label}"
         );

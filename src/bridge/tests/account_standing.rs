@@ -1,7 +1,7 @@
 use super::auto_rank_runs::on;
 use super::auto_ranks::rule;
 use super::invitations::INVITATION;
-use super::moderation::{officer_slash, press, refusal_card, slash_interaction};
+use super::moderation::{officer_slash, press, slash_interaction};
 use super::unhandled_lines::LOGIN_MOTD;
 use super::*;
 
@@ -21,7 +21,7 @@ fn refused(interaction: Interaction, audit: Action) -> Vec<Action> {
     vec![
         Action::Respond {
             interaction,
-            response: Response::PrivateCard(refusal_card(NOT_KNOWN)),
+            response: Response::PrivateCard(refused_card(NOT_KNOWN)),
         },
         audit,
     ]

@@ -243,12 +243,12 @@ fn an_officers_end_of_an_inactivity_notice_escapes_the_name() {
     let actions = core.handle(officer_slash("back", &["_steve_k_"], "t1"), now);
     assert_eq!(
         first_card(&actions),
-        "**Back**\nRemoved the inactivity notice of \\_Steve\\_K\\_."
+        "✅\u{2002}**\\_Steve\\_K\\_'s inactivity notice ended.**"
     );
     let actions = core.handle(officer_slash("back", &["_Steve_K_"], "t2"), now);
     assert_eq!(
         first_card(&actions),
-        "**Back**\n\\_Steve\\_K\\_ has no inactivity notice. Check the name, or see who is away on the Members page."
+        "❌\u{2002}\\_Steve\\_K\\_ has no inactivity notice. Check the name, or see who is away on the Members page."
     );
 }
 
@@ -259,14 +259,16 @@ fn an_officers_inactivity_notice_escapes_the_name() {
     let actions = core.handle(set, now);
     assert_eq!(
         first_card(&actions),
-        "**Inactivity notice**\nSet the inactivity notice of \\_Steve\\_K\\_ for 14d, until <t:1701209602:f>."
+        "✅\u{2002}**\\_Steve\\_K\\_'s inactivity notice is set.**\nIt ends on <t:1701209602:f>, <t:1701209602:R>."
     );
+    let small = "-# If you want to remove it, run `/back _Steve_K_`.";
+    assert!(format!("{actions:?}").contains(small), "{actions:?}");
     let posted = actions.iter().find_map(|action| match action {
         Action::PostCard { card, .. } => Some(card.sections[0].as_str()),
         _ => None,
     });
     assert_eq!(
         posted,
-        Some("**Alice set an inactivity notice for \\_Steve\\_K\\_**")
+        Some("**Alice** set an inactivity notice for **\\_Steve\\_K\\_**")
     );
 }

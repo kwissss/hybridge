@@ -84,6 +84,14 @@ pub(super) fn refused(title: &str, text: &str) -> Action {
     }
 }
 
+// A refusal without a title.
+pub(super) fn refused_with(card: Card) -> Action {
+    Action::Respond {
+        interaction: slash_interaction("t1"),
+        response: Response::PrivateCard(card),
+    }
+}
+
 // A refusal as the answer shows it, with the player's name in bold.
 pub(super) fn bold(text: &str, name: &str) -> String {
     text.replacen(name, &format!("**{name}**"), 1)
@@ -123,15 +131,8 @@ pub(super) fn said(text: &str, color: u32) -> Card {
     Card::new(color, None, vec![text.into()], Vec::new())
 }
 
-pub(super) fn refusal_card(text: &str) -> Card {
-    said(&format!("❌ {text}"), RED)
-}
-
 pub(super) fn refused_officer(text: &str) -> Action {
-    Action::Respond {
-        interaction: slash_interaction("t1"),
-        response: Response::PrivateCard(refusal_card(text)),
-    }
+    refused_with(refused_card(text))
 }
 
 pub(super) fn result(interaction: Interaction, reply: &str, color: u32) -> Action {
@@ -144,7 +145,7 @@ pub(super) fn result(interaction: Interaction, reply: &str, color: u32) -> Actio
 pub(super) fn result_refused(interaction: Interaction, reply: &str) -> Action {
     Action::EditResponse {
         interaction,
-        card: refusal_card(reply),
+        card: refused_card(reply),
     }
 }
 
@@ -261,7 +262,7 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(refusal_card("Only officers can use /mute.")),
+                response: Response::PrivateCard(refused_card("Only officers can use /mute.")),
             },
             refusal_at("/mute Steve 1h", "Only officers can use /mute.", None, 2),
         ]

@@ -3,8 +3,8 @@ use super::head_emojis::{head, listed, uploaded};
 use super::invites::{INVITED, prefix_invite};
 use super::member_card_buttons::{officer_presses, steve_picked};
 use super::moderation::{
-    officer_slash, press, question, refusal_card, refused_officer, result, said, slash_interaction,
-    submit, updated,
+    officer_slash, press, question, refused_officer, result, said, slash_interaction, submit,
+    updated,
 };
 use super::panel::text;
 use super::rank_limits::slash_as;
@@ -192,9 +192,9 @@ fn a_refusal_shows_the_head_before_the_name() {
     let text = format!(
         "Hybridge can't mute {steve}, because their guild rank is higher than the rank of the bridge account."
     );
-    assert_eq!(refused, refusal_card(&text));
+    assert_eq!(refused, refused_card(&text));
     let actions = core.handle(officer_slash("invite", &["Steve"], "t2"), now);
-    let card = refusal_card(&format!("{steve} is already in the guild."));
+    let card = refused_card(&format!("{steve} is already in the guild."));
     assert!(
         actions.contains(&Action::Respond {
             interaction: slash_interaction("t2"),
@@ -356,7 +356,7 @@ fn each_question_says_what_was_cancelled_and_what_to_run_again() {
         assert_eq!(cancel[0], updated(said(&text, YELLOW)), "{command}");
 
         let again = format!("This question expired. Run `/{asked}` again.");
-        let expired = updated(refusal_card(&again));
+        let expired = updated(refused_card(&again));
         let (mut core, now, _) = ask();
         let confirm = format!("confirm:600:{asked}");
         let late = now + Duration::from_secs(60);
@@ -382,7 +382,7 @@ fn a_name_typed_after_the_question_expired_names_the_command() {
         press.control = "check:600:kick".into();
     }
     let late = core.handle(form, now + Duration::from_secs(61));
-    let card = refusal_card("This question expired. Run `/kick` again.");
+    let card = refused_card("This question expired. Run `/kick` again.");
     assert!(
         matches!(&late[..], [Action::Respond { response: Response::UpdateCard(shown), .. }] if *shown == card),
         "{late:?}"

@@ -224,3 +224,7 @@ pub(crate) fn offer_dms() -> (Card, Card) {
 pub(crate) fn notice_dms() -> [Card; 3] {
     super::notice_dms::samples()
 }
+
+pub(crate) fn inactivity_cards() -> [Card; 3] {
+    super::still_away::samples()
+}

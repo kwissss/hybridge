@@ -1,7 +1,7 @@
 use super::daily_limits::counted;
 use super::moderation::{
     KICKED, OFFICER, deferred_privately, modal_interaction, officer_slash, press, question,
-    refusal_card, refused_officer, result, result_refused, said, slash_interaction, submit,
+    refused_officer, result, result_refused, said, slash_interaction, submit,
 };
 use super::other_guild::guild_saved;
 use super::panel::{PANEL, member_press, panel_of};
@@ -452,7 +452,7 @@ fn an_officer_role_without_ban_and_unban_cannot_use_them_on_the_page() {
     let refusal = |token: &str, text: &str| {
         vec![Action::Respond {
             interaction: press_interaction(token),
-            response: Response::PrivateCard(refusal_card(text)),
+            response: Response::PrivateCard(refused_card(text)),
         }]
     };
     let lifted = core.handle(officer(&format!("bans:remove:{STEVE}"), &[], "b1"), now);

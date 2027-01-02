@@ -3,8 +3,7 @@ use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::moderation::{
-    bold, officer_slash, press, refusal_card, refused_officer, result_refused, said,
-    slash_interaction, submit,
+    bold, officer_slash, press, refused_officer, result_refused, said, slash_interaction, submit,
 };
 use super::next_rank_old_names::{cannot_tell, list_shows_old_steve};
 use super::panel::{PANEL, member_press};
@@ -86,7 +85,7 @@ fn each_entry_point_gets_the_same_refusal_over_the_limit() {
             [
                 Action::Respond {
                     interaction: answered,
-                    response: Response::PrivateCard(refusal_card(&text)),
+                    response: Response::PrivateCard(refused_card(&text)),
                 },
                 refusal_at(command, &text, None, 2),
                 limit_alert(command, &format!("0 {noun}"), None, 2),
@@ -169,7 +168,7 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
         [
             Action::Respond {
                 interaction: interaction(700, "b2"),
-                response: Response::UpdateCard(refusal_card("<@7> reached their daily limit.")),
+                response: Response::UpdateCard(refused_card("<@7> reached their daily limit.")),
             },
             refusal_at("/ban Alex spam", text, Some(ALEX), 2),
             limit_alert("/ban Alex spam", "1 ban", Some(ALEX), 2),

@@ -1,6 +1,5 @@
 use super::moderation::{
-    OFFICER, deferred_privately, modal_interaction, officer_slash, press, refusal_card,
-    refused_officer, submit,
+    OFFICER, deferred_privately, modal_interaction, officer_slash, press, refused_officer, submit,
 };
 use super::panel::{PANEL, labels, member_press, panel_of, panel_press, rows};
 use super::*;
@@ -88,7 +87,7 @@ fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() 
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card(text)),
             },
             refusal_at("/kick Steve griefing", text, Some(STEVE), 3),
             reached("/kick Steve griefing", Some(STEVE)),

@@ -2,8 +2,8 @@ use super::bans::{ban, steve};
 use super::join_requests::JOINED;
 use super::members_page::BRIDGE_ACCOUNT;
 use super::moderation::{
-    OFFICER, deferred_privately, officer_slash, refusal_card, refused_officer, result,
-    result_refused, said, slash_interaction,
+    OFFICER, deferred_privately, officer_slash, refused_officer, result, result_refused, said,
+    slash_interaction,
 };
 use super::old_name_bridge::{Bridge, NEW_NAME, guild_of, kept};
 use super::*;
@@ -176,7 +176,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
 
 // The answer to an invite of Steve, who is banned for griefing.
 pub(super) fn banned_refusal(ends: &str) -> Action {
-    let mut card = refusal_card(&format!(
+    let mut card = refused_card(&format!(
         "**Steve** is banned {ends}.\n**Reason** · griefing"
     ));
     let hint = "-# If you want to invite them, lift the ban with `/unban` first.";
@@ -406,7 +406,7 @@ fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
     assert_eq!(
         without_saves(core.handle(prefix_invite("steve", &[OFFICER_ROLE]), now)),
         [
-            in_channel(refusal_card(shown)),
+            in_channel(refused_card(shown)),
             refusal_at("/invite Steve", reply, Some(STEVE), 2),
         ]
     );
@@ -421,7 +421,7 @@ fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            in_channel(refusal_card(reply)),
+            in_channel(refused_card(reply)),
             refusal_at("/invite steve", reply, None, 2),
         ]
     );
@@ -434,7 +434,7 @@ fn a_non_officer_is_refused_and_the_game_never_sees_the_invite() {
     assert_eq!(
         core.handle(prefix_invite("Steve", &[]), now),
         [
-            in_channel(refusal_card(text)),
+            in_channel(refused_card(text)),
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
     );

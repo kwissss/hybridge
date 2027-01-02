@@ -1,8 +1,6 @@
 use super::accounts::forcelink;
 use super::invites::{INVITED, in_channel, named, prefix_invite};
-use super::moderation::{
-    OFFICER, deferred_privately, refusal_card, result, said, slash_interaction,
-};
+use super::moderation::{OFFICER, deferred_privately, result, said, slash_interaction};
 use super::panel::{AVATAR, open, panel_of, panel_press, text};
 use super::setting_entries::audits;
 use super::*;
@@ -93,7 +91,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card(text)),
             },
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
@@ -101,7 +99,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
     assert_eq!(
         core.handle(prefix_invite("Steve", &[HELPER_ROLE]), now),
         [
-            in_channel(refusal_card(text)),
+            in_channel(refused_card(text)),
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
     );
@@ -305,7 +303,7 @@ fn an_officer_role_loses_a_command_that_an_admin_turns_off_and_gets_it_back() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card(text)),
             },
             refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]

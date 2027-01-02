@@ -413,3 +413,8 @@ pub(super) fn status_card(uptime: &str, waiting: &str) -> Card {
 pub(super) fn answer(title: &str, text: &str, color: u32) -> Card {
     titled(title, text, color, &[])
 }
+
+// An answer without a title, one text for each section.
+pub(super) fn refused_card(text: &str) -> Card {
+    sectioned(&[&format!("❌\u{2002}{text}")], RED)
+}
