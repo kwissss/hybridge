@@ -340,6 +340,8 @@ pub struct DiscordMessage {
     pub names: MentionNames,
     // The Discord server, for a link to the message.
     pub server: Option<NonZeroU64>,
+    // It came while Discord resumed a lost connection, so it can be old.
+    pub resent: bool,
 }
 
 #[derive(Debug, PartialEq)]

@@ -25,7 +25,8 @@ use tracing::{debug, error, info, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::queue::InMemoryQueue;
 use twilight_gateway::{
-    ConfigBuilder, Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
+    ConfigBuilder, Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, ShardState,
+    StreamExt as _,
 };
 use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
@@ -201,7 +202,10 @@ pub async fn run_gateway(
             Ok(GatewayEvent::MessageCreate(message))
                 if matches!(message.kind, MessageType::Regular | MessageType::Reply) =>
             {
-                let message = discord_message(message.message, &cache, own_id, test_webhook);
+                // Discord sends what the bridge missed before the end of the resume.
+                let resuming = shard.state() == ShardState::Resuming;
+                let message =
+                    discord_message(message.message, &cache, own_id, test_webhook, resuming);
                 Event::DiscordMessage(Box::new(message))
             }
             Ok(GatewayEvent::MessageCreate(message)) => Event::OtherMessage(MessageRef {

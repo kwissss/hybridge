@@ -10,7 +10,7 @@ use super::{Action, Chat, LostReason};
 
 // Guild chat is instant messaging, so a chat line or a guild command that someone waits for
 // never goes after this long in the queue.
-const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
+pub(super) const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
 
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
 const ONLINE_LINE: &str = "gc Bridge is online.";
@@ -62,6 +62,8 @@ pub(super) struct Line {
     pub(super) goes_again: bool,
     // The time of the event that first queued the line, which a second try keeps.
     pub(super) written: Option<Instant>,
+    // How old the Discord message of the line was at that event.
+    pub(super) age: Duration,
     // Hypixel refused it for speed once, so a second refusal fails it.
     pub(super) retried: bool,
     pub(super) went_out: bool,
@@ -72,7 +74,7 @@ pub(super) struct Line {
 impl Line {
     pub(super) fn late(&self, now: Instant) -> bool {
         self.written
-            .is_some_and(|written| now.duration_since(written) >= LINE_AGE_LIMIT)
+            .is_some_and(|written| now.duration_since(written) + self.age >= LINE_AGE_LIMIT)
     }
 
     // What became of a reaction line that the queue is done with.
@@ -107,6 +109,7 @@ impl SendQueue {
             reaction: None,
             goes_again: false,
             written: self.event,
+            age: Duration::ZERO,
             retried: false,
             went_out: false,
             ahead: false,
@@ -177,13 +180,14 @@ impl SendQueue {
         self.push_back(line);
     }
 
-    pub(super) fn push_message(&mut self, origin: Origin, parts: Vec<GameLine>) {
+    pub(super) fn push_message(&mut self, origin: Origin, parts: Vec<GameLine>, age: Duration) {
         let count = parts.len();
         for (index, text) in parts.into_iter().enumerate() {
             let line = Line {
                 origin: Some(origin),
                 last_part: index + 1 == count,
                 goes_again: true,
+                age,
                 ..self.line(origin.chat.chat_prefix(), Sort::Chat, text)
             };
             self.push_back(line);
