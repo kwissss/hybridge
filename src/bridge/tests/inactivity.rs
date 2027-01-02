@@ -1,7 +1,9 @@
 use super::members_page::{edited, feed, four_members, officer_opens};
-use super::moderation::{officer_slash, refused, slash_interaction};
+use super::moderation::{officer_slash, refused, refused_with, slash_interaction};
+use super::notice_dms::dm;
 use super::panel::{panel_of, text};
 use super::player_links::link;
+use super::still_away::still_away_button;
 use super::*;
 
 const TWO_WEEKS: u64 = 14 * 86_400;
@@ -36,21 +38,25 @@ fn notice(reason: &str, until: SystemTime) -> InactivityNotice {
     }
 }
 
-fn answered(title: &str, text: &str) -> Action {
-    Action::Respond {
-        interaction: slash_interaction("t1"),
-        response: Response::PrivateCard(answer(title, text, GREEN)),
+// The answer that confirms a change, with the large head of the player whom the notice is for.
+pub(super) fn confirmed(player: PlayerUuid, sections: &[&str]) -> Card {
+    Card {
+        head: Some(CardHead::Thumbnail(player)),
+        ..untitled(GREEN, sections)
     }
 }
 
-fn away_post(fields: &[(&str, &str)]) -> Action {
-    let mut card = notification("Steve is away", YELLOW);
-    card.sections.push(facts_section(fields));
-    card_to(OFFICER_CHANNEL, card)
+fn answered(sections: &[&str]) -> Action {
+    Action::Respond {
+        interaction: slash_interaction("t1"),
+        response: Response::PrivateCard(confirmed(STEVE, sections)),
+    }
 }
 
-fn officer_post(text: &str, color: u32) -> Action {
-    card_to(OFFICER_CHANNEL, notification(text, color))
+const AWAY: &str = "**Steve** will be inactive until <t:1701209602:f>, <t:1701209602:R>";
+
+fn officer_post(color: u32, sections: &[&str]) -> Action {
+    card_to(OFFICER_CHANNEL, untitled(color, sections))
 }
 
 fn officer_posts(actions: &[Action]) -> Vec<&Action> {
@@ -68,15 +74,17 @@ fn a_linked_member_sets_a_notice_that_the_officers_see() {
     assert_eq!(
         core.handle(member_slash("inactivity", &["2 weeks", "vacation"]), now),
         [
-            answered(
-                "Inactivity notice",
-                "Inactivity notice set for 14d, until <t:1701209602:f>."
-            ),
+            answered(&[
+                "✅\u{2002}**Your inactivity notice is set.**\n\
+                 It ends on <t:1701209602:f>, <t:1701209602:R>.\n\
+                 **Reason** · vacation",
+                "-# If you come back earlier, end it with `/back`.",
+            ]),
             Action::Save(Part::InactivityNotices(vec![notice(
                 "vacation",
                 wall(2 + TWO_WEEKS)
             )])),
-            away_post(&[("Until", "<t:1701209602:f>"), ("Reason", "vacation")]),
+            officer_post(YELLOW, &[AWAY, "**Reason** · vacation"]),
         ]
     );
 }
@@ -97,10 +105,10 @@ fn a_notice_from_the_game_takes_the_duration_and_the_rest_as_the_reason() {
     );
     assert_eq!(
         officer_posts(&actions),
-        [&away_post(&[
-            ("Until", "<t:1701209602:f>"),
-            ("Reason", "off to the sea")
-        ])]
+        [&officer_post(
+            YELLOW,
+            &[AWAY, "**Reason** · off to the sea"]
+        )]
     );
     assert_eq!(
         sends_over_time(&mut core, actions, now),
@@ -150,10 +158,13 @@ fn a_reason_over_100_characters_is_refused() {
 fn a_notice_without_a_reason_shows_only_its_end() {
     let (mut core, now) = ready_core_with(linked());
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
-    assert_eq!(
-        officer_posts(&actions),
-        [&away_post(&[("Until", "<t:1701209602:f>")])]
-    );
+    assert_eq!(officer_posts(&actions), [&officer_post(YELLOW, &[AWAY])]);
+    let (mut core, now) = ready_core_with(linked());
+    let actions = core.handle(member_slash("inactivity", &["2w", ""]), now);
+    let shown = "✅\u{2002}**Your inactivity notice is set.**\n\
+                 It ends on <t:1701209602:f>, <t:1701209602:R>.";
+    let small = "-# If you come back earlier, end it with `/back`.";
+    assert_eq!(actions[0], answered(&[shown, small]));
 }
 
 #[test]
@@ -200,7 +211,7 @@ fn a_notice_over_the_limit_is_refused_with_the_limit() {
         let text = format!("The longest inactivity notice is {shown}. Pick a shorter one.");
         assert_eq!(
             core.handle(member_slash("inactivity", &[duration, ""]), now),
-            [refused("Inactivity notice", &text)],
+            [refused_with(refused_card(&text))],
             "{duration}"
         );
         let actions = core.handle(
@@ -222,10 +233,9 @@ fn an_unreadable_duration_gets_examples() {
     let (mut core, now) = ready_core_with(linked());
     assert_eq!(
         core.handle(member_slash("inactivity", &["soon", ""]), now),
-        [refused(
-            "Inactivity notice",
+        [refused_with(refused_card(
             "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
-        )]
+        ))]
     );
 }
 
@@ -235,7 +245,7 @@ fn a_member_without_a_link_is_told_to_link_first() {
     let text = "Link your Minecraft account first, with /link on Discord.";
     assert_eq!(
         core.handle(member_slash("inactivity", &["2 weeks", ""]), now),
-        [refused("Inactivity notice", text)]
+        [refused_with(refused_card(text))]
     );
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
     actions.extend(core.handle(super::player_links::mojang("Steve"), now));
@@ -251,21 +261,20 @@ fn the_member_ends_the_notice_early() {
     assert_eq!(
         core.handle(member_slash("back", &[""]), now),
         [
-            answered("Back", "Your inactivity notice ended."),
+            answered(&["✅\u{2002}**Your inactivity notice ended.**\nWelcome back!"]),
             Action::Save(Part::InactivityGraces(vec![InactivityGrace {
                 member: NonZeroU64::new(9).unwrap(),
                 until: wall(2 + 3 * 86_400),
             }])),
             Action::Save(Part::InactivityNotices(vec![])),
-            officer_post("Steve is back", GREEN),
+            officer_post(GREEN, &["**Steve** ended their inactivity notice"]),
         ]
     );
     assert_eq!(
         core.handle(member_slash("back", &[""]), now + Duration::from_secs(10)),
-        [refused(
-            "Back",
+        [refused_with(refused_card(
             "You have no inactivity notice. Set one with the inactivity command before you go away."
-        )]
+        ))]
     );
 }
 
@@ -282,7 +291,10 @@ fn the_member_ends_the_notice_from_the_game() {
     );
     assert_eq!(
         officer_posts(&actions),
-        [&officer_post("Steve is back", GREEN)]
+        [&officer_post(
+            GREEN,
+            &["**Steve** ended their inactivity notice"]
+        )]
     );
     assert_eq!(
         sends_over_time(&mut core, actions, now),
@@ -299,17 +311,25 @@ fn an_officer_removes_a_notice() {
     assert_eq!(
         core.handle(officer_slash("back", &["steve"], "t1"), now),
         [
-            answered("Back", "Removed the inactivity notice of Steve."),
+            answered(&[
+                "✅\u{2002}**Steve's inactivity notice ended.**",
+                "-# Was set until <t:1701209600:f>",
+            ]),
             Action::Save(Part::InactivityNotices(vec![])),
-            officer_post("Alice removed the inactivity notice of Steve", YELLOW),
+            officer_post(
+                YELLOW,
+                &[
+                    "**Alice** ended the inactivity notice of **Steve**",
+                    "-# Was set until <t:1701209600:f>",
+                ]
+            ),
         ]
     );
     assert_eq!(
         core.handle(officer_slash("back", &["Steve"], "t1"), now),
-        [refused(
-            "Back",
+        [refused_with(refused_card(
             "Steve has no inactivity notice. Check the name, or see who is away on the Members page."
-        )]
+        ))]
     );
 }
 
@@ -329,7 +349,7 @@ fn only_officers_remove_the_notice_of_another_player() {
             _ => unreachable!(),
         }
     });
-    assert_eq!(core.handle(alex, now), [refused("Back", text)]);
+    assert_eq!(core.handle(alex, now), [refused_with(refused_card(text))]);
     let actions = core.handle(line("Guild > [VIP] Alex [Member]: !back Steve"), now);
     assert_eq!(sends_over_time(&mut core, actions, now), [gc(text)]);
 }
@@ -355,14 +375,20 @@ fn a_notice_ends_by_itself_at_its_end() {
     assert!(officer_posts(&after).is_empty(), "{after:?}");
 }
 
-fn ended_dm() -> Action {
+fn ended_dm(icon: bool, guild: &str) -> Action {
+    let first = format!(
+        "### Your inactivity notice in {guild} ended\n\
+         If you're still away, press the button to set a new one."
+    );
+    let card = dm(
+        YELLOW,
+        icon,
+        &[&first, "-# Linked account · Steve"],
+        vec![still_away_button()],
+    );
     Action::DirectMessage {
         member: NonZeroU64::new(9).unwrap(),
-        card: answer(
-            "Inactivity notice",
-            "Your inactivity notice ended. If you're still away, set a new one with the inactivity command.",
-            YELLOW,
-        ),
+        card,
     }
 }
 
@@ -374,26 +400,36 @@ fn dms(actions: &[Action]) -> Vec<&Action> {
 
 #[test]
 fn the_end_of_a_notice_sends_the_member_one_dm() {
-    let (mut core, now) = ready_core_with(Kept {
+    let kept = Kept {
         inactivity_notices: vec![notice("vacation", wall(100))],
         ..linked()
-    });
+    };
+    let (mut core, now) = ready_core_with((settings().with_server(Some(SERVER)), kept));
     let before = core.handle(Event::Tick, now + Duration::from_secs(97));
     assert_eq!(dms(&before), Vec::<&Action>::new());
     let ended = core.handle(Event::Tick, now + Duration::from_secs(98));
-    assert_eq!(dms(&ended), [&ended_dm()]);
+    assert_eq!(dms(&ended), [&ended_dm(false, "the guild")]);
     let after = core.handle(Event::Tick, now + Duration::from_secs(99));
     assert_eq!(dms(&after), Vec::<&Action>::new());
 }
 
 #[test]
 fn a_notice_that_ended_while_the_bridge_was_off_sends_its_dm_at_the_start() {
-    let mut core = core_from(Kept {
-        inactivity_notices: vec![notice("vacation", unix_time(1_699_000_000))],
-        ..linked()
-    });
+    let kept_guild = KeptGuild {
+        name: "Moonlit_Harbor".into(),
+        members: vec![(STEVE, None)],
+        question: None,
+    };
+    let mut core = core_from((
+        settings().with_server(Some(SERVER)),
+        Kept {
+            inactivity_notices: vec![notice("vacation", unix_time(1_699_000_000))],
+            kept_guild: Some(kept_guild),
+            ..linked()
+        },
+    ));
     let started = core.handle(Event::Tick, Instant::now());
-    assert_eq!(dms(&started), [&ended_dm()]);
+    assert_eq!(dms(&started), [&ended_dm(false, "Moonlit\\_Harbor")]);
 }
 
 #[test]

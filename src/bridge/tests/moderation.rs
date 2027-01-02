@@ -84,6 +84,14 @@ pub(super) fn refused(title: &str, text: &str) -> Action {
     }
 }
 
+// A refusal without a title.
+pub(super) fn refused_with(card: Card) -> Action {
+    Action::Respond {
+        interaction: slash_interaction("t1"),
+        response: Response::PrivateCard(card),
+    }
+}
+
 pub(super) fn updated(card: Card) -> Action {
     Action::Respond {
         interaction: Interaction {

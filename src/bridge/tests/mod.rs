@@ -407,6 +407,7 @@ mod skyblock_events;
 mod skyblock_lookups;
 mod staff_summary;
 mod starting_cores;
+mod still_away;
 mod stop_alerts;
 mod suggestions;
 mod sync_reasons;
@@ -453,7 +454,7 @@ use discord_inputs::{
 use expected_cards::{
     alert, answer, audited, card_text, card_to, chat_post, entry, entry_at, entry_refusals,
     facts_of, facts_section, join_card, known, line_card_to, login_card, notice, notification,
-    reply, said_card, steve_joined, titled,
+    refused_card, reply, said_card, steve_joined, titled, untitled,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,

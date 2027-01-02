@@ -2,17 +2,19 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::duration;
-use super::cards::{GREEN, YELLOW, notification, unix};
+use super::cards::{GREEN, YELLOW, unix};
 use super::commands::Level;
-use super::commands::inactivity::{INACTIVITY, answer};
+use super::commands::inactivity::answer;
 use super::commands::player_commands::AskedPlayer;
 use super::directory::{Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
-use super::{Action, Card, Core, Link, Part, Requester, durations};
+use super::head_emojis::HEAD_GAP;
+use super::head_places::{head_place, in_code};
+use super::marks::Mark;
+use super::shown_name::ShownName;
+use super::{Action, Caller, Card, Core, Link, Part, PlayerUuid, Requester, durations};
 
-const ENDED: &str = "Your inactivity notice ended. If you're still away, set a new one with the \
-                     inactivity command.";
-const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
+pub(super) const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
 
 // The reason shows as one line of small text on the member card.
 pub(super) const LONGEST_REASON: u16 = 100;
@@ -106,10 +108,10 @@ impl InactivityNotices {
     }
 }
 
-// A changed notice: the answer in the game, the answer on Discord, and what follows.
+// A changed notice: the answer in the game, the private answer on Discord, and what follows.
 pub(super) struct NoticeChange {
     pub(super) line: String,
-    pub(super) text: String,
+    pub(super) card: Card,
     pub(super) actions: Vec<Action>,
 }
 
@@ -149,18 +151,40 @@ impl Core {
             )),
         };
         let changed = link.and_then(|link| {
+            let caller = Caller::Discord(notice.officer);
             let others = link.discord != notice.officer;
-            let officer = others.then_some(notice.officer_name.as_str());
+            let officer = others.then_some((&caller, notice.officer_name.as_str()));
             self.set_inactivity(Some(link), officer, &notice.length, &notice.reason, now)
         });
-        answer(self, notice.requester, INACTIVITY.title, changed)
+        answer(self, notice.requester, changed)
     }
 
-    // The officer is the one who sets it for another member, or None for the own notice.
+    // The head and the name of the Minecraft account, and the name on Discord for a member without
+    // a link.
+    fn officer_in_post(&self, (caller, display_name): (&Caller, &str)) -> String {
+        match caller {
+            Caller::Game(player) => in_bold(player.uuid, &player.name),
+            Caller::Discord(member) => match self.links.of_discord(*member) {
+                Some(link) => in_bold(link.uuid, &self.link_name(link)),
+                None => format!("**{}**", OutsideText::from(display_name)),
+            },
+        }
+    }
+
+    // The first section stands beside the large head of the player whom the notice is for.
+    fn confirmed(&self, link: &Link, first: &str, rest: &str, small: Option<String>) -> Card {
+        let mark = self.mark(Mark::Success);
+        let mut sections = vec![format!("{mark}{HEAD_GAP}**{first}**{rest}")];
+        sections.extend(small.map(|small| format!("-# {small}")));
+        Card::in_depth(GREEN, Some(link.uuid), sections, Vec::new())
+    }
+
+    // The officer, with the name that the server shows, is the one who sets it for another member,
+    // or None for the own notice.
     pub(super) fn set_inactivity(
         &mut self,
         link: Option<Link>,
-        officer: Option<&str>,
+        officer: Option<(&Caller, &str)>,
         length: &str,
         reason: &str,
         now: Instant,
@@ -187,17 +211,22 @@ impl Core {
             reason: reason.clone(),
             until,
         });
-        let ends = format!("<t:{}:f>", unix(until));
-        let mut fields = vec![("Until".to_string(), ends.clone())];
-        if !reason.is_empty() {
-            fields.push(("Reason".into(), OutsideText::from(reason).to_string()));
-        }
+        let at = unix(until);
+        let ends = format!("<t:{at}:f>, <t:{at}:R>");
+        let reason = (!reason.is_empty())
+            .then(|| ("Reason".to_string(), OutsideText::from(reason).to_string()));
         let name = self.link_name(&link);
-        let away = match officer {
-            Some(officer) => format!("{officer} set an inactivity notice for {}", name.plain()),
-            None => format!("{} is away", name.plain()),
+        let member = in_bold(link.uuid, &name);
+        let (away, facts) = match officer {
+            Some(officer) => {
+                let officer = self.officer_in_post(officer);
+                let away = format!("{officer} set an inactivity notice for {member}");
+                (away, vec![("Until".to_string(), ends.clone())])
+            }
+            None => (format!("{member} will be inactive until {ends}"), vec![]),
         };
-        let post = notification(&away, Some(link.uuid), YELLOW).with_facts(fields);
+        let facts = facts.into_iter().chain(reason.clone()).collect();
+        let post = Card::new(YELLOW, None, vec![away], Vec::new()).with_facts(facts);
         let mut actions = self.inactivity_changed(post);
         // The new notice brings its own grace, and none when an officer removes it.
         if self.inactivity_notices.end_grace(link.discord) {
@@ -206,13 +235,28 @@ impl Core {
         let length = duration(length);
         // Only a private slash command names another member, so no line in the game has their
         // escaped name.
-        let set = match officer {
-            Some(_) => format!("Set the inactivity notice of {name} for {length}"),
-            None => format!("Inactivity notice set for {length}"),
+        let (line, first, small) = match officer {
+            Some(_) => (
+                format!("Set the inactivity notice of {name} for {length}."),
+                format!("{name}'s inactivity notice is set."),
+                format!(
+                    "If you want to remove it, run `/back {}`.",
+                    in_code(name.plain())
+                ),
+            ),
+            None => (
+                format!("Inactivity notice set for {length}."),
+                "Your inactivity notice is set.".into(),
+                "If you come back earlier, end it with `/back`.".into(),
+            ),
         };
+        let mut rest = format!("\nIt ends on {ends}.");
+        if let Some((label, reason)) = reason {
+            rest.push_str(&format!("\n**{label}** · {reason}"));
+        }
         Ok(NoticeChange {
-            line: format!("{set}."),
-            text: format!("{set}, until {ends}."),
+            line,
+            card: self.confirmed(&link, &first, &rest, Some(small)),
             actions,
         })
     }
@@ -223,7 +267,7 @@ impl Core {
         link: Option<Link>,
         player: Option<AskedPlayer>,
         level: Level,
-        officer: &str,
+        officer: (&Caller, &str),
         now: Instant,
     ) -> Result<NoticeChange, String> {
         let player = player.map(|player| match player {
@@ -234,22 +278,30 @@ impl Core {
         });
         let mut actions = Vec::new();
         let others = player.filter(|(target, _)| target.is_none() || *target != link);
-        let (target, text, post) = match others {
+        let (target, line, card, post) = match others {
             Some((target, player)) => {
                 if level < Level::Officer {
                     return Err("Only officers can end another player's notice.".into());
                 }
-                let target = target
-                    .filter(|target| self.inactivity_notice(target.discord).is_some())
-                    .ok_or(format!(
-                        "{player} has no inactivity notice. Check the name, or see who is away \
-                         on the Members page."
-                    ))?;
-                let name = self.link_name(&target).plain().to_string();
-                let text = format!("Removed the inactivity notice of {name}.");
-                let post = format!("{officer} removed the inactivity notice of {name}");
-                let post = notification(&post, Some(target.uuid), YELLOW);
-                (target, text, post)
+                let notice = |link: &Link| self.inactivity_notice(link.discord);
+                let found =
+                    target.and_then(|link| notice(&link).map(|notice| (link, notice.until)));
+                let (target, until) = found.ok_or(format!(
+                    "{player} has no inactivity notice. Check the name, or see who is away \
+                     on the Members page."
+                ))?;
+                let name = self.link_name(&target);
+                let until = format!("Was set until <t:{}:f>", unix(until));
+                let post = format!(
+                    "{} ended the inactivity notice of {}",
+                    self.officer_in_post(officer),
+                    in_bold(target.uuid, &name)
+                );
+                let post = Card::new(YELLOW, None, vec![post, format!("-# {until}")], Vec::new());
+                let first = format!("{name}'s inactivity notice ended.");
+                let card = self.confirmed(&target, &first, "", Some(until));
+                let line = format!("Ended the inactivity notice of {}.", name.plain());
+                (target, line, card, post)
             }
             None => {
                 let link = link.ok_or(LINK_FIRST)?;
@@ -263,17 +315,19 @@ impl Core {
                 let wall = self.wall_time(now);
                 self.inactivity_notices.start_grace(link.discord, wall);
                 actions.push(self.inactivity_notices.save_graces());
-                let name = self.link_name(&link);
-                let post =
-                    notification(&format!("{} is back", name.plain()), Some(link.uuid), GREEN);
-                (link, "Your inactivity notice ended.".into(), post)
+                let member = in_bold(link.uuid, &self.link_name(&link));
+                let post = format!("{member} ended their inactivity notice");
+                let post = Card::new(GREEN, None, vec![post], Vec::new());
+                let line = "Your inactivity notice ended.";
+                let card = self.confirmed(&link, line, "\nWelcome back!", None);
+                (link, line.into(), card, post)
             }
         };
         self.inactivity_notices.remove(target.discord);
         actions.extend(self.inactivity_changed(post));
         Ok(NoticeChange {
-            line: text.clone(),
-            text: OutsideText::from(&text).to_string(),
+            line,
+            card,
             actions,
         })
     }
@@ -303,10 +357,16 @@ impl Core {
         if !ended.is_empty() {
             actions.push(notices.save());
         }
-        actions.extend(ended.iter().map(|notice| Action::DirectMessage {
-            member: notice.member,
-            card: Card::titled(INACTIVITY.title, ENDED, YELLOW),
-        }));
+        actions.extend(
+            ended
+                .iter()
+                .map(|notice| self.inactivity_ended_dm(notice.member)),
+        );
         actions
     }
+}
+
+// The head and the name of a player in a post of the officer channel.
+fn in_bold(uuid: PlayerUuid, name: &ShownName) -> String {
+    format!("{}**{name}**", head_place(Some(uuid)))
 }
