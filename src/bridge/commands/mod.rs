@@ -40,6 +40,7 @@ mod dragons;
 mod eight_ball;
 pub(super) mod essence;
 mod events;
+mod experience_days;
 mod faction;
 mod fetchur;
 pub(super) mod fire_sale;

@@ -1,5 +1,5 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::all;
 use super::guild::Guild;
@@ -9,8 +9,8 @@ use crate::bridge::limits::DailyLimit;
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::{
-    Action, Caller, Chat, Core, DiscordUser, Interaction, Key, MentionNames, PlayerUuid, Requester,
-    Settings,
+    Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Key, MentionNames, PlayerUuid,
+    Requester, Settings,
 };
 
 // How a command runs.
@@ -32,7 +32,7 @@ pub enum Run {
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
     // The bridge account runs a guild command that only shows something, and the member sees
-    // Hypixel's output.
+    // Hypixel's output or the facts in it.
     Query(Query),
 }
 
@@ -41,6 +41,9 @@ pub struct Query {
     pub line: &'static str,
     // What the output also teaches the bridge, such as the guild's level from the guild info.
     pub learn: Option<fn(&mut Core, &[&str])>,
+    // The card with the facts of a whole output. None when a line is missing or unknown, and then
+    // the output shows as it came.
+    pub facts: Option<fn(&Core, &[&str], SystemTime) -> Option<Card>>,
 }
 
 // A command as one member or player ran it.

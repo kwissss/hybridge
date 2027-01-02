@@ -1,7 +1,7 @@
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use super::Core;
-use super::calendar::{days_in_month, midnight};
+use super::calendar::game_time;
 use super::cards::unix;
 use super::discord_text::OutsideText;
 use super::game_permissions::PermissionsRead;
@@ -135,18 +135,5 @@ fn level(line: &str) -> Option<u32> {
 
 // "Created: 2025-03-27 18:14 GMT"
 fn created(line: &str) -> Option<SystemTime> {
-    let (date, time) = line
-        .strip_prefix("Created: ")?
-        .strip_suffix(" GMT")?
-        .split_once(' ')?;
-    let mut date = date.splitn(3, '-').map(|part| part.parse::<u64>().ok());
-    let (year, month, day) = (date.next()??, date.next()??, date.next()??);
-    let (hour, minute) = time.split_once(':')?;
-    let (hour, minute): (u64, u64) = (hour.parse().ok()?, minute.parse().ok()?);
-    let valid = year >= 1970
-        && (1..=12).contains(&month)
-        && (1..=days_in_month(year, month)).contains(&day)
-        && hour < 24
-        && minute < 60;
-    valid.then(|| midnight(year, month, day) + Duration::from_secs(hour * 3600 + minute * 60))
+    game_time(line.strip_prefix("Created: ")?)
 }

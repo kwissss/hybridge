@@ -68,6 +68,20 @@ pub(super) fn midnight_of(date: &str) -> Option<SystemTime> {
     valid.then(|| midnight(year, month, day))
 }
 
+// A time as Hypixel writes it in the game, such as 2025-03-27 18:14 GMT.
+pub(super) fn game_time(text: &str) -> Option<SystemTime> {
+    let (date, time) = text.strip_suffix(" GMT")?.split_once(' ')?;
+    timestamp(&format!("{date}T{time}:00Z"))
+}
+
+// A day as Hypixel writes it in the game, such as Dec 31 2026.
+pub(super) fn named_date(text: &str) -> Option<SystemTime> {
+    let parts: Vec<&str> = text.split(' ').collect();
+    let [month, day, year] = parts.try_into().ok()?;
+    let month = MONTHS.iter().position(|name| *name == month)? + 1;
+    timestamp(&format!("{year}-{month:02}-{day:0>2}T00:00:00Z"))
+}
+
 // An RFC 3339 time, such as 2026-12-08T08:00:00.000-05:00.
 pub(super) fn timestamp(text: &str) -> Option<SystemTime> {
     let (date, rest) = text.split_once('T')?;
