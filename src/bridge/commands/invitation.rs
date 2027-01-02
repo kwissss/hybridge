@@ -13,7 +13,7 @@ use crate::bridge::{Action, Button, ButtonKind, Core, Press};
 const INVITATION_ACCEPT: &str = "invitation-accept:";
 
 // What the Accept button of an invitation runs. It is no command, but it runs as an officer
-// action, which takes a definition. Its name is the game line, which the audit entry shows.
+// action, which takes a definition. Its name is the game line, which the log entry shows.
 const INVITATION: Definition = Definition {
     level: Level::Admin,
     ..officer(
@@ -23,7 +23,6 @@ const INVITATION: Definition = Definition {
         &[PLAYER],
         Guild {
             credit: Credited::Nobody,
-            done: Some("Invitation accepted"),
             changes_guild: false,
             ..plain("g accept", accept_line, joined)
         },

@@ -3,7 +3,6 @@
 use serde_json::json;
 
 use super::commissions::did;
-use super::expected_cards::alert;
 use super::fun::steve_types;
 use super::garden::garden;
 use super::lookups::prefix_from;
@@ -211,11 +210,18 @@ fn a_history_that_cannot_be_used_posts_one_alert() {
     let news = PlayerHistoryNews::Off("player-history.db is damaged".into());
     assert_eq!(
         core.handle(Event::PlayerHistory(news), now),
-        [alert(
+        [bridge_alert(
             AlertKind::PlayerHistoryOff,
-            "The player history is off until the next start: player-history.db is damaged. \
-             Everything else works.",
+            "Player history off",
             RED,
+            &[
+                ("Error", "player-history.db is damaged"),
+                (
+                    "Effect",
+                    "The player history is off until the next start. Everything else works.",
+                ),
+            ],
+            3,
         )]
     );
 }
@@ -225,12 +231,21 @@ fn a_long_history_without_the_variable_posts_an_alert_that_names_it() {
     let (mut core, now) = settled_core();
     assert_eq!(
         core.handle(Event::PlayerHistory(PlayerHistoryNews::NothingDeleted), now),
-        [alert(
+        [bridge_alert(
             AlertKind::PlayerHistoryGrows,
-            "The player history holds more than 30 days, and \
-             `HYBRIDGE__PLAYER_HISTORY__KEEP` is not set, so Hybridge deletes nothing of it. Set \
-             the variable to `7d` to delete the old data, or to `forever` to keep it.",
-            YELLOW,
+            "Player history keeps too much",
+            RED,
+            &[
+                (
+                    "Effect",
+                    "The player history holds more than 30 days, and `HYBRIDGE__PLAYER_HISTORY__KEEP` is not set, so Hybridge deletes nothing of it.",
+                ),
+                (
+                    "What to do",
+                    "Set the variable to `7d` to delete the old data, or to `forever` to keep it.",
+                ),
+            ],
+            3,
         )]
     );
 }
@@ -238,23 +253,29 @@ fn a_long_history_without_the_variable_posts_an_alert_that_names_it() {
 #[test]
 fn a_nearly_full_volume_posts_an_alert_that_says_what_happens_to_new_data() {
     let (mut core, now) = settled_core();
-    for (news, text, color) in [
+    for (news, icon, effect) in [
         (
             PlayerHistoryNews::OldestDeleted,
-            "The volume of Hybridge has less than 64 MiB free, so new data about players replaces \
-             the oldest. Free some space or make the volume larger.",
-            YELLOW,
+            "⚠️",
+            "The volume of Hybridge has less than 64 MiB free, so new data about players replaces the oldest.",
         ),
         (
             PlayerHistoryNews::NothingStored,
-            "The volume of Hybridge has less than 64 MiB free, so Hybridge stores no new data \
-             about players. Free some space or make the volume larger.",
-            RED,
+            "❌",
+            "The volume of Hybridge has less than 64 MiB free, so Hybridge stores no new data about players.",
         ),
     ] {
+        let facts = [
+            ("Effect", effect),
+            ("What to do", "Free some space, or make the volume larger."),
+        ];
+        let header = "Player history low on space";
         assert_eq!(
             core.handle(Event::PlayerHistory(news), now),
-            [alert(AlertKind::PlayerHistoryShort, text, color)]
+            [log_alert(
+                AlertKind::PlayerHistoryShort,
+                log_card(icon, header, RED, None, &facts, 3)
+            )]
         );
     }
 }
@@ -265,14 +286,22 @@ fn only_the_first_failed_write_of_a_run_posts_an_alert() {
     let failed = |err: &str| Event::PlayerHistory(PlayerHistoryNews::Written(Err(err.into())));
     let works = || Event::PlayerHistory(PlayerHistoryNews::Written(Ok(())));
     let alerted = |err| {
-        alert(
+        bridge_alert(
             AlertKind::PlayerHistoryFailing,
-            &format!(
-                "Cannot save to the player history, so new data about players is lost until a \
-                 write works again. Check the free disk space and the permissions of \
-                 player-history.db. SQLite says `{err}`."
-            ),
+            "Player history not saving",
             RED,
+            &[
+                ("Error", err),
+                (
+                    "Effect",
+                    "New data about players is lost until a write works again.",
+                ),
+                (
+                    "What to do",
+                    "Check the free disk space. Check the permissions of `player-history.db`.",
+                ),
+            ],
+            3,
         )
     };
     assert_eq!(

@@ -48,6 +48,8 @@ marks! {
     Error: "error", "❌";
     Banned: "banned", "🚫";
     Link: "link", "🔗";
+    JoinRequest: "request", "📨";
+    Joined: "joined", "✅";
     Kicked: "kicked", "👢";
     Left: "left", "🚪";
     // The page marks, before the name of each page of the panel, in the color of its topic:

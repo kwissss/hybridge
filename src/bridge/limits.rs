@@ -2,9 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::plural;
-use super::cards::{RED, alert, unix};
-use super::discord_text::OutsideText;
-use super::{Action, AlertKind, Core, Part};
+use super::cards::{RED, unix};
+use super::log_entry::LogEntry;
+use super::officer_actions::OfficerAction;
+use super::{Action, AlertKind, Core, Mark, Part};
 
 const WINDOW: Duration = Duration::from_secs(24 * 3600);
 
@@ -65,12 +66,11 @@ impl Core {
     // None is the limit of an admin or of an action without one.
     pub(super) fn over_limit(
         &self,
-        officer: NonZeroU64,
-        limit: Option<DailyLimit>,
-        command: &OutsideText,
+        action: &OfficerAction,
         now: Instant,
     ) -> Option<(String, Action)> {
-        let limit = limit?;
+        let limit = action.limit?;
+        let officer = action.officer.asker.id;
         let most = self.limit_of(limit)?;
         let wall = self.wall_time(now);
         let mut counted: Vec<SystemTime> = self
@@ -97,13 +97,14 @@ impl Core {
                 )
             },
         );
-        let reached = format!("daily limit of {}", plural(u64::from(most), limit.name()));
-        let answer = format!("You reached your {reached}.{next}");
-        let text = format!("<@{officer}> reached the {reached}, so {command} did not run.");
-        Some((
-            answer,
-            Action::alert(AlertKind::DailyLimit, alert(text, RED)),
-        ))
+        let most = plural(u64::from(most), limit.name());
+        let answer = format!("You reached your daily limit of {most}.{next}");
+        let entry = LogEntry::new(Mark::Error, "Daily limit reached", RED)
+            .uuid(action.logged_uuid())
+            .fact("Command", &action.command)
+            .fact("By", format!("<@{officer}>"))
+            .fact("Limit", format!("{most} in 24 hours"));
+        Some((answer, Action::alert(AlertKind::DailyLimit, entry)))
     }
 
     pub(super) fn count_use(

@@ -1,5 +1,5 @@
 use super::approvals::{
-    SECOND_OFFICER, approved_entry, audit_of, kick_with_name_check, name_check, press_by, pressed,
+    SECOND_OFFICER, approved_kick, kick_with_name_check, name_check, press_by, pressed,
     told_to_wait, waits, with_approval,
 };
 use super::daily_limits::counted;
@@ -58,7 +58,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                 interaction: button_interaction("b9"),
                 card: answer("Kick", KICKED, GREEN)
             },
-            approved_entry("Member kicked", KICKED, Some(STEVE), "spam", 4),
+            approved_kick("spam", 4),
         ]
     );
     // The second request waited while the first used up the limit.
@@ -73,19 +73,8 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                 "b8",
                 Response::UpdateCard(answer("Kick", "<@7> reached their daily limit.", RED))
             ),
-            entry_at(
-                "Kick",
-                text,
-                RED,
-                None,
-                &[("By", "<@7>"), ("Command", "/kick Steve spam")],
-                4
-            ),
-            alert(
-                AlertKind::DailyLimit,
-                "<@7> reached the daily limit of 1 kick, so /kick Steve spam did not run.",
-                RED
-            ),
+            refusal_at("/kick Steve spam", text, Some(STEVE), 4),
+            limit_alert("/kick Steve spam", "1 kick", Some(STEVE), 4),
         ]
     );
 }
@@ -98,12 +87,8 @@ fn a_request_over_the_limit_is_refused_before_it_posts() {
         core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
         [
             refused("Ban", text),
-            audit_of("Ban", "/ban steve griefing", text, RED),
-            alert(
-                AlertKind::DailyLimit,
-                "<@7> reached the daily limit of 0 bans, so /ban steve griefing did not run.",
-                RED
-            ),
+            refusal_at("/ban steve griefing", text, None, 2),
+            limit_alert("/ban steve griefing", "0 bans", None, 2),
         ]
     );
 }
@@ -122,17 +107,7 @@ fn a_ban_of_an_unknown_player_is_refused_before_the_approval_request() {
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
             result(slash_interaction("t1"), "Ban", reply, RED),
-            entry(
-                "Ban",
-                reply,
-                RED,
-                None,
-                &[
-                    ("Player", "NoSuchPlayer123"),
-                    ("By", "<@7>"),
-                    ("Reason", "spam")
-                ]
-            ),
+            refusal_at("/ban NoSuchPlayer123 spam", reply, None, 2),
         ]
     );
 }
@@ -202,18 +177,19 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                 }
             },
             Action::Save(Part::Bans(vec![ban])),
-            entry(
+            log_entry(
+                "🚫",
                 "Player banned",
-                "",
-                GREEN,
+                RED,
                 Some(STEVE),
                 &[
                     ("Player", "Steve"),
                     ("By", "<@7>"),
-                    ("Reason", "griefing"),
+                    ("Approved by", "<@9>"),
                     ("Until", "No end"),
-                    ("Approved by", "<@9>")
-                ]
+                    ("Reason", "griefing")
+                ],
+                2
             ),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
         ]
@@ -231,7 +207,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
     );
     assert_eq!(
         core.handle(line(KICKED), now)[1],
-        approved_entry("Member kicked", KICKED, Some(STEVE), "griefing", 4)
+        approved_kick("griefing", 4)
     );
 }
 
@@ -280,6 +256,6 @@ fn the_approved_kick_after_a_ban_keeps_the_banned_player() {
     let reply = KICKED.replace("Steve", "OldSteve");
     assert_eq!(
         core.handle(line(&reply), now)[1],
-        approved_entry("Member kicked", &reply, Some(STEVE), "griefing", 4)
+        approved_kick("griefing", 4)
     );
 }

@@ -279,7 +279,10 @@ impl Core {
         let admin = run.admin.clone();
         let player = self.shown_name(&uuid);
         let line = self.cut_kick_line(player.plain(), uuid, REASON);
-        let kick = OfficerAction::kick(player.plain(), uuid, REASON, line, admin);
+        let kick = OfficerAction {
+            of_purge: true,
+            ..OfficerAction::kick(player.plain(), uuid, REASON, line, admin)
+        };
         self.pass_gates(kick, Reply::Purge, now)
     }
 
@@ -389,8 +392,8 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let success = matches!(outcome, Outcome::Answered(_));
-        let (reply, color) = outcome.reply();
-        let mut actions = vec![kick.audit(&reply.to_string(), color)];
+        let at = self.wall_time(now);
+        let mut actions = vec![kick.outcome_entry(outcome, self.guild_ranks(), at)];
         if let Some(run) = self.purge.run.as_mut() {
             let current = run.current.take();
             if success {

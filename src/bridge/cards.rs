@@ -143,7 +143,7 @@ impl Card {
         }
     }
 
-    // The footer of an entry from `entry` ends with the time.
+    // The small line of a log entry, or the footer of an entry from `entry`, ends with the time.
     pub fn stamp(&mut self, at: SystemTime) {
         let Some(last) = self.sections.last_mut() else {
             return;
@@ -175,16 +175,6 @@ pub fn notification(text: &str, player: Option<PlayerUuid>, color: u32) -> Card 
         player,
         vec![format!("**{}**", OutsideText::from(text))],
         Vec::new(),
-    )
-}
-
-pub fn login_prompt(link: &str) -> Card {
-    Card::titled(
-        "Microsoft login",
-        &format!(
-            "Open {link} in a private browser window, and log in with the bridge account, not your own."
-        ),
-        YELLOW,
     )
 }
 

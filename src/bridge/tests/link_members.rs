@@ -326,12 +326,17 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
     assert_eq!(
         actions[1..],
         [
-            entry(
-                "Link members",
-                "<@101> is linked to Lanternmoth.",
+            log_entry(
+                "🔗",
+                "Account linked",
                 GREEN,
                 Some(lanternmoth),
-                &[("By", "<@7>")]
+                &[
+                    ("Player", "Lanternmoth"),
+                    ("Member", "<@101>"),
+                    ("By", "<@7>")
+                ],
+                2
             ),
             Action::Save(Part::Links(vec![
                 link(109, "OldFern"),

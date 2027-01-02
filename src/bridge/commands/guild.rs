@@ -10,12 +10,12 @@ use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::{GameLine, TooLong};
 use crate::bridge::line_parser::Subject;
 use crate::bridge::member_list::Membership;
-use crate::bridge::{Core, PlayerUuid};
+use crate::bridge::{Core, Mark, PlayerUuid};
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
     // The first argument. A command that names something else puts that here, such as the
-    // guild's name for /leave, so the reply and the audit entry show it.
+    // guild's name for /leave, so the question and the reply show it.
     pub(in crate::bridge) player: String,
     // The player's UUID, which the line then has instead of the name.
     pub(in crate::bridge) uuid: Option<PlayerUuid>,
@@ -113,9 +113,9 @@ pub enum Credited {
 #[derive(PartialEq)]
 pub enum Second {
     None,
-    // A kick's reason, which the audit entry and the guild notification of the kick show.
+    // A kick's reason, which the log entry and the guild notification of the kick show.
     Reason,
-    // A mute's length, which the audit entry shows as its end.
+    // A mute's length, which the log entry shows as its end.
     Length,
     // A guild rank, which the officer's rank limit checks.
     Rank,
@@ -131,6 +131,18 @@ impl Second {
             Second::Rank => &["Rank"],
         }
     }
+}
+
+// How the log channel shows that a command on a player worked.
+pub enum Done {
+    Entry {
+        header: &'static str,
+        // For a player without a known UUID, whose entry has no head.
+        icon: Mark,
+        color: u32,
+    },
+    // Hypixel's answer says whether the player was promoted or demoted, and gives both ranks.
+    RankChange,
 }
 
 pub struct Guild {
@@ -156,14 +168,15 @@ pub struct Guild {
     // The rank change, which passes the officer's rank limit before it runs.
     pub(in crate::bridge) rank: Option<RankChange>,
     pub(in crate::bridge) player_check: Option<PlayerCheck>,
-    // The title of the audit entry of a success, for a command on a player.
-    pub(in crate::bridge) done: Option<&'static str>,
+    // The entry of a success in the log channel. None for a command without a header of its own.
+    pub(in crate::bridge) done: Option<Done>,
     // The guild permission of the bridge account's rank that the game line needs. Hypixel's
     // refusal for it turns off every button and feature that needs it.
     pub(in crate::bridge) permission: Option<GamePermission>,
     pub(in crate::bridge) second: Second,
-    // The player can be everyone, which Hypixel reads as the whole guild chat.
-    pub(in crate::bridge) everyone: bool,
+    // The player can be everyone, which Hypixel reads as the whole guild chat. The header of that
+    // entry in the log channel.
+    pub(in crate::bridge) everyone: Option<&'static str>,
     // The first argument is the bridge account's guild, which Hypixel's guild info names before
     // the question when the bridge does not know it yet.
     pub(in crate::bridge) names_guild: bool,
@@ -202,7 +215,7 @@ pub(super) const fn plain(
         done: None,
         permission: None,
         second: Second::None,
-        everyone: false,
+        everyone: None,
         names_guild: false,
         logs_out: false,
         accepts_join_request: false,

@@ -12,7 +12,7 @@ pub(super) fn admin_slash(name: &str, token: &str) -> Event {
 
 #[test]
 fn logout_asks_for_the_account_name_then_starts_a_new_login() {
-    use super::moderation::{audit, modal_interaction, press, slash_interaction, submit};
+    use super::moderation::{modal_interaction, press, slash_interaction, submit};
     let (mut core, now) = ready_core();
     core.handle(account_login("Bridgy"), now);
     let refused = core.handle(super::moderation::officer_slash("logout", &[], "t0"), now);
@@ -90,11 +90,17 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
                     YELLOW
                 )),
             },
-            audit(
-                "Log out",
-                "/logout",
-                "Logged out. A new login starts.",
-                GREEN
+            log_entry(
+                "⌨️",
+                "Command run",
+                YELLOW,
+                None,
+                &[
+                    ("Command", "/logout"),
+                    ("By", "<@7>"),
+                    ("Answer", "Logged out. A new login starts.")
+                ],
+                2
             ),
             Action::Logout(Logout::Account),
         ]
@@ -102,10 +108,12 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     let logged_out = core.handle(Event::Disconnected(Side::Minecraft), now);
     assert_eq!(
         logged_out[0],
-        alert(
+        bridge_alert(
             AlertKind::LoggingOut,
-            "Logging out of Hypixel after /logout.",
-            YELLOW
+            "Logging out of Hypixel",
+            YELLOW,
+            &[("Reason", "Somebody ran `/logout`.")],
+            2
         )
     );
     let link = "https://www.microsoft.com/link?otc=ABCD1234";

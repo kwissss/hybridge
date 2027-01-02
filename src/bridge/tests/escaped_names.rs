@@ -1,5 +1,6 @@
 // An underscore in a Minecraft name starts italics on Discord, so each name in Discord text shows
 // escaped. A webhook's username and a menu option's label are plain text and stay as they are.
+use super::account_leaves::outside_with;
 use super::bans::{ban, core_with_ban};
 use super::discord_inputs::slash_in;
 use super::members_page::{edited, list_of, listed};
@@ -106,11 +107,10 @@ fn the_audit_entry_of_a_purge_kick_escapes_the_reply() {
     let kicked = "[MVP+] _Alex_1_ was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
     let facts = [
         ("Player", "\\_Alex\\_1\\_"),
-        ("By", "<@7>"),
+        ("By", "Purge, started by <@7>"),
         ("Reason", "Did not meet the stay conditions"),
     ];
-    let reply = "[MVP+] \\_Alex\\_1\\_ was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
-    let audit = entry_at("Member kicked", reply, GREEN, Some(ALEX), &facts, 16);
+    let audit = log_entry("👢", "Member kicked", RED, Some(ALEX), &facts, 16);
     let later = now + Duration::from_secs(6);
     let actions = core.handle(line(kicked), later);
     assert!(actions.contains(&audit), "{actions:?}");
@@ -126,20 +126,23 @@ fn steve_k_found() -> Event {
 fn the_kick_of_a_banned_player_who_joins_escapes_the_alert_and_the_audit_entry() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
     core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
-    let alert_text =
-        "\\_Steve\\_K\\_ joined the guild but is banned, so Hybridge kicks them. Reason: griefing";
     let actions = core.handle(steve_k_found(), now);
     assert!(
-        actions.contains(&alert(AlertKind::BannedJoinKicked, alert_text, RED)),
+        actions.contains(&banned_alert(
+            AlertKind::BannedJoinKicked,
+            "\\_Steve\\_K\\_",
+            "griefing",
+            2
+        )),
         "{actions:?}"
     );
     let kicked = "[VIP] _Steve_K_ was kicked from the guild by [MVP+] TIDEWATERRRRRRRR!";
-    let reply = "[VIP] \\_Steve\\_K\\_ was kicked from the guild by [MVP+] TIDEWATERRRRRRRR!";
     let facts = [
         ("Player", "\\_Steve\\_K\\_"),
-        ("Reason", "Banned: griefing"),
+        ("By", "Ban list"),
+        ("Reason", "griefing"),
     ];
-    let audit = entry_at("Member kicked", reply, GREEN, Some(STEVE), &facts, 2);
+    let audit = log_entry("👢", "Member kicked", RED, Some(STEVE), &facts, 2);
     let actions = core.handle(line(kicked), now);
     assert!(actions.contains(&audit), "{actions:?}");
 }
@@ -158,9 +161,13 @@ fn a_banned_player_who_joins_while_kicks_are_off_escapes_the_alert() {
         kicked,
     );
     let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), kicked);
-    let text = "\\_Steve\\_K\\_ joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
     assert!(
-        actions.contains(&alert(AlertKind::BannedJoinNotKicked, text, RED)),
+        actions.contains(&banned_alert(
+            AlertKind::BannedJoinNotKicked,
+            "\\_Steve\\_K\\_",
+            "griefing",
+            4
+        )),
         "{actions:?}"
     );
 }
@@ -170,9 +177,9 @@ fn a_join_that_the_ban_check_cannot_check_escapes_the_alert() {
     let (mut core, now) = core_with_ban(ban("griefing", None));
     core.handle(line("[VIP] _Steve_K_ joined the guild!"), now);
     let actions = core.handle(no_player("_steve_k_"), now);
-    let text = "Hybridge could not check whether \\_Steve\\_K\\_ is banned. No player is named \\_Steve\\_K\\_.";
+    let error = "No player is named \\_Steve\\_K\\_.";
     assert!(
-        actions.contains(&alert(AlertKind::BanCheckFailed, text, YELLOW)),
+        actions.contains(&unchecked_alert("\\_Steve\\_K\\_", error)),
         "{actions:?}"
     );
 }
@@ -186,26 +193,83 @@ fn the_alert_of_a_reconnect_escapes_the_bridge_accounts_name() {
     core.handle(Event::Connected(Side::Minecraft), now);
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let actions = core.handle(Event::Connected(Side::Minecraft), now);
-    let text = "Connected to Hypixel as \\_Bridgy\\_.";
-    assert!(
-        actions.contains(&alert(AlertKind::Connected, text, GREEN)),
-        "{actions:?}"
+    let connected = bridge_alert(
+        AlertKind::Connected,
+        "Connected to Hypixel",
+        GREEN,
+        &[
+            ("Account", r"\_Bridgy\_"),
+            ("Offline", "<t:1700000000:T> to <t:1700000000:T>"),
+        ],
+        0,
     );
+    assert!(actions.contains(&connected), "{actions:?}");
+}
+
+// An error of a library can hold the name of a host or of a file.
+#[test]
+fn the_alert_about_a_failed_connection_shows_the_error_as_it_is() {
+    let error = "no route to *my_proxy_1*";
+    let shown = r"no route to \*my\_proxy\_1\*";
+    let login = |saved_login| Event::LoginFailed {
+        problem: error.into(),
+        saved_login,
+    };
+    let (problem, error_fact) = ("Problem with the bridge", ("Error", shown));
+    let to_do = |step| ("What to do", step);
+    let wrong_account = "If you used the wrong account, run `/logout` to get a new link.";
+    let unread = "If this keeps happening, restore the database from a backup.";
+    for (event, header, facts) in [
+        (
+            Event::ConnectFailed(error.into()),
+            "Connection to Hypixel failed",
+            vec![error_fact],
+        ),
+        (login(false), problem, vec![error_fact]),
+        (login(true), problem, vec![error_fact, to_do(wrong_account)]),
+        (
+            Event::TokenUnread(error.into()),
+            problem,
+            vec![error_fact, to_do(unread)],
+        ),
+        (Event::Problem(error.into()), problem, vec![error_fact]),
+    ] {
+        let mut core = core_from(settings());
+        let actions = without_saves(core.handle(event, Instant::now()));
+        let expected = bridge_alert(AlertKind::Problem, header, RED, &facts, 0);
+        assert_eq!(without_tries(actions), [expected]);
+    }
+}
+
+// Discord takes an address as it is, so an escape in it would show and break the link.
+#[test]
+fn an_address_in_the_error_of_an_alert_stays_whole() {
+    let error = "my_host failed for url (https://login.live.com/oauth20_token.srf): no_route, http://my_host/a_b <_x_> [a_b](https://a_b)";
+    let shown = r"my\_host failed for url (https://login.live.com/oauth20_token.srf): no\_route, http://my_host/a_b \<\_x\_> \[a\_b](https://a_b)";
+    for event in [
+        Event::ConnectFailed(error.into()),
+        Event::Problem(error.into()),
+    ] {
+        let mut core = core_from(settings());
+        let actions = core.handle(event, Instant::now());
+        let facts = actions.iter().find_map(|action| match action {
+            Action::Alert { card, .. } => Some(facts_of(card)),
+            _ => None,
+        });
+        assert_eq!(facts, Some(vec![("Error".into(), shown.into())]));
+    }
 }
 
 #[test]
-fn the_alert_of_an_account_outside_a_guild_escapes_the_bridge_accounts_name() {
+fn the_alert_of_an_account_outside_a_guild_has_the_name_to_copy() {
     let mut core = core_from(settings());
     let now = Instant::now();
     core.handle(account_login("some_name_here"), now);
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(Event::Connected(Side::Minecraft), now);
     let actions = core.handle(line(account_leaves::LEFT), now);
-    let text = "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite some\\_name\\_here to your guild in the game, or run /join <guild>. Hypixel says: You left the guild!";
-    assert!(
-        actions.contains(&alert(AlertKind::OutsideGuild, text, RED)),
-        "{actions:?}"
-    );
+    let text = "Invite the account in the game.\n```\n/g invite some_name_here\n```";
+    assert!(actions.contains(&outside_with(text, 0)), "{actions:?}");
 }
 
 // Steve (8), whose name is _Steve_K_, and Alex (9) wait, and the guild has one free slot.

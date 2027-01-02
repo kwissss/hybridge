@@ -27,6 +27,7 @@ pub(super) mod tests {
     use tracing::Instrument;
 
     use crate::api::Api;
+    use crate::bridge::FailedTry;
     use crate::bridge::tests::STEVE;
     use crate::bridge::tests::named_players::{command_of, linked_core};
     use crate::bridge::{
@@ -297,24 +298,28 @@ pub(super) mod tests {
     }
 
     #[tokio::test]
-    async fn an_alert_whose_post_is_lost_tells_the_core_its_text() {
+    async fn an_alert_about_a_failed_try_whose_post_is_lost_gives_the_try_back() {
         let (effects, mut queues) = effects();
         let card = |text: &str| Card::new(0, None, vec![text.to_string()], Vec::new());
-        let alert = |text| Action::Alert {
+        let refused = || FailedTry::Connect("Connection refused".into());
+        let alert = |text, failed_try| Action::Alert {
             tag: None,
+            failed_try,
             channel: Some(NonZeroU64::MIN),
             card: card(text),
             kind: AlertKind::Problem,
             role: None,
         };
-        handle_one(&effects, alert("first")).await;
+        handle_one(&effects, alert("first", None)).await;
         assert!(queues.priority.try_recv().is_err(), "the first one waits");
-        handle_one(&effects, alert("second")).await;
+        handle_one(&effects, alert("second", Some(refused()))).await;
         let (lost, _) = queues.priority.try_recv().expect("an event");
-        assert_eq!(lost, Event::AlertLost("second".into()));
+        assert_eq!(lost, Event::AlertLost(refused()));
+        handle_one(&effects, alert("third", None)).await;
+        assert!(queues.priority.try_recv().is_err(), "an alert about no try");
         let audit = Action::Audit {
             channel: Some(NonZeroU64::MIN),
-            card: card("third"),
+            card: card("fourth"),
         };
         handle_one(&effects, audit).await;
         assert!(queues.priority.try_recv().is_err(), "an audit entry");
@@ -323,6 +328,7 @@ pub(super) mod tests {
     fn tagged_alert(channel: Option<NonZeroU64>) -> Action {
         Action::Alert {
             tag: Some(PostTag::default()),
+            failed_try: None,
             channel,
             card: Card::new(0, None, vec!["lost".into()], Vec::new()),
             kind: AlertKind::Invitation,
@@ -344,11 +350,9 @@ pub(super) mod tests {
         handle_one(&effects, tagged_alert(channel)).await;
         assert!(queues.priority.try_recv().is_err(), "the first one waits");
         handle_one(&effects, tagged_alert(channel)).await;
-        let mut answers = Vec::new();
-        while let Ok((answer, _)) = queues.priority.try_recv() {
-            answers.push(answer);
-        }
-        assert_eq!(answers, [Event::AlertLost("lost".into()), failed()]);
+        let (answer, _) = queues.priority.try_recv().expect("an answer");
+        assert_eq!(answer, failed());
+        assert!(queues.priority.try_recv().is_err(), "one answer");
     }
 
     #[tokio::test]

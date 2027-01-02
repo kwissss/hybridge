@@ -389,7 +389,7 @@ fn account_left(line: &str) -> Option<ChatLine> {
                         .strip_suffix(" disbanded the guild.")
                         .is_some_and(|master| !master.is_empty())
         })
-        .map(|text| ChatLine::AccountLeft { text: text.into() })
+        .map(|_| ChatLine::AccountLeft)
 }
 
 // Only Hypixel writes a whole line of these words, because a line of chat starts with a name.

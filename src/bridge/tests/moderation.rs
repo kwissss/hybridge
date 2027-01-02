@@ -101,16 +101,6 @@ pub(super) fn result(interaction: Interaction, title: &str, reply: &str, color: 
     }
 }
 
-// The audit entry of a command that stopped before it found its player.
-pub(super) fn audit(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    audit_at(title, command, reply, color, 2)
-}
-
-pub(super) fn audit_at(title: &str, command: &str, reply: &str, color: u32, at: u64) -> Action {
-    let facts = [("By", "<@7>"), ("Command", command)];
-    entry_at(title, reply, color, None, &facts, at)
-}
-
 #[test]
 fn mute_runs_in_game_and_answers_with_hypixels_reply() {
     let (mut core, now) = ranked_core_with(ranked_kept());
@@ -127,10 +117,10 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
         without_saves(after_the_wait(&mut core, line(MUTED), now)),
         [
             result(slash_interaction("t1"), "Mute", MUTED, GREEN),
-            entry_at(
+            log_entry(
+                "🗨️",
                 "Member muted",
-                MUTED,
-                GREEN,
+                RED,
                 Some(STEVE),
                 &[
                     ("Player", "Steve"),
@@ -192,13 +182,11 @@ fn moderation_commands_check_their_input() {
         let actions = core.handle(officer_slash(command, &arguments, "t1"), now);
         match refusal {
             Some((title, text)) => {
+                let uuid = (arguments[0] == "Steve").then_some(STEVE);
                 let command = format!("/{command} {}", arguments.join(" "));
                 assert_eq!(
                     actions,
-                    [
-                        refused(title, text),
-                        audit_at(title, &command, text, RED, 3)
-                    ],
+                    [refused(title, text), refusal_at(&command, text, uuid, 3)],
                     "{label}"
                 );
             }
@@ -229,12 +217,7 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
                     RED
                 )),
             },
-            audit(
-                "Mute",
-                "/mute Steve 1h",
-                "Only officers can use /mute.",
-                RED
-            ),
+            refusal_at("/mute Steve 1h", "Only officers can use /mute.", None, 2),
         ]
     );
     let (mut core, now) = ready_core();
@@ -243,11 +226,11 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
         core.handle(officer_slash("invite", &["Steve"], "t1"), now),
         [
             refused("Invite", "The bridge is not connected to Hypixel."),
-            audit(
-                "Invite",
+            refusal_at(
                 "/invite Steve",
                 "The bridge is not connected to Hypixel.",
-                RED
+                None,
+                2
             ),
         ]
     );
@@ -274,12 +257,17 @@ fn setrank_runs_and_names_the_officer() {
         core.handle(line(PROMOTED), now),
         [
             result(slash_interaction("t1"), "Set Rank", PROMOTED, GREEN),
-            entry_at(
-                "Rank changed",
-                PROMOTED,
+            log_entry(
+                "📈",
+                "Member promoted",
                 GREEN,
                 Some(STEVE),
-                &[("Player", "Steve"), ("By", "<@7>")],
+                &[
+                    ("Player", "Steve"),
+                    ("Before", "Member"),
+                    ("After", "Officer"),
+                    ("By", "<@7>")
+                ],
                 3
             ),
             guild_saved(&[

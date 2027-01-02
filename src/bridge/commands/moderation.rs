@@ -7,15 +7,14 @@ use super::approvals::PendingApproval;
 use super::guild::{self, GuildInput, LineError, RankChange, Second};
 use super::leave::leave_question;
 use crate::bridge::bridge_account::Accept;
-use crate::bridge::cards::RED;
 use crate::bridge::chat_line::Invitation;
-use crate::bridge::commands::{self, Definition, Level, ModerationCommand, audit_entry};
+use crate::bridge::commands::{self, Definition, Level, ModerationCommand};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::GuildInfoRead;
 use crate::bridge::in_game::GameLine;
-use crate::bridge::mentions::{NamedCommand, mention, mentioned_in, unlinked, unlinked_by_name};
+use crate::bridge::mentions::{NamedCommand, mentioned_in, unlinked, unlinked_by_name};
 use crate::bridge::officer_actions::{Asker, Lookup, Officer, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
@@ -99,7 +98,7 @@ impl Core {
             return self.run_moderation(command, player, now);
         };
         if let Err(text) = self.may_run(definition) {
-            return self.refuse_moderation(command, text);
+            return self.refuse_moderation(command, None, text);
         }
         if let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid) {
             return self.with_current_name(uuid, NamedCommand::Officer(Box::new(command)), now);
@@ -111,7 +110,7 @@ impl Core {
             }
             None => unlinked(&format!("<@{member}>")),
         };
-        self.refuse_moderation(command, &text)
+        self.refuse_moderation(command, None, &text)
     }
 
     // The player whom the command mentions, by the name that they have now, or Err with the text when
@@ -124,11 +123,11 @@ impl Core {
     ) -> Vec<Action> {
         match player {
             Ok(player) => self.run_with_name(command, player, now),
-            Err(text) => self.refuse_moderation(command, &text),
+            Err(text) => self.refuse_moderation(command, None, &text),
         }
     }
 
-    // The name takes the place of the mention or the UUID, also in the audit entry.
+    // The name takes the place of the mention or the UUID, also in the log entry.
     pub(in crate::bridge) fn run_with_name(
         &mut self,
         mut command: PassedCommand,
@@ -142,20 +141,18 @@ impl Core {
     pub(in crate::bridge) fn refuse_moderation(
         &mut self,
         command: PassedCommand,
+        known: Option<PlayerUuid>,
         text: &str,
     ) -> Vec<Action> {
-        let title = command.definition.title;
-        let escaped = |text: &str| OutsideText::from(text).to_string();
-        let mut written = escaped(&commands::written(command.definition, &command.arguments));
-        // Discord shows an escaped mention as an ID, not as the name of the member.
-        if let Some(first) = command.arguments.first()
-            && let Some(member) = mention(first)
-        {
-            written = written.replacen(&escaped(first), &format!("<@{member}>"), 1);
-        }
-        let audit = audit_entry(title, command.officer.asker.id, &written, text, RED);
-        let answer = self.answer_officer(command.reply, commands::failure_card(title, text));
-        answer.into_iter().chain([Action::audit(audit)]).collect()
+        let PassedCommand {
+            definition,
+            arguments,
+            officer,
+            reply,
+        } = command;
+        let audit = self.refused_command(definition, &arguments, known, officer.asker.id, text);
+        let answer = self.answer_officer(reply, commands::failure_card(definition.title, text));
+        answer.into_iter().chain([audit]).collect()
     }
 
     fn may_run(&self, definition: &Definition) -> Result<(), &'static str> {
@@ -178,7 +175,7 @@ impl Core {
         let definition = command.definition;
         let guild = guild::of(definition);
         if let Err(text) = self.may_run(definition) {
-            return self.refuse_moderation(command, text);
+            return self.refuse_moderation(command, known, text);
         }
         if guild.logs_out && self.bridge_account.may_remove_saved_login() {
             return self.ask_to_remove_saved_login(command, now);
@@ -186,7 +183,8 @@ impl Core {
         let arguments = &command.arguments;
         let player = arguments.first().cloned().unwrap_or_default();
         // The word means the whole guild chat, also when a player has that name.
-        let everyone = guild.everyone && known.is_none() && player.eq_ignore_ascii_case("everyone");
+        let everyone =
+            guild.everyone.is_some() && known.is_none() && player.eq_ignore_ascii_case("everyone");
         let uuid = match everyone {
             true => None,
             false => known.or_else(|| self.uuid_of(&player)),
@@ -201,7 +199,7 @@ impl Core {
         };
         let line = match (guild.line)(&mut input) {
             Ok(line) => line,
-            Err(error) => return self.refuse_moderation(command, error.text()),
+            Err(error) => return self.refuse_moderation(command, known, error.text()),
         };
         let PassedCommand {
             arguments,
@@ -288,7 +286,10 @@ impl Core {
     ) -> Vec<Action> {
         let card = commands::failure_card(leave.definition.title, text);
         let answer = self.answer_officer(reply, card);
-        answer.into_iter().chain([leave.audit(text, RED)]).collect()
+        answer
+            .into_iter()
+            .chain([leave.refused_entry(text)])
+            .collect()
     }
 
     // The button is on a message that the officers share, so anyone there can press it.
@@ -326,18 +327,16 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let user = asker.id;
-        let command = commands::written(definition, std::slice::from_ref(&player));
-        let command = OutsideText::from(command).to_string();
-        let refuse = |text: &str| {
+        let arguments = [player.clone()];
+        let refuse = |core: &Core, uuid: Option<PlayerUuid>, text: &str| {
             vec![
                 Action::Respond {
                     interaction: interaction.clone(),
                     response: Response::PrivateCard(commands::failure_card(definition.title, text)),
                 },
-                Action::audit(audit_entry(definition.title, user, &command, text, RED)),
+                core.refused_command(definition, &arguments, uuid, user, text),
             ]
         };
-        let arguments = [player.clone()];
         let reply = Reply::New(interaction.clone());
         let officer = match self.pass_level(definition, asker, &arguments, reply, Some(refusal)) {
             Ok((officer, _)) => officer,
@@ -352,10 +351,10 @@ impl Core {
             return vec![];
         };
         if !self.connections.minecraft() {
-            return refuse(NOT_CONNECTED);
+            return refuse(self, uuid, NOT_CONNECTED);
         }
         if let Some(text) = misplaced {
-            return refuse(text);
+            return refuse(self, uuid, text);
         }
         let work = Work::InGame(Ok(line));
         let action = OfficerAction {

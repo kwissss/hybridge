@@ -222,7 +222,7 @@ fn deny_on_a_card_from_before_a_restart_replaces_its_message() {
         core.handle(deny(CARD), now),
         [
             updated(card),
-            entry_at("Join request denied", "", RED, Some(STEVE), &facts, 3),
+            log_entry("❌", "Join request denied", RED, Some(STEVE), &facts, 3),
         ]
     );
     for (control, title) in [("join-deny:Steve", "Deny"), ("join-accept:Steve", "Accept")] {

@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::guild;
-use crate::bridge::cards::{GREEN, RED, YELLOW};
+use crate::bridge::cards::YELLOW;
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
@@ -14,7 +14,6 @@ use crate::bridge::{Action, Button, ButtonKind, Card, Core, Logout, Press, Respo
 // An officer who does not confirm a kick in this time runs /kick again.
 const CONFIRM_TIMEOUT: Duration = Duration::from_secs(60);
 pub(in crate::bridge) const EXPIRED: &str = "Nobody confirmed it within a minute.";
-pub(in crate::bridge) const CANCELLED: &str = "Cancelled before it ran.";
 const CONFIRM: &str = "confirm:";
 const CANCEL: &str = "cancel:";
 // The form that asks for the player's name before a kick, a leave, or a logout.
@@ -108,7 +107,7 @@ impl Core {
         }
         if !confirmed {
             let mut actions = update(Card::titled(title, "Cancelled.", YELLOW));
-            actions.push(request.audit(CANCELLED, YELLOW));
+            actions.push(request.cancelled_entry());
             return actions;
         }
         // The name of the account is not known, so nobody can type it.
@@ -200,7 +199,7 @@ impl Core {
             self.left_open(&request);
             return refused
                 .into_iter()
-                .chain([request.audit(NOT_CONNECTED, RED)])
+                .chain([request.refused_entry(NOT_CONNECTED)])
                 .collect();
         }
         self.pass_gates(request, reply, now)
@@ -224,7 +223,7 @@ impl Core {
         answer
             .into_iter()
             .chain([
-                request.audit("Logged out. A new login starts.", GREEN),
+                request.ran_entry("Logged out. A new login starts."),
                 Action::Logout(Logout::Account),
             ])
             .collect()
@@ -249,7 +248,7 @@ impl Core {
 
     fn confirmation_expired(&mut self, request: &OfficerAction) -> Action {
         self.left_open(request);
-        request.audit(EXPIRED, YELLOW)
+        request.expired_entry()
     }
 }
 

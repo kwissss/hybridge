@@ -172,6 +172,7 @@ impl Effects {
             Action::Alert {
                 tag,
                 channel,
+                failed_try,
                 card,
                 role,
                 kind,
@@ -183,8 +184,15 @@ impl Effects {
                     (_, AlertLevel::Warn) => warn!(alert, "alert"),
                     (_, AlertLevel::Error) => error!(alert, "alert"),
                 };
-                self.logged_card(tag, channel, card, role, Some(Event::AlertLost), log)
-                    .await;
+                self.logged_card(
+                    tag,
+                    channel,
+                    card,
+                    role,
+                    failed_try.map(Event::AlertLost),
+                    log,
+                )
+                .await;
             }
             Action::Post { tag, post } => self.tagged_post(tag, post).await,
             // A post waits for the head, so the upload does not wait behind the post queue.

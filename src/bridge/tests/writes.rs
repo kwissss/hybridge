@@ -1,11 +1,39 @@
 use super::*;
 
-const FAILING: &str = "Cannot write to the database, so changes stay in memory and a restart \
-                       loses them until a write works again. Check the free disk space and the \
-                       permissions of hybridge.db. SQLite says `database or disk is full`.";
+fn failing(at: u64) -> Action {
+    let facts = [
+        ("Error", "database or disk is full"),
+        (
+            "Effect",
+            "Changes stay in memory, and a restart loses them until a write works again.",
+        ),
+        (
+            "What to do",
+            "Check the free disk space. Check the permissions of `hybridge.db`.",
+        ),
+    ];
+    bridge_alert(
+        AlertKind::DatabaseFailing,
+        "Database not saving",
+        RED,
+        &facts,
+        at,
+    )
+}
 
-const WORKING: &str = "Writing to the database works again. A change that failed to save is \
-                       saved the next time it changes, and a restart before that loses it.";
+fn working(at: u64) -> Action {
+    let facts = [(
+        "Effect",
+        "A change that failed to save is saved the next time it changes. A restart before that loses it.",
+    )];
+    bridge_alert(
+        AlertKind::DatabaseWorks,
+        "Database saves again",
+        GREEN,
+        &facts,
+        at,
+    )
+}
 
 fn failed() -> Event {
     Event::Written(Err("database or disk is full".into()))
@@ -14,10 +42,7 @@ fn failed() -> Event {
 #[test]
 fn failing_writes_alert_once() {
     let (mut core, now) = ready_core();
-    assert_eq!(
-        core.handle(failed(), now),
-        [alert(AlertKind::DatabaseFailing, FAILING, RED)]
-    );
+    assert_eq!(core.handle(failed(), now), [failing(2)]);
     assert_eq!(core.handle(failed(), now), []);
 }
 
@@ -25,15 +50,9 @@ fn failing_writes_alert_once() {
 fn a_write_that_works_again_ends_the_alert() {
     let (mut core, now) = ready_core();
     core.handle(failed(), now);
-    assert_eq!(
-        core.handle(Event::Written(Ok(())), now),
-        [alert(AlertKind::DatabaseWorks, WORKING, GREEN)]
-    );
+    assert_eq!(core.handle(Event::Written(Ok(())), now), [working(2)]);
     assert_eq!(core.handle(Event::Written(Ok(())), now), []);
-    assert_eq!(
-        core.handle(failed(), now),
-        [alert(AlertKind::DatabaseFailing, FAILING, RED)]
-    );
+    assert_eq!(core.handle(failed(), now), [failing(2)]);
 }
 
 #[test]

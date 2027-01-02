@@ -422,6 +422,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
         alerts(&actions),
         [&Action::Alert {
             tag: None,
+            failed_try: None,
             channel: NonZeroU64::new(555),
             kind: AlertKind::BridgeStatus,
             role: None,
@@ -488,6 +489,7 @@ fn the_status_card_names_the_current_problems() {
         alerts(&actions),
         [&Action::Alert {
             tag: None,
+            failed_try: None,
             channel: Some(PICKED_LOG_CHANNEL),
             kind: AlertKind::BridgeStatus,
             role: None,

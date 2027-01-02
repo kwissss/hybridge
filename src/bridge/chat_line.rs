@@ -79,9 +79,7 @@ pub enum ChatLine {
     },
     // What Hypixel shows only the bridge account when it leaves its guild, is kicked, or its guild
     // is disbanded.
-    AccountLeft {
-        text: String,
-    },
+    AccountLeft,
 }
 
 impl ChatLine {
@@ -97,7 +95,7 @@ impl ChatLine {
             | ChatLine::OfflineInvitations(_)
             | ChatLine::AccountJoined { .. }
             | ChatLine::MessagePrivacySet { .. }
-            | ChatLine::AccountLeft { .. } => false,
+            | ChatLine::AccountLeft => false,
         }
     }
 }

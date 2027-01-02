@@ -170,10 +170,10 @@ fn the_kick_button_of_a_ban_card_asks_as_slash_kick_does_and_the_kick_ends_the_c
     );
     let answered = core.handle(line(KICKED), now);
     assert!(
-        answered.contains(&entry_at(
+        answered.contains(&log_entry(
+            "👢",
             "Member kicked",
-            KICKED,
-            GREEN,
+            RED,
             Some(STEVE),
             &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "griefing")],
             63

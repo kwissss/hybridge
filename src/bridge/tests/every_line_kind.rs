@@ -91,7 +91,7 @@ line_kinds! {
         colors: &[(0, MC_GREEN), (11, MC_GOLD), (18, MC_GREEN)],
         ..gives("You joined MyGuild!", vec![Action::SendInGame("g members".into())])
     },
-    Some(ChatLine::AccountLeft { .. }) => gives(
+    Some(ChatLine::AccountLeft) => gives(
         LEFT,
         vec![Action::SetAccountState(AccountState::OutsideGuild)],
     ),

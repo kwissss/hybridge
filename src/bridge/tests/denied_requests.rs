@@ -65,7 +65,7 @@ fn shows(message: MessageRef, card: Card) -> Action {
 
 fn denied_entry(player: Option<PlayerUuid>) -> Action {
     let facts = [("Player", "Steve"), ("By", "<@7>")];
-    entry_at("Join request denied", "", RED, player, &facts, 3)
+    log_entry("❌", "Join request denied", RED, player, &facts, 3)
 }
 
 fn joined_card() -> Card {
@@ -116,10 +116,6 @@ fn a_member_without_the_right_cannot_deny() {
         press.roles.clear();
     }
     let text = "Only officers can deny join requests.";
-    let facts = [
-        ("By", "<@7>"),
-        ("Command", "Pressed Deny on Steve's request"),
-    ];
     let actions = core.handle(attempt, now);
     assert_eq!(
         actions,
@@ -128,7 +124,7 @@ fn a_member_without_the_right_cannot_deny() {
                 interaction: button_interaction("b1"),
                 response: Response::PrivateCard(answer("Deny", text, RED)),
             },
-            entry_at("Deny", text, RED, None, &facts, 3),
+            refusal_at("Deny on Steve's request", text, None, 3),
         ]
     );
     nothing_to_the_game(&mut core, actions, now);

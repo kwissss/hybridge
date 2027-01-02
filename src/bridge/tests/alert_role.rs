@@ -10,7 +10,6 @@ use super::player_links::directory_knows;
 use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
-const PROMPT: &str = "**Microsoft login**\nOpen https://www.microsoft.com/link?otc=ABCD1234 in a private browser window, and log in with the bridge account, not your own.";
 const ALERT_ROLE: NonZeroU64 = NonZeroU64::new(44).unwrap();
 const MENTION: &str = "<@&44>";
 
@@ -40,9 +39,15 @@ fn pinged(core: &mut Core, now: Instant) -> Option<NonZeroU64> {
     let [(AlertKind::LoginPrompt, role, sections)] = &prompts[..] else {
         panic!("{prompts:?}");
     };
-    let mention = role.map(|_| MENTION.to_string());
-    let expected: Vec<String> = [PROMPT.to_string()].into_iter().chain(mention).collect();
-    assert_eq!(sections, &expected);
+    let [header, _, small] = &sections[..] else {
+        panic!("{sections:?}");
+    };
+    assert_eq!(header, &format!("⚠️{GAP}**Login needed**"));
+    assert_eq!(
+        small.ends_with(&format!("\n{MENTION}")),
+        role.is_some(),
+        "{small}"
+    );
     *role
 }
 
@@ -143,7 +148,12 @@ fn an_alert_that_needs_a_person_pings_the_alert_role_and_names_it() {
         let expected: Vec<_> = (without.into_iter())
             .map(|(shown, _, mut sections)| {
                 let role = (shown == kind).then(|| {
-                    sections.push(MENTION.into());
+                    match sections.last_mut() {
+                        Some(small) if small.starts_with("-# ") => {
+                            small.push_str(&format!("\n{MENTION}"));
+                        }
+                        _ => sections.push(MENTION.into()),
+                    }
                     ALERT_ROLE
                 });
                 (shown, role, sections)

@@ -215,6 +215,7 @@ mod link_review;
 mod links;
 mod listed_requests;
 mod live_answers;
+mod log_entries;
 mod login_hold;
 mod login_notices;
 mod login_replies;
@@ -279,6 +280,7 @@ mod officer_inactivity;
 mod officer_lines;
 mod officer_replies;
 mod offline_joins;
+mod offline_times;
 mod old_answers;
 mod old_answers_from_two_reads;
 mod old_answers_on_full_lines;
@@ -299,6 +301,7 @@ mod other_guild_lists;
 mod other_guild_logins;
 mod outages;
 mod outbox;
+mod outside_alerts;
 mod outside_refusals;
 mod own_permissions;
 mod page_marks;
@@ -451,9 +454,11 @@ use discord_inputs::{
     slash_with_roles, user,
 };
 use expected_cards::{
-    alert, answer, audited, card_text, card_to, chat_post, entry, entry_at, entry_refusals,
-    facts_of, facts_section, join_card, known, line_card_to, login_card, notice, notification,
-    reply, said_card, steve_joined, titled,
+    GAP, alert, answer, audited, banned_alert, bridge_alert, card_text, card_to, chat_post,
+    disconnected_alert, entry_refusals, entry_texts, facts_of, facts_section, host_stop_alert,
+    join_card, key_alert, known, limit_alert, line_card_to, log_alert, log_card, log_entry,
+    login_card, muted_alert, notice, notification, problem_alert, refusal_at, reply, said_card,
+    steve_joined, titled, unchecked_alert, unmuted_alert, without_tries,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,

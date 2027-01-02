@@ -1,11 +1,13 @@
 use std::time::Instant;
 
-use super::cards::{RED, YELLOW, alert, login_prompt};
+use super::cards::YELLOW;
 use super::chat_line::{ChatLine, ClassifiedLine};
 use super::chat_posts::WebhookRefusal;
 use super::connection::OFFLINE;
 use super::line_kinds::line_kind;
+use super::outage::{FailedTry, bridge_problem};
 use super::panel::CONFIG;
+use super::setup::{login_needed, saved_login_refused};
 use super::unhandled::watchdog_broadcast;
 use super::{
     Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, PostOutcome, Rejection,
@@ -125,16 +127,28 @@ impl Core {
                 self.connections.try_started();
                 vec![]
             }
-            Event::ConnectFailed(error) => self.connect_failed(&error),
-            Event::Closed(reason) => self.closed(&reason),
-            Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
+            Event::ConnectFailed(error) => self.connect_failed(error),
+            Event::Closed(reason) => self.closed(reason),
+            Event::Problem(problem) => {
+                vec![Action::alert(AlertKind::Problem, bridge_problem(&problem))]
+            }
+            Event::SavedLoginRefused => {
+                vec![Action::alert(AlertKind::Problem, saved_login_refused())]
+            }
             Event::LoginFailed {
                 problem,
                 saved_login,
-            } => self.login_failed(problem, saved_login, now),
+            } => {
+                let failed = FailedTry::Login {
+                    problem,
+                    saved_login,
+                };
+                self.login_failed(failed, now)
+            }
+            Event::TokenUnread(problem) => self.login_failed(FailedTry::TokenUnread(problem), now),
             Event::LoginExpired => self.login_expired(now),
             Event::LoginPrompt(link) => {
-                let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
+                let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_needed(&link))];
                 self.bridge_account.prompted(link.clone());
                 if let Some((_, reply)) = self.logout_reply.take() {
                     // The admin who ran /logout gets the link in the reply.
@@ -214,8 +228,8 @@ impl Core {
                 self.posted(tag, outcome, now)
             }
             Event::PostedWithoutId(tag) => self.posted(tag, PostOutcome::WithoutId, now),
-            Event::AlertLost(text) => {
-                self.connections.outage.alert_lost(&text);
+            Event::AlertLost(failed) => {
+                self.connections.outage.alert_lost(&failed);
                 vec![]
             }
             Event::CommandsFailed { server, shown } => {
@@ -226,7 +240,7 @@ impl Core {
             Event::WebhooksFull(tag) => self.post_refused(tag, WebhookRefusal::ChannelFull, now),
             Event::MessagesDeleted(messages) => self.messages_deleted(&messages, now),
             Event::Written(result) => self.written(result),
-            Event::BackedUp(result) => self.backed_up(result),
+            Event::BackedUp(result) => self.backed_up(result, now),
             Event::PlayerHistory(news) => self.player_history_news(news),
             Event::PlayerHistoryRead { question, earlier } => {
                 self.player_history_read(question, earlier, now)

@@ -1,7 +1,9 @@
 use super::guild::{
-    Credited, Guild, GuildInput, LineError, Reply, names_player, officer, plain, player,
+    Credited, Done, Guild, GuildInput, LineError, Reply, names_player, officer, plain, player,
 };
 use super::{Definition, PLAYER_OR_MENTION};
+use crate::bridge::Mark;
+use crate::bridge::cards::GREEN;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::line_parser::Subject;
@@ -15,7 +17,11 @@ pub const ACCEPT: Definition = officer(
     Guild {
         explain: accept_explained,
         credit: Credited::Nobody,
-        done: Some("Join request accepted"),
+        done: Some(Done::Entry {
+            header: "Join request accepted",
+            icon: Mark::Joined,
+            color: GREEN,
+        }),
         permission: Some(GamePermission::Invite),
         accepts_join_request: true,
         ..plain("g accept", accept_line, accepted)
