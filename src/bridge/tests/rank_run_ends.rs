@@ -151,9 +151,21 @@ fn a_restart_after_a_run_that_is_done_starts_no_second_run_on_that_day() {
     assert_eq!(run_times(&world.wait(1)), [None]);
 }
 
-// The last run was an hour before the start, and the new rules start one early.
+// A stop fails the read of the member list, and a crash tells the bridge nothing.
 #[test]
 fn a_run_after_new_rules_starts_again_after_a_restart_before_its_member_list() {
+    for stop in [None, Some(Event::ShuttingDown(StopReason::Sigterm))] {
+        let case = format!("{stop:?}");
+        assert_eq!(
+            promoted_after_new_rules(stop),
+            ["Alex Officer", "Bob Officer"],
+            "{case}"
+        );
+    }
+}
+
+// The last run was an hour before the start, and the new rules start one early.
+fn promoted_after_new_rules(stop: Option<Event>) -> Vec<String> {
     let settings = (synced_settings().0).with_auto_ranks(true);
     let rules = vec![
         rule("Member", None, None, None),
@@ -174,9 +186,14 @@ fn a_run_after_new_rules_starts_again_after_a_restart_before_its_member_list() {
     }
     let confirmed = world.handle(panel_press("auto_ranks:confirm", &[], "b3"));
     assert_eq!(run_times(&confirmed), [None]);
+    let at_stop: Vec<Action> = (stop.into_iter())
+        .flat_map(|stop| world.handle(stop))
+        .collect();
+    assert_eq!(run_times(&at_stop), []);
+    assert_eq!(promotions(&at_stop), Vec::<String>::new());
     let mut world = world.restart();
     // The first list is the one of the login, and the second one that of the run.
     let mut after = world.list(four_members());
     after.extend(world.list(four_members()));
-    assert_eq!(promotions(&after), ["Alex Officer", "Bob Officer"]);
+    promotions(&after)
 }
