@@ -38,6 +38,7 @@ mod blank_marks;
 mod board_lines;
 mod bold_answers;
 mod bold_lines;
+mod boo;
 mod boop;
 mod boop_refusals;
 mod bot_reach;

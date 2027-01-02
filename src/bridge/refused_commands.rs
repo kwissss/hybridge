@@ -48,6 +48,6 @@ impl Core {
     pub(super) fn in_flight_repeated(&mut self, now: Instant) -> Option<Vec<Action>> {
         let queue = &self.send_queue;
         let (entry, text) = (self.runner).take_repeated(|sent| queue.may_get_answer(sent, now))?;
-        Some(entry.fail(self, text, now))
+        Some(entry.fail(self, &text, now))
     }
 }

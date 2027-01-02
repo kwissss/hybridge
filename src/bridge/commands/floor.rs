@@ -41,13 +41,16 @@ fn floor(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Actio
     let mut arguments = invocation.arguments.into_iter();
     let floor = arguments.next().unwrap_or_default();
     invocation.arguments = arguments.collect();
+    core.start_lookup(floor_lookup(floor), invocation, now)
+}
+
+pub(super) fn floor_lookup(floor: String) -> Lookup {
     let counted = floor.clone();
-    let lookup = Lookup::with_gains(
+    Lookup::with_gains(
         &FLOOR,
         move |member| [floor_completions(member, &counted)],
         move |profile, [completions]| floor_answer(profile, &floor, completions),
-    );
-    core.start_lookup(lookup, invocation, now)
+    )
 }
 
 fn floor_runs<'a, 'b>(member: &'a Value, floor: &'b str) -> (&'a Value, &'b str) {

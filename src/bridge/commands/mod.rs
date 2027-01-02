@@ -11,6 +11,7 @@ pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 mod bet;
 pub(super) mod bingo;
+mod boo;
 pub(super) mod boop;
 mod calc;
 mod calc_sum;
@@ -41,6 +42,7 @@ mod eight_ball;
 pub(super) mod essence;
 mod events;
 mod faction;
+mod fairy_souls;
 mod fetchur;
 pub(super) mod fire_sale;
 mod fishing;
@@ -201,6 +203,7 @@ const COMMANDS: &[Definition] = &[
     trees::TREES,
     forge::FORGE,
     fetchur::FETCHUR,
+    fairy_souls::FAIRY_SOULS,
     coleweight::COLEWEIGHT,
     coleweight_top::COLEWEIGHT_TOP,
     competition::COMPETITION,
@@ -219,6 +222,7 @@ const COMMANDS: &[Definition] = &[
     fire_sale::FIRE_SALE,
     weather::WEATHER,
     boop::BOOP,
+    boo::BOO,
     eight_ball::EIGHT_BALL,
     coinflip::COINFLIP,
     dice::DICE,

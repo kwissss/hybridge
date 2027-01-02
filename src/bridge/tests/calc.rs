@@ -71,6 +71,8 @@ fn calc_takes_x_endings_commas_and_any_spaces() {
         ("2k + 3m + 1b", "2k + 3m + 1b = 1,003,002,000"),
         ("2K + 3M + 1B", "2k + 3m + 1b = 1,003,002,000"),
         ("0.5k", "0.5k = 500"),
+        ("1.2t", "1.2t = 1,200,000,000,000"),
+        ("2T + 1b", "2t + 1b = 2,001,000,000,000"),
         ("1,000 * 5", "1,000 * 5 = 5,000"),
         ("1,234,567.5 * 2", "1,234,567.5 * 2 = 2,469,135"),
         ("1,000k", "1,000k = 1,000,000"),
@@ -126,6 +128,7 @@ fn calc_without_a_sum_that_makes_sense_shows_an_example() {
         "2 ^ 3",
         "2kk",
         "2.5 m",
+        "2tt",
         "1 + 2 apples",
         "1.2.3",
         "1,5 + 2",
@@ -163,6 +166,8 @@ fn calc_says_when_the_result_is_too_large() {
         ),
         ("999999b + 999,999,999.995", TOO_LARGE),
         ("1000000b", TOO_LARGE),
+        ("999t", "999t = 999,000,000,000,000"),
+        ("1000T", TOO_LARGE),
         ("-1000000b", TOO_LARGE),
         ("1000000b / 10", "1000000b / 10 = 100,000,000,000,000"),
         // A step on the way has 46 digits.
@@ -267,7 +272,7 @@ fn calc_takes_as_many_brackets_as_a_message_holds() {
 
 fn typed_text() -> impl Strategy<Value = String> {
     let signs = vec![
-        "+", "-", "*", "/", "x", "(", ")", ",", ".", "k", "m", "b", " ", "0", ",000", "%", "_",
+        "+", "-", "*", "/", "x", "(", ")", ",", ".", "k", "m", "b", "t", " ", "0", ",000", "%", "_",
     ];
     let piece = prop_oneof![
         8 => "[0-9]{1,30}",

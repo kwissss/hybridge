@@ -45,6 +45,42 @@ fn each_floor_shows_its_completions_and_fastest_times() {
 }
 
 #[test]
+fn a_floor_after_catacombs_gives_the_answer_of_its_command() {
+    let m7 = "M7 data for PolarBlunk (Apple): Completions: 362 | Fastest time: 8m 13s | Fastest time (S): 8m 14s | Fastest time (S+): 8m 13s";
+    let f1 = "F1 data for PolarBlunk (Apple): Completions: 116 | Fastest time: 1m 33s | Fastest time (S): 5m 27s | Fastest time (S+): 4m 38s";
+    let none = "PolarBlunk (Cucumber) has no M7 completions.";
+    for (typed, profiles, expected) in [
+        ("!catacombs PolarBlunk m7", HYPIXEL_MEMBER_PROFILES, m7),
+        ("!cata PolarBlunk F1...", HYPIXEL_MEMBER_PROFILES, f1),
+        (
+            "!catacombs PolarBlunk cucumber m7",
+            HYPIXEL_MEMBER_PROFILES,
+            none,
+        ),
+        ("!catacombs PolarBlunk m7", HYPIXEL_EMPTY_PROFILE, none),
+    ] {
+        assert_eq!(game_answer(typed, profiles), expected, "{typed}");
+    }
+}
+
+#[test]
+fn a_member_asks_for_their_own_floor_with_me() {
+    let (mut core, now) = ready_core_with(knows_steve());
+    let actions = core.handle(steve_types("!catacombs me m7"), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::Profiles(STEVE))),
+        "{actions:?}"
+    );
+    let profiles = HYPIXEL_MEMBER_PROFILES.replace(POLARBLUNK.as_str(), STEVE.as_str());
+    let actions = core.handle(fetched(Fetch::Profiles(STEVE), &profiles), now);
+    let sent = format!("{:?}", sends_over_time(&mut core, actions, now));
+    assert!(
+        sent.contains("gc M7 data for Steve (Apple): Completions: 362 |"),
+        "{sent}"
+    );
+}
+
+#[test]
 fn a_floor_without_a_completion_gets_a_sentence() {
     assert_eq!(
         game_answer("!m7 PolarBlunk", HYPIXEL_EMPTY_PROFILE),
