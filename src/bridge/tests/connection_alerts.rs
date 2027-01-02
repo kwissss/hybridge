@@ -26,7 +26,6 @@ fn a_start_posts_one_alert_for_both_sides() {
     );
 }
 
-// Each step comes one second after the one before it.
 fn each_second<const N: usize>(steps: [(Event, Vec<Action>); N]) {
     let mut core = core_from(settings());
     let start = Instant::now();
