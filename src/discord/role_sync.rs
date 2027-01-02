@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use super::http::{Error, read_answer, send};
+use super::http::{CurrentClient, Error, read_answer, send};
 use super::linked_members::LinkedMembers;
 use crate::bridge::{
     Event, MemberSync, NamedMember, NicknameRead, NicknameResult, ROLE_QUEUE, RoleResult,
@@ -11,18 +11,17 @@ use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::Instrument;
-use twilight_http::Client;
 use twilight_http::request::AuditLogReason;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 
 // Gives and takes the Discord roles and nicknames that follow the links.
 pub struct RoleSyncer {
-    client: Arc<Client>,
+    client: Arc<CurrentClient>,
 }
 
 impl RoleSyncer {
-    pub fn new(client: Arc<Client>) -> Self {
+    pub fn new(client: Arc<CurrentClient>) -> Self {
         Self { client }
     }
 
@@ -316,7 +315,7 @@ impl QueuedJob {
 // of the linked members found goes once the queue is empty, so no later sync uses it.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
 pub fn spawn(
-    client: Arc<Client>,
+    client: Arc<CurrentClient>,
     priority: Linked<Event>,
 ) -> (mpsc::Sender<Traced<QueuedJob>>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::channel::<Traced<QueuedJob>>(ROLE_QUEUE);

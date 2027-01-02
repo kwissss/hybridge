@@ -170,7 +170,7 @@ fn a_command_with_the_prefix_answers_only_in_the_bridge_channel() {
 
 #[test]
 fn an_answer_after_a_lookup_goes_only_to_the_bridge_channel() {
-    let line = "Steve (Banana) has 728 coleweight (#17,745, top 13.33%).";
+    let line = "Steve (Banana) has 728 Coleweight (#17,745, top 13.33%).";
     for (on, expected) in [(true, String::new()), (false, format!("gc {line}"))] {
         let settings = coleweight_on().with_only_linked(on);
         let (mut core, now) = settled_core_with((settings, knows_steve()));

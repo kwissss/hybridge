@@ -26,7 +26,8 @@ fn long_lists() -> Settings {
 const FIRST: &str = "SkyBlock commands [censored] !level, !sb, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !pb, !kuudra, [censored] !lastrun. For more, use !help skyblock 2.";
 const SECOND: &str = "SkyBlock commands [censored] !trophyfish, !essence, !purse, !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !dragons, !gifts, [censored] !chocolate. For more, use !help skyblock 3.";
 const THIRD: &str = "SkyBlock commands [censored] !pet, !dojo, !faction, !rift, !fishing, !minions, !garden, !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, [censored] !corpses. For more, use !help skyblock 4.";
-const LAST: &str = "SkyBlock commands [censored] !commissions, !ores, !fossils, !hotf, !trees, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, !bz, [censored] !ah.";
+const FOURTH: &str = "SkyBlock commands [censored] !commissions, !ores, !fossils, !hotf, !trees, !forge, !fetchur, !fairysouls, !coleweight, !coleweighttop, !mayor, !nextmayor, [censored] !events. For more, use !help skyblock 5.";
+const LAST: &str = "SkyBlock commands [censored] !bingo, !firesale, !weather, !bz, [censored] !ah.";
 
 #[test]
 fn a_long_list_of_help_goes_on_at_the_next_page() {
@@ -40,8 +41,9 @@ fn a_long_list_of_help_goes_on_at_the_next_page() {
         ("SkyBlock 2 x7f ....", SECOND),
         ("!skyblock 2!!", SECOND),
         ("skyblock 3", THIRD),
-        ("skyblock 4", LAST),
+        ("skyblock 4", FOURTH),
         ("skyblock 5", LAST),
+        ("skyblock 6", LAST),
         ("skyblock 99999999999999999999999", LAST),
     ] {
         let line = answer_in_game(long_lists(), &format!("!help {typed}"));

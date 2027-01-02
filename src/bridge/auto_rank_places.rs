@@ -59,7 +59,7 @@ impl Core {
         }
         let names = first_named(failed.iter().map(ToString::to_string).collect());
         let text = format!(
-            "Automatic ranks couldn't check the coleweight of {names}, so they stay at their \
+            "Automatic ranks couldn't check the Coleweight of {names}, so they stay at their \
              rank. The next daily run tries again."
         );
         Some(Action::alert(

@@ -67,8 +67,8 @@ impl Core {
         if self.settings.place_check() == Check::CannotRun(()) {
             lines.push(notice(
                 &warning,
-                "The waitlist doesn't check coleweight places",
-                "while coleweight is off on the Commands page.",
+                "The waitlist doesn't check Coleweight places",
+                "while Coleweight is off on the Commands page.",
             ));
         }
         lines

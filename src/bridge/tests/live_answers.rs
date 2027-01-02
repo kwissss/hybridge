@@ -125,8 +125,8 @@ fn a_competition_shows_its_start_or_its_end_as_a_live_time_in_the_bridge_channel
     world.in_game("Bob", "!comp join");
     shown(
         &mut world,
-        "Nobody who signed up for Winter Rush has gained coleweight yet. It ends in 2d 23h.",
-        "Nobody who signed up for Winter Rush has gained coleweight yet. It ends <t:1700352000:R>.",
+        "Nobody who signed up for Winter Rush has gained Coleweight yet. It ends in 2d 23h.",
+        "Nobody who signed up for Winter Rush has gained Coleweight yet. It ends <t:1700352000:R>.",
     );
     world.weigh(&[(ALEX, 102.0), (BOB, 105.5)]);
     world.go_to(november(17, 0, 10));
@@ -219,7 +219,7 @@ fn the_result_of_a_competition_ends_with_the_whole_note_in_the_bridge_channel() 
     let longest = "🎄".repeat(40);
     let (one, no_gain) = (
         "#1 WWWWWWWWWWWWW_13 +130,003.25",
-        "Nobody who signed up gained coleweight.",
+        "Nobody who signed up gained Coleweight.",
     );
     let result = |name: &str, gain: fn(u32) -> f64| {
         let (mut core, now) = board_lines::ended(name, gain, 125);
@@ -279,7 +279,7 @@ fn a_long_competition_name_is_cut_in_the_bridge_channel_as_in_the_game_but_not_o
     assert_eq!(
         world.on_discord("leave"),
         format!(
-            "**Competition**\nAlex is no longer signed up for {name}, and can't sign up again, \
+            "**Alex** is no longer signed up for **{name}**, and can't sign up again, \
              because sign-ups are closed."
         )
     );

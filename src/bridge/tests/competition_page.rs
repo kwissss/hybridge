@@ -4,7 +4,7 @@ use super::setting_entries::audits;
 use super::*;
 
 const PAGE: &str = "competitions";
-const HEAD: &str = "## Competitions\nMembers compete for the most coleweight.";
+const HEAD: &str = "## Competitions\nMembers compete for the most Coleweight.";
 const RED: u32 = 0xED4245;
 
 // Winter Rush from the 16th to the 18th, and Spring Dig from the 20th to the 21st.
@@ -259,7 +259,7 @@ fn after_the_start_only_the_last_day_moves_and_only_to_a_later_one() {
     let [(_, card, true)] = &world.edits[..] else {
         panic!("{:?}", world.edits);
     };
-    assert!(card.sections[0].ends_with("**Ends** <t:1700438400:F>, <t:1700438400:R>"));
+    assert!(card.sections[1].ends_with("**Ends** · <t:1700438400:F>, <t:1700438400:R>"));
     world.weigh(&[(ALEX, 105.0)]);
     world.go_to(november(19, 12, 0));
     let line = world.in_game("Alex", "!comp");
@@ -365,13 +365,13 @@ fn turning_off_coleweight_or_the_leaderboards_asks_and_cancels_all() {
             "page-off-coleweight",
             "toggle:coleweight.enabled",
             "confirm_off:coleweight.enabled",
-            "Turn off coleweight? This cancels Winter Rush and Spring Dig.",
+            "Turn off Coleweight? This cancels Winter Rush and Spring Dig.",
         ),
         (
             "page-off-leaderboards",
             "toggle:coleweight.leaderboards",
             "confirm_off:coleweight.leaderboards",
-            "Turn off coleweight leaderboards? This cancels Winter Rush and Spring Dig.",
+            "Turn off Coleweight leaderboards? This cancels Winter Rush and Spring Dig.",
         ),
         (
             "page-off-reset",
@@ -411,12 +411,12 @@ fn turning_off_coleweight_or_the_leaderboards_asks_and_cancels_all() {
         assert_eq!(
             text(panel_of(&opened)),
             format!(
-                "{HEAD}\n> ⚠️ **Competitions are off** until the coleweight leaderboards are on. Turn \
+                "{HEAD}\n> ⚠️ **Competitions are off** until the Coleweight leaderboards are on. Turn \
                  them on under Chat › Commands."
             )
         );
         assert_eq!(panel_of(&opened).color, YELLOW);
-        let off = "**Settings**\nTurn on the coleweight leaderboards under Chat › Commands first.";
+        let off = "**Settings**\nTurn on the Coleweight leaderboards under Chat › Commands first.";
         let refused = world.plan("Rush", "2023-11-16", "2023-11-18");
         assert_eq!(refused.unwrap(), off);
     }

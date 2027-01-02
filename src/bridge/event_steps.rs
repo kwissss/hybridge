@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::commands::fixed_name;
 use super::link_message::LinkMessage;
 use super::{Action, Core, Event, TraceNote, routes};
 
@@ -37,6 +38,9 @@ impl Core {
         actions.extend(self.gains_tick(now));
         // Before the event can change the link or the name.
         self.trace.player = self.linked_player(&event);
+        if let Event::SlashCommand(command) = &event {
+            self.trace.command = Some(fixed_name(&command.name));
+        }
         actions.extend(self.apply(event, now));
         actions.extend(self.answer_during_limits(now));
         // Before the queue sends the next line, because the event can turn the switch off.
@@ -68,7 +72,11 @@ impl Core {
             actions.extend(self.competitions_tick(now));
         }
         actions.extend(self.coleweight_round_tick(now));
-        actions.extend(self.auto_ranks_tick(now));
+        // The stop failed the open read of the member list, so the run would take the old list, and
+        // at most one of its lines would go out.
+        if !stopping {
+            actions.extend(self.auto_ranks_tick(now));
+        }
         actions.extend(self.news_tick(now));
         actions.extend(self.unhandled.due(now));
 

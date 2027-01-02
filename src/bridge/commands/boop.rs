@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use super::boo::BOO;
 use super::{Category, Definition, Invocation, Level, PLAYER, Run, valid_player_name};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::directory::{INVALID_NAME, Player};
@@ -10,60 +11,99 @@ use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub const BOOP: Definition = Definition {
     aliases: &["bp"],
-    category: Some(Category::Guild),
-    arguments: &[PLAYER],
-    ..Definition::new(
+    ..greeting(
         "boop",
         "Boop",
         "Make the bridge account boop a player",
-        Level::Everyone,
-        Duration::from_secs(10),
-        Run::Answer(boop),
+        |core, invocation, now| greet(core, &BOOP_GREETING, invocation, now),
     )
 };
 
-const KIND: &str = "boop";
+static BOOP_GREETING: Greeting = Greeting {
+    definition: &BOOP,
+    out_of_season: None,
+};
+
+// A private message with a fixed text that Hypixel sends for a command, such as `/boop`. The name
+// and the title of the definition are the words of its texts, such as "boop" and "Booped".
+pub(in crate::bridge) struct Greeting {
+    pub(super) definition: &'static Definition,
+    // Hypixel's refusal outside the season of the command, which names no command and no player.
+    pub(super) out_of_season: Option<&'static str>,
+}
+
+pub(super) const fn greeting(
+    name: &'static str,
+    title: &'static str,
+    description: &'static str,
+    run: fn(&mut Core, Invocation, Instant) -> Vec<Action>,
+) -> Definition {
+    Definition {
+        category: Some(Category::Guild),
+        arguments: &[PLAYER],
+        ..Definition::new(
+            name,
+            title,
+            description,
+            Level::Everyone,
+            Duration::from_secs(10),
+            Run::Answer(run),
+        )
+    }
+}
+
+// Hypixel can count boops and boos together, so each keeps the gap to the last one of both.
+const KINDS: [&str; 2] = [BOOP.name, BOO.name];
 
 // Hypixel refuses a boop that comes less than about 5 seconds after the account's last one, also
 // one of another player.
 const GAP: Duration = Duration::from_secs(5);
 
-fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+pub(super) fn greet(
+    core: &mut Core,
+    greeting: &'static Greeting,
+    invocation: Invocation,
+    now: Instant,
+) -> Vec<Action> {
     let mentioned = invocation.mentioned.as_ref().map(|player| player.uuid);
     let player = match invocation.argument() {
         None => Err(format!(
-            "Name a player, for example {}boop PolarBlunk.",
-            core.settings.command_prefix()
+            "Name a player, for example {}{} PolarBlunk.",
+            core.settings.command_prefix(),
+            greeting.definition.name
         )),
         Some(player) if mentioned.is_none() && !valid_player_name(&player) => {
             Err(INVALID_NAME.into())
         }
-        Some(player) => core.can_boop(now).map(|()| player),
+        Some(player) => core.can_greet(now).map(|()| player),
     };
     let requester = invocation.requester;
     let player = match player {
         Ok(player) => player,
-        Err(text) => return core.boop_answered(requester, Outcome::Failed(text)),
+        Err(text) => return core.greeting_answered(greeting, requester, Outcome::Failed(text)),
     };
     match mentioned {
-        Some(uuid) => core.with_current_name(uuid, NamedCommand::Boop(requester), now),
-        None => core.send_boop(requester, player),
+        Some(uuid) => {
+            core.with_current_name(uuid, NamedCommand::Greeting(greeting, requester), now)
+        }
+        None => core.send_greeting(greeting, requester, player),
     }
 }
 
-// A boop, with the player as the member wrote the name.
-struct Boop {
+// With the player as the member wrote the name.
+struct SentGreeting {
+    greeting: &'static Greeting,
     player: String,
     requester: Requester,
 }
 
-impl GuildCommand for Boop {
+impl GuildCommand for SentGreeting {
     fn kind(&self) -> &'static str {
-        KIND
+        self.greeting.definition.name
     }
 
     fn read(&self, line: &ReplyLine) -> Option<Outcome> {
-        read(&self.player, &line.line.text)
+        read(self.greeting, &self.player, &line.line.text)
     }
 
     fn about(&self) -> Option<&str> {
@@ -71,23 +111,26 @@ impl GuildCommand for Boop {
     }
 
     // A boop is the same private message each time.
-    fn repeat_refusal(&self) -> Option<&'static str> {
-        Some("Hypixel refuses two boops in a row. Try again in a few minutes.")
+    fn repeat_refusal(&self) -> Option<String> {
+        let word = self.greeting.definition.name;
+        Some(format!(
+            "Hypixel refuses two {word}s in a row. Try again in a few minutes."
+        ))
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
-        core.boop_answered(self.requester, outcome)
+        core.greeting_answered(self.greeting, self.requester, outcome)
     }
 }
 
-const TOO_SOON: &str = "Someone was booped a moment ago. Try again in a few seconds.";
+const COOLDOWN: &str = "This command is on cooldown!";
 
-// Hypixel's refusals of a boop, and the plain words for each.
+// Hypixel's refusals of a boop or a boo, and the words for each.
 const REFUSALS: [(&str, &str); 4] = [
-    ("This command is on cooldown!", TOO_SOON),
+    (COOLDOWN, COOLDOWN),
     (
         "That player is not online!",
-        "{player} is not online. Boop them when they are.",
+        "{player} is not online. {Boop} them when they are.",
     ),
     (
         "Can't find a player by the name of",
@@ -95,74 +138,103 @@ const REFUSALS: [(&str, &str); 4] = [
     ),
     (
         "You cannot message this player.",
-        "{player} takes no messages, so a boop cannot reach them.",
+        "{player} takes no messages, so a {boop} cannot reach them.",
     ),
 ];
 
 // The first line of a Hypixel mute names its reason, so a later line shows the mute. That a guild
 // mute does not refuse a boop is inferred.
 const HYPIXEL_MUTE: &str = "Your mute will expire in ";
-const ACCOUNT_MUTED: &str = "The bridge account is muted, so it can't boop anyone right now.";
 
 // Hypixel shows a boop that went out as a private message from the bridge account.
-fn read(player: &str, line: &str) -> Option<Outcome> {
+fn read(greeting: &Greeting, player: &str, line: &str) -> Option<Outcome> {
+    let (word, title) = (greeting.definition.name, greeting.definition.title);
     if line
         .lines()
         .any(|part| part.trim().starts_with(HYPIXEL_MUTE))
     {
-        return Some(Outcome::Failed(ACCOUNT_MUTED.into()));
+        return Some(Outcome::Failed(format!(
+            "The bridge account is muted, so it can't {word} anyone right now."
+        )));
     }
     let line = line.trim();
     if let Some(named) = line
         .strip_prefix("To ")
-        .and_then(|rest| rest.strip_suffix(": Boop!"))
+        .and_then(|rest| rest.strip_suffix(&format!(": {title}!")))
     {
         let name = named.rsplit(' ').next()?;
         return name
             .eq_ignore_ascii_case(player)
-            .then(|| Outcome::Answered(format!("Booped {name}.")));
+            .then(|| Outcome::Answered(format!("{title}ed {name}.")));
+    }
+    if (greeting.out_of_season).is_some_and(|refusal| line == refusal) {
+        return Some(Outcome::Failed(line.into()));
     }
     REFUSALS
         .iter()
         .find(|(start, _)| line.starts_with(start))
-        .map(|(_, plain)| Outcome::Failed(plain.replace("{player}", player)))
+        .map(|(_, words)| {
+            let words = words.replace("{boop}", word).replace("{Boop}", title);
+            Outcome::Failed(words.replace("{player}", player))
+        })
 }
 
 impl Core {
-    fn can_boop(&self, now: Instant) -> Result<(), String> {
+    fn can_greet(&self, now: Instant) -> Result<(), String> {
         if !self.connections.minecraft() {
             return Err(NOT_CONNECTED.into());
         }
-        if self.runner.waits_or_went_out_within(KIND, GAP, now) {
-            return Err(TOO_SOON.into());
+        if KINDS
+            .iter()
+            .any(|kind| self.runner.waits_or_went_out_within(kind, GAP, now))
+        {
+            return Err(COOLDOWN.into());
         }
         Ok(())
     }
 
     // Another boop can go out during the wait for the name, so the gap counts again.
-    pub(in crate::bridge) fn boop_mentioned(
+    pub(in crate::bridge) fn greet_mentioned(
         &mut self,
+        greeting: &'static Greeting,
         requester: Requester,
         player: Result<Player, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let player = player.and_then(|player| self.can_boop(now).map(|()| player));
+        let player = player.and_then(|player| self.can_greet(now).map(|()| player));
         match player {
-            Ok(player) => self.send_boop(requester, player.name.plain().into()),
-            Err(text) => self.boop_answered(requester, Outcome::Failed(text)),
+            Ok(player) => self.send_greeting(greeting, requester, player.name.plain().into()),
+            Err(text) => self.greeting_answered(greeting, requester, Outcome::Failed(text)),
         }
     }
 
-    fn send_boop(&mut self, requester: Requester, player: String) -> Vec<Action> {
+    fn send_greeting(
+        &mut self,
+        greeting: &'static Greeting,
+        requester: Requester,
+        player: String,
+    ) -> Vec<Action> {
         let (wait, requester) = requester.waits(false);
-        let line = GameLine::checked(format!("boop {player}"));
-        self.run_in_game(line, Boop { player, requester });
+        let line = GameLine::checked(format!("{} {player}", greeting.definition.name));
+        self.run_in_game(
+            line,
+            SentGreeting {
+                greeting,
+                player,
+                requester,
+            },
+        );
         wait.into_iter().collect()
     }
 
-    fn boop_answered(&mut self, requester: Requester, outcome: Outcome) -> Vec<Action> {
+    fn greeting_answered(
+        &mut self,
+        greeting: &Greeting,
+        requester: Requester,
+        outcome: Outcome,
+    ) -> Vec<Action> {
         let (text, color) = outcome.reply();
-        let card = Card::titled(BOOP.title, &text.to_string(), color);
+        let card = Card::titled(greeting.definition.title, &text.to_string(), color);
         self.answer(requester, CommandAnswer::new(text.plain().into(), card))
     }
 }

@@ -2,6 +2,7 @@
 // request of the bridge gets its answer, and each save goes into a database.
 use std::collections::{HashMap, VecDeque};
 
+use super::board_heads::plain_places;
 use super::coleweight::{coleweight, hidden};
 use super::coleweight_rounds::{COSTS, costs, leaderboards_on, weighs};
 use super::interaction_answers::slash_with;
@@ -42,6 +43,9 @@ pub(super) struct World {
     pub posts_work: bool,
     // Whether the bridge can read Discord's answer to a post, which names the message.
     pub posts_named: bool,
+    // Discord's answers to the posts wait for name_posts.
+    pub posts_held: bool,
+    held: Vec<Event>,
     // Whether the game shows a line of the bridge back.
     pub chat_works: bool,
     // What the bridge did since the test last looked.
@@ -62,7 +66,7 @@ pub(super) struct World {
 }
 
 impl World {
-    // The leaderboards are on, the four members of the guild show 100 coleweight, and the first
+    // The leaderboards are on, the four members of the guild show 100 Coleweight, and the first
     // daily round of the guild is over.
     pub fn new(name: &str) -> World {
         World::with(name, leaderboards_on())
@@ -87,6 +91,8 @@ impl World {
             mojang_works: true,
             posts_work: true,
             posts_named: true,
+            posts_held: false,
+            held: vec![],
             chat_works: true,
             posts: vec![],
             edits: vec![],
@@ -175,6 +181,18 @@ impl World {
         }
     }
 
+    pub fn name_posts(&mut self) {
+        self.posts_held = false;
+        for posted in std::mem::take(&mut self.held) {
+            self.handle(posted);
+        }
+    }
+
+    // The ID of the newest post of a card.
+    pub fn last_message(&self) -> u64 {
+        self.messages
+    }
+
     pub fn wait(&mut self, seconds: u64) {
         self.go_to(self.now + Duration::from_secs(seconds));
     }
@@ -242,7 +260,12 @@ impl World {
                     message: id(self.messages),
                 });
                 self.posts.push(card);
-                events.push_back(Event::Posted { tag, message });
+                let posted = Event::Posted { tag, message };
+                if self.posts_held {
+                    self.held.push(posted);
+                } else {
+                    events.push_back(posted);
+                }
             }
             Action::EditMessage {
                 message,
@@ -357,7 +380,7 @@ fn answered(actions: &[Action]) -> String {
         Action::Respond {
             response: Response::PrivateCard(card) | Response::Card(card),
             ..
-        } => Some(card.sections.join("\n")),
+        } => Some(plain_places(&card.sections.join("\n"))),
         _ => None,
     });
     answer.unwrap_or_else(|| panic!("{actions:?}"))

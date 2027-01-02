@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::commands::{Level, failure_card};
+use super::head_places::in_code;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::setting::Key;
@@ -129,7 +130,7 @@ impl Core {
         };
         if guild.is_none() && admin {
             invite.push_str(&match account {
-                Some(name) => format!("\n-# Run `/g invite {}` in the game", name.plain()),
+                Some(name) => format!("\n-# Run `/g invite {}` in the game", in_code(name.plain())),
                 None => "\n-# Run `/g invite <bridge account>` in the game".into(),
             });
         }

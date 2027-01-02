@@ -1,5 +1,6 @@
 use super::auto_rank_runs::logged_in;
 use super::auto_ranks::members;
+use super::board_heads::plain_places;
 use super::coleweight_rounds::{leaderboards_on, round, weights};
 use super::fun::steve_types;
 use super::interaction_answers::slash_with;
@@ -29,7 +30,7 @@ pub(super) fn on_discord(core: &mut Core, period: &str, now: Instant) -> String 
     else {
         panic!("{actions:?}");
     };
-    card.sections.join("\n")
+    plain_places(&card.sections.join("\n"))
 }
 
 const WEIGHTS: [(PlayerUuid, f64); 4] =
@@ -40,7 +41,7 @@ fn cw_top_names_the_first_members_by_weight_in_the_game() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
         in_game(&mut core, "!cw top", now),
-        "Top coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
+        "Top Coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
     );
 }
 
@@ -49,7 +50,7 @@ fn cwtop_is_a_short_name_of_cw_top() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
         in_game(&mut core, "!cwtop", now),
-        "Top coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
+        "Top Coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
     );
 }
 
@@ -58,9 +59,9 @@ fn coleweighttop_on_discord_shows_the_card_with_shared_places() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
         on_discord(&mut core, "", now),
-        "**Coleweight top**\n\
+        "### Coleweight top\n\
          #1 **Alex** · 1,500.5\n#2 **Bob** · 727.59\n#2 **Steve** · 727.59\n#4 **Carl** · 3\n\
-         -# The last daily read was <t:1700000002:R>."
+         -# Last daily read <t:1700000002:R>"
     );
 }
 
@@ -129,11 +130,11 @@ fn help_names_the_switch_that_is_off() {
     );
     assert_eq!(
         line(leaderboards_on()),
-        "!coleweighttop [period]. Show the guild by coleweight, or by the gain of 7 or 30 days. The short name is !cwtop."
+        "!coleweighttop [period]. Show the guild by Coleweight, or by the gain of 7 or 30 days. The short name is !cwtop."
     );
 }
 
-// A guild of 13 whose members have 1 to 13 coleweight, from player_01 to player_13.
+// A guild of 13 whose members have 1 to 13 Coleweight, from player_01 to player_13.
 pub(super) fn guild_of_13(also: impl FnOnce(&[PlayerUuid], &mut Kept)) -> (Core, Instant) {
     guild_of_13_named(|index| format!("player_{index:02}"), also)
 }
@@ -143,7 +144,15 @@ pub(super) fn guild_of_13_named(
     name: impl Fn(u32) -> String,
     also: impl FnOnce(&[PlayerUuid], &mut Kept),
 ) -> (Core, Instant) {
-    let players: Vec<(PlayerUuid, String)> = (1..=13)
+    guild_of(13, name, also)
+}
+
+pub(super) fn guild_of(
+    members: u32,
+    name: impl Fn(u32) -> String,
+    also: impl FnOnce(&[PlayerUuid], &mut Kept),
+) -> (Core, Instant) {
+    let players: Vec<(PlayerUuid, String)> = (1..=members)
         .map(|index| (player_uuid(&format!("{index:032x}")), name(index)))
         .collect();
     let rows: Vec<(PlayerUuid, &str, u64)> = (players.iter())
@@ -175,7 +184,7 @@ pub(super) fn guild_of_13_named(
         line("                             -- Guild Master --"),
         super::members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
-        super::members_page::listed(&names, &[false; 13]),
+        super::members_page::listed(&names, &vec![false; players.len()]),
     ]);
     let (core, now, _) =
         super::auto_rank_runs::logged_in_with((leaderboards_on(), kept), &GUILD_MASTER, list);
@@ -188,11 +197,11 @@ fn the_card_of_a_big_guild_shows_the_first_ten() {
     let (mut core, now) = guild_of_13(|_, _| {});
     let card = on_discord(&mut core, "", now);
     assert!(
-        card.starts_with("**Coleweight top**\n#1 **player\\_13** · 13\n"),
+        card.starts_with("### Coleweight top\n#1 **player\\_13** · 13\n"),
         "{card}"
     );
     assert!(
-        card.contains("\n#10 **player\\_04** · 4\nand 3 more."),
+        card.contains("\n#10 **player\\_04** · 4\n-# 3 more members"),
         "{card}"
     );
 }
@@ -204,7 +213,7 @@ fn pressed(core: &mut Core, button: &str, now: Instant) -> Vec<String> {
         Action::Respond {
             response: Response::PrivateCard(card) | Response::UpdateCard(card),
             ..
-        } => card.sections,
+        } => card.sections.iter().map(|one| plain_places(one)).collect(),
         other => panic!("{other:?}"),
     }
 }
@@ -235,7 +244,7 @@ fn the_full_standings_show_every_weight_and_the_place_of_the_reader() {
     let shown = pressed(&mut core, &buttons[0], now);
     assert_eq!(
         shown[0],
-        "**Coleweight top**\nYou are **#12** with 2 coleweight."
+        "### Coleweight top\nYou are **#12** with 2 Coleweight."
     );
     let rows: Vec<&str> = shown[1].lines().collect();
     assert_eq!(rows.len(), 13);
@@ -272,7 +281,7 @@ fn the_full_standings_of_a_gain_name_its_days_and_a_short_history() {
     let shown = pressed(&mut core, &buttons[0], now);
     assert_eq!(
         shown[0],
-        "**Coleweight top**\nThe gains of the last 7 days.\nYou are **#1** with a gain of 13."
+        "### Coleweight top · last 7 days\nYou are **#1** with a gain of 13."
     );
     assert!(
         shown[1].starts_with("#1 **player\\_13** · 13 in 6 days ← you\n#2 **player\\_12** · 12\n"),
@@ -282,7 +291,7 @@ fn the_full_standings_of_a_gain_name_its_days_and_a_short_history() {
     let later = now + Duration::from_secs(10);
     assert_eq!(full_button(&mut core, "month", later), ["standings:month"]);
     let month = pressed(&mut core, "standings:month", now);
-    assert!(month[0].contains("The gains of the last 30 days."));
+    assert!(month[0].starts_with("### Coleweight top · last 30 days\n"));
 }
 
 #[test]
@@ -304,7 +313,7 @@ fn the_button_of_an_old_card_says_why_there_are_no_standings() {
     assert_eq!(shown, [format!("**Coleweight top**\n{unread}")]);
     let (mut core, now) = settled_core_with(leaderboards_on());
     let shown = pressed(&mut core, "standings:weights", now);
-    let none = "There are no coleweights yet. Hybridge reads every member once a day.";
+    let none = "There are no Coleweights yet. Hybridge reads every member once a day.";
     assert_eq!(shown, [format!("**Coleweight top**\n{none}")]);
 }
 
@@ -336,12 +345,12 @@ fn before_the_member_list_is_read_the_boards_say_so() {
     };
     let not_read = "The bridge has not read the member list yet. Try again in a minute.";
     for (command, period, known) in [
-        ("!cw top", "", "Top coleweight, #1 Alex 105"),
-        ("!cw week", "week", "Top coleweight (7d), #1 Alex +5 (1d)"),
+        ("!cw top", "", "Top Coleweight, #1 Alex 105"),
+        ("!cw week", "week", "Top Coleweight (7d), #1 Alex +5 (1d)"),
         (
             "!cw month",
             "month",
-            "Top coleweight (30d), #1 Alex +5 (1d)",
+            "Top Coleweight (30d), #1 Alex +5 (1d)",
         ),
     ] {
         let (mut core, now) = ready_core_with((leaderboards_on(), kept()));

@@ -99,7 +99,7 @@ SkyBlock lookups, `!seen`, `!guildof`, `!guild`, `/link` with a player name, aut
 
 The policy also says "Use one application per project". It does not say whether a bridge with both keys breaks that, so decide for yourself whether to set both.
 
-Automatic ranks need one of the two keys, so a Guild key is enough. Without a key, they are off, and nobody can change their rules in `/config`. Hybridge keeps the rules, and the grace periods run on. Once a key is set, the first daily run demotes a member whose grace period ended meanwhile, if they still don't meet the coleweight place of their rank.
+Automatic ranks need one of the two keys, so a Guild key is enough. Without a key, they are off, and nobody can change their rules in `/config`. Hybridge keeps the rules, and the grace periods run on. Once a key is set, the first daily run demotes a member whose grace period ended meanwhile, if they still don't meet the Coleweight place of their rank.
 
 With only a Guild key, Hybridge can't check the SkyBlock level of a player who is outside the guild. The waitlist then takes players without that check, and join requests with a minimum level go to the officers.
 

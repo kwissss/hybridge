@@ -94,6 +94,22 @@ pub(super) fn timestamp(text: &str) -> Option<SystemTime> {
     })
 }
 
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+// The time of an RSS feed, such as Wed, 16 Dec 2026 00:43:02 +0000.
+pub(super) fn mail_date(text: &str) -> Option<SystemTime> {
+    let (_, date) = text.split_once(',')?;
+    let parts: Vec<&str> = date.split_whitespace().collect();
+    let [day, month, year, time, offset] = parts.try_into().ok()?;
+    let month = MONTHS.iter().position(|name| *name == month)? + 1;
+    let (hours, minutes) = offset.split_at_checked(3)?;
+    timestamp(&format!(
+        "{year}-{month:02}-{day:0>2}T{time}{hours}:{minutes}"
+    ))
+}
+
 pub(super) fn numbers<const N: usize>(text: &str, separator: char) -> Option<[u64; N]> {
     let numbers: Option<Vec<u64>> = text
         .split(separator)

@@ -2,7 +2,7 @@ use super::competition_world::{World, november};
 use super::game_lines::REPEAT;
 use super::*;
 
-const PLANNED_LINE: &str = "Winter Rush starts on 2023-11-16. Whoever gains the most coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
+const PLANNED_LINE: &str = "Winter Rush starts on 2023-11-16. Whoever gains the most Coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
 
 fn planned_lines(world: &World) -> usize {
     let lines = world.lines.iter();
@@ -146,7 +146,7 @@ fn the_line_of_a_long_name_keeps_the_way_to_sign_up_on_both_tries() {
         world.handle(line(REPEAT));
         world.wait(1);
         let shown = format!(
-            "{}… {begins}. Whoever gains the most coleweight by the end of 2023-11-18 UTC wins. \
+            "{}… {begins}. Whoever gains the most Coleweight by the end of 2023-11-18 UTC wins. \
              {sign_up}.",
             "🎄".repeat(trees)
         );

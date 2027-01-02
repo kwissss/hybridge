@@ -2,10 +2,11 @@ use std::time::Instant;
 
 use serde_json::Value;
 
+use super::floor::{FLOORS, floor_lookup};
 use super::profile_lookups::lookup;
 use super::skyblock::{
-    Answer, Levels, amount, average_level, choice, experience, level_answer, level_list, level_of,
-    pick, pridge_level,
+    Answer, Levels, amount, average_level, experience, level_answer, level_list, level_of, pick,
+    pridge_level, word,
 };
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::bold::bold;
@@ -16,7 +17,7 @@ use crate::bridge::{Action, Core};
 pub const CATACOMBS: Definition = Definition {
     arguments: &[
         OPTIONAL_PLAYER,
-        choice("class", "One class, such as mage", &CLASSES),
+        word("class or floor", "One class or floor, such as mage or m7"),
     ],
     ..lookup(
         "catacombs",
@@ -30,7 +31,7 @@ pub const CATACOMBS: Definition = Definition {
             "secrets",
         ],
         "Catacombs",
-        "Show a player's Catacombs level, or one class level",
+        "Show a player's Catacombs level, one class level, or the runs of one floor",
         catacombs,
     )
 };
@@ -51,6 +52,9 @@ const XP_ABOVE: u64 = 200_000_000;
 const CLASSES: [&str; 5] = ["Healer", "Mage", "Berserk", "Archer", "Tank"];
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    if let Some(floor) = pick(&invocation, &FLOORS, |floor| *floor) {
+        return core.start_lookup(floor_lookup(floor.to_string()), invocation, now);
+    }
     let class = pick(&invocation, &CLASSES, |c| *c).copied();
     let lookup = Lookup::with_gains(
         &CATACOMBS,

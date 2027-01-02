@@ -329,6 +329,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::LogNotificationsOff => "log_notifications_off",
         Action::LogRefusedFetch { .. } => "log_refused_fetch",
         Action::LogUnreadRelease { .. } => "log_unread_release",
+        Action::LogUnreadPatchNotes { .. } => "log_unread_patch_notes",
         Action::LogKeyRequest(_) => "log_key_request",
         Action::LogPlayer(_) => "log_player",
         Action::Respond { .. } => "respond",

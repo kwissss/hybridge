@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::board_rows::{BoardRow, heads_of};
 use super::cards::GREEN;
 use super::coleweight_gains::{MONTH, WEEK};
 use super::components::{PAGE_ROWS, Paging};
@@ -9,7 +10,7 @@ use super::{Action, Button, Card, Core, Press, Requester, Response};
 
 const BUTTON: &str = "standings:";
 
-// A list of members by coleweight whose card shows only the first ones.
+// A list of members by Coleweight whose card shows only the first ones.
 #[derive(Clone, Copy)]
 pub(super) enum Board {
     Competition(u64),
@@ -42,7 +43,7 @@ impl Board {
 pub(super) struct Standings {
     // The title, and the place of the reader if they have one.
     pub top: String,
-    pub rows: Vec<String>,
+    pub rows: Vec<BoardRow>,
     // The row of the reader.
     pub own: Option<usize>,
     pub note: Option<String>,
@@ -100,27 +101,32 @@ impl Core {
             }
         };
         if let Some(own) = own {
-            rows[own].push_str(" ← you");
+            rows[own].text.push_str(" ← you");
         }
-        // The rows are short, so each page has PAGE_ROWS of them.
+        // The rows are short, also with their heads, so each page has PAGE_ROWS of them.
         let first = own.map_or(0, |index| index / PAGE_ROWS);
+        let texts = || rows.iter().map(|row| &row.text);
         let (card, page) = match &pressed.turn {
             None => (press.interaction.id, first),
             Some((card, action)) => {
                 let shown = self.private_pages.page(*card).unwrap_or(first);
-                let turned = Paging::of_rows(&rows, shown).turned(action);
+                let turned = Paging::of_rows(texts(), shown).turned(action);
                 (*card, turned.unwrap_or(shown))
             }
         };
-        let paging = Paging::of_rows(&rows, page);
-        let mut sections = vec![top, paging.shown(&rows).join("\n")];
+        let paging = Paging::of_rows(texts(), page);
+        let rows = paging.shown(&rows);
+        let mut sections = vec![top, self.board_rows(rows).join("\n")];
         let small: Vec<String> = paging.line().into_iter().chain(note).collect();
         if !small.is_empty() {
             sections.push(small.join("\n"));
         }
         let board = pressed.board.word();
         let turns = turn_buttons(&paging, |action| format!("{BUTTON}{board}:{card}:{action}"));
-        let answer = Card::new(GREEN, None, sections, turns);
+        let answer = Card {
+            waits: Some(heads_of(rows)),
+            ..Card::new(GREEN, None, sections, turns)
+        };
         self.private_pages.keep(card, page, now);
         vec![Action::Respond {
             interaction: press.interaction,

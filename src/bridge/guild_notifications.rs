@@ -5,10 +5,13 @@ use super::commands::moderation::{self, Credit};
 use super::directory::{Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
 use super::grouped_notices::{GroupLine, Who};
+use super::head_places::{awaited_head_place, head_place};
 use super::held_posts::HeadWait;
 use super::invites::SentInvite;
+use super::line_parser::skip_bracketed;
 use super::login_notices::login_text;
 use super::member_list::News;
+use super::mute_texts::MuteLine;
 use super::{
     Action, Card, Core, GREEN, Link, LoginNotices, NamedPlayer, PlayerLog, RED, notification,
 };
@@ -273,6 +276,17 @@ impl Core {
         waits: Option<HeadWait>,
         invite: Option<&SentInvite>,
     ) -> Card {
+        let color = match line.tone {
+            Tone::Good => GREEN,
+            Tone::Bad => RED,
+        };
+        if let Some(text) = self.mute_text(line, waits.as_ref()) {
+            return Card {
+                // The head has its place in the text, so nothing goes to the start of the card.
+                waits: waits.filter(|waits| matches!(waits, HeadWait::Notification(_))),
+                ..Card::new(color, None, vec![text], Vec::new())
+            };
+        }
         let text = match &line.officer {
             Some(officer) => moderation::credit(
                 &line.text,
@@ -287,21 +301,42 @@ impl Core {
                 sections.extend(invite.map(invited_by));
                 Card::new(GREEN, None, sections, Vec::new())
             }
-            kind => {
-                let color = match line.tone {
-                    Tone::Good => GREEN,
-                    Tone::Bad => RED,
-                };
-                match kind.is_login_notice() {
-                    true => {
-                        let section = format!("-# {}", login_text(&line.player, &text));
-                        Card::new(color, None, vec![section], Vec::new())
-                    }
-                    false => notification(&text, None, color),
+            kind => match kind.is_login_notice() {
+                true => {
+                    let section = format!("-# {}", login_text(&line.player, &text));
+                    Card::new(color, None, vec![section], Vec::new())
                 }
-            }
+                false => notification(&text, None, color),
+            },
         };
         Card { waits, ..card }
+    }
+
+    // None for a line that is no mute, or that the bridge cannot take apart.
+    fn mute_text(&self, line: &Line, waits: Option<&HeadWait>) -> Option<String> {
+        let mute = MuteLine::read(line.kind, &line.text)?;
+        let name = skip_bracketed(mute.by);
+        let by = match &line.officer {
+            Some(officer) => {
+                let account = self.bridge_account.name()?;
+                if account.plain() != name {
+                    return None;
+                }
+                OutsideText::from(&officer.label).to_string()
+            }
+            None => {
+                let head = head_place(self.uuid_of(name));
+                format!("{head}{}", OutsideText::from(mute.by))
+            }
+        };
+        let head = match waits {
+            Some(HeadWait::Notification(_)) => awaited_head_place(),
+            Some(&HeadWait::Emoji(uuid)) => head_place(Some(uuid)),
+            _ => String::new(),
+        };
+        let player = OutsideText::from(mute.player);
+        let length = (mute.length).map_or_else(String::new, |length| format!(" for {length}"));
+        Some(format!("{by} {} {head}**{player}**{length}", mute.verb))
     }
 }
 

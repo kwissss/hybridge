@@ -156,6 +156,17 @@ impl SendQueue {
         self.unsent(late, LostReason::TooOld, error, now)
     }
 
+    // The message was too old when it came, so no line of it waits in the queue.
+    pub(super) fn came_too_late(
+        &mut self,
+        origin: Origin,
+        error: ReactionEmoji,
+        now: Instant,
+    ) -> Vec<Action> {
+        let reason = LostReason::TooOld;
+        (self.lost_replies).lost(origin, reason, reason.reply(), error, now)
+    }
+
     pub(super) fn logged_in(&mut self, now: Instant) {
         self.chat_from = Some(now + LOGIN_HOLD);
     }
@@ -289,6 +300,7 @@ impl SendQueue {
                 after: line.after.take(),
                 reaction: line.reaction.take(),
                 written: line.written,
+                age: line.age,
                 went_out: true,
                 ..self.line(line.kind, line.sort, with_ending)
             };

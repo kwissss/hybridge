@@ -52,6 +52,7 @@ pub(super) fn message(content: &str) -> DiscordMessage {
         poll: None,
         names: MentionNames::default(),
         server: NonZeroU64::new(77),
+        resent: false,
     }
 }
 
