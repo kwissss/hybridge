@@ -4,11 +4,13 @@ use super::guild::{
 };
 use super::{Argument, Definition, Kind, MEMBER_OR_UUID};
 use crate::bridge::Settings;
-use crate::bridge::discord_text::OutsideText;
+use crate::bridge::cards::RED;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::line_parser::Subject;
+use crate::bridge::officer_actions::OfficerAction;
+use crate::bridge::officer_answers::{HypixelAnswer, reason_fact};
 
 // The characters of a UUID without dashes.
 const PLAIN_UUID_LENGTH: usize = 32;
@@ -38,7 +40,10 @@ pub const KICK: Definition = Definition {
                 action: "kick them",
                 wrong: "player's name",
                 doing: "Kicking",
+                button: "Kick",
+                cancelled: "the kick of",
             }),
+            success: |answer| (kicked_text(answer), RED),
             rank: Some(RankChange::Kept),
             player_check: Some(in_guild),
             done: Some("Member kicked"),
@@ -63,14 +68,22 @@ fn kick_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     .map_err(LineError::Reason)
 }
 
+const KICKED: &str = " was kicked from the guild by ";
+
 fn kicked(reply: &Reply) -> bool {
-    reply.by_bridge && names_player(reply, &Subject::First, &[" was kicked from the guild by "])
+    reply.by_bridge && names_player(reply, &Subject::First, &[KICKED])
 }
 
-fn kick_question(player: &str, reason: &str) -> String {
+fn kicked_text(answer: &HypixelAnswer) -> Option<String> {
+    let (player, _) = answer.line.split_once(KICKED)?;
+    let player = answer.named(player)?;
+    Some(format!("Hybridge kicked {player} from the guild."))
+}
+
+fn kick_question(kick: &OfficerAction) -> String {
     format!(
-        "Kick {}? Reason: {}",
-        OutsideText::from(player),
-        OutsideText::from(reason)
+        "Do you want to kick {} from the guild?\n{}",
+        kick.shown_player(),
+        reason_fact(&kick.reason)
     )
 }

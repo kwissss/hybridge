@@ -1,4 +1,3 @@
-use std::fmt;
 use std::time::Duration;
 
 use super::guild::{
@@ -7,13 +6,14 @@ use super::guild::{
 };
 use super::replies::lacks_permission;
 use super::{Argument, Definition, Kind, PLAYER_OR_MENTION};
-use crate::bridge::cards::unix;
+use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::line_parser::Subject;
 use crate::bridge::member_list::Membership;
+use crate::bridge::officer_answers::{HypixelAnswer, Refusal, bold_player, reason_fact};
 use crate::bridge::{Core, answer_style};
 
 // The notice of an invite names no one who acted.
@@ -33,6 +33,8 @@ pub const INVITE: Definition = officer(
     ],
     Guild {
         explain: invite_explained,
+        success: |answer| (invited_text(answer), GREEN),
+        refusal: not_invited,
         credit: Credited::Nobody,
         invites: true,
         prefix: true,
@@ -46,7 +48,7 @@ pub const INVITE: Definition = officer(
 );
 
 // A member or a banned player would only waste the invite.
-fn invitable(core: &Core, player: &Player) -> Result<(), String> {
+fn invitable(core: &Core, player: &Player) -> Result<(), Refusal> {
     let Player { uuid, name } = player;
     let member = match core.membership(*uuid) {
         Membership::In => true,
@@ -56,7 +58,7 @@ fn invitable(core: &Core, player: &Player) -> Result<(), String> {
         Membership::Unknown => core.last_seen.has(*uuid),
     };
     if member {
-        return Err(already_member(name));
+        return Err(Refusal::about("", player, ALREADY_MEMBER));
     }
     let Some(ban) = core.bans.of(*uuid) else {
         return Ok(());
@@ -65,10 +67,17 @@ fn invitable(core: &Core, player: &Player) -> Result<(), String> {
         Some(until) => format!("until <t:{}:f>", unix(until)),
         None => "without an end".into(),
     };
-    Err(format!(
+    let logged = format!(
         "{name} is banned {ends}. Lift the ban with /unban to invite them. Reason: {}",
         OutsideText::from(&ban.reason)
-    ))
+    );
+    let banned = format!(
+        "{} is banned {ends}.\n{}",
+        bold_player(Some(*uuid), name.plain()),
+        reason_fact(&ban.reason)
+    );
+    let hint = "-# If you want to invite them, lift the ban with `/unban` first.";
+    Err(Refusal::new(logged, vec![banned, hint.into()]))
 }
 
 fn invite_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
@@ -91,8 +100,57 @@ pub(in crate::bridge) fn offline_invite(player: &str) -> String {
     format!("Invited {player}. They're offline, and have {lasts} to accept once they're on.")
 }
 
-pub(in crate::bridge) fn already_member(player: impl fmt::Display) -> String {
-    format!("{player} is already in the guild.")
+const ALREADY_MEMBER: &str = " is already in the guild.";
+
+fn invited_text(answer: &HypixelAnswer) -> Option<String> {
+    let online = " to your guild. They have 5 minutes to accept.";
+    if let Some(player) = answer.named_between("You invited ", online) {
+        return Some(format!(
+            "Hybridge invited {player}. They have 5 minutes to accept."
+        ));
+    }
+    let offline = "! They will have 5 minutes to accept once they come online!";
+    let player = answer.named_between("You sent an offline invite to ", offline)?;
+    Some(format!(
+        "Hybridge invited {player}, but they're offline. They have 5 minutes to accept after \
+         they log in."
+    ))
+}
+
+fn not_invited(answer: &HypixelAnswer) -> Option<String> {
+    let line = answer.line;
+    let before = |marker: &str| {
+        let (player, _) = line.split_once(marker)?;
+        Some(answer.named(player).unwrap_or_else(|| answer.player()))
+    };
+    if let Some(player) = before(" is already in another guild!") {
+        Some(format!(
+            "{player} is in another guild. They must leave it before you can invite them."
+        ))
+    } else if let Some(player) = before(" is already in your guild!") {
+        Some(format!("{player}{ALREADY_MEMBER}"))
+    } else if let Some((_, rest)) = line.split_once("You've already invited ") {
+        let (player, _) = rest.split_once(" to your guild!").unwrap_or((rest, ""));
+        let player = answer.named(player).unwrap_or_else(|| answer.player());
+        Some(format!(
+            "{player} already has an invite. Wait until they accept it or it expires."
+        ))
+    } else if line.contains("You cannot invite this player to your guild!") {
+        Some(format!(
+            "{} blocks guild invites. Ask them to allow invites in their Hypixel social settings.",
+            answer.player()
+        ))
+    } else if line.contains("Your guild is full!") {
+        Some("The guild is full. Make room before you invite another player.".into())
+    } else if lacks_permission(line) {
+        Some(
+            "The guild rank of the bridge account can't invite players. Give the rank that \
+             permission in the game."
+                .into(),
+        )
+    } else {
+        None
+    }
 }
 
 fn invite_explained(player: &str, reply: String) -> String {
@@ -105,7 +163,7 @@ fn invite_explained(player: &str, reply: String) -> String {
     } else if has(" is already in another guild!") {
         format!("{player} is in another guild. They must leave it first.")
     } else if has(" is already in your guild!") {
-        already_member(player)
+        format!("{player}{ALREADY_MEMBER}")
     } else if has("You've already invited ") {
         format!("{player} already has an invite. Wait for them to accept it.")
     } else if has("You cannot invite this player to your guild!") {

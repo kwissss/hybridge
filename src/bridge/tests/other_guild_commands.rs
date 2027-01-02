@@ -73,7 +73,7 @@ fn a_command_that_changes_the_guild_waits_for_the_confirmation() {
         let mut world = World::new(&format!("other-guild-command-{index}"));
         moved(&mut world);
         let refused = runs(&mut world, name, arguments);
-        assert_eq!(answers(&refused), [MUST_CONFIRM], "{name}");
+        assert_eq!(answers(&refused), [format!("❌ {MUST_CONFIRM}")], "{name}");
         assert_eq!(sent(&refused), NOTHING, "{name}");
         confirmed(&mut world);
         let actions = runs(&mut world, name, arguments);
@@ -97,7 +97,7 @@ fn a_kick_waits_for_the_confirmation_and_a_leave_does_not() {
     let mut world = World::new("other-guild-kick");
     moved(&mut world);
     let refused = runs(&mut world, "kick", &["Carl", "Spam"]);
-    assert_eq!(answers(&refused), [MUST_CONFIRM]);
+    assert_eq!(answers(&refused), [format!("❌ {MUST_CONFIRM}")]);
     assert_eq!(sent(&refused), NOTHING);
     confirmed(&mut world);
     runs(&mut world, "kick", &["Carl", "Spam"]);
@@ -273,7 +273,7 @@ fn a_command_that_waits_for_the_held_list_gets_an_answer() {
     let listed = world.list(other_guild());
     assert_eq!(
         answers(&listed),
-        ["The bridge couldn't read the member list. Try again in a minute."]
+        ["❌ The bridge couldn't read the member list. Try again in a minute."]
     );
     assert_eq!(sent(&listed)[..2], ["g mypermissions", "g info"]);
 }
@@ -295,7 +295,10 @@ fn a_command_that_waits_to_go_out_fails_once_the_list_is_held() {
             .any(|line| line.starts_with("g mute ")),
         "{actions:?}"
     );
-    assert_eq!(answers(&actions), [MUST_CONFIRM; 2]);
+    assert_eq!(
+        answers(&actions),
+        [(); 2].map(|()| format!("❌ {MUST_CONFIRM}"))
+    );
 }
 
 pub(super) fn overview(world: &mut World, role: u64) -> Panel {

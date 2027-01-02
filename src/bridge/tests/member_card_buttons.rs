@@ -115,26 +115,26 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
         (
             "promote",
             format!("g promote {STEVE}"),
-            "Promote",
+            "Hybridge promoted **[VIP] Steve** from Member to Officer.",
             "Member promoted",
             "[VIP] Steve was promoted from Member to Officer",
         ),
         (
             "demote",
             format!("g demote {STEVE}"),
-            "Demote",
+            "Hybridge demoted **[VIP] Steve** from Officer to Member.",
             "Member demoted",
             "[VIP] Steve was demoted from Officer to Member",
         ),
         (
             "unmute",
             format!("g unmute {STEVE}"),
-            "Unmute",
+            "Hybridge unmuted **[VIP] Steve**.",
             "Member unmuted",
             "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve",
         ),
     ];
-    for (button, game_line, title, done, reply) in rows {
+    for (button, game_line, shown, done, reply) in rows {
         let (mut core, now) = ranked_core_with(ranked_kept());
         let later = steve_picked(&mut core, now);
         let pressed = officer_presses(&mut core, button, later);
@@ -144,11 +144,7 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
             "{button}"
         );
         let answered = core.handle(line(reply), later + Duration::from_secs(2));
-        assert_eq!(
-            card_line(edited_panel(&answered)),
-            format!("**{title}** · {reply}"),
-            "{button}"
-        );
+        assert_eq!(card_line(edited_panel(&answered)), shown, "{button}");
         assert!(
             answered.contains(&entry_at(
                 done,
@@ -252,7 +248,7 @@ fn a_submitted_form_runs_the_command_with_its_answers() {
     );
 }
 
-// The kick asks on the card, and Confirm opens the form for the player's name.
+// The kick asks on the card, and the Kick button opens the form for the player's name.
 #[test]
 fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let (mut core, now) = ranked_core_with(ranked_kept());
@@ -260,14 +256,16 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let asked = officer_submits(&mut core, "kick", &["spam"], later);
     assert_eq!(after_panel(&asked), []);
     let panel = panel_of(&asked);
-    assert_eq!(card_line(panel), "**Kick** · Kick Steve? Reason: spam");
+    assert!(
+        text(panel).ends_with("Do you want to kick **Steve** from the guild?\n**Reason** · spam")
+    );
     let question = &panel.blocks[panel.blocks.len() - 3];
     assert_eq!(
         *question,
         Block::Buttons(vec![
             PanelButton {
                 id: "cfg:900:members:confirm:901".into(),
-                label: "Confirm".into(),
+                label: "Kick".into(),
                 style: Style::Danger,
                 disabled: false,
             },
@@ -294,7 +292,7 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let wrong = core.handle(card_input("check:901", &["Alex"], &[OFFICER_ROLE]), later);
     assert_eq!(
         card_line(panel_of(&wrong)),
-        "**Kick** · That is not the player's name. Type **Steve** to kick them."
+        "❌ That is not the player's name. Type **Steve** to kick them."
     );
     let kicked = core.handle(card_input("check:901", &["Steve"], &[OFFICER_ROLE]), later);
     assert_eq!(
@@ -307,7 +305,7 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     let answered = core.handle(line(KICKED), later + Duration::from_secs(2));
     assert_eq!(
         card_line(edited_panel(&answered)),
-        format!("**Kick** · {KICKED}")
+        "Hybridge kicked **[VIP] Steve** from the guild."
     );
     assert!(
         answered.contains(&entry_at(
@@ -328,7 +326,10 @@ fn a_kick_cancelled_on_the_card_does_not_run() {
     let later = steve_picked(&mut core, now);
     officer_submits(&mut core, "kick", &["spam"], later);
     let cancelled = core.handle(card_input("cancel:901", &[], &[OFFICER_ROLE]), later);
-    assert_eq!(card_line(panel_of(&cancelled)), "**Kick** · Cancelled.");
+    assert_eq!(
+        card_line(panel_of(&cancelled)),
+        "You cancelled the kick of **Steve**."
+    );
     assert_eq!(
         after_panel(&cancelled),
         [entry_at(
@@ -350,12 +351,12 @@ fn a_kick_that_nobody_confirms_on_the_card_says_so() {
     let expired = core.handle(Event::Tick, later + Duration::from_secs(61));
     assert_eq!(
         card_line(edited_panel(&expired)),
-        "**Kick** · Nobody confirmed it within a minute."
+        "❌ This question expired. Run `/kick` again."
     );
 }
 
 fn refusal(text: &str) -> String {
-    format!("**Not allowed** · {text}")
+    format!("❌ {text}")
 }
 
 #[test]
@@ -384,10 +385,7 @@ fn a_form_answer_that_the_command_refuses_gets_its_refusal() {
     let later = steve_picked(&mut core, now);
     let text = "Hypixel mutes for 30 days at most. Write a shorter duration.";
     let submitted = officer_submits(&mut core, "mute", &["45 days"], later);
-    assert_eq!(
-        card_line(panel_of(&submitted)),
-        format!("**Mute** · {text}")
-    );
+    assert_eq!(card_line(panel_of(&submitted)), refusal(text));
     assert_eq!(
         after_panel(&submitted),
         [audit_at("Mute", "/mute Steve 45 days", text, RED, 10)]
@@ -406,10 +404,7 @@ fn a_kick_from_the_card_over_the_daily_limit_is_refused() {
     let later = steve_picked(&mut core, now);
     let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086400:R>.";
     let submitted = officer_submits(&mut core, "kick", &["spam"], later);
-    assert_eq!(
-        card_line(panel_of(&submitted)),
-        format!("**Kick** · {text}")
-    );
+    assert_eq!(card_line(panel_of(&submitted)), refusal(text));
     assert_eq!(
         after_panel(&submitted),
         [
@@ -464,7 +459,7 @@ fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
     let refusal = "Your guild rank does not have permission to use this!";
     let refused = core.handle(line(refusal), later + Duration::from_secs(2));
     let card = edited_panel(&refused);
-    assert_eq!(card_line(card), format!("**Promote** · {refusal}"));
+    assert_eq!(card_line(card), format!("❌ {refusal}"));
     assert_eq!(
         grey(card),
         (

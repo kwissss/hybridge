@@ -3,11 +3,12 @@ use std::time::Instant;
 
 use super::bans::Ban;
 use super::cards::{YELLOW, head, unix};
-use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
+use super::commands::confirmations::{CANCELLED, check_modal};
 use super::commands::{Definition, ModerationCommand};
 use super::components::BUTTONS_IN_A_ROW;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
+use super::head_places::with_heads;
 use super::last_seen::Presence;
 use super::member_card_buttons::{ACTIONS, Grey, footnote};
 use super::member_card_control::CardControl;
@@ -29,7 +30,7 @@ pub(super) struct ShownCard {
     pub(super) roles: Vec<NonZeroU64>,
     // The answer to the last action from the card.
     line: Option<String>,
-    // The confirmation that the card asks for, and the title of its action.
+    // The confirmation that the card asks for, and the name of its command.
     asks: Option<(NonZeroU64, &'static str)>,
 }
 
@@ -43,6 +44,11 @@ fn ban_text(ban: &Ban, banned: &str) -> String {
         OutsideText::from(&ban.reason),
         ban.officer
     )
+}
+
+// An answer as the card shows it. The member's large head stands on the card already.
+fn card_line(answer: &Card) -> String {
+    with_heads(answer, |_| None).sections.join("\n")
 }
 
 impl Core {
@@ -159,21 +165,22 @@ impl Core {
                 Block::Text(text)
             }
         }));
-        let asking = shown
-            .asks
-            .filter(|(id, _)| self.moderation.confirmations.contains_key(id));
+        let asking = (shown.asks).and_then(|(id, _)| {
+            let (request, _) = self.moderation.confirmations.get(&id)?;
+            Some((id, request.confirm_label()))
+        });
         match (shown.asks, asking) {
-            (Some((_, title)), None) => {
-                blocks.push(Block::Text(format!("**{title}** · {EXPIRED}")))
-            }
+            (Some((_, command)), None) => blocks.push(Block::Text(card_line(
+                &self.expired_question(Some(command)),
+            ))),
             _ => blocks.extend(shown.line.clone().map(Block::Text)),
         }
-        if let Some((id, _)) = asking {
+        if let Some((id, label)) = asking {
             blocks.push(Block::Buttons(vec![
                 button(
                     panel,
                     CardControl::Confirm(id).control(),
-                    "Confirm",
+                    label,
                     Style::Danger,
                 ),
                 button(
@@ -325,20 +332,20 @@ impl Core {
         Answer::Redraw(self.start_officer_action(command, now))
     }
 
-    // The question of an action from the card, such as a kick's, with Confirm and Cancel.
+    // The question of an action from the card, such as a kick's, with its red button and Cancel.
     pub(super) fn card_asks(
         &mut self,
         panel: NonZeroU64,
         card: NonZeroU64,
         id: NonZeroU64,
-        title: &'static str,
+        command: &'static str,
         question: &Card,
     ) {
         self.card_answered(panel, card, question);
         if let Some(shown) = self.shown_card_mut(panel)
             && shown.id == card
         {
-            shown.asks = Some((id, title));
+            shown.asks = Some((id, command));
         }
     }
 
@@ -347,7 +354,7 @@ impl Core {
         if let Some(shown) = self.shown_card_mut(panel)
             && shown.id == card
         {
-            shown.line = Some(answer.sections.join("\n").replacen('\n', " · ", 1));
+            shown.line = Some(card_line(answer));
         }
     }
 
@@ -356,7 +363,7 @@ impl Core {
             return Answer::Redraw(vec![]);
         };
         if let Some(shown) = self.shown_card_mut(panel) {
-            shown.line = Some(format!("**{}** · Cancelled.", request.definition.title));
+            shown.line = Some(card_line(&request.cancelled()));
             shown.asks = None;
         }
         Answer::Redraw(vec![request.audit(CANCELLED, YELLOW)])

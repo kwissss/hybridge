@@ -4,7 +4,8 @@ use super::approvals::{
 };
 use super::daily_limits::counted;
 use super::moderation::{
-    KICKED, OFFICER, button_interaction, officer_slash, press, refused, result, slash_interaction,
+    KICKED, OFFICER, button_interaction, officer_slash, press, question, refusal_card,
+    refused_officer, result_refused, said, slash_interaction,
 };
 use super::*;
 
@@ -22,9 +23,8 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                     id: NonZeroU64::new(800).unwrap(),
                     token: "m1".into(),
                 },
-                response: Response::UpdateCard(answer(
-                    "Kick",
-                    "Another officer must approve this. The request is in <#43>.",
+                response: Response::UpdateCard(said(
+                    "⏳ Another officer must approve this. The request is in <#43>.",
                     YELLOW
                 )),
             },
@@ -56,7 +56,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         [
             Action::EditResponse {
                 interaction: button_interaction("b9"),
-                card: answer("Kick", KICKED, GREEN)
+                card: said("Hybridge kicked **[VIP] Steve** from the guild.", RED)
             },
             approved_entry("Member kicked", KICKED, Some(STEVE), "spam", 4),
         ]
@@ -71,7 +71,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         [
             pressed(
                 "b8",
-                Response::UpdateCard(answer("Kick", "<@7> reached their daily limit.", RED))
+                Response::UpdateCard(refusal_card("<@7> reached their daily limit."))
             ),
             entry_at(
                 "Kick",
@@ -97,7 +97,7 @@ fn a_request_over_the_limit_is_refused_before_it_posts() {
     assert_eq!(
         core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now),
         [
-            refused("Ban", text),
+            refused_officer(text),
             audit_of("Ban", "/ban steve griefing", text, RED),
             alert(
                 AlertKind::DailyLimit,
@@ -121,7 +121,7 @@ fn a_ban_of_an_unknown_player_is_refused_before_the_approval_request() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            result(slash_interaction("t1"), "Ban", reply, RED),
+            result_refused(slash_interaction("t1"), reply),
             entry(
                 "Ban",
                 reply,
@@ -137,35 +137,13 @@ fn a_ban_of_an_unknown_player_is_refused_before_the_approval_request() {
     );
 }
 
-fn kick_buttons(id: u64) -> Vec<Button> {
-    vec![
-        Button {
-            id: format!("confirm:{id}"),
-            label: "Confirm",
-            danger: true,
-            emoji: None,
-            disabled: false,
-        },
-        Button {
-            id: format!("cancel:{id}"),
-            label: "Cancel",
-            danger: false,
-            emoji: None,
-            disabled: false,
-        },
-    ]
-}
-
 #[test]
 fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
     assert_eq!(
         untagged(core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now)),
-        [
-            told_to_wait("Ban"),
-            waits(600, "Ban", "/ban Steve griefing")
-        ]
+        [told_to_wait(), waits(600, "Ban", "/ban Steve griefing")]
     );
     let ban = Ban {
         uuid: STEVE,
@@ -192,14 +170,12 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
             ),
             Action::EditResponse {
                 interaction: button_interaction("b9"),
-                card: Card {
-                    buttons: kick_buttons(700),
-                    ..answer(
-                        "Kick",
-                        "Banned **Steve**. Reason: griefing\nKick Steve now?",
-                        YELLOW
-                    )
-                }
+                card: question(
+                    700,
+                    "kick",
+                    "Kick",
+                    "Hybridge banned **Steve**, but they're still in the guild. Do you want to kick them now?\n**Reason** · griefing"
+                )
             },
             Action::Save(Part::Bans(vec![ban])),
             entry(

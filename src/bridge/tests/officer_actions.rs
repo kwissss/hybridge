@@ -2,7 +2,10 @@ use super::approvals::{SECOND_OFFICER, press_by, waits, with_approval};
 use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
-use super::moderation::{audit, officer_slash, press, refused, result, slash_interaction, submit};
+use super::moderation::{
+    audit, bold, officer_slash, press, refusal_card, refused_officer, result_refused, said,
+    slash_interaction, submit,
+};
 use super::next_rank_old_names::{cannot_tell, list_shows_old_steve};
 use super::panel::{PANEL, member_press};
 use super::player_links::uuid_for;
@@ -83,7 +86,7 @@ fn each_entry_point_gets_the_same_refusal_over_the_limit() {
             [
                 Action::Respond {
                     interaction: answered,
-                    response: Response::PrivateCard(answer(title, &text, RED)),
+                    response: Response::PrivateCard(refusal_card(&text)),
                 },
                 audit(title, command, &text, RED),
                 alert(
@@ -133,9 +136,8 @@ fn each_entry_point_posts_the_same_approval_request() {
         };
         assert_eq!(
             response,
-            &Response::PrivateCard(answer(
-                title,
-                "Another officer must approve this. The request is in <#43>.",
+            &Response::PrivateCard(said(
+                "⏳ Another officer must approve this. The request is in <#43>.",
                 YELLOW
             )),
             "{label}"
@@ -171,11 +173,7 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
         [
             Action::Respond {
                 interaction: interaction(700, "b2"),
-                response: Response::UpdateCard(answer(
-                    "Ban",
-                    "<@7> reached their daily limit.",
-                    RED
-                )),
+                response: Response::UpdateCard(refusal_card("<@7> reached their daily limit.")),
             },
             audit("Ban", "/ban Alex spam", text, RED),
             alert(
@@ -321,13 +319,15 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
             actions = core.handle(answer, now);
         }
         let reply = |text: &str| match waited {
-            true => result(slash_interaction("t1"), title, text, RED),
-            false => refused(title, text),
+            true => result_refused(slash_interaction("t1"), text),
+            false => refused_officer(text),
         };
         match refusal {
             Some(text) => {
+                let known = ["Steve", "TIDEWATERRRRRRRR"];
+                let shown = (known.iter()).fold(text.to_string(), |text, name| bold(&text, name));
                 let actions = without_saves(actions);
-                assert_eq!(actions[..1], [reply(text)], "{command}");
+                assert_eq!(actions[..1], [reply(&shown)], "{command}");
                 assert_eq!(
                     entry_refusals(&actions),
                     [(title.to_string(), text.to_string())],
@@ -351,6 +351,7 @@ fn a_command_on_a_player_outside_the_member_list_says_when_they_may_have_a_new_n
         ("New_Steve", "New_Steve", cannot_tell),
         ("OldSteve", "Bob", "Bob is not in the guild.".into()),
     ] {
+        let shown = bold(&text, &player.replace('_', "\\_"));
         for (name, title, second) in [
             ("kick", "Kick", "spam"),
             ("mute", "Mute", "1h"),
@@ -358,7 +359,7 @@ fn a_command_on_a_player_outside_the_member_list_says_when_they_may_have_a_new_n
         ] {
             let (mut core, now) = list_shows_old_steve(name_of_steve);
             let actions = core.handle(officer_slash(name, &[player, second], "t1"), now);
-            assert_eq!(actions[..1], [refused(title, &text)], "/{name} {player}");
+            assert_eq!(actions[..1], [refused_officer(&shown)], "/{name} {player}");
             assert_eq!(
                 entry_refusals(&actions),
                 [(title.to_string(), text.to_string())],

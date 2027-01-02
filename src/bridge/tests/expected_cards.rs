@@ -138,10 +138,14 @@ pub(super) fn entry_refusals(actions: &[Action]) -> Vec<(String, String)> {
         .collect()
 }
 
-// The text under the title of a card from `titled`.
+// The text under the title of a card from `titled`, or the first section of a card without one.
 pub(super) fn card_text(card: &Card) -> String {
     let first = card.sections.first().map_or("", String::as_str);
-    first.split_once('\n').map_or("", |(_, text)| text).into()
+    match first.split_once('\n') {
+        Some((title, text)) if title.starts_with("**") && title.ends_with("**") => text.into(),
+        _ if first.starts_with("**") && first.ends_with("**") => String::new(),
+        _ => first.into(),
+    }
 }
 
 // The facts of a card from `titled`, read back from their lines.

@@ -1,5 +1,6 @@
 use super::moderation::{
-    OFFICER, audit, audit_at, button_interaction, officer_slash, press, result, slash_interaction,
+    OFFICER, audit, audit_at, button_interaction, officer_slash, press, refusal_card, result,
+    slash_interaction,
 };
 use super::*;
 
@@ -137,7 +138,7 @@ fn refusal(text: &str) -> Vec<Action> {
     vec![
         Action::Respond {
             interaction: press_interaction(),
-            response: Response::PrivateCard(answer("Accept invitation", text, RED)),
+            response: Response::PrivateCard(refusal_card(text)),
         },
         audit_at("Accept invitation", "/g accept Steve", text, RED, 2),
     ]
@@ -163,12 +164,7 @@ fn an_admin_accepts_an_invitation_with_the_button() {
     );
     let answered = core.handle(line(ACCOUNT_JOINED), now);
     assert!(
-        answered.contains(&result(
-            button_interaction("b1"),
-            "Accept invitation",
-            ACCOUNT_JOINED,
-            GREEN
-        )),
+        answered.contains(&result(button_interaction("b1"), ACCOUNT_JOINED, GREEN)),
         "{answered:?}"
     );
     assert!(
@@ -193,7 +189,6 @@ fn the_accounts_own_join_line_answers_the_accept_button() {
     assert!(
         answered.contains(&result(
             button_interaction("b1"),
-            "Accept invitation",
             "You joined MyGuild!",
             GREEN
         )),
@@ -267,7 +262,6 @@ fn an_old_invitation_shows_that_hypixel_did_not_answer() {
     assert!(
         answered.contains(&result(
             button_interaction("b1"),
-            "Accept invitation",
             "Hypixel did not answer.",
             YELLOW
         )),
@@ -286,7 +280,7 @@ fn officers_accept_no_join_request_while_the_account_is_outside_a_guild() {
         [
             Action::Respond {
                 interaction: press_interaction(),
-                response: Response::PrivateCard(answer("Accept", text, RED)),
+                response: Response::PrivateCard(refusal_card(text)),
             },
             audit("Accept", "/accept Steve", text, RED),
         ]
@@ -297,7 +291,7 @@ fn officers_accept_no_join_request_while_the_account_is_outside_a_guild() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(answer("Accept", text, RED)),
+                response: Response::PrivateCard(refusal_card(text)),
             },
             audit("Accept", "/accept Steve", text, RED),
         ]

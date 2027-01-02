@@ -2,7 +2,8 @@ use super::bans::{ban, steve};
 use super::join_requests::JOINED;
 use super::members_page::BRIDGE_ACCOUNT;
 use super::moderation::{
-    OFFICER, audit, deferred_privately, officer_slash, refused, result, slash_interaction,
+    OFFICER, audit, deferred_privately, officer_slash, refusal_card, refused_officer, result,
+    result_refused, said, slash_interaction,
 };
 use super::old_name_bridge::{Bridge, NEW_NAME, guild_of, kept};
 use super::*;
@@ -74,6 +75,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             INVITED,
             "Invited Steve, who has 5m to accept.",
+            "Hybridge invited **[VIP] Steve**. They have 5 minutes to accept.",
             GREEN,
         ),
         (
@@ -81,6 +83,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             INVITED_OFFLINE,
             "Invited Steve. They're offline, and have 5m to accept once they're on.",
+            "Hybridge invited **[VIP] Steve**, but they're offline. They have 5 minutes to accept after they log in.",
             GREEN,
         ),
         (
@@ -88,6 +91,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             "[VIP] Steve is already in another guild!",
             "Steve is in another guild. They must leave it first.",
+            "**[VIP] Steve** is in another guild. They must leave it before you can invite them.",
             RED,
         ),
         (
@@ -95,6 +99,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "TIDEWATERRRRRRRR",
             "[VIP+] TIDEWATERRRRRRRR is already in your guild!",
             "TIDEWATERRRRRRRR is already in the guild.",
+            "**[VIP+] TIDEWATERRRRRRRR** is already in the guild.",
             RED,
         ),
         (
@@ -102,6 +107,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             "You've already invited [VIP] Steve to your guild! Wait for them to accept!",
             "Steve already has an invite. Wait for them to accept it.",
+            "**[VIP] Steve** already has an invite. Wait until they accept it or it expires.",
             RED,
         ),
         (
@@ -109,12 +115,14 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             "You cannot invite this player to your guild!",
             "Steve blocks guild invites. Ask them to allow them in their Hypixel social settings.",
+            "**Steve** blocks guild invites. Ask them to allow invites in their Hypixel social settings.",
             RED,
         ),
         (
             "unknown player, in the captured form",
             "Steve",
             "Can't find a player by the name of 'Steve'",
+            "No player is named Steve.",
             "No player is named Steve.",
             RED,
         ),
@@ -123,6 +131,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             "Your guild is full!",
             "The guild is full. Make room before the next invite.",
+            "The guild is full. Make room before you invite another player.",
             RED,
         ),
         (
@@ -130,6 +139,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             "You do not have permission to invite players!",
             "The bridge account's guild rank can't invite. Give it that permission in the game.",
+            "The guild rank of the bridge account can't invite players. Give the rank that permission in the game.",
             RED,
         ),
         (
@@ -137,6 +147,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             "Your guild rank does not have permission to use this!",
             "The bridge account's guild rank can't invite. Give it that permission in the game.",
+            "The guild rank of the bridge account can't invite players. Give the rank that permission in the game.",
             RED,
         ),
         (
@@ -144,10 +155,11 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve",
             "You must be the Guild Master to use that command",
             "You must be the Guild Master to use that command",
+            "You must be the Guild Master to use that command",
             RED,
         ),
     ];
-    for (label, player, answer, reply, color) in cases {
+    for (label, player, answer, reply, shown, color) in cases {
         let (mut core, now) = ready_core_with(named());
         // Hypixel never answered the member list of the login, so the bridge knows no members.
         let now = now + Duration::from_secs(10);
@@ -167,11 +179,27 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
         assert_eq!(
             core.handle(line(answer), now)[..2],
             [
-                result(slash_interaction("t1"), "Invite", reply, color),
+                match color {
+                    GREEN => result(slash_interaction("t1"), shown, GREEN),
+                    _ => result_refused(slash_interaction("t1"), shown),
+                },
                 invite_entry_at(player, Some(uuid), reply, color, 12),
             ],
             "{label}"
         );
+    }
+}
+
+// The answer to an invite of Steve, who is banned for griefing.
+pub(super) fn banned_refusal(ends: &str) -> Action {
+    let mut card = refusal_card(&format!(
+        "**Steve** is banned {ends}.\n**Reason** · griefing"
+    ));
+    let hint = "-# If you want to invite them, lift the ban with `/unban` first.";
+    card.sections.push(hint.into());
+    Action::Respond {
+        interaction: slash_interaction("t1"),
+        response: Response::PrivateCard(card),
     }
 }
 
@@ -187,26 +215,30 @@ fn inviting_a_member_or_a_banned_player_sends_nothing_and_says_why() {
         ..named()
     };
     let cases = [
-        ("member", member, "Steve is already in the guild."),
+        (
+            "member",
+            member,
+            "Steve is already in the guild.",
+            refused_officer("**Steve** is already in the guild."),
+        ),
         (
             "ban with an end",
             banned_until,
             "Steve is banned until <t:1700003600:f>. Lift the ban with /unban to invite them. Reason: griefing",
+            banned_refusal("until <t:1700003600:f>"),
         ),
         (
             "ban without an end",
             banned,
             "Steve is banned without an end. Lift the ban with /unban to invite them. Reason: griefing",
+            banned_refusal("without an end"),
         ),
     ];
-    for (label, kept, reply) in cases {
+    for (label, kept, reply, refusal) in cases {
         let (mut core, now) = ready_core_with(kept);
         assert_eq!(
             without_saves(invite(&mut core, "steve", now)),
-            [
-                refused("Invite", reply),
-                invite_entry("Steve", Some(STEVE), reply, RED),
-            ],
+            [refusal, invite_entry("Steve", Some(STEVE), reply, RED),],
             "{label}"
         );
     }
@@ -234,7 +266,7 @@ fn an_invite_waits_for_the_uuid_and_an_unknown_name_sends_nothing() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            result(slash_interaction("t1"), "Invite", reply, RED),
+            result_refused(slash_interaction("t1"), reply),
             invite_entry("NoSuchPlayer123", None, reply, RED),
         ]
     );
@@ -332,7 +364,11 @@ fn an_invite_goes_out_unchecked_when_mojang_cannot_answer() {
         assert_eq!(
             core.handle(line(INVITED), now)[..2],
             [
-                result(slash_interaction("t1"), "Invite", reply, GREEN),
+                result(
+                    slash_interaction("t1"),
+                    "Hybridge invited **[VIP] Steve**. They have 5 minutes to accept.",
+                    GREEN
+                ),
                 invite_entry("steve", None, reply, GREEN),
             ],
             "{label}"
@@ -371,7 +407,10 @@ fn an_officer_invites_with_the_prefix_and_hears_the_outcome_in_the_channel() {
     assert_eq!(
         core.handle(line(INVITED), now)[..2],
         [
-            in_channel(answer("Invite", reply, GREEN)),
+            in_channel(said(
+                "Hybridge invited **[VIP] Steve**. They have 5 minutes to accept.",
+                GREEN
+            )),
             invite_entry("Steve", Some(STEVE), reply, GREEN),
         ]
     );
@@ -381,10 +420,11 @@ fn an_officer_invites_with_the_prefix_and_hears_the_outcome_in_the_channel() {
 fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
     let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_700_000_000)]));
     let reply = "Steve is already in the guild.";
+    let shown = "**Steve** is already in the guild.";
     assert_eq!(
         without_saves(core.handle(prefix_invite("steve", &[OFFICER_ROLE]), now)),
         [
-            in_channel(answer("Invite", reply, RED)),
+            in_channel(refusal_card(shown)),
             invite_entry("Steve", Some(STEVE), reply, RED),
         ]
     );
@@ -399,7 +439,7 @@ fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            in_channel(answer("Invite", reply, RED)),
+            in_channel(refusal_card(reply)),
             invite_entry("steve", None, reply, RED),
         ]
     );
@@ -412,7 +452,7 @@ fn a_non_officer_is_refused_and_the_game_never_sees_the_invite() {
     assert_eq!(
         core.handle(prefix_invite("Steve", &[]), now),
         [
-            in_channel(answer("Not allowed", text, RED)),
+            in_channel(refusal_card(text)),
             audit("Invite", "/invite Steve", text, RED),
         ]
     );

@@ -6,11 +6,12 @@ use super::bans::ban;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::members_page::{feed, list_of, listed};
 use super::moderation::{
-    audit, modal_interaction, officer_slash, press, refused, result, slash_interaction, submit,
+    audit, modal_interaction, officer_slash, press, refusal_card, refused_officer, result,
+    result_refused, said, slash_interaction, submit,
 };
 use super::*;
 
-fn steve_named(name: &str) -> Kept {
+pub(super) fn steve_named(name: &str) -> Kept {
     Kept {
         player_names: vec![PlayerName {
             uuid: STEVE,
@@ -28,11 +29,12 @@ fn an_officers_answer_and_audit_entry_escape_the_reply() {
     core.handle(officer_slash("invite", &["_Steve_K_"], "t1"), now);
     let answer = "You invited [VIP] _Steve_K_ to your guild. They have 5 minutes to accept.";
     let reply = "Invited \\_Steve\\_K\\_, who has 5m to accept.";
+    let shown = "Hybridge invited **[VIP] \\_Steve\\_K\\_**. They have 5 minutes to accept.";
     let facts = [("Player", "\\_Steve\\_K\\_"), ("By", "<@7>")];
     assert_eq!(
         core.handle(line(answer), now)[..2],
         [
-            result(slash_interaction("t1"), "Invite", reply, GREEN),
+            result(slash_interaction("t1"), shown, GREEN),
             entry("Player invited", reply, GREEN, Some(STEVE), &facts),
         ]
     );
@@ -56,28 +58,26 @@ fn an_officers_refusal_escapes_the_name() {
             banned,
             "ban",
             "_Steve_K_",
-            "Ban",
-            "\\_Steve\\_K\\_ is already banned.",
+            "**\\_Steve\\_K\\_** is already banned.",
         ),
         (
             member,
             "invite",
             "_Steve_K_",
-            "Invite",
-            "\\_Steve\\_K\\_ is already in the guild.",
+            "**\\_Steve\\_K\\_** is already in the guild.",
         ),
     ];
-    for (kept, command, player, title, text) in cases {
+    for (kept, command, player, text) in cases {
         let (mut core, now) = ready_core_with(kept);
         let actions = core.handle(officer_slash(command, &[player, "spam"], "t1"), now);
-        assert!(actions.contains(&refused(title, text)), "{actions:?}");
+        assert!(actions.contains(&refused_officer(text)), "{actions:?}");
     }
     let (mut core, now) = ready_core();
     core.handle(officer_slash("ban", &["_Nobody_", "spam"], "t1"), now);
     let actions = core.handle(no_player("_nobody_"), now);
     let text = "No player is named \\_Nobody\\_.";
     assert!(
-        actions.contains(&result(slash_interaction("t1"), "Ban", text, RED)),
+        actions.contains(&result_refused(slash_interaction("t1"), text)),
         "{actions:?}"
     );
 }
@@ -120,7 +120,7 @@ fn the_audit_entry_of_a_refused_command_shows_its_text_as_typed() {
         let (mut core, now) = ready_core();
         assert_eq!(
             core.handle(officer_slash(command, &arguments, "t1"), now),
-            [refused(title, text), audit(title, written, text, RED)]
+            [refused_officer(text), audit(title, written, text, RED)]
         );
     }
 }
@@ -155,31 +155,24 @@ fn a_ban_and_its_lift_escape_the_name() {
     };
     assert_eq!(
         question.sections,
-        ["**Kick**\nBanned **\\_Steve\\_K\\_**. Reason: spam\nKick \\_Steve\\_K\\_ now?"]
+        [
+            "Hybridge banned **\\_Steve\\_K\\_**, but they're still in the guild. Do you want to kick them now?\n**Reason** · spam"
+        ]
     );
     let actions = core.handle(officer_slash("unban", &["_steve_k_"], "t2"), now);
-    let text = "Lifted the ban of **\\_Steve\\_K\\_**.";
-    assert_eq!(
-        actions[1],
-        result(slash_interaction("t2"), "Unban", text, GREEN)
-    );
+    let text = "Hybridge lifted the ban of **\\_Steve\\_K\\_**.";
+    assert_eq!(actions[1], result(slash_interaction("t2"), text, GREEN));
     let actions = core.handle(officer_slash("unban", &["_steve_k_"], "t3"), now);
-    let text = "\\_Steve\\_K\\_ is not banned.";
-    assert_eq!(
-        actions[1],
-        result(slash_interaction("t3"), "Unban", text, RED)
-    );
+    let text = "**\\_Steve\\_K\\_** is not banned.";
+    assert_eq!(actions[1], result_refused(slash_interaction("t3"), text));
     core.handle(officer_slash("unban", &["_Nobody_"], "t4"), now);
     let actions = core.handle(no_player("_nobody_"), now);
     let text = "No player is named \\_Nobody\\_.";
-    assert_eq!(
-        actions,
-        [result(slash_interaction("t4"), "Unban", text, RED)]
-    );
+    assert_eq!(actions, [result_refused(slash_interaction("t4"), text)]);
 }
 
 // Steve is a member under the name _Steve_K_, and officers may act up to Officer.
-fn ranked_steve_k(settings: Settings) -> (Core, Instant) {
+pub(super) fn ranked_steve_k(settings: Settings) -> (Core, Instant) {
     let mut kept = ranked_kept();
     kept.player_names[0].name = "_Steve_K_".into();
     let (mut core, now) = ready_core_with((settings, kept));
@@ -209,7 +202,7 @@ fn a_kicks_question_and_name_check_escape_the_name() {
     };
     assert_eq!(
         question.sections,
-        ["**Kick**\nKick \\_Steve\\_K\\_? Reason: spam"]
+        ["Do you want to kick **\\_Steve\\_K\\_** from the guild?\n**Reason** · spam"]
     );
     let actions = core.handle(press("confirm:600", "b1"), now);
     let Action::Respond {
@@ -224,10 +217,8 @@ fn a_kicks_question_and_name_check_escape_the_name() {
         core.handle(submit("Alex"), now),
         [Action::Respond {
             interaction: modal_interaction(),
-            response: Response::PrivateCard(answer(
-                "Kick",
-                "That is not the player's name. Type **\\_Steve\\_K\\_** to kick them.",
-                RED
+            response: Response::PrivateCard(refusal_card(
+                "That is not the player's name. Type **\\_Steve\\_K\\_** to kick them."
             )),
         }]
     );
@@ -235,7 +226,7 @@ fn a_kicks_question_and_name_check_escape_the_name() {
         core.handle(submit("_steve_k_"), now)[0],
         Action::Respond {
             interaction: modal_interaction(),
-            response: Response::UpdateCard(answer("Kick", "Kicking **\\_Steve\\_K\\_**…", YELLOW)),
+            response: Response::UpdateCard(said("⏳ Kicking **\\_Steve\\_K\\_**…", YELLOW)),
         }
     );
 }
@@ -262,18 +253,15 @@ fn a_logout_escapes_the_bridge_accounts_name() {
     };
     assert_eq!(
         question.sections,
-        [
-            "**Log out**\nLog out **\\_Bridgy\\_**? Guild chat stops until someone logs in with the new link."
-        ]
+        ["Log out **\\_Bridgy\\_**? Guild chat stops until someone logs in with the new link."]
     );
     core.handle(press("confirm:600", "b1"), now);
     assert_eq!(
         core.handle(submit("_bridgy_"), now)[0],
         Action::Respond {
             interaction: modal_interaction(),
-            response: Response::UpdateCard(answer(
-                "Log out",
-                "Logging out **\\_Bridgy\\_**. The login link follows here and in the log channel.",
+            response: Response::UpdateCard(said(
+                "⏳ Logging out **\\_Bridgy\\_**. The login link follows here and in the log channel.",
                 YELLOW
             )),
         }

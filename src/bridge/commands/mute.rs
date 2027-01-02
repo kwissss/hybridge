@@ -5,11 +5,14 @@ use super::guild::{
     officer, plain, player,
 };
 use super::{Argument, Definition, Kind, PLAYER_OR_EVERYONE};
+use crate::bridge::cards::RED;
 use crate::bridge::durations;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::line_parser::Subject;
+use crate::bridge::mute_sync;
+use crate::bridge::officer_answers::HypixelAnswer;
 
 pub const MUTE: Definition = Definition {
     limit: Some(DailyLimit::Mute),
@@ -28,6 +31,8 @@ pub const MUTE: Definition = Definition {
             },
         ],
         Guild {
+            success: |answer| (muted_text(answer), RED),
+            refusal: not_muted,
             rank: Some(RankChange::Kept),
             player_check: Some(in_guild),
             done: Some("Member muted"),
@@ -65,4 +70,28 @@ fn muted(reply: &Reply) -> bool {
                     && names_player(reply, &Subject::AfterMarker, &[" has muted "])
             }
         }
+}
+
+fn muted_text(answer: &HypixelAnswer) -> Option<String> {
+    let (player, length) = match answer.line.split_once(GUILD_CHAT_MUTED) {
+        Some((_, length)) => ("the guild chat".into(), length),
+        None => {
+            let (_, muted) = answer.line.split_once(" has muted ")?;
+            let (player, length) = muted.split_once(" for ")?;
+            (answer.named(player)?, length)
+        }
+    };
+    let length = durations::in_words(mute_sync::length(length)?);
+    Some(format!("Hybridge muted {player} for {length}."))
+}
+
+fn not_muted(answer: &HypixelAnswer) -> Option<String> {
+    let higher = "You cannot mute a guild member with a higher guild rank!";
+    answer.line.contains(higher).then(|| {
+        format!(
+            "Hybridge can't mute {}, because their guild rank is higher than the rank of the \
+             bridge account.",
+            answer.player()
+        )
+    })
 }

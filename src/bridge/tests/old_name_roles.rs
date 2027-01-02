@@ -3,7 +3,7 @@
 use super::accounts::unlink_slash;
 use super::bans::ban;
 use super::members_page::BRIDGE_ACCOUNT;
-use super::moderation::{officer_slash, slash_interaction};
+use super::moderation::{officer_slash, said, slash_interaction};
 use super::name_changes::{mojang_fails, mojang_names_steve, role_syncs, synced_roles};
 use super::old_name_bridge::{
     Bridge, GUILD_MEMBER, NEW_NAME, Named, STEVE_ON_DISCORD, TOO_OLD, guild_named, guild_of, kept,
@@ -413,10 +413,9 @@ fn an_officer_with_a_rank_ceiling_bans_at_once_while_the_list_has_an_old_name() 
             .handle(officer_slash("ban", &["Steve", "griefing"], "t1"));
         let banned = Action::Respond {
             interaction: slash_interaction("t1"),
-            response: Response::PrivateCard(answer(
-                "Ban",
-                "Banned **Steve**. Reason: griefing",
-                GREEN,
+            response: Response::PrivateCard(said(
+                "Hybridge banned **Steve**.\n**Reason** · griefing",
+                RED,
             )),
         };
         assert_eq!(bridge.actions.first(), Some(&banned), "{case}");

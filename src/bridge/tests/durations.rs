@@ -1,4 +1,4 @@
-use super::moderation::{OFFICER, audit, officer_slash, refused};
+use super::moderation::{OFFICER, audit, officer_slash, refused_officer};
 use super::*;
 
 #[test]
@@ -54,7 +54,7 @@ fn an_unreadable_duration_gets_examples() {
         assert_eq!(
             core.handle(officer_slash("mute", &["Steve", duration], "t1"), now),
             [
-                refused("Mute", UNREADABLE),
+                refused_officer(UNREADABLE),
                 audit("Mute", &command, UNREADABLE, RED)
             ],
             "{duration}"
@@ -64,7 +64,7 @@ fn an_unreadable_duration_gets_examples() {
                 officer_slash("ban", &["Steve", "spam", duration], "t1"),
                 now
             ),
-            [refused("Ban", UNREADABLE)],
+            [refused_officer(UNREADABLE)],
             "{duration}"
         );
     }
@@ -117,7 +117,7 @@ fn mute_names_hypixels_longest_mute() {
         assert_eq!(
             core.handle(officer_slash("mute", &["Steve", duration], "t1"), now),
             [
-                refused("Mute", refusal),
+                refused_officer(refusal),
                 audit("Mute", &command, refusal, RED)
             ],
             "{duration}"

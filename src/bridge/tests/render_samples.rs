@@ -82,7 +82,7 @@ pub(crate) fn link_review_card() -> Panel {
     super::panel::panel_of(&press(&mut core, "skip", &[], now)).clone()
 }
 
-// The question of /logout, with its Confirm and Cancel buttons.
+// The question of /logout, with its Log out and Cancel buttons.
 pub(crate) fn logout_confirmation() -> Card {
     let (mut core, now) = ready_core();
     core.handle(account_login("Bridgy"), now);

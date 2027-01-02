@@ -1,9 +1,9 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use super::chat_line::Invitation;
 use super::commands::approvals::Approval;
-use super::commands::guild::LineError;
+use super::commands::guild::{LineError, Question};
 use super::commands::kick::KICK;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
@@ -13,7 +13,7 @@ use super::in_game::GameLine;
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
-use super::{Action, Card, Core, Kick, PlayerUuid, Press, Rank};
+use super::{Action, Core, Kick, PlayerUuid, Press, Rank};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
 // level, the daily limit, the player's UUID for an invite, a ban, a rank change, or an officer's
@@ -39,7 +39,7 @@ pub(super) struct OfficerAction {
     pub(super) limit: Option<DailyLimit>,
     pub(super) approval: Approval,
     // Asked before the name check, until the officer passes it.
-    pub(super) question: Option<String>,
+    pub(super) question: Option<Question>,
     // Checked against the officer's rank limit, until the officer passes it.
     pub(super) rank: Option<RankAsked>,
     pub(super) work: Work,
@@ -182,15 +182,6 @@ impl OfficerAction {
         self.player = name;
     }
 
-    // The answer to the officer, where it goes, and the audit entry.
-    pub(super) fn answer(self, outcome: Outcome, at: SystemTime) -> (Option<Reply>, Card, Action) {
-        let (reply, color) = outcome.reply();
-        let reply = reply.to_string();
-        let audit = self.entry(&reply, color, Some(at));
-        let card = Card::titled(self.definition.title, &reply, color);
-        (self.reply, card, audit)
-    }
-
     // What the second officer sees once their approval starts the action.
     pub(super) fn running(&self) -> String {
         let approver = match self.approval {
@@ -215,6 +206,11 @@ impl EntryCommand for OfficerAction {
         self.player_uuid()
     }
 
+    // The answer to the officer has its own words for Hypixel's line.
+    fn explains(&self) -> bool {
+        false
+    }
+
     // Nobody waits for one kick of the purge.
     fn by_officer(&self) -> bool {
         !matches!(self.reply, Some(Reply::Purge))
@@ -237,13 +233,18 @@ impl EntryCommand for OfficerAction {
         if matches!(self.reply, Some(Reply::Purge)) {
             return core.purge_answered(*self, outcome, now);
         }
+        let line = outcome.text().to_string();
+        let explain = guild::of(self.definition).explain;
+        let outcome = outcome.map(|line| explain(&self.player, line));
+        let card = core.outcome_card(&self, &line, &outcome);
         let saved = core.keep_invite(&self, &outcome, now);
         let ended = core.invited_from_card(&self, &outcome);
         if !matches!(outcome, Outcome::Answered(_)) {
             core.left_open(&self);
         }
-        let (reply, card, audit) = self.answer(outcome, core.wall_time(now));
-        let answer = reply.and_then(|reply| core.answer_officer(reply, card));
+        let (reply, color) = outcome.reply();
+        let audit = self.entry(&reply.to_string(), color, Some(core.wall_time(now)));
+        let answer = (self.reply).and_then(|reply| core.answer_officer(reply, card));
         (answer.into_iter())
             .chain([audit])
             .chain(saved)

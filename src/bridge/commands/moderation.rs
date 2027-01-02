@@ -5,7 +5,6 @@ use std::time::Instant;
 use super::accept::ACCEPT;
 use super::approvals::PendingApproval;
 use super::guild::{self, GuildInput, LineError, RankChange, Second};
-use super::leave::leave_question;
 use crate::bridge::bridge_account::Accept;
 use crate::bridge::cards::RED;
 use crate::bridge::chat_line::Invitation;
@@ -154,7 +153,7 @@ impl Core {
             written = written.replacen(&escaped(first), &format!("<@{member}>"), 1);
         }
         let audit = audit_entry(title, command.officer.asker.id, &written, text, RED);
-        let answer = self.answer_officer(command.reply, commands::failure_card(title, text));
+        let answer = self.answer_officer(command.reply, self.refusal(text));
         answer.into_iter().chain([Action::audit(audit)]).collect()
     }
 
@@ -210,7 +209,6 @@ impl Core {
             ..
         } = command;
         let (player, second) = (input.player, input.second);
-        let question = guild.question.map(|question| question(&player, &second));
         let work = match guild.invites {
             true => Work::Invite {
                 line: Ok(line),
@@ -247,7 +245,7 @@ impl Core {
             lookup,
             reason,
             length,
-            question,
+            question: guild.question,
             rank,
             ..self.asked(definition, &arguments, officer, work)
         };
@@ -275,7 +273,6 @@ impl Core {
             let text = "Hypixel didn't send the guild's name. Run /leave again.";
             return self.leave_failed(&leave, reply, text);
         };
-        leave.question = Some(leave_question(&guild, ""));
         leave.player = guild;
         self.pass_gates(*leave, reply, now)
     }
@@ -286,7 +283,7 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        let card = commands::failure_card(leave.definition.title, text);
+        let card = self.refusal(text);
         let answer = self.answer_officer(reply, card);
         answer.into_iter().chain([leave.audit(text, RED)]).collect()
     }
@@ -325,15 +322,6 @@ impl Core {
         let user = asker.id;
         let command = commands::written(definition, std::slice::from_ref(&player));
         let command = OutsideText::from(command).to_string();
-        let refuse = |text: &str| {
-            vec![
-                Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::PrivateCard(commands::failure_card(definition.title, text)),
-                },
-                Action::audit(audit_entry(definition.title, user, &command, text, RED)),
-            ]
-        };
         let arguments = [player.clone()];
         let reply = Reply::New(interaction.clone());
         let officer = match self.pass_level(definition, asker, &arguments, reply, Some(refusal)) {
@@ -348,11 +336,18 @@ impl Core {
         let Ok(line) = self.guild_line(definition, &player, uuid, "") else {
             return vec![];
         };
-        if !self.connections.minecraft() {
-            return refuse(NOT_CONNECTED);
-        }
-        if let Some(text) = misplaced {
-            return refuse(text);
+        let refused = match self.connections.minecraft() {
+            true => misplaced,
+            false => Some(NOT_CONNECTED),
+        };
+        if let Some(text) = refused {
+            return vec![
+                Action::Respond {
+                    interaction,
+                    response: Response::PrivateCard(self.refusal(text)),
+                },
+                Action::audit(audit_entry(definition.title, user, &command, text, RED)),
+            ];
         }
         let work = Work::InGame(Ok(line));
         let action = OfficerAction {

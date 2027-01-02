@@ -1,6 +1,6 @@
 use super::head_emojis::{head, listed};
 use super::member_card_buttons::{card_line, officer_presses, steve_picked};
-use super::moderation::{OFFICER, button_interaction, officer_slash, press};
+use super::moderation::{OFFICER, button_interaction, officer_slash, press, said};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::*;
 
@@ -71,15 +71,14 @@ pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
     })
 }
 
-pub(super) fn told_to_wait(title: &str) -> Action {
+pub(super) fn told_to_wait() -> Action {
     Action::Respond {
         interaction: Interaction {
             id: NonZeroU64::new(600).unwrap(),
             token: "t1".into(),
         },
-        response: Response::PrivateCard(answer(
-            title,
-            "Another officer must approve this. The request is in <#43>.",
+        response: Response::PrivateCard(said(
+            "⏳ Another officer must approve this. The request is in <#43>.",
             YELLOW,
         )),
     }
@@ -107,10 +106,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
     read_ranks(&mut core, now);
     assert_eq!(
         untagged(core.handle(officer_slash("demote", &["Steve"], "t1"), now)),
-        [
-            told_to_wait("Demote"),
-            waits(600, "Demote", "/demote Steve")
-        ]
+        [told_to_wait(), waits(600, "Demote", "/demote Steve")]
     );
     let now = guild_info_sent(&mut core, now);
     assert_eq!(
@@ -135,7 +131,10 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
         [
             Action::EditResponse {
                 interaction: button_interaction("b9"),
-                card: answer("Demote", DEMOTED, GREEN)
+                card: said(
+                    "Hybridge demoted **[VIP] Steve** from Officer to Member.",
+                    RED
+                )
             },
             approved_entry("Member demoted", DEMOTED, Some(STEVE), "", 4),
         ]
@@ -405,7 +404,7 @@ fn a_demote_from_the_member_card_waits_for_approval_too() {
     let pressed = untagged(officer_presses(&mut core, "demote", later));
     assert_eq!(
         card_line(super::panel::panel_of(&pressed)),
-        "**Demote** · Another officer must approve this. The request is in <#43>."
+        "⏳ Another officer must approve this. The request is in <#43>."
     );
     let [
         _,
@@ -439,7 +438,7 @@ fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
     assert_eq!(
         untagged(core.handle(officer_slash("setrank", &["Steve", "Member"], "t1"), now)),
         [
-            told_to_wait("Set Rank"),
+            told_to_wait(),
             waits(600, "Set Rank", "/setrank Steve Member")
         ]
     );

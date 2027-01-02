@@ -1,7 +1,7 @@
 use super::daily_limits::counted;
 use super::moderation::{
-    KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
-    result, slash_interaction, submit,
+    KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, question,
+    refusal_card, refused_officer, result, result_refused, said, slash_interaction, submit,
 };
 use super::other_guild::guild_saved;
 use super::panel::{PANEL, member_press, panel_of};
@@ -34,25 +34,6 @@ fn ban_audit(reason: &str, ends: &str) -> Action {
     entry("Player banned", "", GREEN, Some(STEVE), &facts)
 }
 
-fn confirm_buttons(id: u64) -> Vec<Button> {
-    vec![
-        Button {
-            id: format!("confirm:{id}"),
-            label: "Confirm",
-            danger: true,
-            emoji: None,
-            disabled: false,
-        },
-        Button {
-            id: format!("cancel:{id}"),
-            label: "Cancel",
-            danger: false,
-            emoji: None,
-            disabled: false,
-        },
-    ]
-}
-
 #[test]
 fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     let ceiling = Kept {
@@ -82,14 +63,12 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
             })),
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
-                card: Card {
-                    buttons: confirm_buttons(600),
-                    ..answer(
-                        "Kick",
-                        "Banned **Steve**. Reason: griefing\nKick Steve now?",
-                        YELLOW
-                    )
-                }
+                card: question(
+                    600,
+                    "kick",
+                    "Kick",
+                    "Hybridge banned **Steve**, but they're still in the guild. Do you want to kick them now?\n**Reason** · griefing"
+                )
             },
             Action::Save(Part::Bans(vec![Ban {
                 left_to_officer: true,
@@ -113,14 +92,18 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
         [
             Action::Respond {
                 interaction: modal_interaction(),
-                response: Response::UpdateCard(answer("Kick", "Kicking **Steve**…", YELLOW)),
+                response: Response::UpdateCard(said("⏳ Kicking **Steve**…", YELLOW)),
             },
             Action::SendInGame(format!("g kick {STEVE} griefing")),
         ]
     );
     assert_eq!(
         core.handle(line(KICKED), later)[0],
-        result(modal_interaction(), "Kick", KICKED, GREEN)
+        result(
+            modal_interaction(),
+            "Hybridge kicked **[VIP] Steve** from the guild.",
+            RED
+        )
     );
 }
 
@@ -263,10 +246,9 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
             steve_stored(),
             Action::EditResponse {
                 interaction: press_interaction("f1"),
-                card: answer(
-                    "Ban",
-                    "Banned **Steve** until <t:1702592002:f>. Reason: spam",
-                    GREEN
+                card: said(
+                    "Hybridge banned **Steve** until <t:1702592002:f>.\n**Reason** · spam",
+                    RED
                 )
             },
             Action::Save(Part::Bans(vec![ban("spam", Some(wall(2_592_002)))])),
@@ -305,8 +287,7 @@ fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
             deferred_privately("t3"),
             result(
                 slash_interaction("t3"),
-                "Unban",
-                "Lifted the ban of **Steve**.",
+                "Hybridge lifted the ban of **Steve**.",
                 GREEN
             ),
             Action::Save(Part::Bans(vec![])),
@@ -317,12 +298,7 @@ fn an_officer_lifts_a_ban_on_the_page_or_with_unban() {
         core.handle(officer_slash("unban", &["steve"], "t4"), now),
         [
             deferred_privately("t4"),
-            result(
-                slash_interaction("t4"),
-                "Unban",
-                "Steve is not banned.",
-                RED
-            ),
+            result_refused(slash_interaction("t4"), "**Steve** is not banned."),
         ]
     );
 }
@@ -332,8 +308,7 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
     let (mut core, now) = ready_core();
     assert_eq!(
         core.handle(officer_slash("ban", &["Steve", "spam", "30x"], "t1"), now),
-        [refused(
-            "Ban",
+        [refused_officer(
             "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
         )]
     );
@@ -347,7 +322,7 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
     assert_eq!(
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
-            result(slash_interaction("t2"), "Ban", reply, RED),
+            result_refused(slash_interaction("t2"), reply),
             entry(
                 "Ban",
                 reply,
@@ -365,7 +340,7 @@ fn a_ban_needs_a_known_player_and_a_valid_duration() {
     let long = "a".repeat(250);
     assert_eq!(
         core.handle(officer_slash("ban", &["Steve", &long], "t1"), now),
-        [refused("Ban", "The reason is too long.")]
+        [refused_officer("The reason is too long.")]
     );
 }
 
@@ -380,7 +355,7 @@ fn a_member_refused_a_ban_leaves_an_audit_entry() {
     assert_eq!(
         core.handle(attempt, now),
         [
-            refused("Not allowed", text),
+            refused_officer(text),
             audit("Ban", "/ban Steve spam", text, RED),
         ]
     );
@@ -475,7 +450,7 @@ fn an_officer_role_without_ban_and_unban_cannot_use_them_on_the_page() {
     let refusal = |token: &str, text: &str| {
         vec![Action::Respond {
             interaction: press_interaction(token),
-            response: Response::PrivateCard(answer("Not allowed", text, RED)),
+            response: Response::PrivateCard(refusal_card(text)),
         }]
     };
     let lifted = core.handle(officer(&format!("bans:remove:{STEVE}"), &[], "b1"), now);
