@@ -557,7 +557,7 @@ pub(super) const ROWS: &[Row] = &[
             let to = members_of(player)(12);
             chips(player, &format!("!pay {to} all"), &[])
         },
-        &["{player} paid {12} 127,456,789,012 chips, and now has 0."],
+        &["{player} paid 127,456,789,012 chips to {12}, and now has 0."],
     ),
     (
         "bet",

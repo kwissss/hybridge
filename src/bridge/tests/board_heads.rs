@@ -54,7 +54,7 @@ fn digit(letter: char) -> f64 {
 }
 
 // The places of the rows, each with the width of its digits, its spaces, and how many it has.
-fn widths(rows: &str) -> Vec<(u32, f64, f64, usize)> {
+pub(super) fn widths(rows: &str) -> Vec<(u32, f64, f64, usize)> {
     let rows = rows.lines().map(|row| {
         let (place, _) = row.split_once(' ').unwrap();
         let place = place.strip_prefix('#').unwrap();
@@ -72,7 +72,7 @@ fn widths(rows: &str) -> Vec<(u32, f64, f64, usize)> {
 
 // The heads can stand in one line only if some width is within 0.05 em of each row's, and it is
 // at least the one of the widest place.
-fn stands_in_one_line(rows: &[(u32, f64, f64, usize)]) {
+pub(super) fn stands_in_one_line(rows: &[(u32, f64, f64, usize)]) {
     let total = |row: &(u32, f64, f64, usize)| row.1 + row.2;
     let least = rows.iter().map(total).fold(f64::MAX, f64::min);
     let most = rows.iter().map(total).fold(0.0, f64::max);

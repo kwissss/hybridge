@@ -60,6 +60,7 @@ fn eight_ball(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action
         line: format!(", {}", sentence(&answer.words)),
         card: format!(", {}", sentence(&answer.shown)),
         has_result: false,
+        small: None,
     };
     self::answer(core, invocation, rest, GREEN)
 }

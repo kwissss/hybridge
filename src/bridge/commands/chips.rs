@@ -2,14 +2,13 @@
 use std::time::Instant;
 
 use super::daily::DAILY;
-use super::fun::{Random, answered, fun, refused};
+use super::fun::{AfterName, Random, answer, fun, refused};
 use super::{Argument, Category, Definition, Invocation, Kind, Switch};
 use crate::bridge::answer_style::thousands;
-use crate::bridge::bold::{bold, without_bold};
-use crate::bridge::cards::GREEN;
+use crate::bridge::bold::bold;
+use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::directory::Player;
-use crate::bridge::discord_text::OutsideText;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Key, Settings};
+use crate::bridge::{Action, Core, Key, Settings};
 
 pub(super) const AMOUNT: Argument = Argument {
     name: "amount",
@@ -54,10 +53,14 @@ pub(super) fn bold_count(chips: u64) -> String {
     format!("{} {}", bold(thousands(chips)), noun(chips))
 }
 
-// An answer whose card shows the same text as the line.
-pub(super) fn same_answer(title: &str, line: String) -> CommandAnswer {
-    let shown = OutsideText::from(without_bold(&line)).to_string();
-    CommandAnswer::new(line, Card::titled(title, &shown, GREEN))
+// An answer about a change of the chips, with what the player did, such as " got 250 chips". The
+// line in the game ends with the new balance, and Discord has it in small text.
+pub(super) fn with_balance(did: &str, balance: u64) -> AfterName {
+    AfterName {
+        line: format!("{did}, and now has {}.", thousands(balance)),
+        small: Some(format!("now has {}.", count(balance))),
+        ..AfterName::result(&format!("{did}."))
+    }
 }
 
 // Why a command takes no chips.
@@ -146,13 +149,13 @@ pub(super) fn play(
     let Outcome { did, times } = game(&mut core.random);
     let returned = stake.saturating_mul(times);
     let (balance, save) = core.settle_bet(player.uuid, stake, returned);
-    let result = match times {
-        0 => format!("lost {}", bold_count(stake)),
-        1 => "got the bet back".into(),
-        _ => format!("won {}", bold_count(returned - stake)),
+    let (result, color) = match times {
+        0 => (format!("lost {}", bold_count(stake)), RED),
+        1 => ("got the bet back".into(), YELLOW),
+        _ => (format!("won {}", bold_count(returned - stake)), GREEN),
     };
-    let rest = format!(" {did} and {result}, and now has {}.", thousands(balance));
+    let rest = with_balance(&format!(" {did} and {result}"), balance);
     let mut actions = vec![save];
-    actions.extend(answered(core, invocation, &rest));
+    actions.extend(answer(core, invocation, rest, color));
     actions
 }

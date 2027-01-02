@@ -2,7 +2,6 @@ use super::dice_rolls::{answers, side};
 use super::fun::{numbers, steve_types};
 use super::interaction_answers::slash_with;
 use super::members_page::{feed, list_of, listed};
-use super::next_ranks::answer_card;
 use super::panel::{open, panel_press};
 use super::player_links::{directory_knows, link, uuid_for};
 use super::*;
@@ -399,7 +398,7 @@ fn chips_that_turn_on_pay_only_from_then_on() {
 }
 
 #[test]
-fn the_board_and_a_balance_show_the_chips_in_the_game_and_on_discord() {
+fn the_board_and_a_balance_show_the_chips_in_the_game() {
     let rows = || {
         vec![
             account("Steve", 1_250),
@@ -418,13 +417,6 @@ fn the_board_and_a_balance_show_the_chips_in_the_game_and_on_discord() {
     ] {
         assert_eq!(steve(rows(), &[], typed).0, expected);
     }
-    let (mut core, now) = chips_core(on(), &MEMBERS, rows(), &[]);
-    let card = answer_card(core.handle(slash_with(OTHER_CHANNEL, "baltop", &[]), now));
-    let board = "#1 Alex · 40,000 chips\n#2 Bob · 1,250 chips\n#2 Steve · 1,250 chips\n\
-                 -# Only players who have earned or used chips are on the board.";
-    assert_eq!(card, answer("Most chips", board, GREEN));
-    let card = answer_card(core.handle(slash_with(OTHER_CHANNEL, "balance", &[""]), now));
-    assert_eq!(card, answer("Balance", "Steve has 1,250 chips.", GREEN));
     let nobody = "Nobody has used chips yet. Start with !daily.";
     assert_eq!(steve(vec![], &[], "!baltop").0, nobody);
 }

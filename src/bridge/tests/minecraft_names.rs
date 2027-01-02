@@ -262,11 +262,8 @@ fn a_fun_command_shows_the_minecraft_name_in_its_line_and_its_answer() {
             let bob = if on { "Bob" } else { "unknown" };
             let text = format!("{name}, I pick @{bob}.");
             let shown = text.replace('@', "\\@");
-            assert_eq!(
-                actions[0],
-                reply("t1", answer("Pick", &shown, GREEN), false),
-                "{label}"
-            );
+            let card = super::fun::plain_card(&actions);
+            assert_eq!(card, (shown, GREEN), "{label}");
             let sent = sends_over_time(&mut core, actions, now);
             let expected = [gc(&format!("{name}: /pick @{bob}, @{bob}")), gc(&text)];
             let expected = expected.into_iter().filter(|_| channel == GUILD_CHANNEL);

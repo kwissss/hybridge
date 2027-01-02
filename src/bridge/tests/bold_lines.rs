@@ -1,6 +1,6 @@
 // The line of each command in the bridge channel, with its bold parts, as
 // docs/standards/answers.md gives them. The game gets the same line without them, and
-// live_answers.rs has the answers whose text differs there.
+// live_answers.rs and game_looks.rs have the answers whose text differs there.
 use super::auto_ranks::rule;
 use super::bestiary::families;
 use super::chips::{account, chips_core, on};
@@ -211,41 +211,15 @@ fn the_dice_stats_show_the_profit_and_the_place_in_bold_and_the_board_its_names(
 
 #[test]
 fn a_chips_command_shows_the_players_and_the_number_in_bold() {
-    for (script, command, expected) in [
-        (vec![], "!balance", "**Steve** has **500** chips."),
+    for (command, expected) in [
+        ("!balance", "**Steve** has **500** chips."),
         (
-            vec![],
-            "!daily",
-            "**Steve** got **250** chips, and now has 750.",
-        ),
-        (
-            vec![(2, 0)],
-            "!bet flip 100",
-            "**Steve** flipped **heads** and won **100** chips, and now has 600.",
-        ),
-        (
-            vec![(2, 1)],
-            "!bet flip 1",
-            "**Steve** flipped **tails** and lost **1** chip, and now has 499.",
-        ),
-        (
-            vec![(6, 2), (6, 0), (6, 2)],
-            "!slots 100",
-            "**Steve** spun **Gold**, **Coal**, **Gold** and got the bet back, and now has 500.",
-        ),
-        (
-            vec![],
-            "!pay Bob 200",
-            "**Steve** paid **Bob** **200** chips, and now has 300.",
-        ),
-        (
-            vec![],
             "!baltop",
             "Most chips of those who used them, #1 **Alex** 40K",
         ),
     ] {
         let rows = vec![account("Alex", 40_000)];
-        let (mut core, now) = chips_core(on(), &["Steve", "Alex", "Bob"], rows, &script);
+        let (mut core, now) = chips_core(on(), &["Steve", "Alex", "Bob"], rows, &[]);
         let actions = core.handle(steve_types(command), now);
         assert_shown(&mut core, actions, now, expected);
     }
