@@ -130,6 +130,7 @@ fn an_expired_code_tells_each_admin_to_press_log_in_again_without_a_problem_aler
         RED,
     );
     let notice = Action::Alert {
+        tag: None,
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::LoginExpired,
         role: None,

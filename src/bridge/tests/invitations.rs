@@ -46,6 +46,7 @@ pub(super) fn was_in_a_guild() -> Kept {
 
 fn invitation_alert() -> Action {
     Action::Alert {
+        tag: None,
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::Invitation,
         role: None,
@@ -351,6 +352,7 @@ fn invitations_from_while_offline_ask_admins_one_by_one() {
 
 fn other_invitation_alert() -> Action {
     Action::Alert {
+        tag: None,
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::Invitation,
         role: None,

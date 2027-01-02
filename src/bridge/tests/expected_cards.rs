@@ -11,6 +11,7 @@ pub(super) fn notice(text: &str) -> Action {
 
 pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {
     Action::Alert {
+        tag: None,
         channel: Some(LOG_CHANNEL),
         kind,
         role: None,

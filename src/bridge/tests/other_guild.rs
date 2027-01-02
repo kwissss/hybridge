@@ -326,6 +326,7 @@ pub(super) const CONFIRM: &str = "guild-confirm:MyGuild";
 
 fn question() -> Action {
     Action::Alert {
+        tag: None,
         channel: Some(LOG_CHANNEL),
         kind: AlertKind::OtherGuild,
         role: None,

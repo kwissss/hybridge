@@ -17,6 +17,7 @@ fn an_invitation_shows_the_inviter_and_its_button_accepts_the_hinted_name() {
     assert_eq!(
         core.handle(line(OTHER_NAME), now),
         [Action::Alert {
+            tag: None,
             channel: Some(LOG_CHANNEL),
             kind: AlertKind::Invitation,
             role: None,

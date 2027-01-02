@@ -385,6 +385,7 @@ fn the_connection_cards_show_the_online_and_offline_marks() {
         alerts_and_posts(core.handle(Event::Connected(Side::Discord), now)),
         [
             Action::Alert {
+                tag: None,
                 channel: Some(LOG_CHANNEL),
                 kind: AlertKind::BackOnline,
                 role: None,

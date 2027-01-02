@@ -122,6 +122,7 @@ fn a_log_channel_without_access_gets_nothing_and_gets_the_status_card_once_the_b
     assert_eq!(
         problem,
         [Action::Alert {
+            tag: None,
             channel: None,
             kind: AlertKind::Problem,
             role: None,
