@@ -11,6 +11,7 @@ pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 mod bet;
 pub(super) mod bingo;
+mod boo;
 pub(super) mod boop;
 mod calc;
 mod calc_sum;
@@ -40,7 +41,9 @@ mod dragons;
 mod eight_ball;
 pub(super) mod essence;
 mod events;
+mod experience_days;
 mod faction;
+mod fairy_souls;
 mod fetchur;
 pub(super) mod fire_sale;
 mod fishing;
@@ -125,6 +128,7 @@ mod slow;
 mod status;
 mod timed_list;
 mod top;
+mod top_today;
 mod top_week;
 mod traps;
 mod trees;
@@ -137,9 +141,9 @@ mod weather_islands;
 
 use std::num::NonZeroU64;
 
-use super::Card;
 use super::cards::RED;
 pub use super::directory::valid_player_name;
+use super::{CONFIG, Card};
 pub(super) use definition::CORRECTION_COOLDOWN;
 pub use definition::{
     Argument, Category, Definition, GameHelp, Invocation, Kind, Level, ModerationCommand, Query,
@@ -201,6 +205,7 @@ const COMMANDS: &[Definition] = &[
     trees::TREES,
     forge::FORGE,
     fetchur::FETCHUR,
+    fairy_souls::FAIRY_SOULS,
     coleweight::COLEWEIGHT,
     coleweight_top::COLEWEIGHT_TOP,
     competition::COMPETITION,
@@ -219,6 +224,7 @@ const COMMANDS: &[Definition] = &[
     fire_sale::FIRE_SALE,
     weather::WEATHER,
     boop::BOOP,
+    boo::BOO,
     eight_ball::EIGHT_BALL,
     coinflip::COINFLIP,
     dice::DICE,
@@ -307,6 +313,19 @@ pub fn find(name: &str) -> Option<&'static Definition> {
             .chain(definition.other_names)
             .any(|known| known.eq_ignore_ascii_case(name))
     })
+}
+
+// A name for a trace, which never holds what a member typed. It names also a command that the chat
+// does not take.
+pub fn fixed_name(name: &str) -> &'static str {
+    let only_slash = || {
+        [CONFIG, raw::RAW.name]
+            .into_iter()
+            .find(|known| known.eq_ignore_ascii_case(name))
+    };
+    (find(name).map(|definition| definition.name))
+        .or_else(only_slash)
+        .unwrap_or("unknown")
 }
 
 // The command that a name with the prefix runs, and the first argument if the name is one.

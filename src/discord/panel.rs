@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use tracing::debug;
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
-use twilight_http::Client;
 use twilight_model::application::interaction::Interaction as DiscordInteraction;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::gateway::payload::incoming::{GuildDelete, Ready};
@@ -15,7 +14,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
 use super::application::Application;
-use super::http::{read_answer_counted, send_counted};
+use super::http::{CurrentClient, read_answer_counted, send_counted};
 use super::panel_components::{components, form_data, panel_data, text};
 use super::post::{open_dm, outcome};
 use crate::bridge::{
@@ -184,12 +183,12 @@ pub enum Dm {
 
 // Panels need no heads, so they get a poster of their own.
 pub struct PanelPoster {
-    client: Arc<Client>,
+    client: Arc<CurrentClient>,
     application: Arc<Application>,
 }
 
 impl PanelPoster {
-    pub fn new(client: Arc<Client>, application: Arc<Application>) -> Self {
+    pub fn new(client: Arc<CurrentClient>, application: Arc<Application>) -> Self {
         Self {
             client,
             application,

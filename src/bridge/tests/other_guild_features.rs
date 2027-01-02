@@ -333,8 +333,11 @@ fn the_guild_data_of_the_other_guild_is_no_failed_read() {
     world.wait(10);
     let mut actions = top(&mut world.core, "week", "t2", world.now);
     actions.extend(world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, CARL])));
-    let shown = answers(&actions).join("\n");
-    assert!(shown.contains("The guild data is from"), "{actions:?}");
+    let small = super::top_week::shown(&actions, "t2").sections.pop();
+    assert!(
+        small.is_some_and(|small| small.starts_with("-# Updated <t:")),
+        "{actions:?}"
+    );
 }
 
 #[test]

@@ -1,3 +1,5 @@
+use super::worst_name_rows::known;
+use super::worst_names::{Asked, Row, types};
 use super::*;
 
 // From research of Hypixel's answer to /boop, not captured.
@@ -297,3 +299,12 @@ fn a_queued_boop_that_waits_15_seconds_while_connected_fails() {
     let boop = Action::SendInGame("boop alex".into());
     assert!(!sent.contains(&boop), "{sent:?}");
 }
+
+fn boop(player: &str) -> Asked {
+    let (core, now) = settled_core_with(known(player));
+    let booped = line(&format!("To [MVP+] {player}: Boop!"));
+    let question = types(player, &format!("!boop {player}"));
+    (core, now, vec![question, booped])
+}
+
+pub(super) const BOOP_ROWS: &[Row] = &[("boop", boop, &["Booped {player}."])];

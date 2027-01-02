@@ -82,6 +82,10 @@ pub(super) fn stands_in_one_line(rows: &[(u32, f64, f64, usize)]) {
     assert!(rows.iter().all(|row| row.3 <= 4), "{rows:?}");
 }
 
+pub(super) fn stand_in_one_line(rows: &str) {
+    stands_in_one_line(&widths(rows));
+}
+
 // Every place of a full guild, over the pages of the full standings.
 #[test]
 fn the_heads_stand_in_one_line_on_each_page_with_at_most_four_spaces() {
@@ -110,7 +114,7 @@ fn the_medals_have_no_narrow_spaces_and_the_places_below_them_have_one_line() {
     stands_in_one_line(&widths(&card.sections[1].replace("-# ", "")));
 }
 
-fn uploads(actions: &[Action]) -> Vec<PlayerUuid> {
+pub(super) fn uploads(actions: &[Action]) -> Vec<PlayerUuid> {
     let uploads = actions.iter().filter_map(|action| match action {
         Action::UploadHeadEmoji { uuid, .. } => Some(*uuid),
         _ => None,
