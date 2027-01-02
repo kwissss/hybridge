@@ -1,5 +1,5 @@
 use super::member_card_buttons::{card_line, officer_presses, steve_picked};
-use super::moderation::{OFFICER, button_interaction, officer_slash, press, said};
+use super::moderation::{OFFICER, officer_slash, press, refusal_card, said};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::*;
 
@@ -43,35 +43,62 @@ pub(super) fn pressed(token: &str, response: Response) -> Action {
     }
 }
 
-pub(super) fn waits(id: u64, title: &str, command: &str) -> Action {
-    untagged_post(Post::Card {
-        channel: OFFICER_CHANNEL,
-        card: Card {
-            buttons: vec![
-                Button {
-                    id: format!("approve:{id}"),
-                    label: "Approve",
-                    kind: ButtonKind::Red,
-                    emoji: None,
-                    disabled: false,
-                },
-                Button {
-                    id: format!("deny:{id}"),
-                    label: "Deny",
-                    kind: ButtonKind::Grey,
-                    emoji: None,
-                    disabled: false,
-                },
-            ],
-            ..answer(
-                title,
-                &format!(
-                    "<@7> asks for {command}. Another officer can approve it until <t:1700086402:f>."
-                ),
-                YELLOW,
-            )
-        },
-    })
+// The request of an officer's action on Steve, as it is 2 seconds after the wall start.
+pub(super) fn waits(id: u64, heading: &str, facts: &str) -> Action {
+    let button = |verb: &str, label, kind| Button {
+        id: format!("{verb}:{id}"),
+        label,
+        kind,
+        emoji: None,
+        disabled: false,
+    };
+    let text = format!(
+        "### {heading}\n{facts}Another officer has to approve this.\n-# Requested by <@7> · Expires <t:1700086402:R>"
+    );
+    let card = Card {
+        buttons: vec![
+            button("approve", "Approve", ButtonKind::Green),
+            button("deny", "Deny", ButtonKind::Red),
+        ],
+        ..untitled(&text, YELLOW)
+    };
+    let channel = OFFICER_CHANNEL;
+    known(untagged_post(Post::Card { channel, card }), STEVE)
+}
+
+const REQUEST: MessageRef = MessageRef {
+    channel: OFFICER_CHANNEL,
+    message: NonZeroU64::new(4000).unwrap(),
+};
+
+// The edit of the request on Steve, whose message has the name from `posted_request`. Only an
+// end turns the buttons off.
+pub(super) fn request_edit(text: &str, color: u32, ended: bool) -> Action {
+    let edit = Action::EditMessage {
+        message: REQUEST,
+        card: untitled(text, color),
+        enabled: !ended,
+        pings: Vec::new(),
+    };
+    known(edit, STEVE)
+}
+
+pub(super) fn posted_request(core: &mut Core, asked: &[Action], now: Instant) {
+    core.handle(posted(asked, Some(REQUEST)), now);
+}
+
+fn no_requests() -> Action {
+    Action::Save(Part::PendingApprovals(vec![]))
+}
+
+// The answer to a press that the card, and no message of its own, answers.
+pub(super) fn taken(token: &str) -> Action {
+    pressed(token, Response::Unchanged)
+}
+
+// The private answer to a press that the bridge refuses.
+fn refused_press(token: &str, text: &str) -> Action {
+    pressed(token, Response::PrivateCard(refusal_card(text)))
 }
 
 pub(super) fn told_to_wait() -> Action {
@@ -102,9 +129,11 @@ pub(super) fn approved_kick(reason: &str, at: u64) -> Action {
 fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
+    let asked = core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    posted_request(&mut core, &asked, now);
     assert_eq!(
-        untagged(core.handle(officer_slash("demote", &["Steve"], "t1"), now)),
-        [told_to_wait(), waits(600, "Demote", "/demote Steve")]
+        untagged(asked),
+        [told_to_wait(), waits(600, "Demote Steve?", "")]
     );
     let now = guild_info_sent(&mut core, now);
     assert_eq!(
@@ -113,14 +142,13 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
             now
         ),
         [
-            pressed(
-                "b9",
-                Response::UpdateCard(answer(
-                    "Demote",
-                    "<@9> approved it. Running /demote Steve…",
-                    YELLOW
-                ))
+            taken("b9"),
+            request_edit(
+                "### Demoting Steve\n-# Requested by <@7> · Approved by <@9> <t:1700000004:R>",
+                YELLOW,
+                false
             ),
+            no_requests(),
             Action::SendInGame(format!("g demote {STEVE}")),
         ]
     );
@@ -134,13 +162,11 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
     assert_eq!(
         without_last_seen(core.handle(line(DEMOTED), now))[..2],
         [
-            Action::EditResponse {
-                interaction: button_interaction("b9"),
-                card: said(
-                    "Hybridge demoted **[VIP] Steve** from Officer to Member.",
-                    RED
-                )
-            },
+            request_edit(
+                "### Hybridge demoted [VIP] Steve\n-# Requested by <@7> · Approved by <@9> <t:1700000004:R>",
+                RED,
+                true
+            ),
             log_entry("📈", "Member demoted", RED, Some(STEVE), &facts, 4),
         ]
     );
@@ -151,29 +177,19 @@ fn the_officer_who_asked_cannot_answer_their_own_request() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
     core.handle(officer_slash("demote", &["Steve"], "t1"), now);
-    let own = || {
-        Response::PrivateCard(answer(
-            "Approval",
-            "Another officer or an admin must answer your request.",
-            RED,
-        ))
-    };
+    let own = "Another officer or an admin must answer your request.";
     for button in ["approve:600", "deny:600"] {
         assert_eq!(
             core.handle(press_by(button, OFFICER.get(), OFFICER_ROLE, "b1"), now),
-            [pressed("b1", own())]
+            [refused_press("b1", own)]
         );
     }
     // A member without a staff role sees the officer channel only by mistake.
     assert_eq!(
         core.handle(press_by("approve:600", SECOND_OFFICER, 99, "b2"), now),
-        [pressed(
+        [refused_press(
             "b2",
-            Response::PrivateCard(answer(
-                "Approval",
-                "Only officers and admins can answer this request.",
-                RED
-            ))
+            "Only officers and admins can answer this request."
         )]
     );
     // An admin may answer it.
@@ -216,13 +232,9 @@ fn an_officer_whose_roles_cannot_use_the_command_cannot_answer_its_request() {
     for button in ["approve:600", "deny:600"] {
         assert_eq!(
             core.handle(press_by(button, SECOND_OFFICER, OFFICER_ROLE, "b1"), now),
-            [pressed(
+            [refused_press(
                 "b1",
-                Response::PrivateCard(answer(
-                    "Approval",
-                    "Your roles can't use /demote, so another officer or an admin must answer this request.",
-                    RED
-                ))
+                "Your roles can't use `/demote`, so another officer or an admin must answer this request."
             )]
         );
     }
@@ -240,16 +252,19 @@ fn an_officer_whose_roles_cannot_use_the_command_cannot_answer_its_request() {
 fn a_denied_request_tells_the_officer_who_asked() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
-    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    let asked = core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    posted_request(&mut core, &asked, now);
     assert_eq!(
         core.handle(
             press_by("deny:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
             now
         ),
         [
-            pressed(
-                "b9",
-                Response::UpdateCard(answer("Demote", "<@9> denied /demote Steve.", RED))
+            taken("b9"),
+            request_edit(
+                "### The demotion of Steve was denied\n-# Requested by <@7> · Denied by <@9> <t:1700000002:R>",
+                RED,
+                true
             ),
             log_entry(
                 "❌",
@@ -264,6 +279,7 @@ fn a_denied_request_tells_the_officer_who_asked() {
                 2
             ),
             told(&[DENIED, REQUESTED]),
+            no_requests(),
         ]
     );
     assert_eq!(
@@ -271,10 +287,7 @@ fn a_denied_request_tells_the_officer_who_asked() {
             press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b8"),
             now
         ),
-        [pressed(
-            "b8",
-            Response::UpdateCard(answer("Approval", "This request ended.", RED))
-        )]
+        [refused_press("b8", "This request already ended.")]
     );
 }
 
@@ -282,7 +295,8 @@ fn a_denied_request_tells_the_officer_who_asked() {
 fn a_request_ends_unanswered_after_24_hours() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
-    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    let asked = core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    posted_request(&mut core, &asked, now);
     sends_over_time(&mut core, Vec::new(), now);
     member_list_came(&mut core, now + Duration::from_secs(86_340));
     assert_eq!(
@@ -296,9 +310,11 @@ fn a_request_ends_unanswered_after_24_hours() {
             end
         ),
         [
-            pressed(
-                "b9",
-                Response::UpdateCard(answer("Approval", "This request ended.", RED))
+            refused_press("b9", "This request already ended."),
+            request_edit(
+                "### The request to demote Steve expired\n-# Requested by <@7> · Expired <t:1700086402:R>",
+                YELLOW,
+                true
             ),
             log_entry(
                 "⌨️",
@@ -316,6 +332,7 @@ fn a_request_ends_unanswered_after_24_hours() {
                 "### Your request in Quiet Harbor Lanterns expired\nNobody approved `/demote Steve` within 24 hours, so it didn't run.",
                 REQUESTED,
             ]),
+            no_requests(),
         ]
     );
     assert_eq!(core.handle(Event::Tick, end), []);
@@ -385,7 +402,7 @@ fn admins_turn_approval_on_for_each_action_on_the_limits_page() {
     let submitted = kick_with_name_check(&mut core, "Steve", 600, now);
     assert_eq!(
         untagged(submitted)[1],
-        waits(800, "Kick", "/kick Steve spam")
+        waits(800, "Kick Steve from the guild?", "**Reason** · spam\n")
     );
 }
 
@@ -412,10 +429,7 @@ fn a_demote_from_the_member_card_waits_for_approval_too() {
     assert_eq!(card.buttons[0].id, "approve:901");
 }
 
-// Steve is an Officer, so /setrank Steve Member demotes him, while a rank above his promotes.
-#[test]
-fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
-    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+pub(super) fn steve_an_officer(core: &mut Core, now: Instant) {
     core.handle(slash("list", 9, "t0"), now);
     let list = members_page::list_of(vec![
         line("                             -- Guild Master --"),
@@ -426,13 +440,17 @@ fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
         line(""),
         line("                             -- Member --"),
     ]);
-    members_page::feed(&mut core, list, now);
+    members_page::feed(core, list, now);
+}
+
+// Steve is an Officer, so /setrank Steve Member demotes him, while a rank above his promotes.
+#[test]
+fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    steve_an_officer(&mut core, now);
     assert_eq!(
         untagged(core.handle(officer_slash("setrank", &["Steve", "Member"], "t1"), now)),
-        [
-            told_to_wait(),
-            waits(600, "Set Rank", "/setrank Steve Member")
-        ]
+        [told_to_wait(), waits(600, "Demote Steve to Member?", "")]
     );
     let later = guild_info_sent(&mut core, now);
     assert_eq!(

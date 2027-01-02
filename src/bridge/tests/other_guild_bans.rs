@@ -48,7 +48,7 @@ fn a_ban_before_the_confirmation_says_that_it_counts_and_asks_about_the_kick_lat
         assert_eq!(ban_cards(&actions), Vec::<String>::new(), "{case}");
         world.handle(press(CONFIRM, ADMIN_ROLE));
         let actions = world.list(list);
-        let card = "**Steve** is banned but still in the guild.\nBanned by <@5>. Reason: griefing";
+        let card = "### Steve is banned but still in the guild\n**Reason** · griefing\n-# Banned by <@5> <t:1700000023:R>";
         assert_eq!(
             ban_cards(&actions),
             Vec::from_iter(asks.then_some(card)),

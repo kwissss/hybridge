@@ -1,11 +1,11 @@
 use super::approvals::{
-    SECOND_OFFICER, approved_kick, kick_with_name_check, name_check, press_by, pressed,
-    told_to_wait, waits, with_approval,
+    SECOND_OFFICER, approved_kick, kick_with_name_check, name_check, posted_request, press_by,
+    request_edit, taken, told_to_wait, waits, with_approval,
 };
+use super::ban_cards::ban_card_at;
 use super::daily_limits::counted;
 use super::moderation::{
-    KICKED, OFFICER, button_interaction, officer_slash, press, question, refusal_card,
-    refused_officer, result_refused, said, slash_interaction,
+    KICKED, OFFICER, officer_slash, press, refused_officer, result_refused, said, slash_interaction,
 };
 use super::*;
 
@@ -15,8 +15,10 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         ready_core_with((with_approval().with_kick_limit(Some(1)), ranked_kept()));
     read_ranks(&mut core, now);
     // The officer confirms the kick first, as without approval.
+    let asked = kick_with_name_check(&mut core, "Steve", 600, now);
+    posted_request(&mut core, &asked, now);
     assert_eq!(
-        untagged(kick_with_name_check(&mut core, "Steve", 600, now)),
+        untagged(asked),
         [
             Action::Respond {
                 interaction: Interaction {
@@ -28,10 +30,10 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                     YELLOW
                 )),
             },
-            waits(800, "Kick", "/kick Steve spam"),
+            waits(800, "Kick Steve from the guild?", "**Reason** · spam\n"),
         ]
     );
-    kick_with_name_check(&mut core, "Steve", 601, now);
+    let second = kick_with_name_check(&mut core, "Steve", 601, now);
     let now = guild_info_sent(&mut core, now);
     assert_eq!(
         core.handle(
@@ -39,29 +41,30 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
             now
         ),
         [
-            pressed(
-                "b9",
-                Response::UpdateCard(answer(
-                    "Kick",
-                    "<@9> approved it. Running /kick Steve spam…",
-                    YELLOW
-                ))
+            taken("b9"),
+            request_edit(
+                "### Kicking Steve\n**Reason for the kick** · spam\n-# Requested by <@7> · Approved by <@9> <t:1700000004:R>",
+                YELLOW,
+                false
             ),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Kick, 4)])),
+            Action::Save(Part::PendingApprovals(vec![])),
             Action::SendInGame(format!("g kick {STEVE} spam")),
         ]
     );
     assert_eq!(
         without_last_seen(core.handle(line(KICKED), now))[..2],
         [
-            Action::EditResponse {
-                interaction: button_interaction("b9"),
-                card: said("Hybridge kicked **[VIP] Steve** from the guild.", RED)
-            },
+            request_edit(
+                "### Hybridge kicked [VIP] Steve from the guild\n**Reason for the kick** · spam\n-# Requested by <@7> · Approved by <@9> <t:1700000004:R>",
+                RED,
+                true
+            ),
             approved_kick("spam", 4),
         ]
     );
     // The second request waited while the first used up the limit.
+    posted_request(&mut core, &second, now);
     let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086404:R>.";
     assert_eq!(
         core.handle(
@@ -69,12 +72,15 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
             now
         ),
         [
-            pressed(
-                "b8",
-                Response::UpdateCard(refusal_card("<@7> reached their daily limit."))
+            taken("b8"),
+            request_edit(
+                "### The kick of Steve failed\n**Reason for the kick** · spam\n**Why** · <@7> reached their daily limit.\n-# Requested by <@7> · Approved by <@9> <t:1700000004:R>",
+                RED,
+                true
             ),
             refusal_at("/kick Steve spam", text, Some(STEVE), 4),
             limit_alert("/kick Steve spam", "1 kick", Some(STEVE), 4),
+            Action::Save(Part::PendingApprovals(vec![])),
         ]
     );
 }
@@ -113,12 +119,17 @@ fn a_ban_of_an_unknown_player_is_refused_before_the_approval_request() {
 }
 
 #[test]
-fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
+fn an_approved_ban_ends_its_request_and_names_both_officers() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
+    let asked = core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
+    posted_request(&mut core, &asked, now);
     assert_eq!(
-        untagged(core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now)),
-        [told_to_wait(), waits(600, "Ban", "/ban Steve griefing")]
+        untagged(asked),
+        [
+            told_to_wait(),
+            waits(600, "Ban Steve from the guild?", "**Reason** · griefing\n")
+        ]
     );
     let ban = Ban {
         uuid: STEVE,
@@ -130,28 +141,17 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
         accounts: [].into(),
     };
     assert_eq!(
-        core.handle(
+        untagged(core.handle(
             press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
             now
-        ),
+        )),
         [
-            pressed(
-                "b9",
-                Response::UpdateCard(answer(
-                    "Ban",
-                    "<@9> approved it. Running /ban Steve griefing…",
-                    YELLOW
-                ))
+            taken("b9"),
+            request_edit(
+                "### Hybridge banned Steve from the guild\n**Reason for the ban** · griefing\n**Until** · No end\n-# Requested by <@7> · Approved by <@9> <t:1700000002:R>",
+                RED,
+                true
             ),
-            Action::EditResponse {
-                interaction: button_interaction("b9"),
-                card: question(
-                    700,
-                    "kick",
-                    "Kick",
-                    "Hybridge banned **Steve**, but they're still in the guild. Do you want to kick them now?\n**Reason** · griefing"
-                )
-            },
             Action::Save(Part::Bans(vec![ban])),
             log_entry(
                 "🚫",
@@ -168,22 +168,9 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
                 2
             ),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
+            Action::Save(Part::PendingApprovals(vec![])),
+            ban_card_at(2),
         ]
-    );
-    // The approved ban brings its kick along, which needs no second request.
-    let now = guild_info_sent(&mut core, now);
-    core.handle(
-        press_by("confirm:700", SECOND_OFFICER, OFFICER_ROLE, "b8"),
-        now,
-    );
-    let submitted = core.handle(name_check(700, 900, "m9", "Steve"), now);
-    assert_eq!(
-        sends(submitted),
-        [Action::SendInGame(format!("g kick {STEVE} griefing"))]
-    );
-    assert_eq!(
-        core.handle(line(KICKED), now)[1],
-        approved_kick("griefing", 4)
     );
 }
 
@@ -197,7 +184,7 @@ fn the_kick_after_a_ban_without_approval_needs_its_own() {
     let submitted = core.handle(name_check(600, 800, "m1", "Steve"), now);
     assert_eq!(
         untagged(submitted)[1],
-        waits(800, "Kick", "/kick Steve griefing")
+        waits(800, "Kick Steve from the guild?", "**Reason** · griefing\n")
     );
 }
 
@@ -218,9 +205,10 @@ fn the_approved_kick_after_a_ban_keeps_the_banned_player() {
     core.handle(banning, now);
     core.handle(press("confirm:600", "b1"), now);
     let submitted = core.handle(name_check(600, 800, "m1", "Steve"), now);
+    posted_request(&mut core, &submitted, now);
     assert_eq!(
         untagged(submitted)[1],
-        waits(800, "Kick", "/kick Steve griefing")
+        waits(800, "Kick Steve from the guild?", "**Reason** · griefing\n")
     );
     let now = guild_info_sent(&mut core, now);
     let approved = press_by("approve:800", SECOND_OFFICER, OFFICER_ROLE, "b9");

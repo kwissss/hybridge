@@ -1,8 +1,13 @@
 use super::approvals::{SECOND_OFFICER, name_check, press_by, pressed};
-use super::moderation::{KICKED, officer_slash, press, refusal_card, submit, updated};
+use super::moderation::{KICKED, officer_slash, press, refusal_card, submit};
 use super::*;
 
-pub(super) fn ban_card() -> Action {
+// The card of Steve, whom an officer banned this many seconds after the wall start.
+pub(super) fn ban_card_at(at: u64) -> Action {
+    let text = format!(
+        "### Steve is banned but still in the guild\n**Reason** · griefing\n-# Banned by <@7> <t:{}:R>",
+        1_700_000_000 + at
+    );
     known(
         untagged_post(Post::Card {
             channel: OFFICER_CHANNEL,
@@ -14,15 +19,16 @@ pub(super) fn ban_card() -> Action {
                     emoji: None,
                     disabled: false,
                 }],
-                ..answer(
-                    "Banned player",
-                    "**Steve** is banned but still in the guild.\nBanned by <@7>. Reason: griefing",
-                    YELLOW,
-                )
+                ..untitled(&text, YELLOW)
             },
         }),
         STEVE,
     )
+}
+
+// For the ban of `steve_banned`.
+pub(super) fn ban_card() -> Action {
+    ban_card_at(3)
 }
 
 // Steve is a listed member, and the ban asked whether to kick him.
@@ -77,7 +83,7 @@ pub(super) fn ended(text: &str) -> Action {
     known(
         Action::EditMessage {
             message: CARD,
-            card: answer("Banned player", text, GREEN),
+            card: untitled(text, GREEN),
             enabled: false,
             pings: Vec::new(),
         },
@@ -101,8 +107,8 @@ pub(super) fn card_posted(start: impl Start) -> (Core, Instant) {
     (core, now)
 }
 
-pub(super) const LEFT: &str = "**Steve** is no longer in the guild.";
-pub(super) const LIFTED: &str = "The ban of **Steve** ended.";
+pub(super) const LEFT: &str = "### Steve is no longer in the guild\n**Reason for the ban** · griefing\n-# Banned by <@7> <t:1700000003:R>";
+pub(super) const LIFTED: &str = "### The ban of Steve ended";
 
 #[test]
 fn a_ban_card_ends_once_the_player_leaves_or_the_ban_ends() {
@@ -219,7 +225,7 @@ fn the_kick_from_a_ban_card_waits_for_approval() {
         matches!(
             &waiting[..],
             [Action::Post { post: Post::Card { card, .. }, .. }]
-                if card_text(card).starts_with("<@7> asks for /kick Steve griefing.")
+                if card_text(card).starts_with("### Kick Steve from the guild?\n**Reason** · griefing\n")
         ),
         "{waiting:?}"
     );
@@ -388,11 +394,12 @@ fn a_press_on_a_ban_card_that_ended_kicks_nobody() {
     core.handle(officer_slash("unban", &["Steve"], "t2"), now);
     assert_eq!(
         core.handle(pressed_kick("b1"), now),
-        [updated(answer(
-            "Banned player",
-            "This card ended. If the player is still in the guild, use /kick.",
-            RED
-        ))]
+        [pressed(
+            "b1",
+            Response::PrivateCard(refusal_card(
+                "This card ended. If the player is still in the guild, use `/kick`."
+            ))
+        )]
     );
 }
 

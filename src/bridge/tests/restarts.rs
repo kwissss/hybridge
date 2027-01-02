@@ -68,14 +68,14 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
     let started = core.handle(Event::Tick, now);
     let ended = Action::EditMessage {
         message: post,
-        card: answer(
-            "Demote",
-            "This request ended, because the bridge restarted.",
+        card: untitled(
+            "### This request ended\n**Command** · /demote Steve\nThe bridge restarted, so the command did not run.\n-# Requested by <@7>",
             YELLOW,
         ),
-        enabled: true,
+        enabled: false,
         pings: Vec::new(),
     };
+    let ended = known(ended, STEVE);
     assert!(started.contains(&ended), "{started:?}");
     assert_eq!(
         core.handle(officer_slash("unban", &["steve"], "t3"), now)[..2],
@@ -268,19 +268,15 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
         ),
         (
             "approve:123",
-            private(
-                "Approval",
+            Response::PrivateCard(refusal_card(
                 "Only officers and admins can answer this request.",
-                RED,
-            ),
+            )),
         ),
         (
             "deny:123",
-            private(
-                "Approval",
+            Response::PrivateCard(refusal_card(
                 "Only officers and admins can answer this request.",
-                RED,
-            ),
+            )),
         ),
         (
             "confirm:600:kick",

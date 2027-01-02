@@ -268,9 +268,6 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        // The kick's question edits the second officer's request, so the request says first
-        // that the ban runs.
-        let (running, reply) = reply.runs_now(&action);
         let (Work::Ban { length }, Lookup::Found(uuid)) = (action.work, action.lookup) else {
             unreachable!("a ban runs once the player directory gave the UUID")
         };
@@ -289,28 +286,29 @@ impl Core {
                 .map(|link| link.discord)
                 .collect(),
         };
-        let text = format!(
+        let answer = format!(
             "Hybridge banned {}{}.\n{}",
             bold_player(Some(uuid), player.as_str()),
             until_text(&ban),
             reason_fact(&ban.reason)
         );
-        let mut actions: Vec<Action> = running.into_iter().collect();
-        if !in_guild {
-            actions.extend(self.answer_officer(reply, answer_card(text, RED)));
+        let mut actions = Vec::new();
+        if let Reply::Approved(request) = reply {
+            actions.extend(self.approved_banned(request, ends(&ban)));
+            if in_guild {
+                self.ban_card_due(uuid);
+            }
+        } else if !in_guild {
+            actions.extend(self.answer_officer(reply, answer_card(answer, RED)));
         } else {
             let line = self.cut_kick_line(&player, ban.uuid, &ban.reason);
             let level = action.officer.level;
             let officer = action.officer;
             let mut kick = OfficerAction::kick(&player, ban.uuid, &ban.reason, line, officer);
-            // An approved ban brings its kick along.
-            kick.approval = match action.approval {
-                Approval::By(approver) => Approval::By(approver),
-                _ => self.approval(&KICK, level),
-            };
+            kick.approval = self.approval(&KICK, level);
             if let Some(why) = self.guild_refusal() {
                 self.left_open(&kick);
-                let text = format!("{text}\nNo kick yet. {why}");
+                let text = format!("{answer}\nNo kick yet. {why}");
                 actions.extend(self.answer_officer(reply, answer_card(text, RED)));
             } else {
                 kick.question = Some(banned_member_question);
@@ -318,7 +316,6 @@ impl Core {
             }
         }
         let audit = ban_audit(&ban, &player, action.approval);
-        let uuid = ban.uuid;
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
         actions.extend(self.ban_left_waitlist(uuid, now));

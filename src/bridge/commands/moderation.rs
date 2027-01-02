@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::accept::ACCEPT;
-use super::approvals::PendingApproval;
+use super::approvals::{Approvals, PendingApproval};
 use super::guild::{self, GuildInput, LineError, RankChange, Second};
 use crate::bridge::bridge_account::Accept;
 use crate::bridge::chat_line::Invitation;
@@ -18,9 +18,7 @@ use crate::bridge::officer_actions::{Asker, Lookup, Officer, OfficerAction, Work
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::typed_uuids::{UuidCommand, typed_uuid};
-use crate::bridge::{
-    Action, Core, Interaction, Kick, MessageRef, PlayerUuid, Press, Response, durations,
-};
+use crate::bridge::{Action, Core, Interaction, Kick, PlayerUuid, Press, Response, durations};
 
 // The officer that the guild notification of a guild command names instead of the bridge
 // account.
@@ -33,11 +31,7 @@ pub(in crate::bridge) struct Credit {
 pub struct Moderation {
     // Kicks that wait for the officer's confirmation, by the slash command's ID.
     pub(in crate::bridge) confirmations: HashMap<NonZeroU64, (OfficerAction, Instant)>,
-    // Requests that wait for a second officer, by the ID of the asking interaction, with
-    // their end and their post.
-    pub(in crate::bridge) approvals: HashMap<NonZeroU64, Waiting>,
-    // Requests from before a restart, which the start ends.
-    pub(in crate::bridge) kept_approvals: Vec<PendingApproval>,
+    pub(in crate::bridge) approvals: Approvals,
     // Actions that wait for the player directory to give the player's UUID.
     pub(in crate::bridge) finding: crate::bridge::directory::Waiting<(Box<OfficerAction>, Reply)>,
     // Commands with a typed UUID that wait for the player's name.
@@ -52,12 +46,10 @@ pub(in crate::bridge) struct PassedCommand {
     pub(in crate::bridge) reply: Reply,
 }
 
-pub(in crate::bridge) type Waiting = (OfficerAction, Instant, Option<MessageRef>);
-
 impl Moderation {
     pub(in crate::bridge) fn new(kept_approvals: Vec<PendingApproval>) -> Self {
         Self {
-            kept_approvals,
+            approvals: Approvals::new(kept_approvals),
             ..Self::default()
         }
     }

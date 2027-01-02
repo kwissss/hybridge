@@ -1,27 +1,27 @@
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::moderation::Waiting;
-use super::{Definition, Level, failure_card, find};
+use super::approval_cards::{Answerer, RequestCard, Shown, restarted};
+use super::{Definition, Level, guild};
 use crate::bridge::audit_entries::request_expired;
 use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::deleted_messages::forget_deleted;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::editable_post::EditablePost;
+use crate::bridge::guild_commands::Outcome;
 use crate::bridge::head_places::in_code;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
-use crate::bridge::officer_answers::{HOURGLASS, answer_card};
+use crate::bridge::officer_answers::{HOURGLASS, HypixelAnswer, answer_card};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
-use crate::bridge::{
-    Action, Button, ButtonKind, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
-};
+use crate::bridge::{Action, Core, MessageRef, Part, PlayerUuid, Post, Press, Response};
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
 const ENDED: &str = "Nobody approved it within 24 hours";
-const RESTARTED: &str = "This request ended, because the bridge restarted.";
-const APPROVE: &str = "approve:";
-const DENY: &str = "deny:";
+const ALREADY_ENDED: &str = "This request already ended.";
+pub(super) const APPROVE: &str = "approve:";
+pub(super) const DENY: &str = "deny:";
 
 // Whether the button approves or denies, and the ID of the request.
 pub(in crate::bridge) fn approval_button(id: &str) -> Option<(bool, &str)> {
@@ -48,6 +48,32 @@ pub struct PendingApproval {
     // As the officer wrote it.
     pub command: String,
     pub player_uuid: Option<PlayerUuid>,
+}
+
+struct Open {
+    action: OfficerAction,
+    expires: Instant,
+    card: RequestCard,
+}
+
+// The approval requests, by the ID of the interaction that asked.
+#[derive(Default)]
+pub(in crate::bridge) struct Approvals {
+    // Those that wait for a second officer.
+    open: HashMap<NonZeroU64, Open>,
+    // The cards of approved requests whose action has not ended.
+    approved: HashMap<NonZeroU64, RequestCard>,
+    // Requests from before a restart, which the start ends.
+    kept: Vec<PendingApproval>,
+}
+
+impl Approvals {
+    pub(super) fn new(kept: Vec<PendingApproval>) -> Self {
+        Self {
+            kept,
+            ..Self::default()
+        }
+    }
 }
 
 impl OfficerAction {
@@ -123,37 +149,20 @@ impl Core {
                 .chain([request.refused_entry(&text)])
                 .collect();
         };
-        let until = unix(self.wall_time(now) + APPROVAL_TIME);
-        let text = format!(
-            "<@{}> asks for {}. Another officer can approve it until <t:{until}:f>.",
-            request.officer.asker.id, request.command
-        );
+        let expires = now + APPROVAL_TIME;
+        let mut card = RequestCard::new(&request, self.wall_time(expires));
         let post = Post::Card {
             channel,
-            card: Card {
-                buttons: vec![
-                    Button {
-                        id: format!("{APPROVE}{id}"),
-                        label: "Approve",
-                        kind: ButtonKind::Red,
-                        emoji: None,
-                        disabled: false,
-                    },
-                    Button {
-                        id: format!("{DENY}{id}"),
-                        label: "Deny",
-                        kind: ButtonKind::Grey,
-                        emoji: None,
-                        disabled: false,
-                    },
-                ],
-                ..Card::titled(request.definition.title, &text, YELLOW)
-            },
+            card: card.draw(&Shown::Open(id)),
         };
-        let (_, post) = self.posts.post(Owner::Approval(id), post);
-        self.moderation
-            .approvals
-            .insert(id, (request, now + APPROVAL_TIME, None));
+        let (tag, post) = self.posts.post(Owner::Approval(id), post);
+        card.post = Some(EditablePost::new(tag));
+        let open = Open {
+            action: request,
+            expires,
+            card,
+        };
+        self.moderation.approvals.open.insert(id, open);
         let text = format!(
             "{HOURGLASS} Another officer must approve this. The request is in <#{channel}>."
         );
@@ -175,108 +184,150 @@ impl Core {
             roles,
             ..
         } = press;
-        let refuse = |text: &str| {
-            vec![Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::PrivateCard(failure_card("Approval", text)),
-            }]
+        let respond = |response| Action::Respond {
+            interaction: interaction.clone(),
+            response,
+        };
+        let refuse = |core: &Self, text: &str| {
+            let card = core.refusal(text);
+            vec![respond(Response::PrivateCard(card))]
         };
         if self.level_of(user, &roles) < Level::Officer {
-            return refuse("Only officers and admins can answer this request.");
+            return refuse(self, "Only officers and admins can answer this request.");
         }
         let id = id.parse().ok();
+        let open = id.and_then(|id| Some((id, self.moderation.approvals.open.get(&id)?)));
         // An ended request leaves through the tick, which tells the officer who asked.
-        let Some(id) = id.filter(|id| {
-            self.moderation
-                .approvals
-                .get(id)
-                .is_some_and(|(_, expires, _)| now < *expires)
-        }) else {
-            return vec![Action::Respond {
-                interaction,
-                response: Response::UpdateCard(failure_card("Approval", "This request ended.")),
-            }];
+        let Some((id, Open { action, .. })) = open.filter(|(_, open)| now < open.expires) else {
+            return refuse(self, ALREADY_ENDED);
         };
-        let request = &self.moderation.approvals[&id].0;
-        if request.officer.asker.id == user {
-            return refuse("Another officer or an admin must answer your request.");
+        if action.officer.asker.id == user {
+            return refuse(
+                self,
+                "Another officer or an admin must answer your request.",
+            );
         }
-        if self.level_for(user, &roles, request.definition) < request.definition.level {
-            let name = request.definition.name;
-            return refuse(&format!(
-                "Your roles can't use /{name}, so another officer or an admin must answer this request."
-            ));
+        if self.level_for(user, &roles, action.definition) < action.definition.level {
+            let name = action.definition.name;
+            let text = format!(
+                "Your roles can't use `/{name}`, so another officer or an admin must answer this request."
+            );
+            return refuse(self, &text);
         }
-        let (mut request, expires, post) = self
-            .moderation
-            .approvals
-            .remove(&id)
-            .expect("the request is still pending");
-        let saved = post.map(|_| self.save_approvals());
-        let title = request.definition.title;
-        let update = |text: &str, color| Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::UpdateCard(Card::titled(title, text, color)),
+        if approved && matches!(action.work, Work::InGame(_)) && !self.connections.minecraft() {
+            return refuse(self, NOT_CONNECTED);
+        }
+        let open = self.moderation.approvals.open.remove(&id);
+        let Open {
+            mut action,
+            expires,
+            mut card,
+        } = open.expect("the request is still open");
+        let answerer = Answerer {
+            by: user,
+            at: self.wall_time(now),
         };
-        if !approved {
-            let command = &request.command;
-            let text = format!("<@{user}> denied {command}.");
+        let kept = card.message().is_some();
+        let mut actions = vec![respond(Response::Unchanged)];
+        if approved {
+            action.approval = Approval::By(user);
+            card.approved = Some(answerer);
+            self.moderation.approvals.approved.insert(id, card);
+            actions.extend(self.pass_gates(action, Reply::Approved(id), now));
+        } else {
             let told = format!(
                 "<@{user}> denied {}, so it didn't run.",
-                command_in_code(command.plain())
+                command_in_code(action.command.plain())
             );
-            let mut actions = vec![
-                update(&text, RED),
-                request.denied_entry(user),
-                self.tell_officer(&request, expires, "was denied", &told),
-            ];
-            actions.extend(saved);
-            return actions;
+            actions.extend(card.end(&Shown::Denied(answerer), &mut self.posts));
+            actions.extend([
+                action.denied_entry(user),
+                self.tell_officer(&action, expires, "was denied", &told),
+            ]);
         }
-        if matches!(request.work, Work::InGame(_)) && !self.connections.minecraft() {
-            self.moderation
-                .approvals
-                .insert(id, (request, expires, post));
-            return refuse(NOT_CONNECTED);
-        }
-        request.approval = Approval::By(user);
-        let mut actions = self.pass_gates(request, Reply::Approved(interaction), now);
-        actions.extend(saved);
+        actions.extend(kept.then(|| self.save_approvals()));
         actions
     }
 
+    pub(in crate::bridge) fn approved_runs(&mut self, id: NonZeroU64) -> Option<Action> {
+        let card = self.moderation.approvals.approved.get_mut(&id)?;
+        card.edit(&Shown::Running)
+    }
+
+    fn end_approved(&mut self, id: NonZeroU64, shown: &Shown) -> Option<Action> {
+        let card = self.moderation.approvals.approved.remove(&id)?;
+        card.end(shown, &mut self.posts)
+    }
+
+    // Why is Discord text.
+    pub(in crate::bridge) fn approved_failed(
+        &mut self,
+        id: NonZeroU64,
+        why: String,
+    ) -> Option<Action> {
+        self.end_approved(id, &Shown::Failed(why))
+    }
+
+    pub(in crate::bridge) fn approved_banned(
+        &mut self,
+        id: NonZeroU64,
+        until: String,
+    ) -> Option<Action> {
+        self.end_approved(id, &Shown::Banned(until))
+    }
+
+    pub(in crate::bridge) fn approved_answered(
+        &mut self,
+        id: NonZeroU64,
+        action: &OfficerAction,
+        line: &str,
+        outcome: &Outcome,
+    ) -> Option<Action> {
+        let shown = match outcome {
+            Outcome::Answered(_) => {
+                let answer = HypixelAnswer::new(action, line);
+                Shown::Done {
+                    player: answer.ranked_player(),
+                    // The member's rank can change before the approval of a /setrank.
+                    promoted: line.contains(" was promoted from "),
+                    color: (guild::of(action.definition).success)(&answer).1,
+                }
+            }
+            Outcome::Failed(why) | Outcome::Forbidden(why) => {
+                Shown::Failed(OutsideText::from(why).to_string())
+            }
+            Outcome::NoAnswer => Shown::NoAnswer,
+        };
+        self.end_approved(id, &shown)
+    }
+
     pub(in crate::bridge) fn expired_approvals(&mut self, now: Instant) -> Vec<Action> {
-        let expired: Vec<NonZeroU64> = self
-            .moderation
-            .approvals
-            .iter()
-            .filter(|(_, (_, expires, _))| now >= *expires)
-            .map(|(&id, _)| id)
+        let open = &mut self.moderation.approvals.open;
+        let ended: Vec<Open> = open
+            .extract_if(|_, open| now >= open.expires)
+            .map(|(_, open)| open)
             .collect();
-        let ended: Vec<Waiting> = expired
-            .into_iter()
-            .filter_map(|id| self.moderation.approvals.remove(&id))
-            .collect();
-        let posted = ended.iter().any(|(_, _, post)| post.is_some());
-        for (request, _, _) in &ended {
-            self.left_open(request);
+        let kept = ended.iter().any(|open| open.card.message().is_some());
+        let mut actions = Vec::new();
+        for open in ended {
+            let Open {
+                action,
+                expires,
+                card,
+            } = open;
+            self.left_open(&action);
+            let told = format!(
+                "Nobody approved {} within 24 hours, so it didn't run.",
+                command_in_code(action.command.plain())
+            );
+            let officer = action.officer.asker.id;
+            actions.extend(card.end(&Shown::Expired, &mut self.posts));
+            actions.extend([
+                request_expired(&action.command, officer, action.player_uuid(), ENDED),
+                self.tell_officer(&action, expires, "expired", &told),
+            ]);
         }
-        let mut actions: Vec<Action> = ended
-            .into_iter()
-            .flat_map(|(request, expires, _)| {
-                let told = format!(
-                    "Nobody approved {} within 24 hours, so it didn't run.",
-                    command_in_code(request.command.plain())
-                );
-                let officer = request.officer.asker.id;
-                let uuid = request.player_uuid();
-                [
-                    request_expired(&request.command, officer, uuid, ENDED),
-                    self.tell_officer(&request, expires, "expired", &told),
-                ]
-            })
-            .collect();
-        if posted {
+        if kept {
             actions.push(self.save_approvals());
         }
         actions
@@ -287,12 +338,17 @@ impl Core {
         request: NonZeroU64,
         message: Option<MessageRef>,
     ) -> Vec<Action> {
-        let waiting = self.moderation.approvals.get_mut(&request);
-        let Some(((_, _, post), message)) = waiting.zip(message) else {
-            return vec![];
-        };
-        *post = Some(message);
-        vec![self.save_approvals()]
+        let approvals = &mut self.moderation.approvals;
+        if let Some(Open { card, .. }) = approvals.open.get_mut(&request) {
+            card.named(message);
+            return match message {
+                Some(_) => vec![self.save_approvals()],
+                None => vec![],
+            };
+        }
+        let card = approvals.approved.get_mut(&request);
+        let edit = card.and_then(|card| card.named(message));
+        edit.into_iter().collect()
     }
 
     // Nobody can answer the request now, so it ends after its 24 hours, as usual.
@@ -300,24 +356,29 @@ impl Core {
         &mut self,
         messages: &[NonZeroU64],
     ) -> Vec<Action> {
-        let posts = self.moderation.approvals.values_mut();
-        if !forget_deleted(posts.map(|(_, _, post)| post), messages) {
+        let approvals = &mut self.moderation.approvals;
+        for card in approvals.approved.values_mut() {
+            card.deleted(messages);
+        }
+        let mut deleted = false;
+        for open in approvals.open.values_mut() {
+            deleted |= open.card.deleted(messages);
+        }
+        if !deleted {
             return vec![];
         }
         vec![self.save_approvals()]
     }
 
     fn save_approvals(&self) -> Action {
-        let mut pending: Vec<PendingApproval> = self
-            .moderation
-            .approvals
-            .values()
-            .filter_map(|(request, _, post)| {
+        let open = self.moderation.approvals.open.values();
+        let mut pending: Vec<PendingApproval> = open
+            .filter_map(|Open { action, card, .. }| {
                 Some(PendingApproval {
-                    post: (*post)?,
-                    officer: request.officer.asker.id,
-                    command: request.command.plain().into(),
-                    player_uuid: request.player_uuid(),
+                    post: card.message()?,
+                    officer: action.officer.asker.id,
+                    command: action.command.plain().into(),
+                    player_uuid: action.player_uuid(),
                 })
             })
             .collect();
@@ -327,30 +388,22 @@ impl Core {
 
     // A request does not survive a restart, so the start ends each one from before it.
     pub(in crate::bridge) fn end_kept_approvals(&mut self) -> Vec<Action> {
-        let kept = std::mem::take(&mut self.moderation.kept_approvals);
+        let kept = std::mem::take(&mut self.moderation.approvals.kept);
         if kept.is_empty() {
             return vec![];
         }
         let guild = self.kept_guild_in_dm();
         let mut actions = Vec::new();
         for request in kept {
-            let name = request.command.trim_start_matches('/').split(' ').next();
-            let title = name
-                .and_then(find)
-                .map_or("Approval", |command| command.title);
             let command = OutsideText::from(&request.command);
             let told = format!(
                 "### Your request in {guild} ended\nThe bridge restarted, so {} didn't run. \
                  If it's still needed, run it again.",
                 command_in_code(&request.command)
             );
+            let post = EditablePost::from_store(request.post);
+            actions.extend(post.end(restarted(&request), &mut self.posts));
             actions.extend([
-                Action::EditMessage {
-                    message: request.post,
-                    card: Card::titled(title, RESTARTED, YELLOW),
-                    enabled: true,
-                    pings: Vec::new(),
-                },
                 request_expired(
                     &command,
                     request.officer,

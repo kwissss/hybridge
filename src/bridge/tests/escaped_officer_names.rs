@@ -1,7 +1,7 @@
 // An officer's command and its answers name the player in Discord markdown, so the name shows
 // escaped there. A form's description is plain text and keeps the name as it is.
 use super::account_standing::admin_press;
-use super::approvals::{SECOND_OFFICER, press_by, with_approval};
+use super::approvals::{SECOND_OFFICER, posted_request, press_by, with_approval};
 use super::bans::ban;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::members_page::{feed, list_of, listed};
@@ -265,6 +265,7 @@ fn card_text(action: &Action) -> &str {
             ..
         }
         | Action::DirectMessage { card, .. }
+        | Action::EditMessage { card, .. }
         | Action::Post {
             post: Post::Card { card, .. },
             ..
@@ -277,34 +278,36 @@ fn card_text(action: &Action) -> &str {
 fn an_approval_request_escapes_the_command() {
     let (mut core, now) = ranked_steve_k(with_approval());
     let asked = core.handle(officer_slash("demote", &["_Steve_K_"], "t1"), now);
+    posted_request(&mut core, &asked, now);
     assert_eq!(
         card_text(&asked[1]),
-        "**Demote**\n<@7> asks for /demote \\_Steve\\_K\\_. Another officer can approve it until <t:1700086403:f>."
+        "### Demote \\_Steve\\_K\\_?\nAnother officer has to approve this.\n-# Requested by <@7> · Expires <t:1700086403:R>"
     );
     let approved = core.handle(
         press_by("approve:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
         now + Duration::from_secs(1),
     );
     assert_eq!(
-        card_text(&approved[0]),
-        "**Demote**\n<@9> approved it. Running /demote \\_Steve\\_K\\_…"
+        card_text(&approved[1]),
+        "### Demoting \\_Steve\\_K\\_\n-# Requested by <@7> · Approved by <@9> <t:1700000004:R>"
     );
 }
 
 #[test]
 fn a_denied_or_unanswered_request_escapes_the_command() {
     let (mut core, now) = ranked_steve_k(with_approval());
-    core.handle(officer_slash("demote", &["_Steve_K_"], "t1"), now);
+    let asked = core.handle(officer_slash("demote", &["_Steve_K_"], "t1"), now);
+    posted_request(&mut core, &asked, now);
     let denied = core.handle(
         press_by("deny:600", SECOND_OFFICER, OFFICER_ROLE, "b9"),
         now,
     );
     assert_eq!(
-        card_text(&denied[0]),
-        "**Demote**\n<@9> denied /demote \\_Steve\\_K\\_."
+        card_text(&denied[1]),
+        "### The demotion of \\_Steve\\_K\\_ was denied\n-# Requested by <@7> · Denied by <@9> <t:1700000003:R>"
     );
     assert_eq!(
-        card_text(&denied[2]),
+        card_text(&denied[3]),
         "### Your request in Quiet Harbor Lanterns was denied\n<@9> denied `/demote _Steve_K_`, so it didn't run."
     );
     core.handle(officer_slash("demote", &["_Steve_K_"], "t2"), now);

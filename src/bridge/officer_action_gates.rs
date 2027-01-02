@@ -186,7 +186,7 @@ impl Core {
         reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let (running, reply) = reply.runs_in_game(&action);
+        let (running, reply) = self.runs_in_game(reply, &action);
         let of_purge = matches!(reply, Reply::Purge);
         action.reply = Some(reply);
         let failed = match line {
@@ -206,13 +206,14 @@ impl Core {
         reply: Reply,
         text: &str,
     ) -> Vec<Action> {
-        // The second officer did not ask, so the answer names the officer who did.
-        let answered = if reply.to_approver() {
-            format!("<@{}> reached their daily limit.", action.officer.asker.id)
-        } else {
-            text.to_string()
+        // The officers share the card of a request, so it names the officer who asked.
+        let answered = match reply {
+            Reply::Approved(_) => {
+                format!("<@{}> reached their daily limit.", action.officer.asker.id)
+            }
+            _ => text.to_string(),
         };
-        let answer = self.answer_officer(reply, self.refusal(answered));
+        let answer = self.refuse_officer(reply, answered.into());
         (answer.into_iter())
             .chain([action.refused_entry(text)])
             .collect()

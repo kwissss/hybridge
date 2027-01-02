@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::all;
+use super::approval_cards::RequestWords;
 use super::guild::Guild;
 use super::player_commands::AskedPlayer;
 use crate::bridge::directory::Player;
@@ -185,6 +186,9 @@ pub struct Definition {
     pub limit: Option<DailyLimit>,
     // The setting that makes an officer's use wait for an approval request.
     pub approval: Option<fn(&Settings) -> bool>,
+    // The words of that request. /setrank has them too, because one to a lower rank needs the
+    // approval of a demotion.
+    pub request: Option<&'static RequestWords>,
     // With the prefix in a bridge channel, the member gets the link hint and the command does not
     // run, because only a line from the game proves who owns the account.
     pub link_hint: bool,
@@ -278,6 +282,7 @@ impl Definition {
             run,
             limit: None,
             approval: None,
+            request: None,
             link_hint: false,
             always_in_game: false,
             starts_own_cooldown: false,

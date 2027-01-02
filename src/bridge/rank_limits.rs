@@ -47,7 +47,7 @@ impl Core {
     ) -> Vec<Action> {
         let refusal = refusal.into();
         let audit = action.refused_entry(&refusal.logged);
-        let answer = self.answer_officer(reply, self.refusal(refusal));
+        let answer = self.refuse_officer(reply, refusal);
         answer.into_iter().chain([audit]).collect()
     }
 
@@ -63,12 +63,12 @@ impl Core {
         };
         match self.rank_given(&action, &asked) {
             Ok((given, lower)) => {
-                if let Work::Invite { rank, .. } = &mut action.work {
-                    *rank = given;
-                }
                 // A setrank to a lower rank is a demotion.
                 if lower {
                     action.approval = self.approval(&DEMOTE, action.officer.level);
+                    action.lower_rank = given;
+                } else if let Work::Invite { rank, .. } = &mut action.work {
+                    *rank = given;
                 }
                 return Ok((action, reply));
             }
