@@ -387,18 +387,21 @@ pub(super) mod tests {
 
     #[test]
     fn the_span_of_a_chat_line_names_its_author_and_nothing_that_they_typed() {
-        for text in ["hello banana", "!level banana"] {
+        for (text, command) in [("hello banana", None), ("!level banana", Some("level"))] {
             let line = Event::ChatLine(ChatText {
                 text: format!("Guild > [VIP] Steve [Member]: {text}"),
                 colors: Vec::new(),
                 sender: None,
             });
             let (exported, spans) = exported("chat_line", line);
-            let expected = [
+            let mut expected: Vec<_> = (command.iter())
+                .map(|&command| ("hybridge.command", command))
+                .collect();
+            expected.extend([
                 ("hybridge.minecraft.line.kind", "guild_chat"),
                 ("hybridge.player.name", "Steve"),
                 ("hybridge.player.uuid", STEVE.as_str()),
-            ];
+            ]);
             assert_eq!(exported[1..], attributes(&expected), "{text}");
             assert_eq!(exported[0].0, "hybridge.actions");
             assert!(!spans.contains("banana"), "{text}: {spans}");
@@ -410,6 +413,7 @@ pub(super) mod tests {
         for (command, arguments) in [("nextrank", &["banana"][..]), ("kick", &["Alex", "banana"])] {
             let (exported, spans) = exported("slash_command", command_of(7, command, arguments));
             let expected = [
+                ("hybridge.command", command),
                 ("hybridge.discord.channel.id", "44"),
                 ("hybridge.discord.interaction.control", command),
                 ("hybridge.discord.interaction.id", "500"),

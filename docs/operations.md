@@ -211,7 +211,7 @@ If a log collector already reads stdout, set `OTEL_LOGS_EXPORTER=none`. Otherwis
 
 Each event that makes Hybridge do something, such as a chat line or a slash command, gets a trace with its actions and requests. The exports leave out the login code, and they hold the full text of an error only in an alert. The logs on stdout have both.
 
-The exports hold the names and UUIDs of players. A trace names the player whom its event is about, in `hybridge.player.name` and `hybridge.player.uuid`. A log line names each player who joins or leaves the guild, is kicked, gets or loses a link, or has a new name, in fields such as `player_name` and `player_uuid`.
+The exports hold the names and UUIDs of players. A trace names the player whom its event is about, in `hybridge.player.name` and `hybridge.player.uuid`, and a command in `hybridge.command`. A log line names each player who joins or leaves the guild, is kicked, gets or loses a link, or has a new name, in fields such as `player_name` and `player_uuid`.
 
 Each request that carries a Hypixel key logs the line `a request with a Hypixel key goes out`. Its fields are `request` for the kind of the request, `key` for the key (`application` or `guild`), and `cause` for what asked, such as `level` or `role sync`.
 

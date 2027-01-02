@@ -83,6 +83,7 @@ fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanContext
         "event",
         otel.name = name,
         hybridge.actions = actions as i64,
+        hybridge.command = Empty,
         hybridge.side = Empty,
         hybridge.discord.channel.id = Empty,
         hybridge.discord.interaction.id = Empty,
@@ -133,6 +134,9 @@ impl Traces {
         }
         if let Some(kind) = note.received {
             fields.push(("hybridge.minecraft.line.kind", kind.into()));
+        }
+        if let Some(command) = note.command {
+            fields.push(("hybridge.command", command.into()));
         }
         if let Some(NamedPlayer { uuid, name }) = &note.player {
             fields.extend(uuid.map(|uuid| ("hybridge.player.uuid", uuid.to_string())));

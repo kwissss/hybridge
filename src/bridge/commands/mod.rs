@@ -137,9 +137,9 @@ mod weather_islands;
 
 use std::num::NonZeroU64;
 
-use super::Card;
 use super::cards::RED;
 pub use super::directory::valid_player_name;
+use super::{CONFIG, Card};
 pub(super) use definition::CORRECTION_COOLDOWN;
 pub use definition::{
     Argument, Category, Definition, GameHelp, Invocation, Kind, Level, ModerationCommand, Query,
@@ -307,6 +307,19 @@ pub fn find(name: &str) -> Option<&'static Definition> {
             .chain(definition.other_names)
             .any(|known| known.eq_ignore_ascii_case(name))
     })
+}
+
+// A name for a trace, which never holds what a member typed. It names also a command that the chat
+// does not take.
+pub fn fixed_name(name: &str) -> &'static str {
+    let only_slash = || {
+        [CONFIG, raw::RAW.name]
+            .into_iter()
+            .find(|known| known.eq_ignore_ascii_case(name))
+    };
+    (find(name).map(|definition| definition.name))
+        .or_else(only_slash)
+        .unwrap_or("unknown")
 }
 
 // The command that a name with the prefix runs, and the first argument if the name is one.

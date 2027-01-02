@@ -29,6 +29,7 @@ impl Core {
                 } else {
                     &message.content
                 };
+                self.note_prefix_command(typed);
                 let origin = MessageRef {
                     channel: message.channel,
                     message: message.id,
