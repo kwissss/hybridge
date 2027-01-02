@@ -31,6 +31,11 @@ impl FailedReads {
     }
 
     pub fn failed(&self, fetch: &Fetch) -> Level {
+        // The core counts these, because an answer without patch notes is a failed read too. It
+        // logs the warning.
+        if *fetch == Fetch::PatchNotes {
+            return Level::INFO;
+        }
         match self.in_a_row(fetch) {
             Some(failed) if failed.fetch_add(1, Ordering::Relaxed) + 1 < WARNS_FROM => Level::INFO,
             _ => Level::WARN,
@@ -88,6 +93,12 @@ mod tests {
             reads.answered(other);
             assert_eq!(failures(&reads, list, 1), [Level::WARN], "{list:?}");
         }
+    }
+
+    #[test]
+    fn a_failed_read_of_the_patch_notes_leaves_the_warning_to_the_core() {
+        let reads = FailedReads::default();
+        assert_eq!(failures(&reads, &Fetch::PatchNotes, 4), [Level::INFO; 4]);
     }
 
     #[test]

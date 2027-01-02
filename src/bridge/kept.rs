@@ -132,7 +132,8 @@ kept_state! {
     GuildRanks guild_ranks: NamedRanks,
     // The guild whose members have the roles and records. None before the first member list.
     KeptGuild kept_guild: Option<KeptGuild>,
-    // The start of the last daily run of automatic ranks.
+    // The start of the last daily run of automatic ranks, or None while a run is due or on. A run
+    // that missed data keeps the time that makes the next one due in an hour.
     LastRankRun last_rank_run: Option<SystemTime>,
     // The members with a rank hold.
     RankHolds rank_holds: Vec<PlayerUuid> => RowChanges<PlayerUuid>,
@@ -147,6 +148,8 @@ kept_state! {
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.
     SkyBlockVersion skyblock_version: Option<String>,
+    // When the newest thread of patch notes that the bridge handled was posted.
+    LastPatchNotes last_patch_notes: Option<SystemTime>,
     // The bridge's own version that the last online notice or online line stood for.
     AnnouncedVersion announced_version: Option<String>,
     // The newest release that an alert told about.
