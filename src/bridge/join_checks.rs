@@ -238,9 +238,9 @@ impl Core {
                     (None, None) => format!("Linked to <@{member}>, and not banned."),
                 }));
             }
-            (None, None) => "the SkyBlock level and the coleweight",
+            (None, None) => "the SkyBlock level and the Coleweight",
             (None, _) => "the SkyBlock level",
-            (_, None) => "the coleweight",
+            (_, None) => "the Coleweight",
         };
         (now >= pending.until).then(|| Err(format!("{late} didn't come in time")))
     }
@@ -271,19 +271,19 @@ impl Core {
         coleweight.outcome(needed, |read| match self.settings.judge_place(read) {
             PlaceAnswer::NoMinimum => Ok(None),
             PlaceAnswer::Met { place, lowest } => Ok(Some(format!(
-                "coleweight place {} in {}",
+                "Coleweight place {} in {}",
                 at(place),
                 top(lowest)
             ))),
             PlaceAnswer::NotMet { place, lowest } => Err(format!(
-                "they're at coleweight place {}, and the guild asks for {}",
+                "they're at Coleweight place {}, and the guild asks for {}",
                 at(place),
                 top(lowest)
             )),
             PlaceAnswer::HiddenApi { .. } => {
-                Err("their SkyBlock API is hidden, so their coleweight place isn't known".into())
+                Err("their SkyBlock API is hidden, so their Coleweight place isn't known".into())
             }
-            PlaceAnswer::Failed { .. } => Err("Hybridge couldn't check the coleweight".into()),
+            PlaceAnswer::Failed { .. } => Err("Hybridge couldn't check the Coleweight".into()),
         })
     }
 

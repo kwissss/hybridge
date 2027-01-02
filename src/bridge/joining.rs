@@ -133,7 +133,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let until = waits_until(requested);
-        // Without the UUID, the ban, link, offer, level, and coleweight cannot be checked.
+        // Without the UUID, the ban, link, offer, level, and Coleweight cannot be checked.
         let Player { uuid, name } = match found {
             Ok(player) => player,
             Err(unknown) => {
@@ -332,7 +332,7 @@ impl Core {
                 "the Guild key reads only guild members and the API key is missing"
             }
             (_, Check::CannotRun(())) => {
-                "there's a minimum coleweight place, but coleweight is off"
+                "there's a minimum Coleweight place, but Coleweight is off"
             }
             _ => return Decision::Minimums,
         };

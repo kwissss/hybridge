@@ -29,7 +29,7 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
     let line = world.in_game("Bob", "!comp");
     assert_eq!(
         line,
-        "Nobody who signed up for Winter Rush has gained coleweight yet. It ends in 2d 23h."
+        "Nobody who signed up for Winter Rush has gained Coleweight yet. It ends in 2d 23h."
     );
     world.weigh(&[(ALEX, 152.0), (BOB, 105.5), (CARL, 1_300.0)]);
     world.go_to(november(17, 0, 10));
@@ -59,7 +59,7 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
     assert_eq!(world.read, [STEVE, ALEX, BOB, CARL]);
     assert_eq!(
         results(&world),
-        ["## 🏆 Winter Rush\n**Carl** won with 1,200 coleweight.\n\
+        ["## 🏆 Winter Rush\n**Carl** won with 1,200 Coleweight.\n\
           🥇 **Carl** · 1,200\n🥈 **Alex** · 20.25\n🥉 **Bob** · 5.5\n\
           -# 2023-11-16 to 2023-11-18 UTC. 3 members took part and gained 1,225.75 together."]
     );
@@ -207,7 +207,7 @@ fn without_a_gain_or_a_sign_up_the_result_says_so() {
         (
             "standings-no-gain",
             &["Alex"][..],
-            "Nobody who signed up gained coleweight.",
+            "Nobody who signed up gained Coleweight.",
         ),
     ] {
         let mut world = signed_up(name, players);
@@ -239,7 +239,7 @@ fn comp_shows_the_next_competition_and_without_any_that_there_is_none() {
     let shown = world.on_discord("");
     assert_eq!(
         shown,
-        "## 🏆 Winter Rush\nWho gains the most coleweight?\n\
+        "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
          **Starts** <t:1700092800:F>, <t:1700092800:R>\n**Ends** <t:1700352000:F>\n\
          **Nobody has signed up yet.**\n-# You need a linked Minecraft account. Run /link first, \
          or type `!comp join` in guild chat."

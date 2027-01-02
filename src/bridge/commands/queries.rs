@@ -9,6 +9,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_commands::NO_ANSWER;
 use crate::bridge::guild_data::guild_data_note;
 use crate::bridge::guild_reads::{Answer, GuildRead};
+use crate::bridge::head_places::in_code;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
@@ -125,7 +126,8 @@ fn shown(lines: &[&str]) -> String {
     }
 }
 
-pub(super) fn code_block(mut text: String) -> String {
+pub(super) fn code_block(text: String) -> String {
+    let mut text = in_code(&text);
     if text.len() > MAX_OUTPUT {
         let cut = (0..=MAX_OUTPUT)
             .rev()

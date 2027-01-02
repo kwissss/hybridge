@@ -14,13 +14,13 @@ const LEADERBOARD_COUNTS: Duration = Duration::from_secs(600);
 // How many places the public leaderboard gives.
 pub(super) const LEADERBOARD_PLACES: u32 = 5_000;
 
-// A player's coleweight, a weight for mining, as ninjune.dev gives it. Hybridge never works out a
+// A player's Coleweight, a weight for mining, as ninjune.dev gives it. Hybridge never works out a
 // weight itself. The weight is the one of the named profile, and the place may belong to another
 // profile.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Coleweight {
     pub weight: f64,
-    // The coleweight place, which starts at 1.
+    // The Coleweight place, which starts at 1.
     pub place: u32,
     // 13.33 is the top 13.33% of the leaderboard.
     pub percentile: f64,
@@ -147,7 +147,7 @@ pub(super) fn no_answer() -> String {
 
 impl Core {
     // For a read that somebody waits for. A feature keeps its entry in its own state first,
-    // because an answer that still counts comes at once. While coleweight is off, every read fails.
+    // because an answer that still counts comes at once. While Coleweight is off, every read fails.
     pub(super) fn ask_coleweight(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         if !self.settings.coleweight() {
             return self.coleweight_answered(uuid, &Reading::Failed, now);
@@ -171,7 +171,7 @@ impl Core {
             .flatten()
     }
 
-    // The coleweight that a player with this weight still needs for the place.
+    // The Coleweight that a player with this weight still needs for the place.
     pub(super) fn missing_coleweight(
         &self,
         own: OwnWeight,

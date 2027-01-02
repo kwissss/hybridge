@@ -3,6 +3,7 @@ mod game_schedules;
 mod location;
 mod menu;
 mod new_login;
+mod try_limit;
 mod waits;
 
 use std::sync::{Arc, Mutex};
@@ -29,6 +30,7 @@ use location::{LocationEvents, NewLocation, registration};
 pub use menu::MenuInput;
 use menu::{GameMenus, Menus};
 use new_login::after_disconnect;
+use try_limit::{NO_ANSWER, TryLimit, no_answer};
 use waits::{Ended, NextTry, reconnects, wait};
 
 const SERVER: &str = "mc.hypixel.net";
@@ -69,6 +71,17 @@ struct Session {
     tries: u32,
     // The held login does not get into the game, so the client stopped for a new one.
     relogin: bool,
+    try_limit: TryLimit,
+}
+
+impl Session {
+    // azalea looks up the address before the first event, which sets the client.
+    fn problem(&self, after_lookup: &str) -> String {
+        if self.client.is_none() {
+            return format!("Cannot find the address of {SERVER}.");
+        }
+        after_lookup.into()
+    }
 }
 
 // azalea needs a Default state, so the channels are optional although run always sets them.
@@ -130,10 +143,12 @@ pub async fn run(
             })
             .await;
         let failures = carried_failures.take().unwrap_or(0);
-        let session = Arc::new(Mutex::new(Session {
+        let mut session = Session {
             failures,
             ..Session::default()
-        }));
+        };
+        session.try_limit.start(Instant::now());
+        let session = Arc::new(Mutex::new(session));
         // A client has one wait at a time.
         let (waits, waits_rx) = mpsc::channel(1);
         let client = client_builder()
@@ -152,18 +167,36 @@ pub async fn run(
         tokio::pin!(client);
         let log_out = tokio::select! {
             _ = &mut client => {
-                let session = session
-                    .lock()
-                    .expect("no handler panics while it holds the lock");
-                carried_failures = Some(if session.relogin {
-                    info!("the held login does not get into the game, logging in again");
-                    session.failures
-                } else {
-                    // azalea looks up the address only here, and it stops at once when that fails.
-                    error!("the Minecraft client stopped, logging in again");
-                    session.failures + 1
-                });
+                let (failures, problem) = {
+                    let session = session
+                        .lock()
+                        .expect("no handler panics while it holds the lock");
+                    if session.relogin {
+                        info!("the held login does not get into the game, logging in again");
+                        (session.failures, None)
+                    } else {
+                        error!("the Minecraft client stopped, logging in again");
+                        let problem = session.problem("The Minecraft client stopped.");
+                        (session.failures + 1, Some(problem))
+                    }
+                };
+                carried_failures = Some(failures);
+                if let Some(problem) = problem {
+                    let _ = events.send(Event::ConnectFailed(problem)).await;
+                }
                 continue;
+            }
+            () = no_answer(&session) => {
+                let (failures, problem) = {
+                    let session = session
+                        .lock()
+                        .expect("no handler panics while it holds the lock");
+                    (session.failures + 1, session.problem(NO_ANSWER))
+                };
+                warn!(error = problem, "cannot connect to Minecraft");
+                carried_failures = Some(failures);
+                let _ = events.send(Event::ConnectFailed(problem)).await;
+                false
             }
             Some(()) = start.recv() => {
                 info!("starting a new Minecraft session after a stop reason");
@@ -173,7 +206,7 @@ pub async fn run(
                 info!("logging out of Minecraft for /logout");
                 true
             }
-            Some(never) = reconnects(&events, &try_now, waits_rx) => match never {},
+            Some(never) = reconnects(&events, &try_now, &session, waits_rx) => match never {},
         };
         // azalea stops the client between reconnects too, also for a banned account.
         let running = session
@@ -290,6 +323,10 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             .session
             .lock()
             .expect("no handler panics while it holds the lock");
+        // The bridge stops this client, and the core knows already that the try failed.
+        if session.try_limit.given_up() {
+            return;
+        }
         if session.client.is_none() {
             session.client = Some(client.clone());
         }
@@ -370,6 +407,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
             }
             GameEvent::Login => {
                 session.since = Some(Instant::now());
+                session.try_limit.end();
                 Event::Connected(Side::Minecraft)
             }
             GameEvent::Chat(packet) => {
@@ -393,6 +431,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     session.failures += u32::from(short);
                     wait
                 };
+                session.try_limit.end();
                 let reached_game = session.since.take().is_some();
                 let (tries, log_in) = after_disconnect(session.tries, reached_game, &reason);
                 session.tries = tries;
@@ -421,6 +460,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 warn!(error = %err, "cannot connect to Minecraft");
                 next_try = Some(NextTry::After(backoff(session.failures)));
                 session.failures += 1;
+                session.try_limit.end();
                 Event::ConnectFailed(err.to_string())
             }
             _ => return,

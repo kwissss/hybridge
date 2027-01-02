@@ -16,7 +16,7 @@ fn a_member_without_a_read_at_the_start_starts_from_the_last_good_one_in_the_day
         ("reads-start-hidden", Shows::Hidden),
     ] {
         let mut world = signed_up(name, &["Bob"]);
-        // The daily read at 22:13 shows 100 coleweight.
+        // The daily read at 22:13 shows 100 Coleweight.
         world.go_to(november(15, 23, 0));
         world.shows.insert(BOB, shows);
         world.go_to(november(16, 12, 0));
@@ -226,7 +226,7 @@ fn a_bridge_that_was_down_for_the_whole_competition_only_gives_the_result() {
     assert_eq!(world.posts[0].buttons, []);
 }
 
-// The daily read of the 15th at 22:13 shows 100 coleweight, and Alex gains 30 before midnight.
+// The daily read of the 15th at 22:13 shows 100 Coleweight, and Alex gains 30 before midnight.
 #[test]
 fn the_first_try_after_a_failed_round_at_midnight_is_the_read_at_the_start() {
     // The second try comes too late for the read at the start.

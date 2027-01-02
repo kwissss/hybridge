@@ -203,10 +203,7 @@ fn a_boop_checks_the_gap_again_after_the_wait() {
     actions.extend(core.handle(steves_name(200, MOJANG_STEVE), now));
     assert_eq!(
         sent(&mut core, actions, now),
-        [
-            "boop Alex",
-            "gc Someone was booped a moment ago. Try again in a few seconds.",
-        ]
+        ["boop Alex", "gc This command is on cooldown!",]
     );
 }
 

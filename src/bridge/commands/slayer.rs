@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::profile_lookups::lookup;
-use super::skyblock::{Answer, Levels, choice, experience, level_of, names, pick};
+use super::skyblock::{Answer, Levels, experience, level_of, word};
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::bold::bold;
@@ -12,7 +12,7 @@ use crate::bridge::{Action, Core};
 pub const SLAYER: Definition = Definition {
     arguments: &[
         OPTIONAL_PLAYER,
-        choice("slayer", "One slayer, such as zombie", &SLAYER_NAMES),
+        word("slayer", "One slayer, such as zombie"),
     ],
     ..lookup(
         "slayer",
@@ -23,10 +23,9 @@ pub const SLAYER: Definition = Definition {
     )
 };
 
-const SLAYER_NAMES: [&str; SLAYERS.len()] = names!(SLAYERS);
-
 struct Slayer {
     name: &'static str,
+    nicknames: &'static [&'static str],
     levels: &'static [u64],
 }
 
@@ -35,32 +34,41 @@ struct Slayer {
 const SLAYERS: [Slayer; 6] = [
     Slayer {
         name: "Zombie",
+        nicknames: &["rev", "revenant"],
         levels: &[5, 15, 200, 1000, 5000, 20000, 100000, 400000, 1000000],
     },
     Slayer {
         name: "Spider",
+        nicknames: &["tara", "tarantula"],
         levels: &[10, 25, 200, 1000, 5000, 20000, 100000, 400000, 1000000],
     },
     Slayer {
         name: "Wolf",
+        nicknames: &["sven"],
         levels: &[10, 30, 250, 1500, 5000, 20000, 100000, 400000, 1000000],
     },
     Slayer {
         name: "Enderman",
+        nicknames: &["eman", "voidgloom"],
         levels: &[10, 30, 250, 1500, 5000, 20000, 100000, 400000, 1000000],
     },
     Slayer {
         name: "Blaze",
+        nicknames: &["inferno"],
         levels: &[10, 30, 250, 1500, 5000, 20000, 100000, 400000, 1000000],
     },
     Slayer {
         name: "Vampire",
+        nicknames: &["vamp", "riftstalker"],
         levels: &[20, 75, 240, 840, 2400],
     },
 ];
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let slayer = pick(&invocation, &SLAYERS, |s| s.name);
+    let slayer = (invocation.arguments.get(1)).and_then(|word| {
+        let named = |name: &&str| name.eq_ignore_ascii_case(word);
+        (SLAYERS.iter()).find(|slayer| named(&slayer.name) || slayer.nicknames.iter().any(named))
+    });
     let lookup = Lookup::with_gains(
         &SLAYER,
         move |member| [slayer.and_then(|slayer| slayer_xp(member, slayer))],

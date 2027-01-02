@@ -11,6 +11,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::editable_post::EditablePost;
 use crate::bridge::guild_commands::{EntryCommand, Outcome};
 use crate::bridge::guild_info::GuildInfoRead;
+use crate::bridge::head_places::in_code;
 use crate::bridge::member_list::ListWanted;
 use crate::bridge::posts::Owner;
 use crate::bridge::send_queue::LineId;
@@ -274,7 +275,7 @@ impl Core {
             format!("## 🎟️ A slot is yours\nA slot in **{guild}** is free for you until {ends}."),
             format!(
                 "Hybridge invited **{player}**. Accept it in the game within 5 minutes of logging in, or run `/guild join {}`.",
-                guild.plain()
+                in_code(guild.plain())
             ),
             "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
                 .into(),

@@ -17,8 +17,8 @@ use crate::bridge::{Action, Card, Cause, Core, PlayerUuid, Press};
 const FAILED_PAUSE: Duration = Duration::from_secs(60);
 const ONCE_REACHED: &str = "Press Join again once you reach it.";
 const NOT_CHECKED: &str = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
-const PLACE_NOT_CHECKED: &str = "Hybridge couldn't check your coleweight. Try again in a minute.";
-const HIDDEN_API: &str = "Your SkyBlock API is hidden, so Hybridge can't check your coleweight. Turn on Skills and Collections in the SkyBlock Menu under Settings, API Settings, then press Join again in a minute.";
+const PLACE_NOT_CHECKED: &str = "Hybridge couldn't check your Coleweight. Try again in a minute.";
+const HIDDEN_API: &str = "Your SkyBlock API is hidden, so Hybridge can't check your Coleweight. Turn on Skills and Collections in the SkyBlock Menu under Settings, API Settings, then press Join again in a minute.";
 pub(super) const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
 
 #[derive(Default)]
@@ -26,7 +26,7 @@ pub(in crate::bridge) struct LevelChecks {
     // The presses on Join that wait for the player's level. A press is None once its member
     // pressed Leave. It still takes the answer, because a failed one pauses the checks.
     pub(in crate::bridge) asking: Asking<Option<SignUp>>,
-    // The presses that wait for the player's coleweight place, after the level.
+    // The presses that wait for the player's Coleweight place, after the level.
     asking_place: Asking<SignUp>,
     failed_at: Option<Instant>,
 }
@@ -177,7 +177,7 @@ impl Core {
         match self.settings.judge_place(&reading.found()) {
             PlaceAnswer::NoMinimum | PlaceAnswer::Met { .. } => None,
             PlaceAnswer::NotMet { place, lowest } => Some(format!(
-                "You're at coleweight place {}, and the guild asks for {}. {ONCE_REACHED}",
+                "You're at Coleweight place {}, and the guild asks for {}. {ONCE_REACHED}",
                 thousands(u64::from(place)),
                 top(lowest)
             )),
