@@ -248,10 +248,14 @@ fn a_queued_kick_fails_after_15_seconds_in_an_outage() {
     let at = |seconds| now + Duration::from_secs(seconds);
     let mut early = core.handle(Event::Disconnected(Side::Minecraft), now);
     early.extend(core.handle(Event::Tick, at(14)));
-    let [answer, _] = failed_kick(NOT_CONNECTED, 17);
+    let answer = Action::EditResponse {
+        interaction: modal_interaction(),
+        card: not_connected("kick"),
+    };
     assert!(!early.contains(&answer), "{early:?}");
     let actions = core.handle(Event::Tick, at(15));
-    for expected in failed_kick(NOT_CONNECTED, 18) {
+    let [_, audited] = failed_kick(NOT_CONNECTED, 18);
+    for expected in [answer, audited] {
         assert!(actions.contains(&expected), "{actions:?}");
     }
     let back = core.handle(Event::Connected(Side::Minecraft), at(16));
@@ -275,6 +279,9 @@ fn a_queued_kick_goes_out_after_a_quick_reconnect() {
     let kick = Action::SendInGame(format!("g kick {STEVE} spam"));
     assert!(sent.contains(&kick), "{sent:?}");
     let later = core.handle(Event::Tick, at(120));
-    let [answer, _] = failed_kick(NOT_CONNECTED, 123);
+    let answer = Action::EditResponse {
+        interaction: modal_interaction(),
+        card: not_connected("kick"),
+    };
     assert!(!later.contains(&answer), "{later:?}");
 }

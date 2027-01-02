@@ -186,11 +186,7 @@ fn reconnect_with_an_open_login_link_says_that_no_account_is_logged_in() {
         reconnect_of(&mut core, 7, now),
         [reply(
             "t1",
-            answer(
-                "Reconnect",
-                "No bridge account is logged in. Press Log in on /config once it shows.",
-                RED
-            ),
+            refused_card("No bridge account is logged in. Press Log in on /config once it shows."),
             false
         )]
     );

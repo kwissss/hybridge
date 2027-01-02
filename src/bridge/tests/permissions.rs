@@ -90,7 +90,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(answer("Not allowed", text, RED)),
+                response: Response::PrivateCard(refused_card("Only officers can use `/invite`.")),
             },
             audit("Invite", "/invite Steve", text, RED),
         ]
@@ -98,7 +98,7 @@ fn a_role_without_the_command_gets_the_same_refusal_as_before() {
     assert_eq!(
         core.handle(prefix_invite("Steve", &[HELPER_ROLE]), now),
         [
-            in_channel(answer("Not allowed", text, RED)),
+            in_channel(refused_card("Only officers can use `/invite`.")),
             audit("Invite", "/invite Steve", text, RED),
         ]
     );
@@ -302,7 +302,7 @@ fn an_officer_role_loses_a_command_that_an_admin_turns_off_and_gets_it_back() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(answer("Not allowed", text, RED)),
+                response: Response::PrivateCard(refused_card("Your roles can't use `/invite`.")),
             },
             audit("Invite", "/invite Steve", text, RED),
         ]
@@ -387,7 +387,7 @@ fn a_role_given_forcelink_on_the_page_force_links() {
         core.handle(forcelink(3, &[HELPER_ROLE], "7", "Steve"), now),
         [reply(
             "t9",
-            answer("Not allowed", "Only admins can use /forcelink.", RED),
+            refused_card("Only admins can use `/forcelink`."),
             true
         )]
     );

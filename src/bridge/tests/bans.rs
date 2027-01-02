@@ -380,7 +380,10 @@ fn a_member_refused_a_ban_leaves_an_audit_entry() {
     assert_eq!(
         core.handle(attempt, now),
         [
-            refused("Not allowed", text),
+            Action::Respond {
+                interaction: slash_interaction("t1"),
+                response: Response::PrivateCard(refused_card("Only officers can use `/ban`.")),
+            },
             audit("Ban", "/ban Steve spam", text, RED),
         ]
     );
@@ -475,11 +478,14 @@ fn an_officer_role_without_ban_and_unban_cannot_use_them_on_the_page() {
     let refusal = |token: &str, text: &str| {
         vec![Action::Respond {
             interaction: press_interaction(token),
-            response: Response::PrivateCard(answer("Not allowed", text, RED)),
+            response: Response::PrivateCard(refused_card(text)),
         }]
     };
     let lifted = core.handle(officer(&format!("bans:remove:{STEVE}"), &[], "b1"), now);
-    assert_eq!(lifted, refusal("b1", "Your roles can't use /unban."));
+    assert_eq!(lifted, refusal("b1", "Your roles can't use `/unban`."));
     let banned = core.handle(officer("bans:save", &["Alex", "spam", ""], "f1"), now);
-    assert_eq!(banned[..1], refusal("f1", "Your roles can't use /ban.")[..]);
+    assert_eq!(
+        banned[..1],
+        refusal("f1", "Your roles can't use `/ban`.")[..]
+    );
 }

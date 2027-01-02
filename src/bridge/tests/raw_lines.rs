@@ -2,6 +2,7 @@ use super::moderation::{officer_slash, result, slash_interaction};
 use super::*;
 
 const TITLE: &str = "Raw Command";
+const OFFLINE: &str = "The bridge is not connected to Hypixel.";
 
 pub(super) fn raw_settings() -> Settings {
     settings().with_raw_commands(true)
@@ -27,9 +28,13 @@ fn deferred() -> Action {
 }
 
 fn shown(text: &str, color: u32) -> Action {
+    edited(answer(TITLE, text, color))
+}
+
+fn edited(card: Card) -> Action {
     Action::EditResponse {
         interaction: interaction("t1"),
-        card: answer(TITLE, text, color),
+        card,
     }
 }
 
@@ -85,7 +90,7 @@ fn only_an_admin_can_send_a_raw_line() {
             core.handle(raw("g online", "t1", roles), now),
             [reply(
                 "t1",
-                answer("Not allowed", "Only admins can use /raw.", RED),
+                refused_card("Only admins can use `/raw`."),
                 true
             )]
         );
@@ -111,7 +116,7 @@ fn without_the_setting_there_is_no_raw_command() {
         core.handle(admin_raw("g online"), now),
         [reply(
             "t1",
-            answer("Unknown command", "Hybridge has no /raw command.", RED),
+            refused_card("Hybridge has no /raw command."),
             true
         )]
     );
@@ -131,7 +136,7 @@ fn a_raw_line_that_cannot_go_is_refused_and_audited() {
     // 200 characters, but 400 bytes. A longer line than 255 bytes disconnects the account.
     let long = "ä".repeat(200);
     for (connected, typed, reason) in [
-        (false, "g online", "The bridge is not connected to Hypixel."),
+        (false, "g online", OFFLINE),
         (true, "/", "Type a line, such as g online."),
         (
             true,
@@ -139,6 +144,10 @@ fn a_raw_line_that_cannot_go_is_refused_and_audited() {
             "The line is too long for the game. Shorten it.",
         ),
     ] {
+        let card = match reason {
+            OFFLINE => not_connected("raw"),
+            _ => refused_card(reason),
+        };
         let (mut core, now) = settled_core_with(raw_settings());
         if !connected {
             core.handle(Event::Disconnected(Side::Minecraft), now);
@@ -148,7 +157,7 @@ fn a_raw_line_that_cannot_go_is_refused_and_audited() {
         assert_eq!(
             core.handle(admin_raw(typed), now),
             [
-                reply("t1", answer(TITLE, reason, RED), true),
+                reply("t1", card, true),
                 entry_at(TITLE, reason, RED, None, &facts, 3),
             ],
             "{typed}"
@@ -241,12 +250,11 @@ fn a_raw_line_refused_for_speed_goes_again_with_two_new_seconds() {
 
 #[test]
 fn a_raw_line_that_got_its_card_never_goes_out_later() {
-    let not_connected = "The bridge is not connected to Hypixel.";
     let refused = format!("```\n{TOO_FAST}\n```");
     // A line that Hypixel refused waits again, and one behind a chat line did not go out yet.
-    for (was_sent, card_at, text, color) in [
-        (true, 2_000, refused.as_str(), GREEN),
-        (false, 15_000, not_connected, RED),
+    for (was_sent, card_at, card) in [
+        (true, 2_000, shown(&refused, GREEN)),
+        (false, 15_000, edited(not_connected("raw"))),
     ] {
         let (mut core, now) = settled_core_with(raw_settings());
         if !was_sent {
@@ -258,9 +266,9 @@ fn a_raw_line_that_got_its_card_never_goes_out_later() {
         }
         core.handle(Event::Disconnected(Side::Minecraft), after(now, 200));
         let before = core.handle(Event::Tick, after(now, card_at - 1));
-        assert!(!before.contains(&shown(text, color)), "{before:?}");
+        assert!(!before.contains(&card), "{before:?}");
         let actions = core.handle(Event::Tick, after(now, card_at));
-        assert!(actions.contains(&shown(text, color)), "{actions:?}");
+        assert!(actions.contains(&card), "{actions:?}");
         let back = after(now, 20_000);
         let connected = core.handle(Event::Connected(Side::Minecraft), back);
         let sent = sends_over_time(&mut core, connected, back);
@@ -275,13 +283,10 @@ fn a_raw_line_that_got_its_card_never_goes_out_later() {
 #[test]
 fn a_stop_shows_what_came_so_far() {
     let stopped = "The bridge stopped before Hypixel answered.";
-    for (came, text, color) in [
-        (
-            Some("Online Members: 1"),
-            "```\nOnline Members: 1\n```",
-            GREEN,
-        ),
-        (None, stopped, RED),
+    let came = shown("```\nOnline Members: 1\n```", GREEN);
+    for (came, card) in [
+        (Some("Online Members: 1"), came),
+        (None, edited(refused_card(stopped))),
     ] {
         let (mut core, now) = settled_core_with(raw_settings());
         core.handle(admin_raw("g online"), now);
@@ -290,7 +295,7 @@ fn a_stop_shows_what_came_so_far() {
         }
         let stop = Event::ShuttingDown(StopReason::Sigterm);
         let actions = core.handle(stop, after(now, 200));
-        assert!(actions.contains(&shown(text, color)), "{actions:?}");
+        assert!(actions.contains(&card), "{actions:?}");
     }
 }
 

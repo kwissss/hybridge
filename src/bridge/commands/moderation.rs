@@ -154,7 +154,8 @@ impl Core {
             written = written.replacen(&escaped(first), &format!("<@{member}>"), 1);
         }
         let audit = audit_entry(title, command.officer.asker.id, &written, text, RED);
-        let answer = self.answer_officer(command.reply, commands::failure_card(title, text));
+        let card = self.officer_refusal(command.definition, text);
+        let answer = self.answer_officer(command.reply, card);
         answer.into_iter().chain([Action::audit(audit)]).collect()
     }
 
@@ -325,11 +326,11 @@ impl Core {
         let user = asker.id;
         let command = commands::written(definition, std::slice::from_ref(&player));
         let command = OutsideText::from(command).to_string();
-        let refuse = |text: &str| {
+        let refuse = |core: &Core, text: &str| {
             vec![
                 Action::Respond {
                     interaction: interaction.clone(),
-                    response: Response::PrivateCard(commands::failure_card(definition.title, text)),
+                    response: Response::PrivateCard(core.officer_refusal(definition, text)),
                 },
                 Action::audit(audit_entry(definition.title, user, &command, text, RED)),
             ]
@@ -349,10 +350,10 @@ impl Core {
             return vec![];
         };
         if !self.connections.minecraft() {
-            return refuse(NOT_CONNECTED);
+            return refuse(self, NOT_CONNECTED);
         }
         if let Some(text) = misplaced {
-            return refuse(text);
+            return refuse(self, text);
         }
         let work = Work::InGame(Ok(line));
         let action = OfficerAction {

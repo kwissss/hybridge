@@ -84,6 +84,14 @@ pub(super) fn refused(title: &str, text: &str) -> Action {
     }
 }
 
+// A refusal without a title.
+pub(super) fn refused_with(card: Card) -> Action {
+    Action::Respond {
+        interaction: slash_interaction("t1"),
+        response: Response::PrivateCard(card),
+    }
+}
+
 pub(super) fn updated(card: Card) -> Action {
     Action::Respond {
         interaction: Interaction {
@@ -223,11 +231,7 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(answer(
-                    "Not allowed",
-                    "Only officers can use /mute.",
-                    RED
-                )),
+                response: Response::PrivateCard(refused_card("Only officers can use `/mute`.")),
             },
             audit(
                 "Mute",
@@ -242,7 +246,7 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
     assert_eq!(
         core.handle(officer_slash("invite", &["Steve"], "t1"), now),
         [
-            refused("Invite", "The bridge is not connected to Hypixel."),
+            refused_with(not_connected("invite")),
             audit(
                 "Invite",
                 "/invite Steve",

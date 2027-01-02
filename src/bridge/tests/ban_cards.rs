@@ -192,27 +192,32 @@ fn the_kick_button_of_a_ban_card_is_refused_as_slash_kick_is() {
         (
             settings(),
             99,
-            "Not allowed",
-            "Only officers can use /kick.",
+            refused_card("Only officers can use `/kick`."),
         ),
         (
             officers,
             UNRANKED,
-            "Kick",
-            "You can't kick, mute, or ban members without a guild rank or a role with a rank ceiling.",
+            answer(
+                "Kick",
+                "You can't kick, mute, or ban members without a guild rank or a role with a rank ceiling.",
+                RED,
+            ),
         ),
         (
             settings().with_kick_limit(Some(0)),
             OFFICER_ROLE,
-            "Kick",
-            "You reached your daily limit of 0 kicks. Ask an admin to raise it.",
+            answer(
+                "Kick",
+                "You reached your daily limit of 0 kicks. Ask an admin to raise it.",
+                RED,
+            ),
         ),
     ];
-    for (settings, role, title, text) in cases {
+    for (settings, role, card) in cases {
         let (mut core, now) = card_posted((settings, ranked_kept()));
         let press = press_by(&format!("ban-kick:{STEVE}"), SECOND_OFFICER, role, "b9");
-        let refusal = Response::PrivateCard(answer(title, text, RED));
-        assert_eq!(core.handle(press, now)[0], pressed("b9", refusal), "{text}");
+        let refusal = Response::PrivateCard(card);
+        assert_eq!(core.handle(press, now)[0], pressed("b9", refusal));
     }
 }
 

@@ -31,14 +31,14 @@ impl Core {
             }
         };
         if level < definition.level {
-            let (title, text) = match refusal {
-                Some(text) => (definition.title, text.to_string()),
+            let (card, text) = match refusal {
+                Some(text) => (failure_card(definition.title, text), text.to_string()),
                 None => (
-                    "Not allowed",
+                    self.level_refusal(asker.id, &asker.roles, definition),
                     self.level_text(asker.id, &asker.roles, definition),
                 ),
             };
-            let answer = self.answer_officer(reply, failure_card(title, &text));
+            let answer = self.answer_officer(reply, card);
             let command = commands::written(definition, arguments);
             let command = OutsideText::from(command).to_string();
             let audit = audit_entry(definition.title, asker.id, &command, &text, RED);

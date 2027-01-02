@@ -7,6 +7,7 @@ use super::commands::guild::LineError;
 use super::commands::kick::KICK;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
+use super::connection::NOT_CONNECTED;
 use super::discord_text::OutsideText;
 use super::guild_commands::{EntryCommand, Outcome};
 use super::in_game::GameLine;
@@ -242,7 +243,10 @@ impl EntryCommand for OfficerAction {
         if !matches!(outcome, Outcome::Answered(_)) {
             core.left_open(&self);
         }
+        let offline = matches!(&outcome, Outcome::Failed(text) if text == NOT_CONNECTED)
+            .then(|| core.command_refusal(self.definition, NOT_CONNECTED));
         let (reply, card, audit) = self.answer(outcome, core.wall_time(now));
+        let card = offline.unwrap_or(card);
         let answer = reply.and_then(|reply| core.answer_officer(reply, card));
         (answer.into_iter())
             .chain([audit])

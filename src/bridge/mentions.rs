@@ -6,9 +6,8 @@ use std::time::Instant;
 use super::commands::boop::Greeting;
 use super::commands::moderation::PassedCommand;
 use super::commands::run::without_signs;
-use super::commands::{Definition, Invocation, Kind, failure_card};
+use super::commands::{Definition, Invocation, Kind};
 use super::directory::{Missing, Player, valid_player_name};
-use super::lookup_answers::failure;
 use super::repeated_text::RepeatedText;
 use super::shown_name::ShownName;
 use super::{Action, Caller, CommandAnswer, Core, Fetch, MentionNames, PlayerUuid, Requester};
@@ -65,7 +64,7 @@ impl Core {
         let Some(link) = self.links.of_discord(member) else {
             let filtered_words = self.settings.filtered_words();
             let text = unlinked_by_name(member, &invocation.names, filtered_words);
-            let answer = failure(invocation.definition, text).outside();
+            let answer = self.failure(invocation.definition, text).outside();
             return Err(self.answer(invocation.requester, answer));
         };
         invocation.mentioned = Some(self.player_of_link(link));
@@ -75,11 +74,10 @@ impl Core {
     // The private answer of a slash command shows the mention itself.
     pub(super) fn refuse_unlinked(
         &mut self,
-        title: &str,
         member: NonZeroU64,
         requester: Requester,
     ) -> Vec<Action> {
-        let card = failure_card(title, &unlinked(&format!("<@{member}>")));
+        let card = self.refusal(&unlinked(&format!("<@{member}>")));
         self.answer(requester, CommandAnswer::on_discord(card).private())
     }
 }

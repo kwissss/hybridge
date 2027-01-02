@@ -92,7 +92,7 @@ fn a_link_uses_no_old_answer() {
     let ended = core.handle(failed(&player), now);
     let refused = Action::EditResponse {
         interaction: interaction("t1"),
-        card: answer("Link", UNAVAILABLE, RED),
+        card: refused_card(UNAVAILABLE),
     };
     assert_eq!(ended, [refused]);
 }

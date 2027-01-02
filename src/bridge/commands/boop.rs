@@ -233,8 +233,14 @@ impl Core {
         requester: Requester,
         outcome: Outcome,
     ) -> Vec<Action> {
+        let failed = matches!(outcome, Outcome::Failed(_) | Outcome::Forbidden(_));
         let (text, color) = outcome.reply();
-        let card = Card::titled(greeting.definition.title, &text.to_string(), color);
+        let shown = text.to_string();
+        let card = if failed {
+            self.command_refusal(greeting.definition, &shown)
+        } else {
+            Card::titled(greeting.definition.title, &shown, color)
+        };
         self.answer(requester, CommandAnswer::new(text.plain().into(), card))
     }
 }

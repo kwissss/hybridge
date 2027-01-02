@@ -130,11 +130,7 @@ fn help_on_discord_explains_one_command() {
         ),
         (
             "xyz",
-            answer(
-                "Help",
-                "No command or category is named that. Try /help.",
-                RED,
-            ),
+            refused_card("No command or category is named that. Try /help."),
         ),
     ] {
         assert_eq!(card_for(settings(), word), expected, "{word}");
@@ -148,29 +144,19 @@ fn help_on_discord_says_what_is_off_as_a_slash_command_does() {
         .with_auction_prices(false)
         .with_networth(false);
     let fun = "Fun commands are off. An admin can turn them on in /config.";
-    for (word, title, text) in [
-        ("dice", "Dice", fun),
+    for (word, text) in [
+        ("dice", fun),
         (
             "ah",
-            "Lowest BIN",
             "Auction prices are off. An admin can turn them on in /config.",
         ),
         (
             "cw",
-            "Coleweight",
             "Coleweight is off. An admin can turn it on in /config.",
         ),
-        (
-            "nw",
-            "Networth",
-            "Networth is off. An admin can turn it on in /config.",
-        ),
+        ("nw", "Networth is off. An admin can turn it on in /config."),
     ] {
-        assert_eq!(
-            card_for(off.clone(), word),
-            answer(title, text, RED),
-            "{word}"
-        );
+        assert_eq!(card_for(off.clone(), word), refused_card(text), "{word}");
     }
 }
 
@@ -184,5 +170,5 @@ fn help_names_the_variable_of_a_switch_only_on_discord() {
         (settings().with_fun_commands(false)).with_sources(vec![(Key::FunCommands, source)]);
     let text = "Fun commands are off. Set by `HYBRIDGE__COMMANDS__FUN` on the host.";
     assert_eq!(answer_in_game(locked.clone(), "!help dice"), FUN_OFF);
-    assert_eq!(card_for(locked, "dice"), answer("Dice", text, RED));
+    assert_eq!(card_for(locked, "dice"), refused_card(text));
 }

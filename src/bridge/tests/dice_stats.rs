@@ -97,25 +97,32 @@ fn a_member_without_a_link_a_player_without_a_roll_and_a_name_of_nobody_get_a_te
     }
     let (mut core, now) = start(vec![]);
     let actions = core.handle(slash_with(OTHER_CHANNEL, "dicestats", &[""]), now);
-    assert_eq!(
-        actions,
-        [reply("t1", answer("Dice stats", no_link, RED), false)]
-    );
+    assert_eq!(actions, [reply("t1", refused_card(no_link), false)]);
 
     let no_roll = "PolarBlunk has no dice rolls yet.";
     let found: [fn() -> Event; 2] = [|| mojang("PolarBlunk"), || no_player("nobody")];
     let cases = [
-        ("PolarBlunk", found[0], no_roll, GREEN),
-        ("Nobody", found[1], "No player is named Nobody.", RED),
+        (
+            "PolarBlunk",
+            found[0],
+            no_roll,
+            answer("Dice stats", no_roll, GREEN),
+        ),
+        (
+            "Nobody",
+            found[1],
+            "No player is named Nobody.",
+            refused_card("No player is named Nobody."),
+        ),
     ];
-    for (name, found, text, color) in cases {
+    for (name, found, text, expected) in cases {
         let (mut core, now) = start(vec![]);
         core.handle(steve_types(&format!("!dice stats {name}")), now);
         assert_eq!(answers(&mut core, found(), now), text);
         let (mut core, now) = start(vec![]);
         core.handle(slash_with(OTHER_CHANNEL, "dicestats", &[name]), now);
         let card = answer_card(core.handle(found(), now));
-        assert_eq!(card, answer("Dice stats", text, color));
+        assert_eq!(card, expected);
     }
     let (mut core, now) = start(vec![]);
     let text = "That is not a valid player name.";
@@ -226,10 +233,7 @@ fn dice_stats_dice_top_and_dice_have_a_cooldown_of_their_own() {
 
 #[test]
 fn dice_stats_and_dice_top_are_off_with_the_fun_commands() {
-    for (words, name, title) in [
-        ("dice stats", "dicestats", "Dice stats"),
-        ("dice top", "dicetop", "Dice top"),
-    ] {
+    for (words, name) in [("dice stats", "dicestats"), ("dice top", "dicetop")] {
         let off = settings().with_fun_commands(false);
         let (mut core, now) = settled_core_with((off, dice_kept(&MEMBERS, rows())));
         let actions = core.handle(steve_types(&format!("!{words}")), now);
@@ -238,7 +242,7 @@ fn dice_stats_and_dice_top_are_off_with_the_fun_commands() {
         let text = "Fun commands are off. An admin can turn them on in /config.";
         assert_eq!(
             core.handle(slash_with(OTHER_CHANNEL, name, &[""]), later),
-            [reply("t1", answer(title, text, RED), true)]
+            [reply("t1", refused_card(text), true)]
         );
     }
 }

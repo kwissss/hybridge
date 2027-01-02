@@ -347,7 +347,10 @@ impl Core {
         if let Some(shown) = self.shown_card_mut(panel)
             && shown.id == card
         {
-            shown.line = Some(answer.sections.join("\n").replacen('\n', " · ", 1));
+            // Only the first section has a title.
+            let (first, rest) = answer.sections.split_first().expect("a card has a section");
+            let first = first.replacen('\n', " · ", 1);
+            shown.line = Some([&[first], rest].concat().join("\n"));
         }
     }
 

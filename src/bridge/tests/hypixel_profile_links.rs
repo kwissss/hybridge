@@ -1,4 +1,5 @@
 use super::accounts::link_slash;
+use super::link_answers::{Gives, linked_card, mismatch, too_early};
 use super::link_members::{Guild, admin_opens, guild_core, press};
 use super::members_page::fetches;
 use super::player_links::{directory_knows, id, link};
@@ -70,7 +71,7 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
         [
             Action::EditResponse {
                 interaction: interaction("t1"),
-                card: answer("Link", "You are linked to PolarBlunk.", GREEN)
+                card: linked_card("**PolarBlunk**")
             },
             Action::Save(Part::Links(vec![link(7, "PolarBlunk")])),
             Action::LogPlayer(player_logs::linked(
@@ -84,17 +85,7 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
 #[test]
 fn the_hypixel_profile_refuses_another_or_no_discord_account() {
     let none = r#"{"success":true,"player":{"socialMedia":{"links":{}}}}"#;
-    let cases = [
-        (
-            HYPIXEL_PLAYER,
-            "PolarBlunk's Hypixel profile names another Discord account. Hybridge can read the profile again <t:1700000302:R>. Guild members can run /link without a name to link with a code now.",
-        ),
-        (
-            none,
-            "PolarBlunk's Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media. Hybridge can read the profile again <t:1700000302:R>. Guild members can run /link without a name to link with a code now.",
-        ),
-    ];
-    for (body, text) in cases {
+    for (body, discord) in [(HYPIXEL_PLAYER, Some("kwis.")), (none, None)] {
         let (mut core, now) = ready_core();
         core.handle(profile_link("alice"), now);
         core.handle(
@@ -105,9 +96,9 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
             without_player_history(core.handle(fetched(Fetch::Player(POLARBLUNK), body), now)),
             [Action::EditResponse {
                 interaction: interaction("t1"),
-                card: answer("Link", text, RED)
+                card: mismatch("PolarBlunk", discord, Gives::Reason)
             }],
-            "{text}"
+            "{discord:?}"
         );
     }
     let (mut core, now) = connected_core_with(settings().with_lookups(false));
@@ -125,40 +116,35 @@ fn polarblunk_known() -> (Core, Instant) {
     })
 }
 
-fn refused_text(actions: Vec<Action>) -> String {
+fn refused_with(actions: Vec<Action>) -> Card {
     let actions = without_saves(actions);
     match actions.as_slice() {
-        [.., Action::EditResponse { card, .. }] => card_text(card),
+        [.., Action::EditResponse { card, .. }] => card.clone(),
         actions => panic!("{actions:?}"),
     }
 }
 
 #[test]
 fn another_or_no_discord_name_counts_for_five_minutes() {
-    for (body, text) in [
+    for (body, discord) in [
         (
             r#"{"success":true,"player":{"socialMedia":{"links":{"DISCORD":"bob"}}}}"#,
-            "names another Discord account",
+            Some("bob"),
         ),
-        (
-            r#"{"success":true,"player":{}}"#,
-            "names no Discord account",
-        ),
-        (
-            r#"{"success":true,"player":null}"#,
-            "names no Discord account",
-        ),
+        (r#"{"success":true,"player":{}}"#, None),
+        (r#"{"success":true,"player":null}"#, None),
     ] {
         let (mut core, now) = polarblunk_known();
         let at = |seconds| now + Duration::from_secs(seconds);
         assert_eq!(fetches(&link_asks(&mut core, now)), [&PLAYER], "{body}");
-        let first = refused_text(core.handle(fetched(PLAYER, body), now));
-        assert!(first.contains(text), "{body}: {first}");
-        // The kept answer names the same time below, because it counts from the read.
-        assert!(first.contains("<t:1700000302:R>"), "{body}: {first}");
+        let first = refused_with(core.handle(fetched(PLAYER, body), now));
+        let expected = mismatch("PolarBlunk", discord, Gives::Reason);
+        assert_eq!(first, expected, "{body}");
         let again = link_asks(&mut core, at(299));
         assert_eq!(fetches(&again), [] as [&Fetch; 0], "{body}");
-        assert_eq!(refused_text(again), first, "{body}");
+        // The time counts from the read.
+        let expected = too_early("PolarBlunk", discord, Gives::Reason, 1_700_000_302);
+        assert_eq!(refused_with(again), expected, "{body}");
         let expired = core.handle(profile_link_of(8, "alice"), at(300));
         assert_eq!(fetches(&expired), [&PLAYER], "{body}");
     }
@@ -173,7 +159,7 @@ fn a_link_after_a_failed_read_asks_again() {
     ] {
         let (mut core, now) = polarblunk_known();
         link_asks(&mut core, now);
-        let failed = refused_text(core.handle(fetched(PLAYER, body), now));
+        let failed = shown_text(&refused_with(core.handle(fetched(PLAYER, body), now)));
         assert!(
             failed.ends_with("The Hypixel API is not available. Try again later."),
             "{body}: {failed}"
@@ -284,9 +270,9 @@ fn a_failed_retry_keeps_the_answer_and_waits_five_minutes_again() {
         core.handle(fetched(PLAYER, HYPIXEL_PLAYER), now);
         assert_eq!(fetches(&link_asks(&mut core, at(300))), [&PLAYER]);
         let failed =
-            refused_text(core.handle(fetched_with_limit(PLAYER, status, body, None), at(301)));
-        assert!(failed.contains("names another Discord account"), "{failed}");
-        assert!(failed.contains("<t:1700000602:R>"), "{failed}");
+            refused_with(core.handle(fetched_with_limit(PLAYER, status, body, None), at(301)));
+        let expected = too_early("PolarBlunk", Some("kwis."), Gives::Reason, 1_700_000_602);
+        assert_eq!(failed, expected);
 
         let early = core.handle(profile_link_of(8, "alice"), at(599));
         assert_eq!(fetches(&early), [] as [&Fetch; 0]);
@@ -312,8 +298,8 @@ fn a_retry_that_a_limit_holds_back_may_go_out_once_the_limit_ends() {
     assert_eq!(fetches(&link_asks(&mut core, at(300))), [&PLAYER]);
     let limited = request_limits::throttled(PLAYER, 20);
     assert_eq!(
-        refused_text(core.handle(limited, at(300))),
-        "Hypixel limits the bridge right now. Try again in 20s."
+        refused_with(core.handle(limited, at(300))),
+        refused_card("Hypixel limits the bridge right now. Try again in 20s.")
     );
     let again = link_asks(&mut core, at(320));
     assert_eq!(fetches(&again), [&PLAYER]);
@@ -340,5 +326,4 @@ fn a_second_try_during_a_retry_waits_for_the_same_read() {
     assert!(both.contains(&Action::Save(Part::Links(vec![link(7, "PolarBlunk")]))));
     let text = format!("{both:?}");
     assert!(text.contains("names another Discord account"), "{text}");
-    assert!(text.contains("<t:1700000604:R>"), "{text}");
 }

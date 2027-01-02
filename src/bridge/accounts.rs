@@ -6,7 +6,9 @@ use super::asking::Asking;
 use super::cards::{GREEN, YELLOW};
 use super::commands::{self, Level};
 use super::directory::{INVALID_NAME, Player, Unknown, Waiting};
+use super::head_places::head_place;
 use super::link_codes::LinkCode;
+use super::link_message::link_button;
 use super::mentions::mention;
 use super::profile_links::ProfileLink;
 use super::shown_name::ShownName;
@@ -101,33 +103,44 @@ impl Core {
 
     // The buttons act for whoever presses them, so each member changes only their own link.
     pub(super) fn link_hint(&self, member: NonZeroU64) -> Card {
-        if let Some(link) = self.links.of_discord(member) {
-            let text = format!(
-                "You are linked to {}. Run /link to link another account, or /unlink to remove the link.",
-                self.link_name(link)
-            );
-            let buttons = vec![
-                Button {
-                    id: LINK_CODE_BUTTON.into(),
-                    label: "Link another account",
-                    danger: false,
-                    emoji: None,
-                    disabled: false,
-                },
-                Button {
-                    id: UNLINK_BUTTON.into(),
-                    label: "Unlink",
-                    danger: true,
-                    emoji: None,
-                    disabled: false,
-                },
-            ];
-            return Card {
-                buttons,
-                ..Card::titled(commands::link::LINK.title, &text, GREEN)
-            };
+        let Some(link) = self.links.of_discord(member) else {
+            return self.link_my_account();
+        };
+        let text = format!(
+            "You are already linked to {}**{}**.",
+            head_place(Some(link.uuid)),
+            self.link_name(link)
+        );
+        let another =
+            "-# If you want to use another account, you don't have to unlink this one first.";
+        let button = |id: &str, label, danger| Button {
+            id: id.into(),
+            label,
+            danger,
+            emoji: None,
+            disabled: false,
+        };
+        let buttons = vec![
+            button(LINK_CODE_BUTTON, "Link another account", false),
+            button(UNLINK_BUTTON, "Unlink", true),
+        ];
+        Card {
+            undivided_buttons: true,
+            ..Card::new(GREEN, None, vec![text, another.into()], buttons)
         }
-        self.how_to_link("")
+    }
+
+    fn link_my_account(&self) -> Card {
+        let why = "**Your Discord account isn't linked to a Minecraft account yet.**";
+        let mut how = "To link it, press Link my account.".to_string();
+        // Without a key, the button gives a code.
+        if self.settings.lookups() {
+            how.push_str(" Then enter your Minecraft name.");
+        }
+        Card {
+            undivided_buttons: true,
+            ..Card::new(YELLOW, None, vec![why.into(), how], vec![link_button()])
+        }
     }
 
     // The text before the way to link is Discord text.
@@ -169,9 +182,8 @@ impl Core {
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let title = commands::force_link::FORCELINK.title;
         if !commands::valid_player_name(&player) {
-            let card = commands::failure_card(title, INVALID_NAME);
+            let card = self.refusal(INVALID_NAME);
             return self.answer(requester, CommandAnswer::on_discord(card).private());
         }
         let (wait, requester) = requester.waits(true);
@@ -198,7 +210,7 @@ impl Core {
         let Player { uuid, name: player } = match found {
             Ok(player) => player,
             Err(unknown) => {
-                let card = commands::failure_card(title, &unknown.text().to_string());
+                let card = self.refusal(&unknown.text().to_string());
                 return self.answer(requester, CommandAnswer::on_discord(card).private());
             }
         };
@@ -245,19 +257,14 @@ impl Core {
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let answer = |text: &str, color| {
-            let card = Card::titled(commands::unlink::UNLINK.title, text, color);
-            CommandAnswer::on_discord(card).private()
-        };
         let link = match player {
             Some(_) if level < Level::Admin => {
-                let refused = answer("Only admins can unlink another member.", super::cards::RED);
-                return self.answer(requester, refused);
+                let card = self.refusal("Only admins can unlink another member.");
+                return self.answer(requester, CommandAnswer::on_discord(card).private());
             }
             Some(player) if let Some(mentioned) = mention(&player) => {
                 let Some(link) = self.links.of_discord(mentioned) else {
-                    let title = commands::unlink::UNLINK.title;
-                    return self.refuse_unlinked(title, mentioned, requester);
+                    return self.refuse_unlinked(mentioned, requester);
                 };
                 Some(link.clone())
             }
@@ -273,8 +280,8 @@ impl Core {
             None => self.links.of_discord(member).cloned(),
         };
         let Some(link) = link else {
-            let refused = answer("There is no such link.", super::cards::RED);
-            return self.answer(requester, refused);
+            let card = self.refusal("There is no such link.");
+            return self.answer(requester, CommandAnswer::on_discord(card).private());
         };
         let removed = CommandAnswer::on_discord(self.removed_card(&link)).private();
         let mut actions = self.answer(requester, removed);
@@ -356,13 +363,12 @@ impl Core {
             Ok(player) => player.name.plain().to_string(),
             Err(unknown) => unknown.name.clone(),
         };
-        let title = commands::unlink::UNLINK.title;
         let Some(link) = link else {
             let text = found.err().map_or_else(
                 || "There is no such link.".into(),
                 |unknown| unknown.text().to_string(),
             );
-            let card = Card::titled(title, &text, super::cards::RED);
+            let card = self.refusal(&text);
             let line = format!("{player} is not linked to Discord.");
             return self.answer(requester, CommandAnswer::new(line, card));
         };

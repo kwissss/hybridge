@@ -355,7 +355,7 @@ fn a_kick_that_nobody_confirms_on_the_card_says_so() {
 }
 
 fn refusal(text: &str) -> String {
-    format!("**Not allowed** · {text}")
+    format!("❌\u{2002}{text}")
 }
 
 #[test]
@@ -364,14 +364,20 @@ fn a_member_without_the_right_gets_the_refusal_of_the_command() {
     let later = steve_picked(&mut core, now);
     let pressed = core.handle(manager_input("act:kick:901", &[]), later);
     let text = "Only officers can use /kick.";
-    assert_eq!(card_line(panel_of(&pressed)), refusal(text));
+    assert_eq!(
+        card_line(panel_of(&pressed)),
+        refusal("Only officers can use `/kick`.")
+    );
     assert_eq!(
         after_panel(&pressed),
         [audit_at("Kick", "/kick Steve", text, RED, 10)]
     );
     let submitted = core.handle(manager_input("run:mute:901", &["1h"]), later);
     let text = "Only officers can use /mute.";
-    assert_eq!(card_line(panel_of(&submitted)), refusal(text));
+    assert_eq!(
+        card_line(panel_of(&submitted)),
+        refusal("Only officers can use `/mute`.")
+    );
     assert_eq!(
         after_panel(&submitted),
         [audit_at("Mute", "/mute Steve 1h", text, RED, 10)]

@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use super::failure_card;
 use super::top::TOP;
 use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::GREEN;
@@ -24,7 +23,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if let Some(text) = self.no_guild_experience() {
-            let answer = CommandAnswer::on_discord(failure_card(TOP.title, text)).private();
+            let answer = CommandAnswer::on_discord(self.command_refusal(&TOP, text)).private();
             return self.answer(requester, answer);
         }
         if self.guild_data.failed_lately(now) {
@@ -71,7 +70,7 @@ impl Core {
 
     fn top_week_card(&self, state: GuildDataState, limit: Option<&str>) -> Card {
         if let Some(why) = state.waiting_with(limit) {
-            return failure_card(TOP.title, self.members_refusal().unwrap_or(why));
+            return self.command_refusal(&TOP, self.members_refusal().unwrap_or(why));
         }
         let read = self.guild_data.last();
         let mut members: Vec<_> = (read.iter())

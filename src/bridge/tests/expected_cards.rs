@@ -141,6 +141,9 @@ pub(super) fn entry_refusals(actions: &[Action]) -> Vec<(String, String)> {
 // The text under the title of a card from `titled`.
 pub(super) fn card_text(card: &Card) -> String {
     let first = card.sections.first().map_or("", String::as_str);
+    if let Some(refusal) = first.strip_prefix("❌\u{2002}") {
+        return refusal.into();
+    }
     first.split_once('\n').map_or("", |(_, text)| text).into()
 }
 
@@ -279,4 +282,33 @@ pub(super) fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
 
 pub(super) fn answer(title: &str, text: &str, color: u32) -> Card {
     titled(title, text, color, &[])
+}
+
+// An answer without a title, one text for each section.
+pub(super) fn untitled(color: u32, sections: &[&str]) -> Card {
+    Card {
+        sections: sections.iter().map(|&section| section.into()).collect(),
+        ..notification("", color)
+    }
+}
+
+pub(super) fn refused_card(text: &str) -> Card {
+    untitled(RED, &[&format!("❌\u{2002}{text}")])
+}
+
+pub(super) fn too_soon(command: &str) -> Card {
+    let text = format!("⏳\u{2002}Wait a few seconds before you use `/{command}` again.");
+    untitled(YELLOW, &[&text])
+}
+
+pub(super) fn not_connected(command: &str) -> Card {
+    let text =
+        format!("❌\u{2002}Hybridge isn't connected to Hypixel, so `/{command}` didn't run.");
+    let again = "-# Run it again once the bridge is back online.";
+    untitled(RED, &[&text, again])
+}
+
+// The text of a card without its dividers.
+pub(super) fn shown_text(card: &Card) -> String {
+    card.sections.join("\n")
 }

@@ -186,7 +186,7 @@ fn a_result_that_is_gone_says_so() {
     assert_eq!(
         card.sections,
         [
-            "**Competition**\nThis competition was cancelled, or its result is over a year old. /competition shows the latest one."
+            "❌\u{2002}This competition was cancelled, or its result is over a year old. /competition shows the latest one."
         ]
     );
 }

@@ -4,8 +4,8 @@ use std::time::Instant;
 use super::answer_style::plural;
 use super::bans::Ban;
 use super::cards::unix;
+use super::commands::Level;
 use super::commands::unban::UNBAN;
-use super::commands::{Level, failure_card};
 use super::components::{List, Parts};
 use super::discord_text::OutsideText;
 use super::officer_actions::Asker;
@@ -126,10 +126,10 @@ impl Core {
     ) -> Answer {
         if let Some(uuid) = action.strip_prefix("remove:") {
             if !press.manager && self.level_for(press.user, &press.roles, &UNBAN) < UNBAN.level {
-                let text = self.level_text(press.user, &press.roles, &UNBAN);
+                let refusal = self.level_refusal(press.user, &press.roles, &UNBAN);
                 return Answer::Reply(vec![Action::Respond {
                     interaction: press.interaction.clone(),
-                    response: Response::PrivateCard(failure_card("Not allowed", &text)),
+                    response: Response::PrivateCard(refusal),
                 }]);
             }
             let uuid = PlayerUuid::parse(uuid);

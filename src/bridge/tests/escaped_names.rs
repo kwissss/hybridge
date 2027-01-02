@@ -358,7 +358,7 @@ fn a_lookups_failure_escapes_the_name_on_discord_only() {
     ));
     let text = "No player is named \\_Nobody\\_.";
     assert!(
-        actions.contains(&lookups::edited("t1", answer("Coleweight", text, RED))),
+        actions.contains(&lookups::edited("t1", refused_card(text))),
         "{actions:?}"
     );
     assert_eq!(

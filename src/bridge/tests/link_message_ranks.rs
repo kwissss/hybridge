@@ -2,6 +2,7 @@
 use super::auto_rank_runs::{logged_in, logged_in_with};
 use super::auto_ranks::{guild, profile, ranked_list, rule};
 use super::coleweight_ranks::promotions;
+use super::link_answers::{hint_to_link, unlinked_hint};
 use super::members_page::fetches;
 use super::next_rank_promotions::{answered, check, failed, outcome};
 use super::next_ranks::{asked, member_start, start};
@@ -83,20 +84,15 @@ fn an_unlinked_member_always_gets_the_link_hint() {
     let (on, _) = alex_asks(200);
     let off = on.clone().with_auto_ranks(false);
     let without_key = on.clone().with_lookups(false);
-    let way = " Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name.";
-    for (settings, way) in [(on, way), (off, way), (without_key, "")] {
+    for (settings, hint) in [
+        (on, unlinked_hint()),
+        (off, unlinked_hint()),
+        (
+            without_key,
+            hint_to_link("To link it, press Link my account."),
+        ),
+    ] {
         let (mut core, now) = ready((settings, alex_asks(200).1));
-        let text = format!("To link, run /link here, then type `!link <code>` in guild chat.{way}");
-        let hint = Card {
-            buttons: vec![Button {
-                id: "link-code".into(),
-                label: "Get a link code",
-                danger: false,
-                emoji: None,
-                disabled: false,
-            }],
-            ..answer("Link", &text, YELLOW)
-        };
         for _ in 0..2 {
             assert_eq!(
                 core.handle(press(RANK, 8), now),
@@ -108,11 +104,7 @@ fn an_unlinked_member_always_gets_the_link_hint() {
 
 #[test]
 fn a_second_press_at_once_after_a_failed_read_sends_no_request() {
-    let wait = answer(
-        "Next rank",
-        "Wait a few seconds before you use /nextrank again.",
-        RED,
-    );
+    let wait = too_soon("nextrank");
     let (mut core, now) = ready(alex_asks(200));
     let checked = check(&mut core, press(RANK, 7), &failed, now);
     assert_eq!(fetches(&checked), [&Fetch::Profiles(ALEX)]);
@@ -141,19 +133,14 @@ fn an_old_rank_button_says_why_the_bridge_gives_no_ranks() {
     let (on, _) = alex_asks(200);
     let off = on.clone().with_auto_ranks(false);
     let without_key = on.with_lookups(false);
-    for (settings, text, color) in [
-        (off, "Officers give the ranks in this guild.", GREEN),
-        (
-            without_key,
-            "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.",
-            RED,
-        ),
+    let no_key = "Automatic ranks need a Hypixel key. The person who hosts the bridge can set one.";
+    let by_hand = "Officers give the ranks in this guild.";
+    for (settings, card) in [
+        (off, answer("Next rank", by_hand, GREEN)),
+        (without_key, refused_card(no_key)),
     ] {
         let (mut core, now) = ready((settings, alex_asks(200).1));
-        assert_eq!(
-            core.handle(press(RANK, 7), now),
-            privately(answer("Next rank", text, color)).as_slice()
-        );
+        assert_eq!(core.handle(press(RANK, 7), now), privately(card).as_slice());
     }
 }
 

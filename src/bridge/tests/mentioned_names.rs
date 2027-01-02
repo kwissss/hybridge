@@ -348,7 +348,7 @@ fn a_member_who_may_not_invite_hears_that_first() {
     assert_eq!(
         core.handle(prefix("!invite <@8>", &[(8, "Zed")], &[]), now),
         [
-            in_channel(answer("Not allowed", text, RED)),
+            in_channel(refused_card("Only officers can use `/invite`.")),
             audit("Invite", "/invite \\<\\@8>", text, RED),
         ]
     );

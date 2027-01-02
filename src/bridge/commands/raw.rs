@@ -1,9 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::queries::code_block;
-use super::{
-    Argument, Definition, Invocation, Kind, Level, Run, audit_entry, failure_card, written,
-};
+use super::{Argument, Definition, Invocation, Kind, Level, Run, audit_entry, written};
 use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
@@ -84,7 +82,7 @@ fn raw(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let line = match line {
         Ok(line) => line,
         Err(reason) => {
-            let refused = CommandAnswer::on_discord(failure_card(RAW.title, reason)).private();
+            let refused = CommandAnswer::on_discord(core.command_refusal(&RAW, reason)).private();
             let mut actions = core.answer(invocation.requester, refused);
             actions.push(audit(reason, RED));
             return actions;
@@ -139,7 +137,7 @@ impl Core {
             // One that Hypixel refused for speed waits again, and after its card it must not go.
             self.send_queue.remove(line.queued);
             let card = if line.sent.is_none() {
-                failure_card(RAW.title, self.late_reason())
+                self.command_refusal(&RAW, self.late_reason())
             } else if line.answer.is_empty() {
                 Card::titled(RAW.title, NO_LINE, YELLOW)
             } else {
@@ -154,7 +152,7 @@ impl Core {
         let mut actions = Vec::new();
         for line in std::mem::take(&mut self.raw_lines).0 {
             let card = if line.answer.is_empty() {
-                failure_card(RAW.title, STOPPED)
+                self.refusal(STOPPED)
             } else {
                 Card::titled(RAW.title, &verbatim(&line.answer), GREEN)
             };

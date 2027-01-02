@@ -161,9 +161,9 @@ impl Core {
         let Some((request, expires)) = self.moderation.confirmations.remove(&id) else {
             return vec![];
         };
-        let title = request.definition.title;
         let refuse = |core: &mut Core, text: &str| {
-            core.answer_officer(reply.clone(), commands::failure_card(title, text))
+            let card = core.officer_refusal(request.definition, text);
+            core.answer_officer(reply.clone(), card)
         };
         if now >= expires {
             let text = format!(

@@ -12,7 +12,7 @@ use super::data_ages::{DataAge, DataTime, or_old};
 use super::directory::Player;
 use super::fetches::unavailable;
 use super::gains::{NumbersNow, Records};
-use super::lookup_answers::{asked_profile, failure, needed};
+use super::lookup_answers::{asked_profile, needed};
 use super::player_api::{ActiveProfiles, Profile, Profiles, profiles_of};
 use super::questions::{PlayerRead, Question};
 use super::{
@@ -405,9 +405,9 @@ impl Core {
                             "{name} ({profile}) has an item that Hybridge can't read, so the \
                              networth is not known."
                         );
-                        failure(&NETWORTH, text).read_at(age)
+                        self.failure(&NETWORTH, text).read_at(age)
                     }
-                    NetworthFailure::Other => failure(
+                    NetworthFailure::Other => self.failure(
                         &NETWORTH,
                         format!("The networth of {name} could not be calculated. Try again later."),
                     ),
@@ -426,7 +426,7 @@ impl Core {
     ) -> Vec<Action> {
         (asked_by.into_iter())
             .flat_map(|(requester, _)| {
-                let answer = failure(&NETWORTH, text.into()).read_at(age);
+                let answer = self.failure(&NETWORTH, text.into()).read_at(age);
                 self.answer(requester, answer)
             })
             .collect()

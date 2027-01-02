@@ -135,7 +135,7 @@ fn a_member_without_the_permission_cannot_invite_with_the_button() {
         [
             Action::Respond {
                 interaction: button_interaction("b1"),
-                response: Response::PrivateCard(answer("Not allowed", text, RED)),
+                response: Response::PrivateCard(refused_card("Only officers can use `/invite`.")),
             },
             audit_at("Invite", "/invite Steve", text, RED, 302),
         ]

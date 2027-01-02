@@ -76,10 +76,7 @@ fn sign_ups_close_at_the_end_of_their_last_day() {
     assert_eq!(buttons, [("Join", true), ("Leave", false)]);
     assert_eq!(world.in_game("Carl", "!comp join"), CLOSED);
     let join = format!("competition:{}:join", world.stored()[0].id);
-    assert_eq!(
-        world.presses(&join, 8),
-        format!("**Competition**\n{CLOSED}")
-    );
+    assert_eq!(world.presses(&join, 8), format!("❌\u{2002}{CLOSED}"));
     assert_eq!(
         world.in_game("Bob", "!comp join"),
         "Bob is already signed up for Winter Rush."

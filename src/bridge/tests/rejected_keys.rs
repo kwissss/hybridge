@@ -257,7 +257,7 @@ fn a_second_link_during_the_pause_gets_the_kept_answer_about_the_player() {
     assert_eq!(sent(&second), []);
     let shown = format!("{second:?}");
     assert!(
-        shown.contains("Steve's Hypixel profile names another Discord account."),
+        shown.contains("So far, it names another Discord account."),
         "{shown}"
     );
 }

@@ -183,11 +183,7 @@ fn queries_run_only_as_slash_commands() {
         core.handle(member, now),
         [Action::Respond {
             interaction: interaction("t1"),
-            response: Response::PrivateCard(answer(
-                "Guild Member",
-                "That is not a valid player name.",
-                RED
-            )),
+            response: Response::PrivateCard(refused_card("That is not a valid player name.")),
         }]
     );
 }
@@ -358,17 +354,16 @@ fn queries_that_wait_through_an_outage_answer_that_the_bridge_is_not_connected()
     let mut early = core.handle(Event::Disconnected(Side::Minecraft), now);
     early.extend(core.handle(Event::Tick, at(14)));
     assert_eq!(edits(early), []);
-    let not_connected = "The bridge is not connected to Hypixel.";
     assert_eq!(
         edits(core.handle(Event::Tick, at(15))),
         [
             Action::EditResponse {
                 interaction: interaction("t1"),
-                card: answer("Guild Info", not_connected, RED),
+                card: not_connected("guildinfo"),
             },
             Action::EditResponse {
                 interaction: interaction("t2"),
-                card: answer("Online Members", not_connected, RED),
+                card: not_connected("online"),
             },
         ]
     );
