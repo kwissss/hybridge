@@ -325,20 +325,20 @@ pub enum AccountState {
 
 impl Action {
     // Core::handle addresses it to the log channel.
-    pub(super) fn alert(kind: AlertKind, card: Card) -> Action {
+    pub(super) fn alert(kind: AlertKind, card: impl Into<Card>) -> Action {
         Action::Alert {
             channel: None,
             kind,
             role: None,
-            card,
+            card: card.into(),
         }
     }
 
     // Core::handle addresses it to the log channel.
-    pub(super) fn audit(card: Card) -> Action {
+    pub(super) fn audit(card: impl Into<Card>) -> Action {
         Action::Audit {
             channel: None,
-            card,
+            card: card.into(),
         }
     }
 }

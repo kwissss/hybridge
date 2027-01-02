@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::log_entry::small_line;
 use super::{Action, Core, Interaction, MemberSync, routes};
 
 impl Core {
@@ -17,7 +18,7 @@ impl Core {
         let mut actions = self.queue_role_jobs(actions);
         // After the role sync queue, because the bridge's server can change while a job waits.
         // Before the held posts, because an alert or an audit entry that waits for a head needs
-        // its channel to keep its order there, and an audit entry shows the time of its event.
+        // its channel to keep its order there, and a log entry shows the time of its event.
         self.address(&mut actions, now);
         // After the addresses, because an alert without a channel pings nobody.
         self.ping_alert_role(&mut actions);
@@ -35,12 +36,15 @@ impl Core {
     }
 
     // The core knows the channels and the server, so it addresses what the adapter does for it,
-    // and it stamps the time on the footer of each audit entry.
+    // and it puts the time on each log entry.
     fn address(&self, actions: &mut [Action], now: Instant) {
         for action in actions {
             match action {
-                Action::Alert { channel, .. } => {
+                Action::Alert { channel, card, .. } => {
                     *channel = self.access().log_channel();
+                    if small_line(card).is_some() {
+                        card.stamp(self.wall_time(now));
+                    }
                 }
                 // The entry of a move already names the old server's log channel.
                 Action::Audit { channel, card } => {

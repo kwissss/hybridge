@@ -52,21 +52,6 @@ pub(super) fn gives(uuid: PlayerUuid, rank: &str) -> (Vec<GivenRank>, Vec<Player
     (vec![GivenRank { uuid, rank }], vec![])
 }
 
-// The entry of Carl's demotion, without its footer.
-fn demotion_entry(actions: &[Action]) -> &str {
-    let entries: Vec<&str> = (actions.iter())
-        .filter_map(|action| match action {
-            Action::Audit { card, .. } => card.sections[0].rsplit_once('\n'),
-            _ => None,
-        })
-        .map(|(entry, _)| entry)
-        .collect();
-    let [entry] = entries[..] else {
-        panic!("{actions:?}");
-    };
-    entry
-}
-
 fn starts_a_hold(actions: &[Action]) -> bool {
     (actions.iter()).any(|action| {
         matches!(action, Action::Save(Part::RankHolds(changes)) if !changes.written.is_empty())
@@ -114,11 +99,13 @@ fn the_line_of_an_automatic_demotion_settles_it_without_a_rank_hold() {
     assert_eq!(graces(&confirmed), ended(CARL));
     assert_eq!(pending(&confirmed), [(vec![], vec![CARL])]);
     assert_eq!(
-        demotion_entry(&confirmed),
-        "**Member demoted**\n\
-          [MVP] Carl was demoted from Elite to Member\n\
-          **Player:** Carl\n\
-          **Reason:** From Elite to Member, because Elite asks for a Coleweight place in the top 5,000, and theirs is 5,431."
+        entry_texts(&confirmed),
+        ["📈\u{2002}**Member demoted**\n\
+          **Player** · Carl\n\
+          **Before** · Elite\n\
+          **After** · Member\n\
+          **By** · Automatic ranks\n\
+          **Reason** · Elite asks for a Coleweight place in the top 5,000, and theirs is 5,431."]
     );
     assert_eq!(carl_climbs_back(guild), ["Carl Elite"]);
 }
@@ -211,11 +198,13 @@ fn a_demotion_that_hypixel_made_during_a_restart_settles_with_the_member_list() 
     assert_eq!(graces(&listed), ended(CARL));
     assert_eq!(pending(&listed), [(vec![], vec![CARL])]);
     assert_eq!(
-        demotion_entry(&listed),
-        "**Member demoted**\n\
-          Carl was demoted from Elite to Member.\n\
-          **Player:** Carl\n\
-          **Reason:** From Elite to Member, because Elite asks for a Coleweight place in the top 5,000, and theirs is 5,431."
+        entry_texts(&listed),
+        ["📈\u{2002}**Member demoted**\n\
+          **Player** · Carl\n\
+          **Before** · Elite\n\
+          **After** · Member\n\
+          **By** · Automatic ranks\n\
+          **Reason** · Elite asks for a Coleweight place in the top 5,000, and theirs is 5,431."]
     );
     assert_eq!(carl_climbs_back(guild), ["Carl Elite"]);
 }

@@ -10,7 +10,6 @@ use super::own_permissions::NO_PERMISSIONS;
 use super::player_directory::guild_with;
 use super::rank_graces::{DAY, carls_grace, demoting, graces, none};
 use super::rank_holds::run_with_two_promotions;
-use super::setting_entries::audits;
 use super::*;
 
 const HOUR: Duration = Duration::from_secs(3_600);
@@ -210,12 +209,14 @@ fn a_check_of_another_member_promotes_that_member_and_the_entry_names_who_asked(
         let promoted = "[MVP+] Alex was promoted from Member to Elite";
         let confirmed = core.handle(line(promoted), now + Duration::from_secs(5));
         assert_eq!(
-            audits(&confirmed),
+            entry_texts(&confirmed),
             [format!(
-                "{promoted}\n\
-                 **Player:** Alex\n\
-                 **By:** {by}\n\
-                 **Reason:** From Member to Elite, whose rule asks for SkyBlock level 200."
+                "📈\u{2002}**Member promoted**\n\
+                 **Player** · Alex\n\
+                 **Before** · Member\n\
+                 **After** · Elite\n\
+                 **By** · Automatic ranks, asked by {by}\n\
+                 **Reason** · Elite asks for SkyBlock level 200."
             )]
         );
     }
@@ -429,7 +430,7 @@ fn the_entry_of_a_promotion_lists_all_the_conditions_of_the_rule() {
     assert_eq!(promotions(&sent), ["Alex Elite"]);
     let promoted = "[MVP+] Alex was promoted from Member to Elite";
     let confirmed = core.handle(line(promoted), now + Duration::from_secs(5));
-    let entry = audits(&confirmed).concat();
-    let reason = "From Member to Elite, whose rule asks for 50,000 guild experience in 7 days, 200 days in the guild, and SkyBlock level 150.";
+    let entry = entry_texts(&confirmed).concat();
+    let reason = "Elite asks for 50,000 guild experience in 7 days, 200 days in the guild, and SkyBlock level 150.";
     assert!(entry.ends_with(reason), "{entry}");
 }

@@ -1,11 +1,9 @@
 use std::time::Instant;
 
-use super::cards::RED;
 use super::commands::approvals::Approval;
 use super::commands::guild::LineError;
-use super::commands::{self, Definition, Level, audit_entry, failure_card, guild};
+use super::commands::{Definition, Level, failure_card, guild};
 use super::directory::{Missing, Player, Unknown};
-use super::discord_text::OutsideText;
 use super::in_game::GameLine;
 use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Via, Work};
 use super::officer_replies::Reply;
@@ -39,10 +37,8 @@ impl Core {
                 ),
             };
             let answer = self.answer_officer(reply, failure_card(title, &text));
-            let command = commands::written(definition, arguments);
-            let command = OutsideText::from(command).to_string();
-            let audit = audit_entry(definition.title, asker.id, &command, &text, RED);
-            return Err(answer.into_iter().chain([Action::audit(audit)]).collect());
+            let audit = self.refused_command(definition, arguments, None, asker.id, &text);
+            return Err(answer.into_iter().chain([audit]).collect());
         }
         Ok((Officer { asker, level }, reply))
     }
@@ -60,6 +56,7 @@ impl Core {
         OfficerAction {
             limit: definition.limit.filter(|_| level < Level::Admin),
             approval: self.approval(definition, level),
+            named: self.named_player_uuid(definition, arguments),
             ..OfficerAction::new(definition, arguments, officer, work)
         }
     }
@@ -79,10 +76,7 @@ impl Core {
             self.left_open(&action);
             return self.refused(&action, reply, text);
         }
-        let limit = action.limit;
-        if let Some((text, alert)) =
-            self.over_limit(action.officer.asker.id, limit, &action.command, now)
-        {
+        if let Some((text, alert)) = self.over_limit(&action, now) {
             let mut actions = self.refused_over_limit(&action, reply, &text);
             actions.push(alert);
             return actions;
@@ -224,9 +218,8 @@ impl Core {
             text.to_string()
         };
         let answer = self.answer_officer(reply, failure_card(title, &answered));
-        // The action did not run, so the audit entry names no second officer.
-        let command = action.command.to_string();
-        let audit = audit_entry(title, action.officer.asker.id, &command, text, RED);
-        answer.into_iter().chain([Action::audit(audit)]).collect()
+        (answer.into_iter())
+            .chain([action.refused_entry(text)])
+            .collect()
     }
 }

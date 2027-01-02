@@ -2,7 +2,7 @@ use super::approvals::{SECOND_OFFICER, press_by, waits, with_approval};
 use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
-use super::moderation::{audit, officer_slash, press, refused, result, slash_interaction, submit};
+use super::moderation::{officer_slash, press, refused, result, slash_interaction, submit};
 use super::next_rank_old_names::{cannot_tell, list_shows_old_steve};
 use super::panel::{PANEL, member_press};
 use super::player_links::uuid_for;
@@ -85,12 +85,8 @@ fn each_entry_point_gets_the_same_refusal_over_the_limit() {
                     interaction: answered,
                     response: Response::PrivateCard(answer(title, &text, RED)),
                 },
-                audit(title, command, &text, RED),
-                alert(
-                    AlertKind::DailyLimit,
-                    &format!("<@7> reached the daily limit of 0 {noun}, so {command} did not run."),
-                    RED
-                ),
+                refusal_at(command, &text, None, 2),
+                limit_alert(command, &format!("0 {noun}"), None, 2),
             ],
             "{label}"
         );
@@ -177,12 +173,8 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
                     RED
                 )),
             },
-            audit("Ban", "/ban Alex spam", text, RED),
-            alert(
-                AlertKind::DailyLimit,
-                "<@7> reached the daily limit of 1 ban, so /ban Alex spam did not run.",
-                RED
-            ),
+            refusal_at("/ban Alex spam", text, Some(ALEX), 2),
+            limit_alert("/ban Alex spam", "1 ban", Some(ALEX), 2),
         ]
     );
 }
@@ -330,7 +322,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
                 assert_eq!(actions[..1], [reply(text)], "{command}");
                 assert_eq!(
                     entry_refusals(&actions),
-                    [(title.to_string(), text.to_string())],
+                    [(command.to_string(), text.to_string())],
                     "{command}"
                 );
             }
@@ -357,11 +349,12 @@ fn a_command_on_a_player_outside_the_member_list_says_when_they_may_have_a_new_n
             ("setrank", "Set Rank", "Member"),
         ] {
             let (mut core, now) = list_shows_old_steve(name_of_steve);
+            let command = format!("/{name} {} {second}", player.replace('_', "\\_"));
             let actions = core.handle(officer_slash(name, &[player, second], "t1"), now);
             assert_eq!(actions[..1], [refused(title, &text)], "/{name} {player}");
             assert_eq!(
                 entry_refusals(&actions),
-                [(title.to_string(), text.to_string())],
+                [(command, text.clone())],
                 "/{name} {player}"
             );
             assert_eq!(sends_over_time(&mut core, actions, now), []);

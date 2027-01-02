@@ -2,12 +2,13 @@ use std::fmt;
 use std::time::Duration;
 
 use super::guild::{
-    Credited, Guild, GuildInput, LineError, RankChange, Reply, Second, names_player, officer,
+    Credited, Done, Guild, GuildInput, LineError, RankChange, Reply, Second, names_player, officer,
     plain, player,
 };
 use super::replies::lacks_permission;
 use super::{Argument, Definition, Kind, PLAYER_OR_MENTION};
-use crate::bridge::cards::unix;
+use crate::bridge::Mark;
+use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
@@ -38,7 +39,11 @@ pub const INVITE: Definition = officer(
         prefix: true,
         rank: Some(RankChange::OnJoining),
         player_check: Some(invitable),
-        done: Some("Player invited"),
+        done: Some(Done::Entry {
+            header: "Player invited",
+            icon: Mark::JoinRequest,
+            color: GREEN,
+        }),
         permission: Some(GamePermission::Invite),
         second: Second::Rank,
         ..plain("g invite", invite_line, invited)

@@ -143,7 +143,7 @@ impl Card {
         }
     }
 
-    // The footer of an entry from `entry` ends with the time.
+    // The small line of a log entry, or the footer of an entry from `entry`, ends with the time.
     pub fn stamp(&mut self, at: SystemTime) {
         let Some(last) = self.sections.last_mut() else {
             return;

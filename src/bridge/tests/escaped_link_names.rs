@@ -109,12 +109,17 @@ fn a_force_link_escapes_the_names_in_its_answer_and_audit_entry() {
     });
     core.handle(forcelink(3, &[ADMIN_ROLE], "7", STEVE_K), now);
     let text = "<@7> is linked to \\_Steve\\_K\\_. It replaces their link to \\_Alex\\_. It replaces the link of <@8> to \\_Steve\\_K\\_.";
-    let command = "/forcelink <@7> \\_Steve\\_K\\_";
-    let facts = [("By", "<@3>"), ("Command", command)];
+    let facts = [
+        ("Player", "\\_Steve\\_K\\_"),
+        ("Member", "<@7>"),
+        ("Replaces", "\\_Alex\\_ (<@7>), \\_Steve\\_K\\_ (<@8>)"),
+        ("By", "<@3>"),
+    ];
+    let linked = Some(uuid_for(STEVE_K));
     let answered = core.handle(mojang(STEVE_K), now);
     assert_eq!(first_card(&answered), format!("**Force link**\n{text}"));
     assert!(
-        answered.contains(&entry("Force link", text, GREEN, None, &facts)),
+        answered.contains(&log_entry("🔗", "Account linked", GREEN, linked, &facts, 2)),
         "{answered:?}"
     );
 }
@@ -200,8 +205,14 @@ fn the_answers_and_the_audit_entry_about_another_members_link_escape_the_name() 
         code_of(&given)
     );
     let moved = core.handle(line(&typed), now);
-    let text = "<@7> is linked to \\_Steve\\_K\\_ with a link code. It replaces the link of <@9>.";
-    let audit = entry("Link", text, GREEN, Some(uuid_for(STEVE_K)), &[]);
+    let facts = [
+        ("Player", "\\_Steve\\_K\\_"),
+        ("Member", "<@7>"),
+        ("Replaces", "\\_Steve\\_K\\_ (<@9>)"),
+        ("By", "Link code"),
+    ];
+    let linked = Some(uuid_for(STEVE_K));
+    let audit = log_entry("🔗", "Account linked", GREEN, linked, &facts, 2);
     assert!(moved.contains(&audit), "{moved:?}");
 }
 

@@ -1,7 +1,7 @@
 use std::cell::Cell;
 use std::num::NonZeroU64;
 
-use super::cards::{GREEN, unix};
+use super::cards::unix;
 use super::components::MENU_OPTIONS;
 use super::discord_text::OutsideText;
 use super::last_seen::Presence;
@@ -10,7 +10,7 @@ use super::link_suggestions::{Candidate, ServerMember, Source};
 use super::member_list::Membership;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style};
-use super::{Action, Card, CardHead, Core, Link, PlayerUuid, Press, head};
+use super::{Action, Core, Link, PlayerUuid, Press, head};
 
 // One card for each unlinked guild member, in the order of the list when the review started.
 #[derive(Default)]
@@ -333,15 +333,7 @@ impl Core {
                 other.discord
             ));
         }
-        let entry = Card::entry(
-            GREEN,
-            Some(CardHead::Thumbnail(link.uuid)),
-            "Link members",
-            &format!("<@{}> is linked to {player}.", link.discord),
-            &[("By", format!("<@{pressed_by}>"))],
-            link.uuid.as_str(),
-        );
-        let mut actions = vec![Action::audit(entry)];
+        let mut actions = vec![self.linked_entry(&link, &[], &format!("<@{pressed_by}>"), "")];
         let (linked, _) = self.make_link(link);
         actions.extend(linked);
         Ok(actions)

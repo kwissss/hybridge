@@ -75,14 +75,7 @@ fn a_guild_command_refused_for_speed_goes_again_once_before_it_fails() {
             core.handle(red(refusal), at(1))[..2],
             [
                 result(slash_interaction("t1"), "Unmute", answer, RED),
-                entry_at(
-                    "Unmute",
-                    answer,
-                    RED,
-                    None,
-                    &[("Player", "Steve"), ("By", "<@7>")],
-                    4
-                ),
+                refusal_at("/unmute Steve", answer, None, 4),
             ],
             "{label}"
         );

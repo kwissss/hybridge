@@ -246,10 +246,7 @@ fn a_login_or_a_disconnect_after_the_kick_went_out_changes_nothing() {
         assert_eq!(summary(&mut core, sent), "Kicking **Bob**… 1 of 2 done.");
         let kicked = "Bob was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
         let answered = core.handle(line(kicked), sent);
-        assert!(
-            answered.contains(&kick_audit("Bob", kicked, GREEN, 11)),
-            "{answered:?}"
-        );
+        assert!(answered.contains(&kick_audit("Bob", 11)), "{answered:?}");
         assert_eq!(summary(&mut core, sent), "Kicked 2 of 2 members.");
     }
 }

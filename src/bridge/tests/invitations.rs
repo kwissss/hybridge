@@ -1,5 +1,5 @@
 use super::moderation::{
-    OFFICER, audit, audit_at, button_interaction, officer_slash, press, result, slash_interaction,
+    OFFICER, button_interaction, officer_slash, press, result, slash_interaction,
 };
 use super::*;
 
@@ -139,7 +139,7 @@ fn refusal(text: &str) -> Vec<Action> {
             interaction: press_interaction(),
             response: Response::PrivateCard(answer("Accept invitation", text, RED)),
         },
-        audit_at("Accept invitation", "/g accept Steve", text, RED, 2),
+        refusal_at("/g accept Steve", text, None, 2),
     ]
 }
 
@@ -288,7 +288,7 @@ fn officers_accept_no_join_request_while_the_account_is_outside_a_guild() {
                 interaction: press_interaction(),
                 response: Response::PrivateCard(answer("Accept", text, RED)),
             },
-            audit("Accept", "/accept Steve", text, RED),
+            refusal_at("/accept Steve", text, None, 2),
         ]
     );
     let actions = core.handle(officer_slash("accept", &["Steve"], "t1"), now);
@@ -299,7 +299,7 @@ fn officers_accept_no_join_request_while_the_account_is_outside_a_guild() {
                 interaction: slash_interaction("t1"),
                 response: Response::PrivateCard(answer("Accept", text, RED)),
             },
-            audit("Accept", "/accept Steve", text, RED),
+            refusal_at("/accept Steve", text, None, 2),
         ]
     );
 }
