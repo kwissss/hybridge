@@ -159,7 +159,7 @@ fn help_in_the_game_says_what_is_off() {
         ("!help dice", FUN_OFF),
         ("!help dice stats", FUN_OFF),
         ("!help ah", PRICES_OFF),
-        ("!help Coleweight", COLEWEIGHT_OFF),
+        ("!help coleweight", COLEWEIGHT_OFF),
         ("!help cw", COLEWEIGHT_OFF),
         ("!help nw", NETWORTH_OFF),
         (
