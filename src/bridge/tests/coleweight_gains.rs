@@ -13,7 +13,7 @@ use crate::store::Store;
 
 const DAY: Duration = Duration::from_secs(86_400);
 pub(super) const NO_GAINS: &str =
-    "Nobody has a coleweight gain yet. The first ones show after two daily reads.";
+    "Nobody has a Coleweight gain yet. The first ones show after two daily reads.";
 
 // A core whose first round starts at day 0, and the end of its last round.
 pub(super) struct Days {
@@ -76,17 +76,17 @@ fn a_gain_is_the_rise_between_the_daily_reads() {
     days.round(1, weights(&[(ALEX, 112.5), (STEVE, 10.0), (BOB, 50.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +12.5 (1d)"
+        "Top Coleweight (7d), #1 Alex +12.5 (1d)"
     );
     days.round(2, weights(&[(ALEX, 115.0), (STEVE, 10.0), (BOB, 53.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +15 (2d), #2 Bob +3 (1d)"
+        "Top Coleweight (7d), #1 Alex +15 (2d), #2 Bob +3 (1d)"
     );
     let at = days.at + Duration::from_secs(10);
     assert_eq!(
         on_discord(&mut days.core, "month", at),
-        "**Coleweight top**\nThe guild gained 18 coleweight in the last 30 days.\n\
+        "**Coleweight top**\nThe guild gained 18 Coleweight in the last 30 days.\n\
          #1 **Alex** · 15 in 2 days\n#2 **Bob** · 3 in 1 day\n\
          -# The last daily read was <t:1700172802:R>."
     );
@@ -103,17 +103,17 @@ fn a_member_with_the_whole_period_has_no_mark_and_the_older_days_drop_out() {
         if day == 7 {
             assert_eq!(
                 days.asks("!cw week"),
-                "Top coleweight (7d), #1 Bob +12 (6d), #2 Alex +7"
+                "Top Coleweight (7d), #1 Bob +12 (6d), #2 Alex +7"
             );
         }
     }
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Bob +14, #2 Alex +7"
+        "Top Coleweight (7d), #1 Bob +14, #2 Alex +7"
     );
     assert_eq!(
         days.asks("!cw month"),
-        "Top coleweight (30d), #1 Bob +16 (8d), #2 Alex +9 (9d)"
+        "Top Coleweight (30d), #1 Bob +16 (8d), #2 Alex +9 (9d)"
     );
 }
 
@@ -166,7 +166,7 @@ fn a_deleted_profile_keeps_its_weight_on_the_board() {
 #[test]
 fn before_the_first_round_and_without_a_gain_the_boards_say_so() {
     let mut days = Days::new();
-    let none = "There are no coleweights yet. Hybridge reads every member once a day.";
+    let none = "There are no Coleweights yet. Hybridge reads every member once a day.";
     assert_eq!(days.asks("!cw top"), none);
     assert_eq!(days.asks("!cw month"), NO_GAINS);
     let at = days.at + Duration::from_secs(10);
@@ -187,11 +187,11 @@ fn a_week_without_a_gain_says_so() {
     days.round(1, weights(&[(ALEX, 100.0)]));
     assert_eq!(
         days.asks("!CW WEEK"),
-        "Nobody gained coleweight in the last 7 days."
+        "Nobody gained Coleweight in the last 7 days."
     );
     assert_eq!(
         days.asks("!cw top Month"),
-        "Nobody gained coleweight in the last 30 days."
+        "Nobody gained Coleweight in the last 30 days."
     );
 }
 
@@ -202,7 +202,7 @@ fn a_member_who_returns_gets_new_starting_values_and_keeps_the_earlier_gains() {
     days.round(1, weights(&[(ALEX, 105.0), (BOB, 2.0)]));
     days.core
         .handle(line("[MVP+] Alex left the guild!"), days.at);
-    assert_eq!(days.asks("!cw week"), "Top coleweight (7d), #1 Bob +1 (1d)");
+    assert_eq!(days.asks("!cw week"), "Top Coleweight (7d), #1 Bob +1 (1d)");
     assert!(!days.asks("!cw top").contains("Alex"));
     // Alex is back before the next round.
     days.core
@@ -212,12 +212,12 @@ fn a_member_who_returns_gets_new_starting_values_and_keeps_the_earlier_gains() {
     assert!(end.read.contains(&ALEX));
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +5 (2d), #2 Bob +1 (2d)"
+        "Top Coleweight (7d), #1 Alex +5 (2d), #2 Bob +1 (2d)"
     );
     days.round(3, weights(&[(ALEX, 201.5), (BOB, 2.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +6.5 (3d), #2 Bob +1 (3d)"
+        "Top Coleweight (7d), #1 Alex +6.5 (3d), #2 Bob +1 (3d)"
     );
 }
 
@@ -255,11 +255,11 @@ fn a_restart_keeps_the_history_and_reads_nobody_again_that_day() {
     assert_eq!(asked(&days.waiting), []);
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +5 (1d)"
+        "Top Coleweight (7d), #1 Alex +5 (1d)"
     );
     assert_eq!(
         days.asks("!cw top"),
-        "Top coleweight, #1 Alex 105, #2 Bob 50"
+        "Top Coleweight, #1 Alex 105, #2 Bob 50"
     );
     // The second round started a day after the start of the first bridge, 2 seconds after its
     // clock, and this one started some seconds later.
@@ -268,7 +268,7 @@ fn a_restart_keeps_the_history_and_reads_nobody_again_that_day() {
     days.at = days.start + DAY;
     let end = days.round(0, weights(&[(ALEX, 107.0), (BOB, 53.0)]));
     let line = days.asks("!cw week");
-    assert_eq!(line, "Top coleweight (7d), #1 Alex +7 (2d), #2 Bob +3 (2d)");
+    assert_eq!(line, "Top Coleweight (7d), #1 Alex +7 (2d), #2 Bob +3 (2d)");
     let days = after_a_restart(days, &folder, end.actions);
     assert_eq!(asked(&days.waiting), []);
 }
@@ -353,7 +353,7 @@ fn own_coleweight(settings: Settings, history: ColeweightHistory) -> (String, (S
 
 #[test]
 fn cw_shows_what_a_guild_member_gained_in_the_last_7_days() {
-    let base = "gc Steve (Banana) has 728 coleweight (#17,745, top 13.33%)";
+    let base = "gc Steve (Banana) has 728 Coleweight (#17,745, top 13.33%)";
     let plain = || ("Profile".to_string(), "Banana".to_string());
     let fact = |name: &str, value: &str| (name.to_string(), value.to_string());
     let week = [
@@ -418,15 +418,15 @@ fn the_purge_list_shows_the_gain_of_30_days() {
     };
     let text = listed(leaderboards_on());
     assert!(
-        text.contains("Alex · Member · seen <t:1690000000:R> · 1,000.5 coleweight in 30 days"),
+        text.contains("Alex · Member · seen <t:1690000000:R> · 1,000.5 Coleweight in 30 days"),
         "{text}"
     );
     assert!(
-        text.contains("Bob · Member · seen <t:1690000000:R> · 0 coleweight in 12 days"),
+        text.contains("Bob · Member · seen <t:1690000000:R> · 0 Coleweight in 12 days"),
         "{text}"
     );
     let off = listed(super::coleweight::coleweight_on());
-    assert!(!off.contains("coleweight in"), "{off}");
+    assert!(!off.contains("Coleweight in"), "{off}");
 }
 
 #[test]

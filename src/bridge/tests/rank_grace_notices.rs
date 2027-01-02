@@ -68,13 +68,13 @@ fn each_warned_member_gets_a_dm_and_the_officers_get_one_notice() {
             (
                 CARLS,
                 "**Your guild rank Elite**\n\
-                 Elite asks for a coleweight place in the top 5,000, and yours is 5,431. \
+                 Elite asks for a Coleweight place in the top 5,000, and yours is 5,431. \
                  Get back into the top 5,000 by <t:1700604802:f>, or you lose the rank."
             ),
             (
                 STEVES,
                 "**Your guild rank Officer**\n\
-                 Officer asks for a coleweight place in the top 100, and your SkyBlock API \
+                 Officer asks for a Coleweight place in the top 100, and your SkyBlock API \
                  is hidden, so nobody can see your place. Turn the API on by <t:1700604802:f>, or \
                  you lose the rank."
             ),
@@ -86,7 +86,7 @@ fn each_warned_member_gets_a_dm_and_the_officers_get_one_notice() {
     assert_eq!(
         notices(&answered),
         ["**Automatic ranks**\n\
-          These members have a week to meet the coleweight place of their rank again:\n\
+          These members have a week to meet the Coleweight place of their rank again:\n\
           Carl (Elite), Steve (Officer, SkyBlock API hidden)"]
     );
     assert_eq!(notices(&guild.core.handle(Event::Tick, guild.now)), NONE);
@@ -103,7 +103,7 @@ fn the_notice_names_the_members_without_a_link_and_those_whose_dm_failed() {
     assert_eq!(
         notices(&failed),
         ["**Automatic ranks**\n\
-          These members have a week to meet the coleweight place of their rank again:\n\
+          These members have a week to meet the Coleweight place of their rank again:\n\
           Carl (Elite), Steve (Officer, SkyBlock API hidden)\n\
           Hybridge couldn't send these members a DM:\n\
           Carl, Steve"]
@@ -122,7 +122,7 @@ fn a_demoted_member_gets_a_dm_once_hypixel_confirms_it_and_the_officers_a_notice
         [(
             CARLS,
             "**Your guild rank Member**\n\
-             You moved from Elite to Member. Elite asks for a coleweight place in the top \
+             You moved from Elite to Member. Elite asks for a Coleweight place in the top \
              5,000, and yours is 5,431."
         )]
     );
@@ -130,7 +130,7 @@ fn a_demoted_member_gets_a_dm_once_hypixel_confirms_it_and_the_officers_a_notice
     assert_eq!(
         notices(&answered),
         ["**Automatic ranks**\n\
-          These members lost the coleweight place of their rank and moved down:\n\
+          These members lost the Coleweight place of their rank and moved down:\n\
           Carl (Elite → Member)"]
     );
     let said = |action: &&Action| matches!(action, Action::SendInGame(line) if line.starts_with("gc ") || line.starts_with("oc "));
@@ -149,7 +149,7 @@ fn a_demotion_for_a_hidden_api_says_so_in_the_dm() {
         [(
             CARLS,
             "**Your guild rank Member**\n\
-             You moved from Elite to Member. Elite asks for a coleweight place in the top \
+             You moved from Elite to Member. Elite asks for a Coleweight place in the top \
              5,000, and your SkyBlock API is hidden, so nobody can see your place."
         )]
     );
@@ -166,9 +166,9 @@ fn the_warnings_and_the_demotions_of_a_run_come_in_one_notice() {
     assert_eq!(
         notices(&confirmed),
         ["**Automatic ranks**\n\
-          These members have a week to meet the coleweight place of their rank again:\n\
+          These members have a week to meet the Coleweight place of their rank again:\n\
           Steve (Officer, SkyBlock API hidden)\n\
-          These members lost the coleweight place of their rank and moved down:\n\
+          These members lost the Coleweight place of their rank and moved down:\n\
           Carl (Elite → Member)\n\
           Hybridge couldn't send these members a DM:\n\
           Carl, Steve"]
@@ -182,7 +182,7 @@ fn the_notice_waits_5_minutes_for_a_dm_at_most_and_a_stop_sends_it_at_once() {
         assert_eq!(notices(&ran), NONE);
     };
     let notice = ["**Automatic ranks**\n\
-          These members have a week to meet the coleweight place of their rank again:\n\
+          These members have a week to meet the Coleweight place of their rank again:\n\
           Carl (Elite)"];
     let mut guild = linked(&[(CARLS, "Carl")]);
     ran(&mut guild);

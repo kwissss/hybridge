@@ -1,6 +1,6 @@
 // The item names and the price tables come in answers of up to 5 MB, so the core gets a small
 // table instead: the ID and the name of each item, the ID, both prices, and the trade of each
-// bazaar product, or the ID and the lowest BIN of each item. The coleweight leaderboard of 5,000
+// bazaar product, or the ID and the lowest BIN of each item. The Coleweight leaderboard of 5,000
 // players comes down to the weight of each place, the bestiary to the name, the areas, the mob IDs,
 // and the tiers of each family, and the collections to the item ID, the name, and the tiers of each
 // one. An answer without a table counts as a failed read.

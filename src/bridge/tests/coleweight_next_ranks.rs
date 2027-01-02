@@ -75,16 +75,16 @@ fn the_adapter_makes_a_small_table_of_the_weights_in_the_order_of_the_places() {
 
 #[test]
 fn nextrank_shows_the_place_and_the_coleweight_that_is_missing_for_it() {
-    // Alex has 727.59 coleweight, and place 5 has 25,340.83.
+    // Alex has 727.59 Coleweight, and place 5 has 25,340.83.
     let answers = || vec![alex(&one_profile()), leaderboard()];
     let (line, card) = both(|| elite_at(5), answers);
     assert_eq!(
         line,
-        "Alex's next rank is Elite, with coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)."
+        "Alex's next rank is Elite, with Coleweight place 17,745 (needs the top 5 and 24,613.24 more Coleweight)."
     );
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)"
+        "Alex's next rank is Elite.\nColeweight place 17,745 (needs the top 5 and 24,613.24 more Coleweight)"
     );
 }
 
@@ -98,7 +98,7 @@ fn a_member_in_the_top_5000_misses_the_difference_between_the_two_places() {
             body["coleweight"] = weight.into();
         });
         let (line, card) = both(|| elite_at(2), || vec![alex(&body), leaderboard()]);
-        let place = "coleweight place 4 (needs the top 2 and 1,761.92 more coleweight)";
+        let place = "Coleweight place 4 (needs the top 2 and 1,761.92 more Coleweight)";
         assert_eq!(line, format!("Alex's next rank is Elite, with {place}."));
         assert_eq!(card, format!("Alex's next rank is Elite.\n{place}"));
     }
@@ -117,7 +117,7 @@ fn a_member_in_the_top_5000_with_one_profile_misses_what_their_own_weight_leaves
     assert_eq!(
         card,
         "Alex's next rank is Elite.\n\
-         coleweight place 4 (needs the top 2 and 1,012.95 more coleweight)"
+         Coleweight place 4 (needs the top 2 and 1,012.95 more Coleweight)"
     );
 }
 
@@ -130,7 +130,7 @@ fn the_last_place_of_the_leaderboard_still_has_a_weight_to_compare() {
     assert_eq!(
         card,
         "Alex's next rank is Elite.\n\
-         coleweight place 5,000 (needs the top 5 and 4,995 more coleweight)"
+         Coleweight place 5,000 (needs the top 5 and 4,995 more Coleweight)"
     );
 }
 
@@ -150,7 +150,7 @@ fn below_the_leaderboard_only_the_answer_for_one_profile_gives_an_amount() {
         (
             with(serde_json::json!(["Banana"])),
             true,
-            " and 24,613.24 more coleweight",
+            " and 24,613.24 more Coleweight",
         ),
         (with(serde_json::json!(["Cucumber", "Banana"])), false, ""),
         (with(serde_json::json!([])), false, ""),
@@ -167,7 +167,7 @@ fn below_the_leaderboard_only_the_answer_for_one_profile_gives_an_amount() {
         }
         assert_eq!(
             card_text(&answer_card(actions)),
-            format!("Alex's next rank is Elite.\ncoleweight place 5,001 (needs the top 5{amount})"),
+            format!("Alex's next rank is Elite.\nColeweight place 5,001 (needs the top 5{amount})"),
             "{body}"
         );
     }
@@ -183,7 +183,7 @@ fn a_member_who_meets_the_place_needs_no_leaderboard() {
     assert_eq!(
         card_text(&answer_card(answered)),
         "Alex's next rank is Elite.\n\
-         ✅ coleweight place 5,000 (needs the top 5,000)\n\
+         ✅ Coleweight place 5,000 (needs the top 5,000)\n\
          They get Elite now."
     );
 }
@@ -196,12 +196,12 @@ fn what_is_not_known_is_left_out_and_the_place_still_shows() {
             answered(Fetch::ColeweightLeaderboard, 502, ""),
         ]
     };
-    let unknown = "coleweight place unknown (needs the top 5";
+    let unknown = "Coleweight place unknown (needs the top 5";
     for (label, answers, text) in [
         (
             "no leaderboard",
             board_failed(),
-            "coleweight place 17,745 (needs the top 5)".to_string(),
+            "Coleweight place 17,745 (needs the top 5)".to_string(),
         ),
         (
             "a failed read",
@@ -235,7 +235,7 @@ fn no_missing_coleweight_shows_when_the_leaderboard_already_has_less() {
     let (_, card) = both(|| elite_at(5), answers);
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5)"
+        "Alex's next rank is Elite.\nColeweight place 17,745 (needs the top 5)"
     );
 }
 
@@ -251,7 +251,7 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
     let level = || fetched(profiles(ALEX), &profile(ALEX, 18_850));
     let expected = "Alex's next rank is Elite.\n\
          SkyBlock level 188 of 200\n\
-         coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)";
+         Coleweight place 17,745 (needs the top 5 and 24,613.24 more Coleweight)";
     for level_first in [true, false] {
         let (mut core, now) = with_guild_data(with_coleweight(start(rules.clone())));
         let first = core.handle(asked("Alex"), now);
@@ -302,7 +302,7 @@ fn nextrank_reads_no_leaderboard_until_a_throttle_ends() {
     let other = core.handle(fun::steve_types("!cw"), now);
     assert_eq!(asked_service(&other), [coleweight(STEVE)]);
     core.handle(coleweight::throttled(STEVE, Some(wait)), now);
-    let without_amount = "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5)";
+    let without_amount = "Alex's next rank is Elite.\nColeweight place 17,745 (needs the top 5)";
     let answered = core.handle(alex(&one_profile()), now);
     assert_eq!(asked_service(&answered), []);
     assert_eq!(card_text(&answer_card(answered)), without_amount);
@@ -328,11 +328,11 @@ fn while_coleweight_is_off_nextrank_reads_nothing_and_says_why() {
     assert_eq!(asked_service(&actions), []);
     assert_eq!(
         card_text(&answer_card(actions)),
-        "Alex's next rank is Elite.\ncoleweight place unknown (needs the top 5,000, coleweight is off)"
+        "Alex's next rank is Elite.\nColeweight place unknown (needs the top 5,000, Coleweight is off)"
     );
 }
 
-// An admin turns coleweight off while the place is on its way.
+// An admin turns Coleweight off while the place is on its way.
 #[test]
 fn nextrank_reads_no_leaderboard_once_coleweight_is_off() {
     let (mut core, now) = with_guild_data(elite_at(5));
@@ -342,7 +342,7 @@ fn nextrank_reads_no_leaderboard_once_coleweight_is_off() {
     assert_eq!(asked_service(&actions), []);
     assert_eq!(
         card_text(&answer_card(actions)),
-        "Alex's next rank is Elite.\ncoleweight place unknown (needs the top 5, coleweight is off)"
+        "Alex's next rank is Elite.\nColeweight place unknown (needs the top 5, Coleweight is off)"
     );
 }
 
@@ -351,7 +351,7 @@ fn an_old_leaderboard_gives_no_amount_after_a_failed_read() {
     let (mut core, now) = with_guild_data(elite_at(5));
     let failed = answered(Fetch::ColeweightLeaderboard, 502, "");
     for (second, board, amount) in [
-        (0, Some(leaderboard()), " and 24,613.24 more coleweight"),
+        (0, Some(leaderboard()), " and 24,613.24 more Coleweight"),
         (600, Some(failed), ""),
         (650, None, ""),
     ] {
@@ -366,7 +366,7 @@ fn an_old_leaderboard_gives_no_amount_after_a_failed_read() {
         assert_eq!(
             card_text(&answer_card(actions)),
             format!(
-                "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5{amount})"
+                "Alex's next rank is Elite.\nColeweight place 17,745 (needs the top 5{amount})"
             ),
             "{second}"
         );

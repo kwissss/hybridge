@@ -31,7 +31,7 @@ pub const COLEWEIGHT: Definition = Definition {
     ..Definition::new(
         "coleweight",
         "Coleweight",
-        "Show a player's coleweight",
+        "Show a player's Coleweight",
         Level::Everyone,
         CORRECTION_COOLDOWN,
         Run::Answer(coleweight),
@@ -71,7 +71,7 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
     // Near the top, the place alone says how good it is.
     let top = (read.percentile >= 1.0).then(|| format!(", top {}", bold(format!("{percentile}%"))));
     let line = format!(
-        "{} ({}) has {} coleweight ({}{}){}.",
+        "{} ({}) has {} Coleweight ({}{}){}.",
         bold(name.plain()),
         profile.plain(),
         bold(weight),
@@ -127,7 +127,7 @@ impl Core {
                     continue;
                 }
                 Reading::Hidden => format!(
-                    "{}'s SkyBlock API is hidden, so there's no coleweight.",
+                    "{}'s SkyBlock API is hidden, so there's no Coleweight.",
                     player.name.plain()
                 ),
                 Reading::Failed => (self.switched_off(&COLEWEIGHT)).unwrap_or_else(no_answer),

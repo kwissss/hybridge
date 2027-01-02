@@ -65,7 +65,7 @@ struct PendingAnswer {
     place_waits: bool,
     leaderboard_waits: bool,
     read: ReadValues,
-    // The coleweight, once the service answered.
+    // The Coleweight, once the service answered.
     reading: Option<Reading>,
 }
 
@@ -226,11 +226,11 @@ impl Core {
                 continue;
             }
             let detail = match &asked.reading {
-                _ if !self.settings.coleweight() => Some(", coleweight is off".into()),
+                _ if !self.settings.coleweight() => Some(", Coleweight is off".into()),
                 Some(Reading::Hidden) => Some(", SkyBlock API hidden".into()),
                 _ => gap
                     .and_then(|(own, place)| self.missing_coleweight(own, place, now))
-                    .map(|missing| format!(" and {} more coleweight", decimals(missing))),
+                    .map(|missing| format!(" and {} more Coleweight", decimals(missing))),
             };
             actions.extend(self.next_rank_answer(asked, detail, now));
         }

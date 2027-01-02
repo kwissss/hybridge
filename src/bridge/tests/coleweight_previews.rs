@@ -54,13 +54,13 @@ fn an_admin_sets_a_place_from_1_to_5000() {
         let refused = core.handle(elite_asks_for(wrong), now);
         assert_eq!(
             private_text(&refused),
-            "Write a coleweight place from 1 to 5,000, such as 1000, or off.",
+            "Write a Coleweight place from 1 to 5,000, such as 1000, or off.",
             "{wrong}"
         );
     }
     for (place, line) in [
-        ("5000", "**Elite** · coleweight place in the top 5,000\n"),
-        ("1", "**Elite** · coleweight place in the top 1\n"),
+        ("5000", "**Elite** · Coleweight place in the top 5,000\n"),
+        ("1", "**Elite** · Coleweight place in the top 1\n"),
         ("OFF", "**Elite** · needs a condition\n"),
     ] {
         let set = core.handle(elite_asks_for(place), now);
@@ -111,7 +111,7 @@ fn the_preview_fills_in_as_places_arrive_and_a_failed_read_does_not_block_confir
         pages[2].ends_with(
             "**1 member would move up now.** Check the list, then confirm.\n\
              Alex · Member → Elite\n\
-             -# Couldn't check the coleweight of 1 member, so they stay at their rank."
+             -# Couldn't check the Coleweight of 1 member, so they stay at their rank."
         ),
         "{}",
         pages[2]
@@ -122,7 +122,7 @@ fn the_preview_fills_in_as_places_arrive_and_a_failed_read_does_not_block_confir
     assert_eq!(
         audits(&confirmed),
         [
-            "Rank rules · Members › Automatic ranks\n**Before:** Member; Elite with 300 days in the guild\n**After:** Member; Elite with coleweight place in the top 5,000"
+            "Rank rules · Members › Automatic ranks\n**Before:** Member; Elite with 300 days in the guild\n**After:** Member; Elite with Coleweight place in the top 5,000"
         ]
     );
 }
@@ -204,7 +204,7 @@ fn a_long_throttle_ends_the_reads_of_the_preview_and_confirm_appears() {
     core.handle(elite_asks_for("5000"), now);
     let throttle = Duration::from_secs(6 * 3_600);
     let failed = "**Nobody would move up now.**\n\
-                  -# Couldn't check the coleweight of 3 members, so they stay at their rank.";
+                  -# Couldn't check the Coleweight of 3 members, so they stay at their rank.";
     let saved = core.handle(panel_press("auto_ranks:save", &[], "b2"), now);
     let [Fetch::Coleweight(first)] = asked(&saved)[..] else {
         panic!("{saved:?}");
@@ -238,7 +238,7 @@ fn the_audit_of_new_rules_lists_all_the_conditions_of_a_rank() {
     assert_eq!(
         audits(&confirmed),
         [
-            "Rank rules · Members › Automatic ranks\n**Before:** Member; Elite with 250,000 guild experience in 7 days, 365 days in the guild, SkyBlock level 500, and coleweight place in the top 5\n**After:** Member; Elite with 300 days in the guild"
+            "Rank rules · Members › Automatic ranks\n**Before:** Member; Elite with 250,000 guild experience in 7 days, 365 days in the guild, SkyBlock level 500, and Coleweight place in the top 5\n**After:** Member; Elite with 300 days in the guild"
         ]
     );
 }

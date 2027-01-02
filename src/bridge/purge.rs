@@ -203,7 +203,7 @@ impl Core {
             }
             if let Some(gain) = self.member_gain(uuid, MONTH) {
                 row.push_str(&format!(
-                    " · {} coleweight in {}",
+                    " · {} Coleweight in {}",
                     decimals(gain.amount),
                     plural(gain.days.into(), "day")
                 ));

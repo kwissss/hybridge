@@ -39,7 +39,7 @@ fn a_gain_after_a_long_gap_counts_for_the_whole_period() {
     ] {
         for away in [Away::OtherProfile, Away::Hidden] {
             let mut days = back_after(days_away, away);
-            let gained = format!("Top coleweight ({period}d), #1 Alex +40");
+            let gained = format!("Top Coleweight ({period}d), #1 Alex +40");
             for later in 0..period {
                 if later > 0 {
                     days.round(days_away + 1 + later, back);
@@ -58,7 +58,7 @@ fn a_gain_after_a_long_gap_counts_for_the_whole_period() {
             days.round(days_away + 1 + period, back);
             assert_eq!(
                 days.asks(command),
-                format!("Nobody gained coleweight in the last {period} days."),
+                format!("Nobody gained Coleweight in the last {period} days."),
                 "{days_away} {away:?}"
             );
         }

@@ -9,7 +9,7 @@ pub(super) struct Belongs {
 }
 
 impl Key {
-    // Nickname exceptions, the minimum level, and the minimum coleweight place stay shown while their switch is off: nickname
+    // Nickname exceptions, the minimum level, and the minimum Coleweight place stay shown while their switch is off: nickname
     // sync and auto-accept act as soon as they turn on, so admins set these first.
     pub(super) fn belongs(self) -> Option<Belongs> {
         let (switch, applies): (Key, fn(&Settings, Key) -> bool) = match self {

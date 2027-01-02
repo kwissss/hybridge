@@ -80,7 +80,7 @@ fn rise_tries(name: &str, next: &str) -> Vec<String> {
 fn a_member_who_meets_no_condition_reads_on_both_tries_that_they_may_lose_their_rank() {
     assert_whole_twice(
         &falls(&CARL_FALLS),
-        "Carl's next rank is Officer, with SkyBlock level 188 of 200, 231 of 300 days, 90,000 of 100,000 guild experience, and coleweight place 17,745 (needs the top 100). They may lose Elite in 6d 5h.",
+        "Carl's next rank is Officer, with SkyBlock level 188 of 200, 231 of 300 days, 90,000 of 100,000 guild experience, and Coleweight place 17,745 (needs the top 100). They may lose Elite in 6d 5h.",
     );
 }
 
@@ -93,7 +93,7 @@ fn a_member_who_meets_no_condition_reads_on_both_tries_that_they_get_a_rank() {
         assert_whole_twice(
             &rise_tries(name, next),
             &format!(
-                "{name}'s next rank is {next}, with SkyBlock level 188 of 500, 231 of 1,000 days, 60,000 of 250,000 guild experience, and coleweight place 17,745 (needs the top 100). They get Officer now."
+                "{name}'s next rank is {next}, with SkyBlock level 188 of 500, 231 of 1,000 days, 60,000 of 250,000 guild experience, and Coleweight place 17,745 (needs the top 100). They get Officer now."
             ),
         );
     }
@@ -118,7 +118,7 @@ fn a_line_that_fits_twice_keeps_all_its_words() {
         assert_whole_twice(
             &rise_tries(name, next),
             &format!(
-                "{name}'s next rank is {next}, with SkyBlock level 188 of 500, {days}, {experience}, and coleweight place 17,745 (needs the top 100). They get Officer now."
+                "{name}'s next rank is {next}, with SkyBlock level 188 of 500, {days}, {experience}, and Coleweight place 17,745 (needs the top 100). They get Officer now."
             ),
         );
     }
@@ -149,7 +149,7 @@ fn without_the_guilds_ranks_the_member_reads_on_both_tries_that_they_may_lose_th
     assert_eq!(
         card_text(&answer_card(actions)),
         format!(
-            "{unread}\nWithout a coleweight place in the top 5,000, they lose Bcdefghijklmnopq once Hybridge knows the guild's ranks."
+            "{unread}\nWithout a Coleweight place in the top 5,000, they lose Bcdefghijklmnopq once Hybridge knows the guild's ranks."
         )
     );
 }
@@ -162,6 +162,6 @@ fn without_the_guilds_ranks_a_loss_that_fits_twice_stays_whole() {
     };
     assert_whole_twice(
         &falls(&falling),
-        "Hybridge couldn't read the guild's ranks, so Carl's next rank isn't known. Try again in 5 minutes. Without a coleweight place in the top 5,000, they lose Elite in 6d 5h.",
+        "Hybridge couldn't read the guild's ranks, so Carl's next rank isn't known. Try again in 5 minutes. Without a Coleweight place in the top 5,000, they lose Elite in 6d 5h.",
     );
 }
