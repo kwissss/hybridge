@@ -95,7 +95,7 @@ impl Work {
         self
     }
 
-    fn repeat_refusal(&self) -> Option<&'static str> {
+    fn repeat_refusal(&self) -> Option<String> {
         match self {
             Work::Command { command, .. } => command.repeat_refusal(),
             Work::Read { .. } => None,
@@ -279,7 +279,7 @@ impl Runner {
     pub(super) fn take_repeated(
         &mut self,
         waits: impl Fn(Instant) -> bool,
-    ) -> Option<(Entry, &'static str)> {
+    ) -> Option<(Entry, String)> {
         let (index, text) = (self.entries.iter().enumerate()).find_map(|(index, entry)| {
             entry.sent_at().filter(|&sent| waits(sent))?;
             Some((index, entry.work.repeat_refusal()?))
