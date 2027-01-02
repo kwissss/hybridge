@@ -62,6 +62,7 @@ impl HypixelKey {
         )
     }
 
+    // It takes Hypixel's reason plain and escapes it.
     pub(super) fn refused(self, reason: &str) -> Action {
         let new = match self {
             HypixelKey::Application => "Get a new key.",

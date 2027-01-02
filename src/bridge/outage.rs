@@ -25,7 +25,7 @@ impl FailedTry {
         match self {
             FailedTry::Connect(error) => {
                 LogEntry::new(Mark::Error, "Connection to Hypixel failed", RED)
-                    .fact("Error", OutsideText::from(error))
+                    .fact("Error", error_text(error))
             }
             FailedTry::Closed(reason) => closed_entry(reason),
             FailedTry::Login {
@@ -45,11 +45,34 @@ impl FailedTry {
 pub(super) const WRONG_ACCOUNT: &str =
     "If you used the wrong account, run `/logout` to get a new link.";
 
+// It takes the error plain and escapes it.
 pub(super) fn bridge_problem(error: &str) -> LogEntry {
-    LogEntry::new(Mark::Error, "Problem with the bridge", RED)
-        .fact("Error", OutsideText::from(error))
+    LogEntry::new(Mark::Error, "Problem with the bridge", RED).fact("Error", error_text(error))
 }
 
+// The escaped error of a library or a service. Discord takes an address as it is, so an escaped `_`
+// in it, as in the address of a login, would show its backslash and break the link.
+fn error_text(error: &str) -> String {
+    let escaped = OutsideText::from(error).to_string();
+    let mut shown = String::with_capacity(escaped.len());
+    let mut rest = escaped.as_str();
+    while let Some(start) = ["https://", "http://"]
+        .iter()
+        .filter_map(|scheme| rest.find(scheme))
+        .min()
+    {
+        let (before, address) = rest.split_at(start);
+        let end = address
+            .find(|character: char| character.is_whitespace() || matches!(character, ')' | '<'))
+            .unwrap_or(address.len());
+        shown.push_str(before);
+        shown.push_str(&address[..end].replace("\\_", "_"));
+        rest = &address[end..];
+    }
+    shown + rest
+}
+
+// It takes Hypixel's reason plain and escapes it.
 pub(super) fn closed_entry(reason: &str) -> LogEntry {
     LogEntry::new(Mark::Error, "Hypixel closed the connection", RED)
         .fact("Hypixel says", OutsideText::from(reason))

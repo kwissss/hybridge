@@ -253,13 +253,15 @@ fn a_long_history_without_the_variable_posts_an_alert_that_names_it() {
 #[test]
 fn a_nearly_full_volume_posts_an_alert_that_says_what_happens_to_new_data() {
     let (mut core, now) = settled_core();
-    for (news, effect) in [
+    for (news, icon, effect) in [
         (
             PlayerHistoryNews::OldestDeleted,
+            "⚠️",
             "The volume of Hybridge has less than 64 MiB free, so new data about players replaces the oldest.",
         ),
         (
             PlayerHistoryNews::NothingStored,
+            "❌",
             "The volume of Hybridge has less than 64 MiB free, so Hybridge stores no new data about players.",
         ),
     ] {
@@ -270,12 +272,9 @@ fn a_nearly_full_volume_posts_an_alert_that_says_what_happens_to_new_data() {
         let header = "Player history low on space";
         assert_eq!(
             core.handle(Event::PlayerHistory(news), now),
-            [bridge_alert(
+            [log_alert(
                 AlertKind::PlayerHistoryShort,
-                header,
-                RED,
-                &facts,
-                3
+                log_card(icon, header, RED, None, &facts, 3)
             )]
         );
     }

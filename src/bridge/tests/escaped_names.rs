@@ -241,6 +241,25 @@ fn the_alert_about_a_failed_connection_shows_the_error_as_it_is() {
     }
 }
 
+// Discord takes an address as it is, so an escape in it would show and break the link.
+#[test]
+fn an_address_in_the_error_of_an_alert_stays_whole() {
+    let error = "my_host failed for url (https://login.live.com/oauth20_token.srf): no_route, http://my_host/a_b <_x_> [a_b](https://a_b)";
+    let shown = r"my\_host failed for url (https://login.live.com/oauth20_token.srf): no\_route, http://my_host/a_b \<\_x\_> \[a\_b](https://a_b)";
+    for event in [
+        Event::ConnectFailed(error.into()),
+        Event::Problem(error.into()),
+    ] {
+        let mut core = core_from(settings());
+        let actions = core.handle(event, Instant::now());
+        let facts = actions.iter().find_map(|action| match action {
+            Action::Alert { card, .. } => Some(facts_of(card)),
+            _ => None,
+        });
+        assert_eq!(facts, Some(vec![("Error".into(), shown.into())]));
+    }
+}
+
 #[test]
 fn the_alert_of_an_account_outside_a_guild_has_the_name_to_copy() {
     let mut core = core_from(settings());

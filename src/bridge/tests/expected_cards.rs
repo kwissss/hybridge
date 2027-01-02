@@ -103,7 +103,6 @@ pub(super) fn bridge_alert(
         | AlertKind::LoginPrompt
         | AlertKind::OtherGuild
         | AlertKind::PlayerHistoryGrows
-        | AlertKind::PlayerHistoryShort
         | AlertKind::Reconnecting => "⚠️",
         AlertKind::NewRelease => "📰",
         _ => "❌",

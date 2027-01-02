@@ -72,11 +72,11 @@ impl Core {
             ),
             PlayerHistoryNews::OldestDeleted => (
                 AlertKind::PlayerHistoryShort,
-                low_on_space("so new data about players replaces the oldest"),
+                low_on_space(Mark::Warning, "so new data about players replaces the oldest"),
             ),
             PlayerHistoryNews::NothingStored => (
                 AlertKind::PlayerHistoryShort,
-                low_on_space("so Hybridge stores no new data about players"),
+                low_on_space(Mark::Error, "so Hybridge stores no new data about players"),
             ),
             PlayerHistoryNews::Written(result) => {
                 let failed_before =
@@ -106,8 +106,8 @@ impl Core {
     }
 }
 
-fn low_on_space(effect: &str) -> LogEntry {
-    LogEntry::new(Mark::Warning, "Player history low on space", RED)
+fn low_on_space(icon: Mark, effect: &str) -> LogEntry {
+    LogEntry::new(icon, "Player history low on space", RED)
         .fact(
             "Effect",
             format!("The volume of Hybridge has less than 64 MiB free, {effect}."),

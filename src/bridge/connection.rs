@@ -266,7 +266,7 @@ fn disconnected(side: Side, account: Option<&OutsideText>) -> LogEntry {
     }
 }
 
-// Two times of day, or two dates when they are a day or more apart.
+// A time of day alone could mean any day, so a time of a day or more shows the dates.
 fn offline(from: SystemTime, to: SystemTime) -> String {
     let day = Duration::from_secs(24 * 3600);
     let style = match to.duration_since(from) {
