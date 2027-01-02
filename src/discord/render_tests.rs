@@ -424,3 +424,30 @@ fn small_text_below_a_divider_needs_no_second_divider_above_the_buttons() {
         assert_eq!(separator, divided, "{name}");
     }
 }
+
+#[test]
+fn a_card_can_leave_out_the_divider_above_its_buttons() {
+    let mut card = render_samples::logout_confirmation();
+    for (undivided_buttons, dividers) in [(false, 1), (true, 0)] {
+        card.undivided_buttons = undivided_buttons;
+        let [Component::Container(container)] = &drawn(&card)[..] else {
+            panic!("one container");
+        };
+        let shown = container.components.iter();
+        let count = shown.filter(|part| matches!(part, Component::Separator(_)));
+        assert_eq!(count.count(), dividers, "{undivided_buttons}");
+    }
+}
+
+// Only a message with a heading has a divider above its buttons.
+#[test]
+fn a_notice_by_dm_shows_the_icon_and_the_link_button_also_after_a_press() {
+    let [notice, kept, denied] = render_samples::notice_dms();
+    for (name, card) in [
+        ("link_notice_dm", notice),
+        ("kept_link_dm", kept),
+        ("denied_request_dm", denied),
+    ] {
+        check_card(name, &card);
+    }
+}

@@ -49,7 +49,7 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
         }
     }
     if !card.buttons.is_empty() {
-        if !ends_in_small_part(card) {
+        if !card.undivided_buttons && !ends_in_small_part(card) {
             inner.push(divider());
         }
         inner.extend(

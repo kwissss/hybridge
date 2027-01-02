@@ -1,5 +1,4 @@
 use super::approvals::{SECOND_OFFICER, press_by, told, with_approval};
-use super::head_emojis::{head, listed};
 use super::moderation::{OFFICER, officer_slash, refused};
 use super::*;
 
@@ -70,10 +69,9 @@ fn a_restart_ends_each_kept_request() {
                 &[("Player", "Stevie"), ("By", "<@7>")],
                 0
             ),
-            told(
-                "The bridge restarted, so your request for /demote Steve ended and did not run. \
-                 Run the command again if it is still needed."
-            ),
+            told(&[
+                "### Your request in the guild ended\nThe bridge restarted, so `/demote Steve` didn't run. If it's still needed, run it again."
+            ]),
             Action::Save(Part::PendingApprovals(vec![])),
             Action::Save(Part::Downtimes(vec![Downtime {
                 since: wall(0),
@@ -109,45 +107,6 @@ fn the_restart_entry_of_a_request_without_a_uuid_shows_the_command() {
             0
         )),
         "{actions:?}"
-    );
-}
-
-#[test]
-fn the_restart_dm_shows_the_head_of_a_kept_uuid_and_none_without_one() {
-    let without = PendingApproval {
-        post: MessageRef {
-            channel: OFFICER_CHANNEL,
-            message: NonZeroU64::new(5001).unwrap(),
-        },
-        command: "/kick Bob spam".into(),
-        player_uuid: None,
-        ..pending()
-    };
-    let mut core = core_from((
-        with_approval(),
-        Kept {
-            pending_approvals: vec![pending(), without],
-            ..Kept::default()
-        },
-    ));
-    let actions = core.handle(listed(&[(STEVE.as_str(), 77)]), Instant::now());
-    let dms: Vec<&Action> = actions
-        .iter()
-        .filter(|action| matches!(action, Action::DirectMessage { .. }))
-        .collect();
-    assert_eq!(
-        dms,
-        [
-            &told(&format!(
-                "{}The bridge restarted, so your request for /demote Steve ended and did not \
-                 run. Run the command again if it is still needed.",
-                head(STEVE, 77)
-            )),
-            &told(
-                "The bridge restarted, so your request for /kick Bob spam ended and did not run. \
-                 Run the command again if it is still needed."
-            ),
-        ]
     );
 }
 

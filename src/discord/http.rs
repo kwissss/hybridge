@@ -243,19 +243,7 @@ where
     T: DeserializeOwned + Unpin,
     R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
 {
-    read_answer_counted(client, request, None).await
-}
-
-pub async fn read_answer_counted<T, R>(
-    client: &CurrentClient,
-    request: R,
-    components: Option<usize>,
-) -> Result<T, Error>
-where
-    T: DeserializeOwned + Unpin,
-    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
-{
-    let (response, used) = responded(client, request, components).await?;
+    let (response, used) = responded(client, request, None).await?;
     read_body(client, used, response.model()).await
 }
 

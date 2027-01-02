@@ -69,6 +69,7 @@ pub(super) fn request_card(player: &str, facts: &[&str], below: &str, accept: bo
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(YELLOW),
         head: None,
         waits: None,
@@ -297,6 +298,7 @@ fn ended(heading: &str, color: u32) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(color),
             head: Some(CardHead::Thumbnail(STEVE)),
             waits: None,

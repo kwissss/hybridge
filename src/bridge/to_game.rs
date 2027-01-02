@@ -159,7 +159,7 @@ impl Core {
         if rendered.cut {
             actions.push(origin.react(ReactionEmoji::Unicode(CUT)));
         }
-        actions.extend(self.link_notice(message.user, message.server, origin, now));
+        actions.extend(self.link_notice(message.user, origin, now));
         actions
     }
 
@@ -183,7 +183,7 @@ impl Core {
             return actions;
         }
         // The ban or mute can belong to a link that the member has not heard about.
-        actions.extend(self.link_notice(message.user, message.server, origin, now));
+        actions.extend(self.link_notice(message.user, origin, now));
         actions
     }
 }

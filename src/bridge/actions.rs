@@ -48,8 +48,6 @@ pub enum PanelResponse {
     Open(Panel),
     // Replaces the panel of a pressed control.
     Update(Panel),
-    // A panel that only the member who pressed sees.
-    Private(Panel),
     // A form whose text fields hold the current values.
     Form {
         id: String,
@@ -117,15 +115,13 @@ pub enum Action {
     },
     // A part of the kept state changed, so the store gets all of it.
     Save(Part),
-    // The notice about a link that the member did not ask for: a DM in the panel layout that makes no sound, with a line
-    // under the box. Without DMs from the bot, or without `dm`, the channel gets the
-    // `channel_panel` box, which everyone there sees and which pings the member: as a reply to
-    // `message`, or else as a post.
+    // The notice about a link that the member did not ask for: a DM that makes no sound. Without
+    // DMs from the bot, or without `dm`, the channel gets the `channel_card`, which everyone there
+    // sees and which pings the member: as a reply to `message`, or else as a post.
     LinkNotice {
         link: Link,
-        panel: Panel,
-        channel_panel: Panel,
-        below: Option<String>,
+        card: Card,
+        channel_card: Card,
         dm: bool,
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
