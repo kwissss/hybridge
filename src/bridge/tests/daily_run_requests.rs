@@ -1,5 +1,5 @@
 // The daily run of automatic ranks sends no request to the Hypixel API, so it judges only days in
-// the guild and coleweight places.
+// the guild and Coleweight places.
 use super::auto_rank_runs::{logged_in, logged_in_with, on};
 use super::auto_ranks::{MOJANG_DAVE, list_with_dave, preview, ranked_list, rule};
 use super::coleweight::{asked, at_place, coleweight};

@@ -172,7 +172,7 @@ fn a_failed_read_promotes_nobody_from_a_kept_value() {
             "place",
             kept_place,
             coleweight(ALEX),
-            "coleweight place unknown (needs the top 5,000)",
+            "Coleweight place unknown (needs the top 5,000)",
         ),
         (
             "days",

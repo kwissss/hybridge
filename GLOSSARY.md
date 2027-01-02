@@ -122,11 +122,11 @@ The highest guild rank that the members of a Discord role may give, which admins
 _Avoid_: Max rank, rank cap
 
 **Automatic ranks**:
-The bridge's own promotions by the rank rules, and demotions for a lost coleweight place. They change guild ranks, not Discord roles.
+The bridge's own promotions by the rank rules, and demotions for a lost Coleweight place. They change guild ranks, not Discord roles.
 _Avoid_: Auto-promote, rank sync
 
 **Grace period**:
-The 7 days before automatic ranks demote a member who lost the coleweight place of their guild rank. The inactivity grace is something else: the 3 days after an inactivity notice in which the purge still spares the member.
+The 7 days before automatic ranks demote a member who lost the Coleweight place of their guild rank. The inactivity grace is something else: the 3 days after an inactivity notice in which the purge still spares the member.
 _Avoid_: Probation, cooldown
 
 **Invite**:
@@ -185,7 +185,7 @@ _Avoid_: Mod log, action log, audit log reason (the text beside a change in Disc
 
 **SkyBlock event**:
 A new mayor, or an event of the SkyBlock calendar, such as a Spooky Festival, a Dark Auction, or the opening of the vote for the mayor.
-_Avoid_: Event alone (in the code, an `Event` is what enters the bridge core), competition (the guild's own, for coleweight)
+_Avoid_: Event alone (in the code, an `Event` is what enters the bridge core), competition (the guild's own, for Coleweight)
 
 **Bingo event**:
 One round of Bingo in SkyBlock, which runs in the first 7 days of a month and gives a player Bingo points for the goals that they complete.
@@ -214,7 +214,7 @@ What the bridge keeps of Hypixel's answers about the players whom somebody looke
 _Avoid_: History alone (the guild history of `/history`, or the changed settings), cache (the answers that still count for an hour)
 
 **Gain**:
-How much a number of a stat command went up in the last 7 days, or since the oldest record of these days in the player history. The coins of `!purse` and `!networth` can also go down. A coleweight gain has a name of its own, because it counts from the daily rounds.
+How much a number of a stat command went up in the last 7 days, or since the oldest record of these days in the player history. The coins of `!purse` and `!networth` can also go down. A Coleweight gain has a name of its own, because it counts from the daily rounds.
 _Avoid_: Progress, change (of a setting)
 
 **Chips**:
@@ -222,9 +222,9 @@ The play money of the bridge, which everyone who can use a bridge channel can ge
 _Avoid_: Coins (SkyBlock's own money), points, credits
 
 **Coleweight place**:
-A player's place on ninjune.dev's public leaderboard, not the guild's.
+A player's place on ninjune.dev's public leaderboard, not the guild's. Coleweight is the name of a score, so it has a capital C, except in names that a program reads or a person types, such as `!coleweight`.
 _Avoid_: Global place, global rank, position
 
 **Coleweight leaderboard**:
-The guild members in order of their coleweight, or of their gain in 7 or 30 days.
+The guild members in order of their Coleweight, or of their gain in 7 or 30 days.
 _Avoid_: Leaderboard alone, for the public one of ninjune.dev

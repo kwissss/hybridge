@@ -195,7 +195,7 @@ fn boop(player: &str) -> Asked {
     (core, now, vec![question, booped])
 }
 
-// The first four members have a high coleweight. The fifth one's has no comma, so it could join a
+// The first four members have a high Coleweight. The fifth one's has no comma, so it could join a
 // name of digits to an IP address.
 fn weights(player: &str) -> Asked {
     let (core, now) = guild_of_13_named(members_of(player), |_, kept| {
@@ -266,7 +266,7 @@ pub(super) const ROWS: &[Row] = &[
         "coleweighttop",
         weights,
         &[
-            "Top coleweight, #1 {player} ",
+            "Top Coleweight, #1 {player} ",
             " 130,003.25, #2 {12} ",
             " 120,003, #3 {11} ",
             " 110,002.75, #4 {10} ",
@@ -278,14 +278,14 @@ pub(super) const ROWS: &[Row] = &[
         "coleweighttop",
         |player| gain_board(player, "!cw week", 6),
         &[
-            "Top coleweight (7d), #1 {player} +130,003.25 (6d), #2 {12} +120,003 (6d), #3 {11} +110,002.75 (6d), #4 {10} +100,002.5 (6d), #5 {9} +90,002.25 (6d)",
+            "Top Coleweight (7d), #1 {player} +130,003.25 (6d), #2 {12} +120,003 (6d), #3 {11} +110,002.75 (6d), #4 {10} +100,002.5 (6d), #5 {9} +90,002.25 (6d)",
         ],
     ),
     (
         "coleweighttop",
         |player| gain_board(player, "!cw month", 29),
         &[
-            "Top coleweight (30d), #1 {player} +130,003.25 (29d), #2 {12} +120,003 (29d), #3 {11} +110,002.75 (29d), #4 {10} +100,002.5 (29d), #5 {9} +90,002.25 (29d)",
+            "Top Coleweight (30d), #1 {player} +130,003.25 (29d), #2 {12} +120,003 (29d), #3 {11} +110,002.75 (29d), #4 {10} +100,002.5 (29d), #5 {9} +90,002.25 (29d)",
         ],
     ),
     // The longest name of a competition does not fit in the next five, so they show its start.
@@ -329,7 +329,7 @@ pub(super) const ROWS: &[Row] = &[
         |player| competes(player, "!comp", |_, _, _| {}),
         &[
             "Nobody who signed up for 🎄",
-            "🎄… has gained coleweight yet. It ends in 29d 1h.",
+            "🎄… has gained Coleweight yet. It ends in 29d 1h.",
         ],
     ),
     (
@@ -388,7 +388,7 @@ pub(super) const ROWS: &[Row] = &[
                 one.standings = members.iter().map(|uuid| (*uuid, 0.0)).collect();
             })
         },
-        &["{competition} is over. Nobody who signed up gained coleweight."],
+        &["{competition} is over. Nobody who signed up gained Coleweight."],
     ),
     (
         "competition",

@@ -58,7 +58,7 @@ fn a_mention_looks_up_the_linked_player_by_uuid() {
         ),
         (
             "!coleweight <@7>...",
-            "Steve (Banana) has 728 coleweight (#17,745, top 13.33%).",
+            "Steve (Banana) has 728 Coleweight (#17,745, top 13.33%).",
         ),
         ("!dice stats <@7>", "Steve has no dice rolls yet."),
     ] {

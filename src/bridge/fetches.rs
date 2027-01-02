@@ -60,11 +60,11 @@ pub enum Fetch {
     BestiaryFamilies,
     // The SkyBlock collections with the amounts that their tiers need.
     Collections,
-    // A player UUID, for the player's coleweight from ninjune.dev.
+    // A player UUID, for the player's Coleweight from ninjune.dev.
     Coleweight(PlayerUuid),
     // The weights of the first 5,000 places on the leaderboard of ninjune.dev.
     ColeweightLeaderboard,
-    // What a coleweight counts for each thing that a player does, from ninjune.dev.
+    // What a Coleweight counts for each thing that a player does, from ninjune.dev.
     ColeweightCosts,
     // The newest release of Hybridge on GitHub, which is never a draft or a pre-release.
     LatestRelease,
@@ -274,7 +274,7 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
             return format!("The list of {entries} is not available. Try again later.");
         }
         Source::Coleweight => {
-            return "The coleweight service didn't answer. Try again later.".into();
+            return "The Coleweight service didn't answer. Try again later.".into();
         }
     };
     format!("The {api} API is not available. Try again later.")

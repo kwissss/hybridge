@@ -100,7 +100,7 @@ fn a_preview_during_a_round_reads_nobody_and_the_round_reads_a_failed_member_onl
     assert!(
         panel.ends_with(
             "-# Coleweight places read for 1 of 4. The list fills in as they come.\n\
-             -# Couldn't check the coleweight of 1 member, so they stay at their rank."
+             -# Couldn't check the Coleweight of 1 member, so they stay at their rank."
         ),
         "{panel}"
     );

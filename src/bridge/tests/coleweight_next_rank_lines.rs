@@ -39,7 +39,7 @@ pub(super) fn climbing(name: &str, rank: &str, higher: Vec<RankRule>) -> (Core, 
     (core, now)
 }
 
-// Alex has level 188 and place 17,745, and misses 24,613.24 coleweight for place 5.
+// Alex has level 188 and place 17,745, and misses 24,613.24 Coleweight for place 5.
 pub(super) fn level_and_place_read() -> Vec<Event> {
     vec![
         fetched(profiles(ALEX), &profile(ALEX, 18_850)),
@@ -76,12 +76,12 @@ fn game_line(name: &str, rank: &str, higher: Vec<RankRule>) -> String {
     line.unwrap_or_else(|| panic!("{sent:?}")).into()
 }
 
-// The missing coleweight is on the card, so the line of the game can go without it.
+// The missing Coleweight is on the card, so the line of the game can go without it.
 #[test]
 fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
     assert_eq!(
         line_with_officer([500, 1_000, 250_000, 5]),
-        "Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days, 60,000 of 250,000 guild experience, and coleweight place 17,745 (needs the top 5). They get Officer now."
+        "Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days, 60,000 of 250,000 guild experience, and Coleweight place 17,745 (needs the top 5). They get Officer now."
     );
 }
 
@@ -93,11 +93,11 @@ fn the_longest_game_line_that_fits_twice_keeps_the_missing_coleweight() {
     for (rank, place) in [
         (
             "Bcdefghijklmnop",
-            "coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)",
+            "Coleweight place 17,745 (needs the top 5 and 24,613.24 more Coleweight)",
         ),
         (
             "Bcdefghijklmnopq",
-            "coleweight place 17,745 (needs the top 5)",
+            "Coleweight place 17,745 (needs the top 5)",
         ),
     ] {
         let next = RankRule {
@@ -123,11 +123,11 @@ fn a_game_line_that_is_still_too_long_leaves_out_what_the_member_already_has() {
     for (needs, missing) in [
         (
             [100, 200, 250_000, 5],
-            ", with 60,000 of 250,000 guild experience in 7 days and coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)",
+            ", with 60,000 of 250,000 guild experience in 7 days and Coleweight place 17,745 (needs the top 5 and 24,613.24 more Coleweight)",
         ),
         (
             [100, 1_000, 250_000, 5],
-            ", with 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 5)",
+            ", with 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days, and Coleweight place 17,745 (needs the top 5)",
         ),
         ([100, 200, 50_000, 20_000], ""),
     ] {
