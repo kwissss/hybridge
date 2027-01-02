@@ -254,7 +254,7 @@ fn a_queued_kick_fails_after_15_seconds_in_an_outage() {
     for expected in failed_kick(NOT_CONNECTED, 18) {
         assert!(actions.contains(&expected), "{actions:?}");
     }
-    let back = core.handle(Event::Connected(Side::Minecraft), at(16));
+    let back = logs_in(&mut core, at(16));
     let sent = sends_over_time(&mut core, back, at(16));
     let kick = Action::SendInGame(format!("g kick {STEVE} spam"));
     assert!(!sent.contains(&kick), "{sent:?}");
@@ -265,7 +265,7 @@ fn a_queued_kick_goes_out_after_a_quick_reconnect() {
     let (mut core, now) = confirmed_kick(true);
     let at = |seconds| now + Duration::from_secs(seconds);
     core.handle(Event::Disconnected(Side::Minecraft), now);
-    let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), at(5)));
+    let mut sent = sends(logs_in(&mut core, at(5)));
     for second in 6..=20 {
         if second == 8 {
             read_ranks(&mut core, at(second));

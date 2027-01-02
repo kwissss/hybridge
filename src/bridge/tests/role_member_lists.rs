@@ -160,7 +160,7 @@ fn a_reconnect_reads_the_member_list_again() {
     let (mut core, now) = core_with_member_list();
     let later = now + Duration::from_secs(3600);
     core.handle(Event::Disconnected(Side::Minecraft), later);
-    core.handle(Event::Connected(Side::Minecraft), later);
+    logs_in(&mut core, later);
     let mut sent = Vec::new();
     let steps = [
         (Event::Tick, 0),

@@ -125,6 +125,7 @@ mod link_suggestions;
 mod links;
 mod list_announcements;
 mod list_lookups;
+mod login_language;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
@@ -144,6 +145,7 @@ mod mentions;
 mod message_privacy;
 mod message_ref;
 mod mining_tree;
+mod missed_logins;
 mod motd;
 mod motd_page;
 mod motd_schedule;
@@ -156,6 +158,7 @@ mod names_in_game;
 mod networth;
 mod new_members;
 mod nicknames_page;
+mod notifications_switch;
 mod officer_action_gates;
 mod officer_actions;
 mod officer_replies;
@@ -338,6 +341,7 @@ use link_notice::LinkNotices;
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
 use list_lookups::ListLookups;
+use login_language::LoginLanguage;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
@@ -353,11 +357,13 @@ pub use member_sync::MemberSync;
 use mentions::NameCheck;
 use message_privacy::MessagePrivacy;
 pub use message_ref::{MessageRef, PostOutcome};
+use missed_logins::MissedLogins;
 use motd::Motd;
 use mute_sync::Mutes;
 pub use named_players::NamedPlayer;
 use networth::Networths;
 pub use networth::{CalculatedNetworth, NetworthFailure, NetworthQuestion, NetworthTable};
+use notifications_switch::NotificationsSwitch;
 use open_panels::Panels;
 pub use panel::{CONFIG, Change};
 pub use panel_pages::config_areas;
@@ -400,6 +406,7 @@ pub struct Core {
     settings: Settings,
     connections: Connections,
     limbo: Limbo,
+    login_language: LoginLanguage,
     message_privacy: MessagePrivacy,
     bridge_account: BridgeAccount,
     send_queue: SendQueue,
@@ -458,6 +465,8 @@ pub struct Core {
     discord_access: DiscordAccess,
     motd: Motd,
     last_seen: LastSeen,
+    missed_logins: MissedLogins,
+    notifications_switch: NotificationsSwitch,
     directory: Directory,
     name_checks: Vec<NameCheck>,
     dice_stats: DiceStats,
@@ -570,6 +579,8 @@ impl Core {
                 left_server,
             ),
             last_seen: LastSeen::new(last_seen, first_listed, downtimes),
+            missed_logins: MissedLogins::default(),
+            notifications_switch: NotificationsSwitch::default(),
             directory: Directory::new(player_names),
             name_checks: Vec::new(),
             dice_stats: DiceStats::new(dice_stats),
@@ -591,6 +602,7 @@ impl Core {
             settings,
             connections: Connections::default(),
             limbo: Limbo::default(),
+            login_language: LoginLanguage::default(),
             message_privacy: MessagePrivacy::default(),
             bridge_account: BridgeAccount::new(been_in_guild),
             send_queue: SendQueue::default(),

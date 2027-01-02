@@ -390,6 +390,10 @@ impl SendQueue {
         }
     }
 
+    pub(super) fn has(&self, id: LineId) -> bool {
+        self.lines.iter().any(|line| line.id == id)
+    }
+
     pub(super) fn remove(&mut self, id: LineId) {
         self.lines.retain(|line| line.id != id);
     }
@@ -438,7 +442,7 @@ impl Core {
         actions.extend(self.in_flight_unconfirmed(now));
         actions.extend(self.send_queue.drop_late_chat(now, error));
         actions.extend(self.after_lines(now));
-        if !self.connections.minecraft() {
+        if !self.connections.minecraft() || self.login_language.waits() {
             return actions;
         }
         let commands_held = self.message_privacy.holds_commands();

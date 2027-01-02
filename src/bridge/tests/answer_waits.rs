@@ -171,6 +171,6 @@ fn a_line_in_flight_when_the_connection_drops_fails() {
     );
     let lost = core.handle(Event::Disconnected(Side::Minecraft), at(500));
     assert!(lost.contains(&rejected(one)), "{lost:?}");
-    let connected = core.handle(Event::Connected(Side::Minecraft), at(1500));
+    let connected = logs_in(&mut core, at(1500));
     assert_eq!(sends(connected), [limbo()]);
 }

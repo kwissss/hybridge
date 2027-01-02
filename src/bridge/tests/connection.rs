@@ -33,7 +33,7 @@ fn a_forced_reconnect_tells_members() {
         ]
     );
     assert_eq!(
-        without_alerts(core.handle(Event::Connected(Side::Minecraft), now)),
+        without_alerts(logs_in(&mut core, now)),
         [
             Action::SetReadiness(true),
             notice("-# 🟢\u{2002}Bridge is online."),
@@ -310,10 +310,12 @@ fn bridge_account_goes_to_limbo_on_connect() {
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let steps = [
-        (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
+        (Event::Connected(Side::Minecraft), 0, vec![]),
+        (english_header(), 0, vec![limbo()]),
         (Event::Connected(Side::Minecraft), 2000, vec![online_line()]),
         (Event::Disconnected(Side::Minecraft), 3000, vec![]),
-        (Event::Connected(Side::Minecraft), 4000, vec![limbo()]),
+        (Event::Connected(Side::Minecraft), 4000, vec![]),
+        (english_header(), 4000, vec![limbo()]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -328,10 +330,7 @@ fn bridge_account_goes_to_limbo_on_connect() {
 fn each_login_sends_the_online_line_after_limbo() {
     let mut core = core_from(settings());
     let start = Instant::now();
-    assert_eq!(
-        sends(core.handle(Event::Connected(Side::Minecraft), start)),
-        [limbo()]
-    );
+    assert_eq!(sends(logs_in(&mut core, start)), [limbo()]);
     assert_eq!(
         sends(core.handle(Event::Tick, start + Duration::from_secs(2))),
         [online_line()]
@@ -361,7 +360,7 @@ fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
         let mut core = core_from(settings());
         let start = Instant::now();
         core.handle(account_login("TIDEWATERRRRRRRR"), start);
-        core.handle(Event::Connected(Side::Minecraft), start);
+        logs_in(&mut core, start);
         core.handle(Event::Tick, start + Duration::from_secs(2));
         let actions = core.handle(line(reply), start + Duration::from_secs(2));
         let set: Vec<&Action> = actions
@@ -464,7 +463,7 @@ fn a_quick_discord_resume_posts_no_notice_for_members() {
     let start = Instant::now();
     let at = |seconds: u64| start + Duration::from_secs(seconds);
     core.handle(Event::Connected(Side::Discord), at(0));
-    core.handle(Event::Connected(Side::Minecraft), at(0));
+    logs_in(&mut core, at(0));
     core.handle(Event::Disconnected(Side::Discord), at(10));
     assert_eq!(
         without_sends(without_alerts(

@@ -40,6 +40,8 @@ pub enum Event {
     KeepAlive,
     // Whether the bridge account is in Limbo. Nothing comes when Hypixel sends no location events.
     InLimbo(bool),
+    // The header of the tab list, as plain text. Hypixel writes it in the language of the account.
+    TabHeader(String),
     // Hypixel opened this menu for the bridge account.
     GameMenuOpened(GameMenu),
     // The menu of the bridge account closed, and not by Action::CloseGameMenu.

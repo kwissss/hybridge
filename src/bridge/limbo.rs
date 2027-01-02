@@ -78,9 +78,11 @@ impl Core {
         });
     }
 
-    pub(super) fn send_to_limbo(&mut self) {
+    pub(super) fn send_to_limbo(&mut self) -> LineId {
         self.drop_waiting_limbo();
-        self.limbo.line = Some(self.send_queue.push_fixed_first("limbo"));
+        let line = self.send_queue.push_fixed_first("limbo");
+        self.limbo.line = Some(line);
+        line
     }
 
     // A `limbo` in Limbo can cut the bridge account off from guild chat for a moment.

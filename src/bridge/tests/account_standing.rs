@@ -172,7 +172,7 @@ fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_and_guild_inf
     let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
-    let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), start));
+    let mut sent = sends(logs_in(&mut core, start));
     core.handle(account_login("Bridgey"), start);
     for text in LIMBO_GREETING {
         core.handle(line(text), start);
@@ -211,7 +211,7 @@ fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_and_guild_inf
 fn the_motd_at_login_is_not_the_member_list() {
     let mut core = core_from(settings());
     let start = Instant::now();
-    core.handle(Event::Connected(Side::Minecraft), start);
+    logs_in(&mut core, start);
     core.handle(account_login("Bridgey"), start);
     core.handle(Event::Tick, start + Duration::from_secs(2));
     core.handle(line(REPEAT), start + Duration::from_secs(2));

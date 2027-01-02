@@ -34,6 +34,10 @@ impl Core {
             } => {
                 let mut actions = self.sync_all_links();
                 self.first_listed_due();
+                if !before_leave {
+                    // Before the lookups of the online names, which count the missed logins.
+                    self.logins_listed(&online, now);
+                }
                 actions.extend(self.seen_in_list(online, now));
                 self.guild_data_listed();
                 if !before_leave {

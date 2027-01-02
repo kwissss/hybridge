@@ -68,6 +68,7 @@ impl Action {
             | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
+            | Action::LogNotificationsOff
             | Action::LogRefusedFetch { .. }
             | Action::LogUnreadRelease { .. }
             | Action::LogUnreadPatchNotes { .. }
@@ -138,6 +139,7 @@ impl Action {
             | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
+            | Action::LogNotificationsOff
             | Action::LogRefusedFetch { .. }
             | Action::LogUnreadRelease { .. }
             | Action::LogUnreadPatchNotes { .. }

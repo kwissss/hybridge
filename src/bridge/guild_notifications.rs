@@ -77,6 +77,9 @@ impl Core {
     ) -> Vec<Action> {
         let number = self.notifications.next;
         self.notifications.next += 1;
+        if kind.is_login_notice() {
+            self.missed_logins.noticed(self.wall_time(now));
+        }
         let mut line = Line {
             number,
             player: player.clone().unwrap_or_default(),

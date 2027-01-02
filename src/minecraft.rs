@@ -3,6 +3,8 @@ mod game_schedules;
 mod location;
 mod menu;
 mod new_login;
+mod newest;
+mod tab_header;
 mod try_limit;
 mod waits;
 
@@ -26,10 +28,12 @@ use crate::store::Store;
 use crate::telemetry::{FULL_ERROR, Traced, queue_waited};
 use chat_text::chat_text;
 use game_schedules::{SingleThreadedSchedules, SlowerMain};
-use location::{LocationEvents, NewLocation, registration};
+use location::{LocationEvents, registration};
 pub use menu::MenuInput;
 use menu::{GameMenus, Menus};
 use new_login::after_disconnect;
+use newest::Newest;
+use tab_header::TabHeaders;
 use try_limit::{NO_ANSWER, TryLimit, no_answer};
 use waits::{Ended, NextTry, reconnects, wait};
 
@@ -91,7 +95,8 @@ struct State {
     to_minecraft: Option<Arc<Mutex<mpsc::Receiver<ToMinecraft>>>>,
     waits: Option<mpsc::Sender<Ended>>,
     session: Arc<Mutex<Session>>,
-    location: NewLocation,
+    in_limbo: Newest<bool>,
+    tab_header: Newest<String>,
     menus: Menus,
 }
 
@@ -160,7 +165,8 @@ pub async fn run(
                 to_minecraft: Some(to_minecraft.clone()),
                 waits: Some(waits),
                 session: session.clone(),
-                location: NewLocation::default(),
+                in_limbo: Newest::default(),
+                tab_header: Newest::default(),
                 menus: Menus::default(),
             })
             .start(account, SERVER);
@@ -305,6 +311,7 @@ fn client_builder() -> ClientBuilder<NoState, ()> {
         .add_plugins(DefaultPlugins.set(pools).disable::<ChatSigningPlugin>())
         .add_plugins(DefaultBotPlugins)
         .add_plugins(LocationEvents)
+        .add_plugins(TabHeaders)
         .add_plugins(GameMenus)
         .add_plugins(SlowerMain)
         .add_plugins(SingleThreadedSchedules)
@@ -398,7 +405,11 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     });
                 }
                 // A move ends before Hypixel opens a menu in the new place.
-                news.extend(state.location.take().map(Event::InLimbo));
+                news.extend(state.in_limbo.take().map(Event::InLimbo));
+                // The core ignores a header from before the login.
+                if session.since.is_some() {
+                    news.extend(state.tab_header.take().map(Event::TabHeader));
+                }
                 news.extend(state.menus.take());
                 let Some(last) = news.pop() else {
                     return;
@@ -436,8 +447,9 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 let (tries, log_in) = after_disconnect(session.tries, reached_game, &reason);
                 session.tries = tries;
                 session.registered = false;
-                // The core forgets the place and the menu at a disconnect, so none may come after it.
-                state.location.take();
+                // The core forgets these at a disconnect, so none may come after it.
+                state.in_limbo.take();
+                state.tab_header.take();
                 state.menus.clear();
                 // azalea connects with the account of the first login, whose name or session Hypixel
                 // or Microsoft no longer accepts, so only a new login can get in.

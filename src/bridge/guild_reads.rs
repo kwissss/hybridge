@@ -56,6 +56,11 @@ pub(super) trait GuildRead: Send + 'static {
         false
     }
 
+    // Whether its line goes out again at once after a refusal for speed.
+    fn goes_again(&self) -> bool {
+        true
+    }
+
     // Whether a command for officers asked, so its line goes ahead of waiting chat.
     fn by_officer(&self) -> bool {
         false

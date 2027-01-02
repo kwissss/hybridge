@@ -93,7 +93,7 @@ fn a_request_card_ends_when_the_member_list_shows_that_its_player_joined() {
         request_posted(&mut core, now);
         core.handle(Event::Disconnected(Side::Minecraft), now);
         let mut at = now + Duration::from_secs(20);
-        core.handle(Event::Connected(Side::Minecraft), at);
+        logs_in(&mut core, at);
         core.handle(account_login("TIDEWATERRRRRRRR"), at);
         let mut asked = false;
         for _ in 0..5 {
