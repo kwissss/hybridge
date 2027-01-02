@@ -41,7 +41,7 @@ fn over_time(core: &mut Core, start: Instant, events: Vec<(u64, Event)>) -> Vec<
 const MUTED: &str = "Your mute will expire in 6d 23h 59m";
 const PLAIN_NOTICE: &str = "-# 🟢\u{2002}Bridge is online.";
 const PLAIN_LINE: &str = "gc Bridge is online.";
-const UPDATE_NOTICE: &str = "-# 🟢\u{2002}Bridge is online. Updated to version 0.1.4";
+const UPDATE_NOTICE: &str = "-# 🟢\u{2002}Bridge is online · updated to 0.1.4";
 const UPDATE_LINE: &str = "gc Bridge is online. Updated to version 0.1.4";
 
 #[test]
@@ -131,7 +131,7 @@ fn only_a_higher_version_than_the_stored_one_shows() {
             Some("0.1.9"),
             "0.1.10",
             [
-                "-# 🟢\u{2002}Bridge is online. Updated to version 0.1.10",
+                "-# 🟢\u{2002}Bridge is online · updated to 0.1.10",
                 "gc Bridge is online. Updated to version 0.1.10",
             ],
             Some("0.1.10"),
