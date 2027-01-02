@@ -11,7 +11,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::editable_post::EditablePost;
 use crate::bridge::guild_commands::{EntryCommand, Outcome};
 use crate::bridge::guild_info::GuildInfoRead;
-use crate::bridge::head_places::in_code;
+use crate::bridge::head_places::{head_place, in_code};
 use crate::bridge::member_list::ListWanted;
 use crate::bridge::posts::Owner;
 use crate::bridge::send_queue::LineId;
@@ -79,17 +79,24 @@ impl End {
         }
     }
 
-    // What the DM says then. The answer to a press on the DM changes it already.
-    fn dm_text(self) -> Option<(&'static str, u32)> {
+    // The heading, the text, and the color of the DM then. The answer to a press on the DM changes
+    // it already.
+    fn dm_text(self, guild: &OutsideText) -> Option<(String, &'static str, u32)> {
         match self {
             Self::Later | Self::Declined => None,
-            Self::Joined => Some(("You joined the guild, so this offer is closed.", GREEN)),
+            Self::Joined => Some((
+                format!("You joined {guild}"),
+                "You took the slot, so this offer is closed.",
+                GREEN,
+            )),
             Self::Banned => Some((
-                "The offer ended, because you are banned from the guild.",
+                format!("Your offer in {guild} ended"),
+                "You are banned from the guild, so you can't take the slot.",
                 RED,
             )),
             Self::Expired => Some((
-                "The offer ended after 24 hours. Press Join on the sign-up message to wait again.",
+                format!("Your slot in {guild} expired"),
+                "You didn't join within 24 hours. If you still want to join, press Join on the sign-up message.",
                 RED,
             )),
         }
@@ -134,12 +141,6 @@ fn offer_buttons() -> Vec<Button> {
     ]
 }
 
-// The offer DM once the player pressed a button or the offer ended.
-fn offer_card(player: PlayerUuid, text: &str, color: u32, buttons: Vec<Button>) -> Card {
-    let section = format!("## 🎟️ Waitlist offer\n{text}");
-    Card::new(color, Some(player), vec![section], buttons)
-}
-
 impl Core {
     pub(super) fn start_offers(&mut self, now: Instant) {
         for offer in std::mem::take(&mut self.waitlist.pending) {
@@ -161,6 +162,12 @@ impl Core {
     // Each open offer holds a slot, also when nobody else waits.
     pub(in crate::bridge) fn offers_hold_slots(&self) -> bool {
         !self.waitlist.offers.is_empty()
+    }
+
+    // The offer DM once the player pressed a button or the offer ended.
+    fn offer_card(&self, heading: &str, text: &str, color: u32) -> Card {
+        let section = format!("### 🎟️ {heading}\n{text}");
+        self.direct_message(color, vec![section], Vec::new())
     }
 
     fn offer_end(&self, offer: &Held) -> String {
@@ -269,19 +276,22 @@ impl Core {
             invites: Vec::new(),
         };
         let ends = self.offer_end(&held);
-        let guild = self.shown_guild.name().cloned();
-        let guild = guild.unwrap_or_else(|| "the guild".into());
+        let countdown = format!("<t:{}:R>", unix(self.wall_time(held.until)));
+        let guild = self.guild_in_dm();
         let sections = vec![
-            format!("## 🎟️ A slot is yours\nA slot in **{guild}** is free for you until {ends}."),
             format!(
-                "Hybridge invited **{player}**. Accept it in the game within 5 minutes of logging in, or run `/guild join {}`.",
+                "### 🎟️ A slot in {guild} is yours\nIt is free for you until {ends}, {countdown}."
+            ),
+            format!(
+                "Hybridge invited {}**{player}**. Accept it in the game within 5 minutes of logging in, or run `/guild join {}`.",
+                head_place(Some(uuid)),
                 in_code(guild.plain())
             ),
-            "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
+            "-# Press Later to go back to the end of the waitlist, or No thanks to leave it."
                 .into(),
         ];
         let audit = format!("Offered <@{member}> ({player}) a slot until {ends}.");
-        let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
+        let card = self.direct_message(GREEN, sections, offer_buttons());
         let (tag, dm) = self.posts.post(Owner::Offer, Post::Dm { member, card });
         held.dm = Some(EditablePost::new(tag));
         self.waitlist.offers.push(held);
@@ -397,14 +407,6 @@ impl Core {
         };
         let uuid = self.waitlist.offers[index].uuid;
         let player = self.shown_name(&uuid);
-        let update = |text: &str| {
-            respond(Response::UpdateCard(offer_card(
-                uuid,
-                text,
-                GREEN,
-                Vec::new(),
-            )))
-        };
         match action {
             "invite" => {
                 if let Some(text) = self.guild_refusal() {
@@ -419,17 +421,22 @@ impl Core {
             "later" => {
                 let ended = self.end_offer(index, End::Later);
                 self.waitlist.queue.push(member);
+                let heading = format!("You are back on the waitlist of {}", self.guild_in_dm());
                 let text = format!(
-                    "You are back on the waitlist at number {}.",
+                    "You are number {} now. You get a DM when a slot is yours.",
                     self.waitlist.queue.len()
                 );
-                let mut actions = vec![update(&text)];
+                let card = self.offer_card(&heading, &text, YELLOW);
+                let mut actions = vec![respond(Response::UpdateCard(card))];
                 actions.extend(self.follow_up(vec![ended, Change::JoinedQueue], now));
                 actions
             }
             "decline" => {
                 let ended = self.end_offer(index, End::Declined);
-                let mut actions = vec![update("You left the waitlist.")];
+                let heading = format!("You left the waitlist of {}", self.guild_in_dm());
+                let text = "If you change your mind, press Join on the sign-up message.";
+                let card = self.offer_card(&heading, text, YELLOW);
+                let mut actions = vec![respond(Response::UpdateCard(card))];
                 actions.extend(self.follow_up(vec![ended], now));
                 actions
             }
@@ -471,8 +478,9 @@ impl Core {
 
     pub(super) fn offer_ended(&mut self, offer: Held, end: End) -> Vec<Action> {
         let mut actions = Vec::new();
-        if let (Some(dm), Some((text, color))) = (offer.dm, end.dm_text()) {
-            let card = offer_card(offer.uuid, text, color, offer_buttons());
+        let text = end.dm_text(&self.guild_in_dm());
+        if let (Some(dm), Some((heading, text, color))) = (offer.dm, text) {
+            let card = self.offer_card(&heading, text, color);
             actions.extend(dm.end(card, &mut self.posts));
         }
         // After the offer, nothing knows these lines, so a later ban could not stop them.

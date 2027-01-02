@@ -356,6 +356,20 @@ fn the_next_rank_marks_each_met_condition() {
     check_card("next_rank", &render_samples::next_rank());
 }
 
+// The small text below the last divider of the offer is enough above its buttons.
+#[test]
+fn the_dm_of_an_offer_keeps_only_the_link_once_it_expired() {
+    let (offer, expired) = render_samples::offer_dms();
+    check_card("offer_dm", &offer);
+    let Some(CardHead::Picture(icon)) = &expired.head else {
+        panic!("{expired:?}");
+    };
+    // The last edit of a card turns its buttons off.
+    let drawn = card::components(&expired, &Head::Url(icon.clone()), false);
+    check_limits(&drawn);
+    snapshot("expired_offer_dm", &drawn);
+}
+
 #[test]
 fn small_text_below_a_divider_needs_no_second_divider_above_the_buttons() {
     let button = || Button {

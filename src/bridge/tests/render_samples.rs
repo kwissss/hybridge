@@ -190,3 +190,24 @@ fn requested() -> (Card, Core, Instant) {
         .expect("a join request card");
     (card, core, now)
 }
+
+// The DM of an offer to Steve, and then the DM after the offer expired.
+pub(crate) fn offer_dms() -> (Card, Card) {
+    let (mut core, now, dm) = super::offers::core_with_offer_dm();
+    core.handle(posted(&dm, Some(super::offers::dm_ref())), now);
+    let offer = dm.into_iter().find_map(|action| match action {
+        Action::Post {
+            post: Post::Dm { card, .. },
+            ..
+        } => Some(card),
+        _ => None,
+    });
+    let expired = core.handle(Event::Tick, now + super::offers::DAY);
+    let expired = expired.into_iter().find_map(|action| match action {
+        Action::EditMessage { message, card, .. } if message == super::offers::dm_ref() => {
+            Some(card)
+        }
+        _ => None,
+    });
+    (offer.unwrap(), expired.unwrap())
+}

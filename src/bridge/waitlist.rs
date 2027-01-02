@@ -93,10 +93,14 @@ impl Waitlist {
 }
 
 pub(super) fn waiting(count: usize) -> String {
+    waiting_as(count, &count.to_string())
+}
+
+fn waiting_as(count: usize, shown: &str) -> String {
     match count {
         0 => "Nobody is waiting.".into(),
-        1 => "1 player is waiting.".into(),
-        count => format!("{count} players are waiting."),
+        1 => format!("{shown} player is waiting."),
+        _ => format!("{shown} players are waiting."),
     }
 }
 
@@ -105,7 +109,7 @@ fn sign_up_card(count: usize) -> Card {
     let bar = "🟩".repeat(filled) + &"⬜".repeat(BAR_CELLS - filled);
     let sections = vec![
         "## ⏳ Waitlist\nThe guild is full. Press **Join** to wait for a free slot. You get a DM when it's yours.".into(),
-        format!("{bar}\n**{}**", waiting(count)),
+        format!("{bar}\n{}", waiting_as(count, &format!("**{count}**"))),
         "-# You need a linked Minecraft account. Run /link first.".into(),
     ];
     Card::new(GREEN, None, sections, sign_up_buttons())
@@ -123,7 +127,7 @@ fn sign_up_buttons() -> Vec<Button> {
         Button {
             id: format!("{SIGN_UP}leave"),
             label: "Leave",
-            kind: ButtonKind::Grey,
+            kind: ButtonKind::Red,
             emoji: None,
             disabled: false,
         },
