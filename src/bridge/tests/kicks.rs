@@ -87,8 +87,8 @@ fn a_kick_runs_only_after_the_officer_confirms() {
             steve_kick("Member kicked", KICKED, GREEN, 3),
             card_to(
                 GUILD_CHANNEL,
-                notification(
-                    "[VIP] Steve was kicked from the guild by Alice (Discord)!",
+                guild_notifications::notification_text(
+                    "**[VIP] Steve** was kicked from the guild by Alice (Discord)!",
                     RED
                 )
             ),

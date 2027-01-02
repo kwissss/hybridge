@@ -105,7 +105,10 @@ fn rank_changes_and_leaves_update_the_roles() {
             ),
             card_to(
                 GUILD_CHANNEL,
-                notification("[VIP] Steve was demoted from Officer to Member", RED)
+                guild_notifications::notification_text(
+                    "**[VIP] Steve** was demoted from Officer to Member",
+                    RED
+                )
             ),
         ]
     );
