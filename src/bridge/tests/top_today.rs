@@ -147,6 +147,8 @@ fn an_unknown_or_missing_line_shows_the_list_of_today_as_it_came() {
             &[HEADER, alex, "2. [MVP+] B*b  26,846 Guild Experience"],
         ),
     ];
+    let known = answered(&["Alex", "Bob"], &[], &[HEADER, alex, bob]);
+    assert_eq!(board(&shown(&known, "t1"))[0], HEADING);
     for (label, lines) in cases {
         let actions = answered(&["Alex", "Bob"], &[], lines);
         assert_eq!(shown(&actions, "t1"), code_block(lines), "{label}");
