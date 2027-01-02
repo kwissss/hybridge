@@ -87,7 +87,7 @@ fn me_gives_the_answer_of_the_own_name() {
         (
             "coleweight",
             "",
-            "Steve (Banana) has 728 coleweight (#17,745, top 13.33%).",
+            "Steve (Banana) has 728 Coleweight (#17,745, top 13.33%).",
         ),
     ] {
         for player in ["Steve", "me", "ME", "me!", "Me..."] {

@@ -75,6 +75,7 @@ impl Core {
                 if message.is_empty() {
                     return vec![];
                 }
+                self.note_prefix_command(&message);
                 let command = self
                     .prefix_command(&message, |d| works_in_game(d) || officer_prefix(d))
                     .map(|(definition, arguments, profile)| Typed {

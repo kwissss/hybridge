@@ -13,7 +13,7 @@ const PAUSE: Duration = Duration::from_secs(2);
 // and one alert counts them all.
 const WAITS: Duration = Duration::from_secs(300);
 
-// The coleweight places of the members, which the rounds of the leaderboards and automatic ranks
+// The Coleweight places of the members, which the rounds of the leaderboards and automatic ranks
 // share. Each of them gives the members to read on each tick, so no list is kept here.
 #[derive(Default)]
 pub(super) struct GlobalPlaces {
@@ -137,7 +137,7 @@ impl GlobalPlaces {
 }
 
 impl Core {
-    // None also while coleweight is off, so nobody meets a place then.
+    // None also while Coleweight is off, so nobody meets a place then.
     pub(super) fn known_place(&self, uuid: PlayerUuid, now: Instant) -> Option<u32> {
         match self.global_places.read(uuid, self.wall_time(now)) {
             PlaceRead::Known(place) if self.settings.coleweight() => place,

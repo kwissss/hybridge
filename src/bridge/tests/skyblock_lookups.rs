@@ -1,4 +1,5 @@
 use super::bestiary::families;
+use super::fun::steve_types;
 use super::live_answers::told;
 use super::*;
 
@@ -200,6 +201,52 @@ fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
     }
 }
 
+#[test]
+fn a_slayer_nickname_shows_the_slayer_by_its_full_name() {
+    for (nicknames, start) in [
+        (
+            &["rev", "Revenant"][..],
+            "Zombie slayer data for PolarBlunk (Apple): Total XP: 1,398,415 |",
+        ),
+        (
+            &["tara", "TARANTULA"],
+            "Spider slayer data for PolarBlunk (Apple): Total XP: 3,486,044 |",
+        ),
+        (
+            &["sven"],
+            "Wolf slayer data for PolarBlunk (Apple): Total XP: 817,",
+        ),
+        (
+            &["eman", "EMAN....", "voidgloom"],
+            "Enderman slayer data for PolarBlunk (Apple): Total XP: 678,799 |",
+        ),
+        (
+            &["inferno"],
+            "Blaze slayer data for PolarBlunk (Apple): Total XP: 33,",
+        ),
+        (
+            &["vamp", "riftstalker"],
+            "Vampire slayer data for PolarBlunk (Apple): Total XP: 13,",
+        ),
+    ] {
+        for nickname in nicknames {
+            let command = format!("!slayer PolarBlunk {nickname}");
+            let answer = game_answer(&command, HYPIXEL_MEMBER_PROFILES);
+            assert!(answer.starts_with(start), "{command}: {answer}");
+        }
+    }
+}
+
+#[test]
+fn the_first_word_after_catacombs_and_slayer_is_the_player() {
+    for (command, name) in [("!catacombs m7", "m7"), ("!slayer eman", "eman")] {
+        let (mut core, now) = ready_core_with(knows_steve());
+        let actions = core.handle(steve_types(command), now);
+        let fetch = Action::Fetch(Fetch::UuidOfName(name.into()));
+        assert!(actions.contains(&fetch), "{command}: {actions:?}");
+    }
+}
+
 // PolarBlunk's recorded Apple profile with this change.
 pub(super) fn apple_with(change: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut body: serde_json::Value = serde_json::from_str(HYPIXEL_MEMBER_PROFILES).unwrap();
@@ -272,7 +319,7 @@ fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
              33, Berserk 35, Archer 34, Tank 37",
         ),
         (
-            "!slayer PolarBlunk revenant",
+            "!slayer PolarBlunk dragon",
             "PolarBlunk (Apple) slayers, Zombie 9 (1.4M XP), Spider 9 (3.5M XP), Wolf 8 (817.8K \
              XP), Enderman 8 (678.8K XP), Blaze 6 (33.6K XP), Vampire 5 (13K XP)",
         ),

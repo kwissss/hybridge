@@ -58,13 +58,13 @@ fn nextrank_shows_a_running_grace_period_with_the_time_left() {
     let (line, card) = both(&officer, 561_608, false);
     assert_eq!(
         line,
-        "Carl's next rank is Officer, with 231 of 300 days in the guild. Without a coleweight place in the top 5,000, they lose Elite in 6d 12h."
+        "Carl's next rank is Officer, with 231 of 300 days in the guild. Without a Coleweight place in the top 5,000, they lose Elite in 6d 12h."
     );
     assert_eq!(
         card,
         "Carl's next rank is Officer.\n\
          231 of 300 days in the guild\n\
-         Without a coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
+         Without a Coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
     );
 }
 
@@ -73,7 +73,7 @@ fn after_the_period_nextrank_names_the_next_run() {
     let officer = rule("Officer", None, Some(300), None);
     let (line, card) = both(&officer, 1, false);
     let loss =
-        "Without a coleweight place in the top 5,000, they lose Elite with the next daily run.";
+        "Without a Coleweight place in the top 5,000, they lose Elite with the next daily run.";
     assert!(line.ends_with(loss), "{line}");
     assert!(card.ends_with(loss), "{card}");
 }
@@ -86,12 +86,12 @@ fn a_member_without_a_higher_rank_sees_the_grace_period_too() {
     let none = "Carl has the rank Elite, and automatic ranks give no higher one.";
     assert_eq!(
         line,
-        format!("{none} Without a coleweight place in the top 5,000, they lose Elite in 6d 12h.")
+        format!("{none} Without a Coleweight place in the top 5,000, they lose Elite in 6d 12h.")
     );
     assert_eq!(
         card,
         format!(
-            "{none}\nWithout a coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
+            "{none}\nWithout a Coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
         )
     );
 }
@@ -239,7 +239,7 @@ fn a_game_line_that_is_too_long_shortens_the_loss_and_the_card_keeps_it_whole() 
     let (line, card) = CARL_FALLS.asks();
     assert_eq!(
         line,
-        "Carl's next rank is Officer, with SkyBlock level 188 of 200, 231 of 300 days, 90,000 of 100,000 guild experience, and coleweight place 17,745 (needs the top 100). They may lose Elite in 6d 5h."
+        "Carl's next rank is Officer, with SkyBlock level 188 of 200, 231 of 300 days, 90,000 of 100,000 guild experience, and Coleweight place 17,745 (needs the top 100). They may lose Elite in 6d 5h."
     );
     assert_eq!(
         card,
@@ -247,8 +247,8 @@ fn a_game_line_that_is_too_long_shortens_the_loss_and_the_card_keeps_it_whole() 
          SkyBlock level 188 of 200\n\
          231 of 300 days in the guild\n\
          90,000 of 100,000 guild experience in 7 days\n\
-         coleweight place 17,745 (needs the top 100)\n\
-         Without a coleweight place in the top 5,000, they lose Elite <t:1700536408:R>."
+         Coleweight place 17,745 (needs the top 100)\n\
+         Without a Coleweight place in the top 5,000, they lose Elite <t:1700536408:R>."
     );
 }
 
@@ -259,7 +259,7 @@ fn the_longest_game_line_that_fits_twice_keeps_the_whole_loss() {
     for (next, loss) in [
         (
             "Cdefghijkl",
-            "Without a coleweight place in the top 5,000, they lose Elite in 6d 5h.",
+            "Without a Coleweight place in the top 5,000, they lose Elite in 6d 5h.",
         ),
         ("Cdefghijklm", "They may lose Elite in 6d 5h."),
     ] {
@@ -272,7 +272,7 @@ fn the_longest_game_line_that_fits_twice_keeps_the_whole_loss() {
         assert_eq!(
             line,
             format!(
-                "Carl's next rank is {next}, with SkyBlock level 188 of 200, 231 of 300 days in the guild, and coleweight place 17,745 (needs the top 5). {loss}"
+                "Carl's next rank is {next}, with SkyBlock level 188 of 200, 231 of 300 days in the guild, and Coleweight place 17,745 (needs the top 5). {loss}"
             )
         );
     }
@@ -291,7 +291,7 @@ fn the_shortened_loss_fits_with_large_values() {
         ..CARL_FALLS
     }
     .asks();
-    let whole = "Abcdefghijklmnop's next rank is Cdefghijklmnopqr, with SkyBlock level 188 of 500, 1,234 of 2,000 days, 1,234,567 of 2,500,000 guild experience, and coleweight place 17,745 (needs the top 1,000). They may lose Bcdefghij in 6d 23h.";
+    let whole = "Abcdefghijklmnop's next rank is Cdefghijklmnopqr, with SkyBlock level 188 of 500, 1,234 of 2,000 days, 1,234,567 of 2,500,000 guild experience, and Coleweight place 17,745 (needs the top 1,000). They may lose Bcdefghij in 6d 23h.";
     assert!(whole.len() <= 252);
     assert_eq!(line, whole);
 }

@@ -4,7 +4,9 @@ use crate::bridge::{Fetch, HypixelKey};
 
 pub(super) const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
+const FORUM: &str = "hypixel.net";
 const STATUS: &str = "status.hypixel.net";
+const PATCH_NOTES: &str = "/forums/skyblock-patch-notes.158/index.rss";
 const COLEWEIGHT: &str = "ninjune.dev";
 const GITHUB: &str = "raw.githubusercontent.com";
 const GITHUB_API: &str = "api.github.com";
@@ -99,6 +101,13 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
             Carries::Neither,
         ),
         Fetch::SkyBlockVersion => fixed(HYPIXEL, "/v2/resources/skyblock/skills", Carries::Neither),
+        // The newest thread comes first. Without the order, a thread comes back to the top with a
+        // later date.
+        Fetch::PatchNotes => get(
+            address(FORUM, &format!("{PATCH_NOTES}?order=post_date")),
+            PATCH_NOTES,
+            Carries::UserAgent,
+        ),
         Fetch::Election => fixed(HYPIXEL, "/v2/resources/skyblock/election", Carries::Neither),
         Fetch::FireSales => fixed(HYPIXEL, "/v2/skyblock/firesales", Carries::Neither),
         Fetch::BingoEvent => fixed(HYPIXEL, "/v2/resources/skyblock/bingo", Carries::Neither),
@@ -214,6 +223,7 @@ mod tests {
             Fetch::Bingo(_) => 28,
             Fetch::BingoEvent => 29,
             Fetch::LatestRelease => 30,
+            Fetch::PatchNotes => 31,
         }
     }
 
@@ -436,6 +446,13 @@ mod tests {
                 Method::Get,
                 "https://api.github.com/repos/kwissss/hybridge/releases/latest",
                 "/repos/kwissss/hybridge/releases/latest",
+                Carries::UserAgent,
+            ),
+            (
+                Fetch::PatchNotes,
+                Method::Get,
+                "https://hypixel.net/forums/skyblock-patch-notes.158/index.rss?order=post_date",
+                "/forums/skyblock-patch-notes.158/index.rss",
                 Carries::UserAgent,
             ),
         ];

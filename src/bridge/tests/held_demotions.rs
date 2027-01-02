@@ -114,10 +114,10 @@ fn the_page_says_that_a_demotion_waits_until_the_ranks_are_known() {
 
 #[test]
 fn nextrank_names_no_day_for_a_demotion_that_waits_for_the_ranks() {
-    let waits = "Without a coleweight place in the top 100, they lose Officer once Hybridge knows \
+    let waits = "Without a Coleweight place in the top 100, they lose Officer once Hybridge knows \
                  the guild's ranks.";
     let next_run =
-        "Without a coleweight place in the top 100, they lose Officer with the next daily run.";
+        "Without a Coleweight place in the top 100, they lose Officer with the next daily run.";
     // Place 5,001 is too low for Elite too, so that demotion can skip nothing.
     let too_low = [(STEVE, Place(5_001)), READS[1]];
     for (known, reads, expected) in [

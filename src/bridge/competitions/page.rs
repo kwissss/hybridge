@@ -52,7 +52,7 @@ pub(in crate::bridge) struct CompetitionsView {
 
 impl Core {
     fn competitions_page(&self, panel: NonZeroU64) -> Parts<'_> {
-        let heading = "## Competitions\nMembers compete for the most coleweight.";
+        let heading = "## Competitions\nMembers compete for the most Coleweight.";
         let mut parts = Parts::from(vec![
             Block::Text(heading.into()),
             Block::Divider { big: false },
@@ -61,7 +61,7 @@ impl Core {
             let quote = parts.mark_problem_and_quote(&notice(
                 &self.mark(Mark::Warning),
                 "Competitions are off",
-                "until the coleweight leaderboards are on. Turn them on under Chat › Commands.",
+                "until the Coleweight leaderboards are on. Turn them on under Chat › Commands.",
             ));
             parts.push(Block::Text(quote));
             return parts;

@@ -69,6 +69,7 @@ mod fetch_answers;
 mod fetch_queue;
 mod fetches;
 mod first_listed;
+mod forum_feed;
 mod full_standings;
 mod gains;
 mod game_answers;
@@ -165,6 +166,7 @@ mod page_view;
 mod panel;
 mod panel_pages;
 mod panel_view;
+mod patch_notes;
 mod permissions;
 mod permissions_page;
 mod places;
@@ -531,6 +533,7 @@ impl Core {
             pending_demotions,
             invites,
             skyblock_version,
+            last_patch_notes,
             announced_version,
             told_release,
             been_in_guild,
@@ -638,7 +641,7 @@ impl Core {
             posts: Posts::default(),
             grouped_notices: GroupedNotices::default(),
             unhandled: Unhandled::default(),
-            news: HypixelNews::new(skyblock_version),
+            news: HypixelNews::new(skyblock_version, last_patch_notes),
             head_emojis: HeadEmojis::new(head_art),
             held_posts: HeldPosts::default(),
             blank_marks: BlankMarks::default(),

@@ -95,14 +95,14 @@ impl Core {
         self.cooldowns.remove(&(cooldown_owner(caller), command));
     }
 
-    pub(in crate::bridge) fn prefix_command(
+    // The command that the text names, the argument that its name is, and the words after it.
+    fn named_command<'a>(
         &self,
-        text: &str,
-        works: fn(&commands::Definition) -> bool,
+        text: &'a str,
     ) -> Option<(
         &'static commands::Definition,
-        Vec<String>,
         Option<&'static str>,
+        Vec<&'a str>,
     )> {
         let text = text.strip_prefix(self.settings.command_prefix())?;
         let mut words = without_padding(text).split(' ');
@@ -114,11 +114,34 @@ impl Core {
         {
             named = second.choice(without_signs(word));
         }
-        let definition = second.unwrap_or(first);
+        Some((second.unwrap_or(first), named, words.collect()))
+    }
+
+    // The trace note names a command also when it does not run, so the traces show what members
+    // look for.
+    pub(in crate::bridge) fn note_prefix_command(&mut self, text: &str) {
+        self.trace.command = match self.named_command(text) {
+            Some((definition, ..)) => Some(definition.name),
+            None => (text.strip_prefix(self.settings.command_prefix()))
+                .filter(|rest| rest.starts_with(char::is_alphabetic))
+                .and_then(|rest| without_padding(rest).split(' ').next())
+                .map(|name| commands::fixed_name(without_signs(name))),
+        };
+    }
+
+    pub(in crate::bridge) fn prefix_command(
+        &self,
+        text: &str,
+        works: fn(&commands::Definition) -> bool,
+    ) -> Option<(
+        &'static commands::Definition,
+        Vec<String>,
+        Option<&'static str>,
+    )> {
+        let (definition, named, mut words) = self.named_command(text)?;
         if !works(definition) || !definition.is_on(&self.settings) {
             return None;
         }
-        let mut words: Vec<&str> = words.collect();
         let profile = (definition.takes_profile)
             .then(|| take_profile(&mut words))
             .flatten();
