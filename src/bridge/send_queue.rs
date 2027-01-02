@@ -378,7 +378,6 @@ impl SendQueue {
         }
     }
 
-    // Whether the line waits to go out.
     pub(super) fn has(&self, id: LineId) -> bool {
         self.lines.iter().any(|line| line.id == id)
     }

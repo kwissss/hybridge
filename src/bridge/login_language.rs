@@ -30,7 +30,6 @@ impl LoginLanguage {
         self.until.is_some()
     }
 
-    // Whether a line of the login did not go out yet.
     pub(super) fn goes_on(&self, queue: &SendQueue) -> bool {
         self.waits() || self.lines.iter().any(|&line| queue.has(line))
     }

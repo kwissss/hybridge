@@ -94,7 +94,7 @@ A time in which the bridge can't see the guild, because it is not connected to H
 _Avoid_: Outage (that is only about the connection to Hypixel)
 
 **Missed login**:
-A login of a member whom the bridge has as offline, seen in guild chat or in a full member list without a login notice before it. Three of them from different members, without any login or logout notice between them, show that the guild join and leave notifications of the bridge account are off.
+A login of a member whom the bridge has as offline, seen in guild chat or in a full member list without a guild notification before it.
 _Avoid_: Silent login, unseen login
 
 **Outage**:

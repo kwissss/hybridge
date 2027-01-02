@@ -5,10 +5,10 @@ use super::chat_line::Chat;
 use super::discord_text::OutsideText;
 use super::{Core, PlayerUuid};
 
-// One missed notice can be Hypixel's fault, or a member who hides their online status.
+// One missing guild notification can be Hypixel's fault, or a member who hides their online status.
 const ENOUGH: usize = 3;
 
-// The logins that Hypixel sent the bridge account no notice about. Hypixel never shows whether its
+// The logins that Hypixel did not announce to the bridge account. Hypixel never shows whether its
 // guild join and leave notifications are on, so only these tell that they are off.
 #[derive(Default)]
 pub(super) struct MissedLogins {
@@ -34,7 +34,7 @@ impl MissedLogins {
         self.before.clear();
     }
 
-    // Any login or logout notice shows that the notifications are on. A line or a list from before
+    // Any guild notification of a login or a logout shows that the notifications are on. A line or a list from before
     // it can still wait for a UUID.
     pub(super) fn noticed(&mut self, at: SystemTime) {
         self.start_over();

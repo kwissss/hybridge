@@ -29,7 +29,7 @@ fn the_header_of_a_login_decides_whether_the_language_changes_before_limbo() {
             ],
         ),
         (
-            "German at the end of the wait",
+            "captured: German at the end of the wait",
             Some((900, GERMAN_HEADER)),
             vec![
                 (900, "language english"),
@@ -44,7 +44,7 @@ fn the_header_of_a_login_decides_whether_the_language_changes_before_limbo() {
         ),
         ("none", None, vec![(1000, "limbo"), (1500, "g members")]),
         (
-            "one after the wait",
+            "captured: German after the wait",
             Some((1600, GERMAN_HEADER)),
             vec![(1000, "limbo"), (1500, "g members")],
         ),

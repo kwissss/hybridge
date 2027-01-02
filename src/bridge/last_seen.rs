@@ -317,7 +317,7 @@ impl Core {
         let wall = self.wall_time(now);
         self.last_seen.gap.get_or_insert(wall);
         self.missed_logins.gap();
-        self.drop_notifications_command();
+        self.drop_notifications_line();
     }
 
     pub(super) fn end_gap(&mut self, now: Instant) {

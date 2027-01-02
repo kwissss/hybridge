@@ -16,12 +16,11 @@ const ANSWERS: [&str; 3] = [
     "Please wait before doing that again!",
 ];
 
-// Hypixel refuses the command when it comes again too soon.
+// Hypixel refuses the guild command when it comes again too soon.
 const PAUSE: Duration = Duration::from_secs(5);
-const MOST_COMMANDS: u32 = 10;
+const MOST_TRIES: u32 = 10;
 const RUN_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
-// The runs that turn the notifications on, once the missed logins tell that they are off.
 #[derive(Default)]
 pub(super) struct NotificationsSwitch {
     account: Option<PlayerUuid>,
@@ -30,9 +29,9 @@ pub(super) struct NotificationsSwitch {
 }
 
 struct Run {
-    commands: u32,
+    tries: u32,
     next: Instant,
-    // The command that has no outcome yet.
+    // The one that has no outcome yet.
     line: Option<LineId>,
 }
 
@@ -58,7 +57,7 @@ impl GuildRead for Switch {
         vec![]
     }
 
-    // A command that waited too long must not go out after the next one.
+    // A line that waited too long must not go out after the next one.
     fn asked(&self) -> bool {
         true
     }
@@ -79,7 +78,7 @@ impl Core {
         if self.notifications_switch.account == Some(account) {
             return;
         }
-        self.drop_notifications_command();
+        self.drop_notifications_line();
         self.missed_logins = MissedLogins::default();
         self.notifications_switch = NotificationsSwitch {
             account: Some(account),
@@ -89,7 +88,7 @@ impl Core {
 
     // The run goes on after the next full member list. An entry that stays would take the answer of
     // that list.
-    pub(super) fn drop_notifications_command(&mut self) {
+    pub(super) fn drop_notifications_line(&mut self) {
         let run = self.notifications_switch.run.as_mut();
         if let Some(line) = run.and_then(|run| run.line.take()) {
             self.runner.take(line);
@@ -120,17 +119,17 @@ impl Core {
         if switch.run.is_none() && may_start && self.missed_logins.enough() {
             switch.started = Some(now);
             switch.run = Some(Run {
-                commands: 0,
+                tries: 0,
                 next: now,
                 line: None,
             });
         }
         let run = (switch.run.as_mut()).filter(|run| run.line.is_none() && now >= run.next)?;
-        if run.commands == MOST_COMMANDS {
+        if run.tries == MOST_TRIES {
             self.end_notifications_run();
             return Some(Action::LogNotificationsOff);
         }
-        run.commands += 1;
+        run.tries += 1;
         let line = self.read_in_game(Switch);
         if let Some(run) = &mut self.notifications_switch.run {
             run.line = Some(line);

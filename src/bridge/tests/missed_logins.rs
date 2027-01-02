@@ -1,4 +1,4 @@
-// The logins that came without a notice. Three of them show that the guild join and leave
+// The logins that came without a notification. Three of them show that the guild join and leave
 // notifications of the bridge account are off.
 use super::account_leaves::KICKED;
 use super::game_lines::ACCOUNT_JOINED;
@@ -34,7 +34,7 @@ pub(super) struct World {
     members: Vec<&'static str>,
     online: Vec<&'static str>,
     connected: bool,
-    // The answers to the next commands, and the one to all commands after them.
+    // The answers to the next /g notifications, and the one to all after them.
     pub(super) answers: Vec<Answer>,
     pub(super) then: Answer,
     // When each /g notifications went out.
@@ -196,7 +196,7 @@ impl World {
         self.wait(2);
     }
 
-    // Logins without a notice, which the bridge sees in guild chat.
+    // Logins without a notification, which the bridge sees in guild chat.
     pub(super) fn misses(&mut self, members: &[&str]) {
         for member in members {
             self.chats(member);
@@ -204,11 +204,11 @@ impl World {
     }
 
     // How many /g notifications went out.
-    pub(super) fn commands(&self) -> usize {
+    pub(super) fn sent(&self) -> usize {
         self.switched.len()
     }
 
-    // The seconds between the commands.
+    // The seconds between them.
     pub(super) fn pauses(&self) -> Vec<u64> {
         (self.switched.windows(2))
             .map(|pair| (pair[1] - pair[0]).as_secs())
@@ -228,18 +228,18 @@ fn new_name(name: &str, uuid: PlayerUuid) -> Event {
 
 type Step = fn(&mut World);
 
-// Each case ends with the number of commands.
+// Each case ends with how many /g notifications went out.
 fn check(cases: &[(&str, Step, usize)]) {
-    for (name, steps, commands) in cases {
+    for (name, steps, sent) in cases {
         let mut world = World::new();
         steps(&mut world);
         world.wait(10);
-        assert_eq!(world.commands(), *commands, "{name}");
+        assert_eq!(world.sent(), *sent, "{name}");
     }
 }
 
 #[test]
-fn three_missed_logins_of_different_members_send_the_command() {
+fn three_missed_logins_of_different_members_turn_the_notifications_on() {
     check(&[
         ("two", |world| world.misses(&["Steve", "Alex"]), 0),
         ("three", |world| world.misses(&["Steve", "Alex", "Bob"]), 1),
@@ -283,7 +283,7 @@ fn three_missed_logins_of_different_members_send_the_command() {
 }
 
 #[test]
-fn a_notice_sets_the_count_back() {
+fn a_notification_sets_the_count_back() {
     check(&[
         (
             "a login",
@@ -332,7 +332,7 @@ fn a_notice_sets_the_count_back() {
             1,
         ),
         (
-            "three missed after the logout notice of one of them",
+            "three missed after the logout notification of one of them",
             |world| {
                 world.chats("Steve");
                 world.line("Guild > Steve left.");
@@ -344,18 +344,26 @@ fn a_notice_sets_the_count_back() {
 }
 
 #[test]
-fn a_notice_sets_the_count_back_while_the_login_posts_are_off() {
+fn a_notification_sets_the_count_back_while_the_login_posts_are_off() {
     let settings = settings().with_login_notices(LoginNotices::Off);
     let mut world = World::with(settings, &["Steve", "Alex", "Bob", "Carl", "Dave"]);
     world.misses(&["Steve", "Alex"]);
     world.line("Guild > Carl joined.");
     world.misses(&["Bob", "Dave"]);
-    assert_eq!(world.commands(), 0);
+    assert_eq!(world.sent(), 0);
 }
 
 #[test]
 fn a_member_whom_the_bridge_did_not_have_as_offline_does_not_count() {
     check(&[
+        (
+            "three who were offline in the last list",
+            |world| {
+                world.next_list();
+                world.misses(&["Steve", "Alex", "Bob"]);
+            },
+            1,
+        ),
         (
             "three who joined the guild since the last list",
             |world| {
@@ -422,10 +430,10 @@ fn a_name_of_the_list_without_a_uuid_does_not_count_until_the_next_list() {
         world.chats(member);
         world.handle(mojang(member));
     }
-    assert_eq!(world.commands(), 0, "before the next list");
+    assert_eq!(world.sent(), 0, "before the next list");
     world.next_list();
     world.misses(&["Steve", "Alex", "Bob"]);
-    assert_eq!(world.commands(), 1, "after it");
+    assert_eq!(world.sent(), 1, "after it");
 }
 
 // Steve has a new name in the second list, and Mojang names him only later.
@@ -436,15 +444,15 @@ fn a_new_list_counts_a_name_whose_uuid_comes_later() {
     world.members[0] = "NewSteve";
     world.online = vec!["NewSteve"];
     world.next_list();
-    assert_eq!(world.commands(), 0, "no UUID yet");
+    assert_eq!(world.sent(), 0, "no UUID yet");
     world.handle(new_name("NewSteve", STEVE));
     world.wait(5);
-    assert_eq!(world.commands(), 1);
+    assert_eq!(world.sent(), 1);
 }
 
-// Steve wrote or was listed under his new name before the notice, and Mojang names him after it.
+// Steve wrote or was listed under his new name before the notification, and Mojang names him after it.
 #[test]
-fn a_login_missed_before_a_notice_does_not_count_after_it() {
+fn a_login_missed_before_a_notification_does_not_count_after_it() {
     let sights: [(&str, Step); 2] = [
         ("in chat", |world| world.chats("NewSteve")),
         ("in the list", |world| {
@@ -460,10 +468,10 @@ fn a_login_missed_before_a_notice_does_not_count_after_it() {
         world.handle(new_name("NewSteve", STEVE));
         world.misses(&["Alex", "Bob"]);
         world.wait(5);
-        assert_eq!(world.commands(), 0, "{name}");
+        assert_eq!(world.sent(), 0, "{name}");
         world.chats("Carl");
         world.wait(5);
-        assert_eq!(world.commands(), 1, "{name}");
+        assert_eq!(world.sent(), 1, "{name}");
     }
 }
 
@@ -479,12 +487,12 @@ fn the_list_that_ends_a_gap_counts_nobody_and_keeps_the_count() {
     world.handle(new_name("NewDave", DAVE));
     world.chats("Bob");
     world.wait(5);
-    assert_eq!(world.commands(), 0, "the list after the gap");
+    assert_eq!(world.sent(), 0, "the list after the gap");
     world.online = vec![];
     world.next_list();
     world.chats("Carl");
     world.wait(5);
-    assert_eq!(world.commands(), 1, "a third member after the next list");
+    assert_eq!(world.sent(), 1, "a third member after the next list");
 }
 
 #[test]
@@ -495,7 +503,7 @@ fn a_chat_line_before_the_first_list_after_a_gap_does_not_count() {
     world.login(ACCOUNT);
     world.chats("Bob");
     world.wait(20);
-    assert_eq!(world.commands(), 0);
+    assert_eq!(world.sent(), 0);
 }
 
 #[test]
@@ -509,10 +517,10 @@ fn another_guild_starts_the_count_over() {
     world.wait(20);
     world.misses(&["Bob", "Carl"]);
     world.wait(5);
-    assert_eq!(world.commands(), 0, "two in the new guild");
+    assert_eq!(world.sent(), 0, "two in the new guild");
     world.chats("Dave");
     world.wait(5);
-    assert_eq!(world.commands(), 1, "three in the new guild");
+    assert_eq!(world.sent(), 1, "three in the new guild");
 }
 
 #[test]
@@ -520,14 +528,14 @@ fn a_run_starts_at_most_once_a_day() {
     let mut world = World::new();
     world.misses(&["Steve", "Alex", "Bob"]);
     world.wait(5);
-    assert_eq!(world.commands(), 1);
+    assert_eq!(world.sent(), 1);
     world.next_list();
     world.misses(&["Steve", "Alex", "Bob"]);
     world.wait(5);
-    assert_eq!(world.commands(), 1, "the same day");
+    assert_eq!(world.sent(), 1, "the same day");
     world.now += Duration::from_secs(DAY);
     world.wait(20);
-    assert_eq!(world.commands(), 2, "the next day");
+    assert_eq!(world.sent(), 2, "the next day");
 }
 
 #[test]
@@ -542,8 +550,8 @@ fn another_bridge_account_starts_the_count_and_the_day_over() {
     world.wait(20);
     world.chats("Bob");
     world.wait(5);
-    assert_eq!(world.commands(), 1, "the count starts over");
+    assert_eq!(world.sent(), 1, "the count starts over");
     world.misses(&["Carl", "Dave"]);
     world.wait(5);
-    assert_eq!(world.commands(), 2, "on the same day");
+    assert_eq!(world.sent(), 2, "on the same day");
 }

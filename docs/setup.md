@@ -35,7 +35,7 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 6. On the first page of `/config`, pick the guild channel. Guild chat shows there, and messages there go to the game.
 7. Give the account a guild rank, as the next section describes.
 
-Hybridge sets the language of the account to English at a login, if it is another one. It also turns the guild join and leave notifications of the account on, once it saw three members in the game without a notice of their login.
+Hybridge sets the language of the account to English when it logs in. When Hypixel does not announce the logins of guild members to the account, Hybridge turns its guild join and leave notifications on.
 
 To keep Hypixel from muting the account, Hybridge cuts a Discord message to four lines in the game, and breaks up numbers that look like an IP address.
 
