@@ -348,3 +348,13 @@ fn an_officer_without_a_link_has_the_display_name() {
         assert_eq!(first_line, Some(first), "{actions:?}");
     }
 }
+
+#[test]
+fn a_notice_from_an_officer_without_a_reason_shows_only_its_end() {
+    let (mut core, now) = ready_core_with(linked());
+    let set = officer_slash("inactivity", &["2 weeks", "", "<@8>"], "t1");
+    let actions = core.handle(set, now);
+    let facts = "**Until** · <t:1701209602:f>, <t:1701209602:R>";
+    let post = card_to(OFFICER_CHANNEL, untitled(YELLOW, &[POST, facts]));
+    assert_eq!(actions.last(), Some(&post));
+}

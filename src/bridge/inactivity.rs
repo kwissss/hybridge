@@ -159,8 +159,6 @@ impl Core {
         answer(self, notice.requester, changed)
     }
 
-    // The head and the name of the Minecraft account, and the name on Discord for a member without
-    // a link.
     fn officer_in_post(&self, (caller, display_name): (&Caller, &str)) -> String {
         match caller {
             Caller::Game(player) => in_bold(player.uuid, &player.name),
@@ -171,7 +169,6 @@ impl Core {
         }
     }
 
-    // The first section stands beside the large head of the player whom the notice is for.
     fn confirmed(&self, link: &Link, first: &str, rest: &str, small: Option<String>) -> Card {
         let mark = self.mark(Mark::Success);
         let mut sections = vec![format!("{mark}{HEAD_GAP}**{first}**{rest}")];
@@ -366,7 +363,6 @@ impl Core {
     }
 }
 
-// The head and the name of a player in a post of the officer channel.
 fn in_bold(uuid: PlayerUuid, name: &ShownName) -> String {
     format!("{}**{name}**", head_place(Some(uuid)))
 }
