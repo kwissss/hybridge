@@ -1,7 +1,8 @@
 use std::num::NonZeroU64;
 
-use super::cards::{YELLOW, alert};
-use super::{Action, AlertKind, Core, NicknameResult, RoleResult, SyncOutcome};
+use super::cards::RED;
+use super::log_entry::LogEntry;
+use super::{Action, AlertKind, Core, Mark, NicknameResult, RoleResult, SyncOutcome};
 
 // What follows from the answer to a role sync. The records of the roles are in `role_records.rs`.
 impl Core {
@@ -66,6 +67,15 @@ impl Failure {
         (failed || failure.refused().next().is_some()).then_some(failure)
     }
 
+    pub(super) fn not_on_server(&self) -> bool {
+        matches!(self, Failure::NotOnServer)
+    }
+
+    // For another reason than a refusal.
+    pub(super) fn failed_otherwise(&self) -> bool {
+        matches!(self, Failure::Roles { failed: true, .. })
+    }
+
     pub(super) fn refused(&self) -> impl Iterator<Item = &NonZeroU64> {
         let (not_given, not_taken): (&[_], &[_]) = match self {
             Failure::NotOnServer => (&[], &[]),
@@ -91,10 +101,13 @@ pub(super) fn roles_with<'a>(
 
 fn role_not_taken(member: NonZeroU64, roles: &[NonZeroU64]) -> Action {
     let names: Vec<String> = roles.iter().map(|role| format!("<@&{role}>")).collect();
-    let them = if roles.len() == 1 { "it" } else { "them" };
-    let text = format!(
-        "Discord refused to take {} from <@{member}>. Remove {them} by hand.",
-        names.join(", ")
-    );
-    Action::alert(AlertKind::RoleNotTaken, alert(text, YELLOW))
+    let to_do = match roles.len() {
+        1 => "Remove the role by hand.",
+        _ => "Remove the roles by hand.",
+    };
+    let entry = LogEntry::new(Mark::Error, "Role not taken away", RED)
+        .fact("Member", format!("<@{member}>"))
+        .fact("Role", names.join(", "))
+        .fact("What to do", to_do);
+    Action::alert(AlertKind::RoleNotTaken, entry)
 }

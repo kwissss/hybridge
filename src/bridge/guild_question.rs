@@ -2,9 +2,10 @@
 use std::time::Instant;
 
 use super::cards::{GREEN, RED};
-use super::commands::{Level, audit_entry, failure_card};
+use super::commands::{Level, failure_card};
 use super::disabled::notice;
 use super::discord_text::OutsideText;
+use super::log_entry::LogEntry;
 use super::member_list::ListWanted;
 use super::panel_view::Style;
 use super::{
@@ -95,22 +96,27 @@ impl Core {
             Some(text) => text.into(),
             None => format!("**{name}** is the guild now. Hybridge reads its member list."),
         };
-        let (card, color) = match refused {
-            Some(_) => (failure_card(CONFIRM, &text), RED),
-            None => (Card::titled(CONFIRM, &text, GREEN), GREEN),
+        let (card, entry) = match refused {
+            Some(_) => (
+                failure_card(CONFIRM, &text),
+                LogEntry::new(Mark::Error, "Guild not confirmed", RED),
+            ),
+            None => (
+                Card::titled(CONFIRM, &text, GREEN),
+                LogEntry::new(Mark::PageBridge, "Guild confirmed", GREEN),
+            ),
         };
         let mut actions = vec![
             Action::Respond {
                 interaction: press.interaction,
                 response: Response::PrivateCard(card),
             },
-            Action::audit(audit_entry(
-                CONFIRM,
-                press.user,
-                &name.to_string(),
-                &text,
-                color,
-            )),
+            Action::audit(
+                entry
+                    .fact("Guild", name)
+                    .fact("By", format!("<@{}>", press.user))
+                    .fact_if("Reason", refused),
+            ),
         ];
         if refused.is_none() {
             actions.extend(self.late_news_counted(now));

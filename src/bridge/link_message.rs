@@ -15,8 +15,8 @@ use super::requester::Caller;
 use super::setting::Settings;
 use super::standing_post::{StandingFeature, StandingPost};
 use super::{
-    Action, AlertKind, Button, ButtonKind, Card, Core, MentionNames, MessageRef, Part, PlayerUuid,
-    Press, Requester, Response,
+    Action, AlertKind, Button, ButtonKind, Card, Core, Mark, MentionNames, MessageRef, Part,
+    PlayerUuid, Press, Requester, Response,
 };
 
 const LINK_MESSAGE: &str = "link-message:";
@@ -51,9 +51,13 @@ impl LinkMessage {
 }
 
 impl StandingFeature for LinkMessage {
-    const NAME: &'static str = "link message";
-    const NOT_POSTED: AlertKind = AlertKind::LinkMessageNotPosted;
-    const WITHOUT_ID: AlertKind = AlertKind::LinkMessageWithoutId;
+    const ICON: Mark = Mark::Link;
+    const NOT_POSTED: (AlertKind, &'static str) =
+        (AlertKind::LinkMessageNotPosted, "Link message not posted");
+    const WITHOUT_ID: (AlertKind, &'static str) = (
+        AlertKind::LinkMessageWithoutId,
+        "Link message can't be updated",
+    );
 
     fn standing(core: &mut Core) -> &mut StandingPost {
         &mut core.link_message.post

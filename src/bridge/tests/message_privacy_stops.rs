@@ -1,28 +1,26 @@
 // Each thing that ends a run early. The reply says what the bridge saw and where the account is.
 use super::privacy_run::{
-    CONFIRM, GOES_BACK, NOTHING, Run, STARTED, done, item, other_item, social_settings,
+    BY_HAND, CONFIRM, GOES_BACK, NOTHING, Run, STARTED, done, item, other_item, social_settings,
 };
 use super::*;
 
-const BY_HAND: &str =
-    "The bridge account goes back to Limbo. Use /privacy in the game on that account instead.";
 const RECONNECT: &str = "Try again once the bridge is connected.";
 
 // The menu closes, the result shows, and the account goes back. No click follows.
 fn stops(run: &mut Run, seen: Vec<String>, closed: Option<i32>, saw: &str) {
-    stops_with(run, seen, closed, &format!("{saw} {GOES_BACK}"));
+    stops_with(run, seen, closed, saw, GOES_BACK);
 }
 
-fn stops_with(run: &mut Run, seen: Vec<String>, closed: Option<i32>, result: &str) {
+fn stops_with(run: &mut Run, seen: Vec<String>, closed: Option<i32>, saw: &str, next: &str) {
     let mut expected: Vec<String> = closed
         .map(|menu| format!("close {menu}"))
         .into_iter()
         .collect();
-    expected.extend(done(result));
+    expected.extend(done(saw, next));
     expected.push("limbo".into());
     assert_eq!(seen, expected);
     run.event(Event::InLimbo(true));
-    assert_eq!(run.wait(20_000), NOTHING, "{result}");
+    assert_eq!(run.wait(20_000), NOTHING, "{saw}");
 }
 
 fn set_to(value: &str) -> String {
@@ -131,7 +129,7 @@ fn a_menu_without_the_expected_item_stops_the_run() {
             items: items.clone(),
             ..social_settings(1, "None")
         }));
-        stops_with(&mut run, seen, Some(1), &format!("{saw} {BY_HAND}"));
+        stops_with(&mut run, seen, Some(1), saw, BY_HAND);
 
         let mut run = Run::clicked("High");
         run.wait(500);
@@ -144,7 +142,8 @@ fn a_menu_without_the_expected_item_stops_the_run() {
             &mut run,
             seen,
             Some(2),
-            &format!("{saw} The menu showed High last. {BY_HAND}"),
+            &format!("{saw} The menu showed High last."),
+            BY_HAND,
         );
     }
 }
@@ -237,15 +236,15 @@ fn limbo_before_the_arrival_in_the_lobby_does_not_stop_the_run() {
 #[test]
 fn limbo_after_the_arrival_in_the_lobby_stops_the_run_without_another_limbo() {
     let saw = "Hypixel moved the bridge account back to Limbo.";
-    let shown = format!("{saw} The menu showed High last. Try again.");
+    let shown = format!("{saw} The menu showed High last.");
     let cases = [
-        (Run::in_lobby(), None, format!("{saw} Try again.")),
+        (Run::in_lobby(), None, saw.to_string()),
         (Run::in_menu("High"), Some("close 1"), shown.clone()),
         (Run::clicked("High"), Some("close 1"), shown),
     ];
     for (mut run, close, result) in cases {
         let mut expected: Vec<String> = close.map(String::from).into_iter().collect();
-        expected.extend(done(&result));
+        expected.extend(done(&result, "Try again."));
         assert_eq!(run.event(Event::InLimbo(true)), expected);
         assert_eq!(run.wait(20_000), NOTHING);
     }
@@ -272,12 +271,12 @@ fn a_lost_connection_ends_the_run_and_the_next_login_sends_limbo() {
     for (step, mut run) in runs_at_each_step().into_iter().enumerate() {
         let saw = "The bridge lost the connection to Hypixel.";
         let result = match step {
-            3 | 4 => format!("{saw} The menu showed High last. {RECONNECT}"),
-            _ => format!("{saw} {RECONNECT}"),
+            3 | 4 => format!("{saw} The menu showed High last."),
+            _ => saw.to_string(),
         };
         assert_eq!(
             run.event(Event::Disconnected(Side::Minecraft)),
-            done(&result),
+            done(&result, RECONNECT),
             "{step}"
         );
         assert_eq!(run.wait(5000), NOTHING, "{step}");
@@ -294,12 +293,12 @@ fn a_stop_of_the_bridge_ends_the_run_and_sends_nothing() {
     for (step, mut run) in runs_at_each_step().into_iter().enumerate() {
         let saw = "The bridge stopped.";
         let result = match step {
-            3 | 4 => format!("{saw} The menu showed High last. {RECONNECT}"),
-            _ => format!("{saw} {RECONNECT}"),
+            3 | 4 => format!("{saw} The menu showed High last."),
+            _ => saw.to_string(),
         };
         assert_eq!(
             run.event(Event::ShuttingDown(StopReason::Sigterm)),
-            done(&result),
+            done(&result, RECONNECT),
             "{step}"
         );
     }

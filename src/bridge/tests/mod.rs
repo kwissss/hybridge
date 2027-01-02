@@ -427,6 +427,7 @@ mod still_away;
 mod stop_alerts;
 mod suggestions;
 mod sync_reasons;
+mod sync_run_entries;
 mod sync_runs;
 mod taken_links;
 mod throttled_reads;
@@ -469,11 +470,11 @@ use discord_inputs::{
     slash_with_roles, user,
 };
 use expected_cards::{
-    alert, answer, audited, banned_alert, card_text, card_to, chat_post, entry_at, entry_refusals,
-    entry_texts, facts_of, facts_section, join_card, known, limit_alert, line_card_to, log_entry,
-    login_card, not_connected, notice, notification, refusal_at, refused_card, reply, said_card,
-    sectioned, shown_text, status_card, steve_joined, titled, too_soon, unchecked_alert, untitled,
-    whole_text,
+    GAP, alert, answer, banned_alert, card_text, card_to, chat_post, entry_at, entry_refusals,
+    entry_texts, facts_of, facts_section, join_card, known, limit_alert, line_card_to, log_alert,
+    log_card, log_entry, login_card, not_connected, not_posted, not_updatable, notice,
+    notification, refusal_at, refused_card, reply, said_card, sectioned, shown_text, status_card,
+    steve_joined, titled, too_soon, unchecked_alert, untitled, whole_text,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,

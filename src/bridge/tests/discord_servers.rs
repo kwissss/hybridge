@@ -337,7 +337,7 @@ fn moving_to_another_server_asks_first_and_forgets_the_server() {
     assert_eq!(entries, [Some(LOG_CHANNEL)]);
     assert_eq!(
         audits(&moved),
-        ["Discord server · Bridge\n**Before:** 800\n**After:** none"]
+        ["Discord server · Bridge\n**Before** · 800\n**After** · none"]
     );
     for action in [
         Action::Save(Part::BridgeServer(None)),

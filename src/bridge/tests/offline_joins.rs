@@ -48,7 +48,7 @@ fn an_offer_ends_when_the_member_list_shows_that_its_player_joined() {
     let (mut core, now) = ready_core_with(holds_offer(&[], false));
     assert!(
         core.handle(line(JOINED), now)
-            .contains(&ended("they joined the guild"))
+            .contains(&ended("They joined the guild.", 2))
     );
 
     let (mut core, now) = ready_core_with(holds_offer(&[], false));
@@ -56,7 +56,10 @@ fn an_offer_ends_when_the_member_list_shows_that_its_player_joined() {
     core.handle(Event::Tick, now + LASTS);
     // Control: the list put Steve in the guild.
     steve_is_in_the_guild(&mut core, now + LASTS);
-    assert!(list.contains(&ended("they joined the guild")), "{list:#?}");
+    assert!(
+        list.contains(&ended("They joined the guild.", 2)),
+        "{list:#?}"
+    );
 }
 
 #[test]
@@ -66,7 +69,7 @@ fn an_offer_ends_when_the_name_of_its_player_comes_after_the_join() {
     core.handle(line(JOINED), now);
     assert!(
         core.handle(mojang(200), now)
-            .contains(&ended("they joined the guild"))
+            .contains(&ended("They joined the guild.", 2))
     );
 
     let (mut core, now) = ready_core_with(holds_offer(&[], true));
@@ -76,7 +79,10 @@ fn an_offer_ends_when_the_name_of_its_player_comes_after_the_join() {
     late.extend(core.handle(mojang(200), now));
     core.handle(Event::Tick, now + LASTS);
     steve_is_in_the_guild(&mut core, now + LASTS);
-    assert!(late.contains(&ended("they joined the guild")), "{late:#?}");
+    assert!(
+        late.contains(&ended("They joined the guild.", 2)),
+        "{late:#?}"
+    );
 }
 
 #[test]
@@ -133,7 +139,7 @@ fn the_next_player_gets_the_slot_once_a_late_name_ends_the_offer() {
             }
             if sent == Action::SendInGame("g info".into()) {
                 let read = feed(&mut core, slots(), at);
-                if format!("{read:?}").contains("Offered <@9>") {
+                if format!("{read:?}").contains("**Slot offered**") {
                     offered = offered.or(Some(second));
                 }
             }
@@ -150,7 +156,7 @@ fn a_join_that_only_the_member_list_shows_gets_no_welcome() {
         let (mut core, now) = ready_core_with((settings.with_welcome(true), kept));
         let mut actions = feed(&mut core, event(), now);
         assert!(
-            actions.contains(&ended("they joined the guild")),
+            actions.contains(&ended("They joined the guild.", 2)),
             "{actions:#?}"
         );
         for second in 1..10 {
@@ -184,7 +190,7 @@ fn the_next_player_gets_the_slot_once_the_member_list_ends_the_offer() {
                 }
             }
         }
-        (reads, format!("{followed:?}").contains("Offered <@9>"))
+        (reads, format!("{followed:?}").contains("**Slot offered**"))
     };
     feed(&mut core, guild_list(&[]), now);
     assert_eq!(minute(&mut core, 0), (1, false));

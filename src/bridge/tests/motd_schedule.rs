@@ -1,5 +1,6 @@
 use super::motd::{
-    after, answer_steps, audit_fields, feed, motd_list, officer, open_page, page_text, refusal,
+    after, answer_steps, changed, feed, motd_entry, motd_list, not_saved, officer, open_page,
+    page_text, refusal,
 };
 use super::own_permissions::read_sent;
 use super::panel::panel_of;
@@ -231,15 +232,13 @@ fn the_scheduled_motd_is_written_at_the_start_and_the_motd_from_before_at_the_en
     assert_eq!(sent, ["g motd set 1 Event at 11!"]);
     assert_eq!(saved(&actions), [&Some(schedule(Some(&["Welcome!"])))]);
     assert_eq!(
-        audit_fields(&actions),
-        (
-            GREEN,
-            vec![
-                ("Member".into(), "<@7>".into()),
-                ("Before".into(), "```\n1. Welcome!\n```".into()),
-                ("After".into(), "```\n1. Event at 11!\n```".into()),
-            ]
-        )
+        motd_entry(&actions),
+        changed(&[
+            ("Before", "```\n1. Welcome!\n```"),
+            ("After", "```\n1. Event at 11!\n```"),
+            ("By", "MOTD schedule, set by <@7>"),
+            ("Schedule", "started"),
+        ])
     );
 
     let end = wall(now, END);
@@ -250,15 +249,13 @@ fn the_scheduled_motd_is_written_at_the_start_and_the_motd_from_before_at_the_en
     assert_eq!(sent, ["g motd set 1 Welcome!"]);
     assert_eq!(saved(&actions), [&None]);
     assert_eq!(
-        audit_fields(&actions),
-        (
-            GREEN,
-            vec![
-                ("Member".into(), "<@7>".into()),
-                ("Before".into(), "```\n1. Event at 11!\n```".into()),
-                ("After".into(), "```\n1. Welcome!\n```".into()),
-            ]
-        )
+        motd_entry(&actions),
+        changed(&[
+            ("Before", "```\n1. Event at 11!\n```"),
+            ("After", "```\n1. Welcome!\n```"),
+            ("By", "MOTD schedule, set by <@7>"),
+            ("Schedule", "ended, and the old MOTD is back"),
+        ])
     );
     assert_eq!(sends_over_time(&mut core, vec![], after(end, 10)), []);
 }
@@ -287,6 +284,64 @@ fn a_schedule_without_an_end_is_done_after_the_start() {
     feed(&mut core, &motd_list(&["Welcome!"]), start);
     let (_, actions) = answer_steps(&mut core, &["Set line #1 to 'Event at 11!'!"], start);
     assert_eq!(saved(&actions), [&None]);
+    assert_eq!(
+        motd_entry(&actions),
+        changed(&[
+            ("Before", "```\n1. Welcome!\n```"),
+            ("After", "```\n1. Event at 11!\n```"),
+            ("By", "MOTD schedule, set by <@7>"),
+            ("Schedule", "started, and it stays"),
+        ])
+    );
+}
+
+// The start of the schedule counts, so an end still comes. The old MOTD isn't back after an end
+// that Hypixel refused, and nothing tries again.
+#[test]
+fn a_refused_step_of_a_schedule_says_how_far_the_schedule_came() {
+    let refused = "The Guild MOTD can only be 9 lines!";
+    let cases = [
+        (schedule(None), "started", START, "Welcome!", "Event at 11!"),
+        (
+            MotdSchedule {
+                end: None,
+                ..schedule(None)
+            },
+            "started",
+            START,
+            "Welcome!",
+            "Event at 11!",
+        ),
+        (
+            schedule(Some(&["Welcome!"])),
+            "ended",
+            END,
+            "Event at 11!",
+            "Welcome!",
+        ),
+    ];
+    for (kept, shown, time, listed, wanted) in cases {
+        let (mut core, now) = settled_core_with(Kept {
+            motd_schedule: Some(kept),
+            ..Kept::default()
+        });
+        let at = wall(now, time);
+        core.handle(Event::Tick, at);
+        feed(&mut core, &motd_list(&[listed]), at);
+        let (sent, actions) = answer_steps(&mut core, &[refused], at);
+        assert_eq!(sent, [format!("g motd set 1 {wanted}")]);
+        let motd = format!("```\n1. {listed}\n```");
+        assert_eq!(
+            motd_entry(&actions),
+            not_saved(&[
+                ("Before", &motd),
+                ("After", &motd),
+                ("By", "MOTD schedule, set by <@7>"),
+                ("Schedule", shown),
+                ("Reason", refused),
+            ])
+        );
+    }
 }
 
 #[test]

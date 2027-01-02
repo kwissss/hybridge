@@ -178,10 +178,11 @@ fn a_refused_sign_up_message_alerts_the_admins() {
     let (mut core, now, post) = start();
     assert_eq!(
         core.handle(posted(&post, None), now),
-        [alert(
+        [not_posted(
             AlertKind::SignUpNotPosted,
-            "Hybridge could not post the waitlist sign-up message in <#50>. Check that the bot can view and post in that channel.",
-            RED
+            "Sign-up message not posted",
+            50,
+            0
         )]
     );
 }
@@ -408,12 +409,14 @@ fn officers_see_the_queue_and_remove_a_player() {
         [
             saved(&[9], Some(sign_up_ref())),
             edited(ONE, "**1** player is waiting."),
-            audited(titled(
-                "Waitlist",
-                "<@7> removed <@8> from the waitlist.",
+            log_entry(
+                "🚪",
+                "Removed from the waitlist",
                 YELLOW,
-                &[]
-            )),
+                Some(STEVE),
+                &[("Member", "<@8>"), ("By", "<@7>")],
+                2
+            ),
         ]
     );
 }

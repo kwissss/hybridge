@@ -202,7 +202,9 @@ fn without_a_key_the_switch_for_demotions_still_turns_off() {
     let pressed = core.handle(panel_press(SWITCH, &[], "b1"), now);
     assert_eq!(
         audits(&pressed),
-        ["Demotions for a lost place · Members › Automatic ranks\n**Before:** on\n**After:** off"]
+        [
+            "Demotions for a lost place · Members › Automatic ranks\n**Before** · on\n**After** · off"
+        ]
     );
 }
 

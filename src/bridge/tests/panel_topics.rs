@@ -308,7 +308,7 @@ fn the_commands_page_has_the_switch_for_commands_in_the_game_after_the_prefix() 
     let off = core.handle(panel_press("toggle:commands.in_game", &[], "b2"), now);
     assert_eq!(
         super::setting_entries::audits(&off),
-        ["Commands in the game · Chat › Commands\n**Before:** on\n**After:** off"]
+        ["Commands in the game · Chat › Commands\n**Before** · on\n**After** · off"]
     );
 }
 

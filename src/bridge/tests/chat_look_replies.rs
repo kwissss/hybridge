@@ -127,7 +127,25 @@ fn a_reply_to_a_post_from_before_a_restart_names_the_player() {
     }
 }
 
-const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as cards for now. Give the bot Manage Webhooks in that channel, or pick another chat look on the Chat look page of /config.";
+fn no_webhook(at: u64) -> Action {
+    let facts = [
+        ("Channel", "<#42>"),
+        (
+            "Effect",
+            "Hybridge posts chat lines as cards for now, and not as the player.",
+        ),
+        (
+            "What to do",
+            "Give the bot Manage Webhooks in that channel. Or pick another chat look on the Chat look page in `/config`.",
+        ),
+    ];
+    look_alert(&facts, at)
+}
+
+fn look_alert(facts: &[(&str, &str)], at: u64) -> Action {
+    let card = log_card("❌", "Chat look not possible", RED, None, facts, at);
+    log_alert(AlertKind::WebhookRefused, card)
+}
 
 // The card in place of a webhook's post has the small head and no time, whatever the settings of
 // the card look say.
@@ -187,10 +205,7 @@ fn without_manage_webhooks_a_post_as_the_player_goes_as_a_card_with_one_alert() 
         let refused = Event::WebhookRefused(tag_of(&first));
         assert_eq!(
             untagged(core.handle(refused, now + Duration::from_secs(2))),
-            [
-                steves_card("hi all"),
-                alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
-            ],
+            [steves_card("hi all"), no_webhook(2)],
             "{player_post:?}"
         );
         let later = now + Duration::from_secs(10);
@@ -224,7 +239,7 @@ fn the_chat_look_page_picks_the_look() {
     );
     assert_eq!(
         super::setting_entries::audits(&actions),
-        ["Chat look · Chat › Chat look\n**Before:** card\n**After:** as the player"]
+        ["Chat look · Chat › Chat look\n**Before** · card\n**After** · as the player"]
     );
     assert_eq!(
         untagged(relay(&mut core, steve_says("hi all"))),
@@ -298,8 +313,6 @@ fn without_manage_webhooks_posts_as_the_player_go_as_cards_until_the_bot_gets_it
     );
 }
 
-const WEBHOOKS_FULL: &str = "<#42> has no room for another webhook, so chat lines show there as cards for now. Delete a webhook in that channel, then wait up to an hour.";
-
 fn posted_as_steve(text: &str) -> Action {
     untagged_post(Post::Chat(ChatPost {
         channel: GUILD_CHANNEL,
@@ -318,8 +331,19 @@ fn posted_as_steve(text: &str) -> Action {
     }))
 }
 
-fn full_channel_alert() -> Action {
-    alert(AlertKind::WebhookRefused, WEBHOOKS_FULL, RED)
+fn full_channel_alert(at: u64) -> Action {
+    let facts = [
+        ("Channel", "<#42>"),
+        (
+            "Effect",
+            "Chat lines show as cards for now, because the channel has no room for another webhook.",
+        ),
+        (
+            "What to do",
+            "Delete a webhook in that channel. Then wait up to an hour.",
+        ),
+    ];
+    look_alert(&facts, at)
 }
 
 // The first line of a new core, which Discord answers with a full channel at the given time.
@@ -328,7 +352,7 @@ fn after_a_full_channel(now: Instant) -> Core {
     let first = without_last_seen(core.handle(steve_says("hi all"), now));
     assert_eq!(
         untagged(core.handle(Event::WebhooksFull(tag_of(&first)), now)),
-        [steves_card("hi all"), full_channel_alert()]
+        [steves_card("hi all"), full_channel_alert(0)]
     );
     core
 }
@@ -375,7 +399,7 @@ fn a_channel_that_fills_up_again_after_a_post_as_the_player_gets_a_new_alert() {
     let next = without_last_seen(core.handle(steve_says("hello?"), later));
     assert_eq!(
         untagged(core.handle(Event::WebhooksFull(tag_of(&next)), later)),
-        [steves_card("hello?"), full_channel_alert()]
+        [steves_card("hello?"), full_channel_alert(3599)]
     );
 }
 
@@ -389,7 +413,7 @@ fn a_channel_that_fills_up_again_after_a_post_without_an_id_gets_a_new_alert() {
     let next = without_last_seen(core.handle(steve_says("hello?"), later));
     assert_eq!(
         untagged(core.handle(Event::WebhooksFull(tag_of(&next)), later)),
-        [steves_card("hello?"), full_channel_alert()]
+        [steves_card("hello?"), full_channel_alert(3599)]
     );
 }
 
@@ -401,10 +425,7 @@ fn a_full_channel_without_manage_webhooks_gets_the_alert_about_the_permission() 
     let retried = without_last_seen(core.handle(steve_says("anyone?"), later));
     assert_eq!(
         untagged(core.handle(Event::WebhookRefused(tag_of(&retried)), later)),
-        [
-            steves_card("anyone?"),
-            alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
-        ]
+        [steves_card("anyone?"), no_webhook(3599)]
     );
 }
 

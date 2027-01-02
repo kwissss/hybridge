@@ -290,8 +290,6 @@ pub struct Press {
     pub username: String,
     // The member's name as the server shows it.
     pub name: String,
-    // The URL of the member's avatar, for the picture of an audit entry.
-    pub avatar: String,
     pub roles: Vec<NonZeroU64>,
     // Discord's Manage Server permission, which makes the member an admin as on /config.
     pub manager: bool,

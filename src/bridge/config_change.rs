@@ -3,10 +3,11 @@ use std::time::Instant;
 
 use super::cards::YELLOW;
 use super::feature_starts::Able;
+use super::log_entry::LogEntry;
 use super::panel::Change;
 use super::panel_pages::Area;
 use super::setting::{Key, SettingValue};
-use super::{Action, Card, CardHead, Core, Part, Press};
+use super::{Action, Core, Part, Press};
 use crate::config::Source;
 
 // A change on /config, ready to record: what changed, as it reads after "changed the", the
@@ -149,14 +150,11 @@ fn change_texts(old: &SettingValue, new: &SettingValue) -> (String, Vec<(&'stati
     )
 }
 
-// The audit entry of an admin's change on the panel, beside the admin's avatar.
 fn setting_entry(by: &Press, setting: &str, page: Area, facts: Vec<(&str, String)>) -> Action {
-    Action::audit(Card::entry(
-        YELLOW,
-        Some(CardHead::Picture(by.avatar.clone())),
-        "Setting changed",
-        &format!("{setting} · {}", page.path()),
-        &facts,
-        &format!("By <@{}>", by.user),
-    ))
+    let mut entry = LogEntry::new(page.page().mark, "Setting changed", YELLOW)
+        .fact("Setting", format!("{setting} · {}", page.path()));
+    for (label, value) in facts {
+        entry = entry.fact(label, value);
+    }
+    Action::audit(entry.fact("By", format!("<@{}>", by.user)))
 }

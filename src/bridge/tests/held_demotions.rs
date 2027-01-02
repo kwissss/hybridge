@@ -41,13 +41,20 @@ fn alerts(actions: &[Action]) -> Vec<&Action> {
         .collect()
 }
 
-fn held(text: &str) -> Action {
-    alert(AlertKind::AutoRankUnknown, text, YELLOW)
+fn held(at: u64) -> Action {
+    let facts = [
+        (
+            "Reason",
+            "Hybridge doesn't know the guild's ranks, so promotions and demotions can wait.",
+        ),
+        (
+            "What to do",
+            "Open the Automatic ranks page in `/config`, so that Hybridge reads them.",
+        ),
+    ];
+    let card = log_card("📈", "Automatic ranks wait", YELLOW, None, &facts, at);
+    log_alert(AlertKind::AutoRankUnknown, card)
 }
-
-const HELD: &str = "Automatic ranks can hold back promotions and demotions, because Hybridge \
-                    doesn't know the guild's ranks. Open the Automatic ranks page in \
-                    `/config` to read them.";
 
 #[test]
 fn staff_get_one_alert_while_a_demotion_waits_for_the_ranks() {
@@ -60,7 +67,7 @@ fn staff_get_one_alert_while_a_demotion_waits_for_the_ranks() {
     }
     let ran = guild.run(7, &READS);
     assert_eq!(promotions(&ran), NOBODY);
-    assert_eq!(alerts(&ran), [&held(HELD)]);
+    assert_eq!(alerts(&ran), [&held(604_816)]);
     for day in 8..=9 {
         assert_eq!(alerts(&guild.run(day, &READS)), Vec::<&Action>::new());
     }
@@ -144,7 +151,7 @@ fn staff_get_one_alert_while_a_promotion_waits_for_the_ranks() {
     let mut guild = nobody_is_elite(days, NamedRanks::default());
     let ran = guild.run(0, &[]);
     assert_eq!(promotions(&ran), NOBODY);
-    assert_eq!(alerts(&ran), [&held(HELD)]);
+    assert_eq!(alerts(&ran), [&held(10)]);
     assert_eq!(alerts(&guild.run(1, &[])), Vec::<&Action>::new());
 
     let line = "> ⚠️ **Promotions wait** until Hybridge can read the guild's ranks. Open this \

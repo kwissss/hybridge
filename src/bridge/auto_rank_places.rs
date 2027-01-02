@@ -1,11 +1,12 @@
 use std::time::{Instant, SystemTime};
 
 use super::auto_ranks::UnreadPlace;
-use super::cards::{YELLOW, alert};
+use super::cards::YELLOW;
 use super::coleweight::Unread;
+use super::log_entry::LogEntry;
 use super::lost_ranks::RankOutcome;
 use super::sync_runs::first_named;
-use super::{Action, AlertKind, Core, PlayerUuid, Rank};
+use super::{Action, AlertKind, Core, Mark, PlayerUuid, Rank};
 
 impl Core {
     // A round that is on goes on, and the run takes its places.
@@ -57,13 +58,12 @@ impl Core {
     pub(super) fn places_checked(&mut self, unread: &[UnreadPlace]) -> Vec<Action> {
         let (refused, failed): (Vec<&UnreadPlace>, Vec<&UnreadPlace>) =
             (unread.iter()).partition(|member| matches!(member.why, Unread::Refused));
-        let mut texts = Vec::new();
+        let mut entries = Vec::new();
         let alerted = std::mem::replace(&mut self.auto_ranks.places_alerted, !failed.is_empty());
         if !failed.is_empty() && !alerted {
-            texts.push(format!(
-                "Automatic ranks couldn't check the Coleweight of {}, so they stay at their rank. \
-                 The next daily run tries again.",
-                names(&failed)
+            entries.push(not_checked(&failed).fact(
+                "Effect",
+                "They stay at their rank. The next daily run tries again.",
             ));
         }
         let alerted = &mut self.auto_ranks.without_coleweight;
@@ -72,23 +72,19 @@ impl Core {
             .filter(|member| alerted.insert(member.uuid))
             .collect();
         if !new.is_empty() {
-            texts.push(format!(
-                "ninjune.dev has no Coleweight for {}, so automatic ranks leave them at their \
-                 rank. They may have no SkyBlock profile.",
-                names(&new)
-            ));
+            let reason =
+                "ninjune.dev has no Coleweight for them. They may have no SkyBlock profile.";
+            let entry = not_checked(&new).fact("Reason", reason);
+            entries.push(entry.fact("Effect", "They stay at their rank."));
         }
-        (texts.into_iter())
-            .map(|text| Action::alert(AlertKind::AutoRanksUnchecked, alert(text, YELLOW)))
+        (entries.into_iter())
+            .map(|entry| Action::alert(AlertKind::AutoRanksUnchecked, entry))
             .collect()
     }
 }
 
-fn names(members: &[&UnreadPlace]) -> String {
-    first_named(
-        members
-            .iter()
-            .map(|member| member.name.to_string())
-            .collect(),
-    )
+fn not_checked(members: &[&UnreadPlace]) -> LogEntry {
+    let names = members.iter().map(|member| member.name.to_string());
+    LogEntry::new(Mark::PageAutoRanks, "Coleweight not checked", YELLOW)
+        .fact("Members", first_named(names.collect()))
 }

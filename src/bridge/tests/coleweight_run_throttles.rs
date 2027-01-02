@@ -24,7 +24,7 @@ fn a_throttle_stops_the_reads_until_it_ends() {
     let after = core.handle(Event::Tick, now + wait);
     let (_, read, all) = answer_reads(&mut core, after, now + wait, places(&[]));
     assert_eq!(read.len(), 3);
-    assert_eq!(alerts(&all), [&unchecked(name_of(first))]);
+    assert_eq!(alerts(&all), [&unchecked(name_of(first), 104)]);
 }
 
 // Ticks once a minute for this long.
@@ -62,7 +62,7 @@ fn a_long_throttle_ends_the_reads_of_the_run_at_once() {
     all.extend(ticks(&mut core, now, throttle));
     assert_eq!(asked(&all), []);
     assert_eq!(promotions(&all), ["Alex Elite"]);
-    assert_eq!(alerts(&all), [&unchecked("Bob, Carl, Steve")]);
+    assert_eq!(alerts(&all), [&unchecked("Bob, Carl, Steve", 10)]);
     // The next daily run tries again.
     let start = now + DAY;
     let started = core.handle(Event::Tick, start);
@@ -77,7 +77,7 @@ fn the_alert_names_the_members_whom_a_long_throttle_left_unread() {
     let fails = |uuid| throttled(uuid, Some(Duration::from_secs(301)));
     let (_, players, all) = answer_reads(&mut core, listed, now, fails);
     assert_eq!(players.len(), 1);
-    assert_eq!(alerts(&all), [&unchecked("Alex, Bob, Carl, Steve")]);
+    assert_eq!(alerts(&all), [&unchecked("Alex, Bob, Carl, Steve", 10)]);
 }
 
 // Each throttle is short, but the run would wait 7 minutes for the three of them.
@@ -96,7 +96,7 @@ fn short_throttles_that_repeat_end_the_reads_of_the_run_too() {
         waited.extend(core.handle(Event::Tick, at + wait - Duration::from_secs(1)));
         assert_eq!(asked(&waited), [], "read {count}");
         if count == 2 {
-            assert_eq!(alerts(&waited), [&unchecked("Alex, Bob, Carl, Steve")]);
+            assert_eq!(alerts(&waited), [&unchecked("Alex, Bob, Carl, Steve", 290)]);
         }
         actions = core.handle(Event::Tick, at + wait);
     }
@@ -123,5 +123,5 @@ fn a_short_throttle_late_in_a_run_does_not_end_its_reads() {
     assert_eq!(read.len(), 2);
     let mut names = [first, second].map(name_of);
     names.sort_unstable();
-    assert_eq!(alerts(&all), [&unchecked(&names.join(", "))]);
+    assert_eq!(alerts(&all), [&unchecked(&names.join(", "), 472)]);
 }

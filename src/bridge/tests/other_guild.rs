@@ -429,6 +429,16 @@ fn new_members_lost_the_roles(actions: &[Action]) {
     assert_eq!(removed, [7, 8]);
 }
 
+// The entry about a press of Confirm guild, with the reason when nothing was confirmed.
+fn guild_entry(reason: Option<&str>, at: u64) -> Action {
+    let mut facts = vec![("Guild", "MyGuild"), ("By", "<@7>")];
+    facts.extend(reason.map(|reason| ("Reason", reason)));
+    match reason {
+        Some(_) => log_entry("❌", "Guild not confirmed", RED, None, &facts, at),
+        None => log_entry("🌉", "Guild confirmed", GREEN, None, &facts, at),
+    }
+}
+
 #[test]
 fn an_admin_confirms_the_new_guild_and_its_next_list_counts() {
     let mut world = World::new("other-guild-confirm");
@@ -439,6 +449,8 @@ fn an_admin_confirms_the_new_guild_and_its_next_list_counts() {
         answered(&refused),
         [&private("Only admins can confirm the guild.", RED)]
     );
+    let reason = Some("Only admins can confirm the guild.");
+    assert!(refused.contains(&guild_entry(reason, 23)), "{refused:?}");
     let listed = world.list(other_guild());
     assert_eq!(questions(&listed), Vec::<&Action>::new());
     let mut pressed = world.handle(press(CONFIRM, ADMIN_ROLE));
@@ -449,6 +461,7 @@ fn an_admin_confirms_the_new_guild_and_its_next_list_counts() {
             GREEN
         )]
     );
+    assert!(pressed.contains(&guild_entry(None, 36)), "{pressed:?}");
     assert_eq!(world.records(), all_records());
     pressed.extend(world.list(other_guild()));
     assert!(pressed.contains(&Action::SendInGame("g members".into())));
@@ -459,4 +472,6 @@ fn an_admin_confirms_the_new_guild_and_its_next_list_counts() {
         answered(&late),
         [&private("This question is out of date.", RED)]
     );
+    let reason = Some("This question is out of date.");
+    assert!(late.contains(&guild_entry(reason, 44)), "{late:?}");
 }

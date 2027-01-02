@@ -213,7 +213,7 @@ impl World {
     }
 
     fn named(&mut self, text: &str) {
-        if !text.contains("Discord refused to") {
+        if !text.contains("Refused by Discord") && !text.contains("Role not taken away") {
             return;
         }
         let links = &self.saved.links;
