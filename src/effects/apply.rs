@@ -218,11 +218,13 @@ pub(super) mod tests {
         assert_the_second_starts_after_the_first(&finished(&exporter), "prepare_webhook");
     }
 
-    // twilight refuses a text over Discord's limit, so the request is recorded but never sent.
+    // twilight refuses a text over Discord's limit, so the request is recorded but never sent. Only a
+    // text with a code block goes out in one piece at any length.
     fn too_long_a_post() -> Action {
+        let text = format!("```{}```", "x".repeat(4097));
         Action::PostChat(ChatPost {
             channel: NonZeroU64::MIN,
-            lines: RelayedLines::Card(Card::new(0, None, vec!["x".repeat(4097)], Vec::new())),
+            lines: RelayedLines::Card(Card::new(0, None, vec![text], Vec::new())),
             pings: Vec::new(),
             relayed: Vec::new(),
         })
