@@ -247,11 +247,11 @@ impl Core {
         let mut actions = Vec::new();
         for update in new {
             let planned = update.planned.map_or(String::new(), |(start, end)| {
-                format!("\nPlanned from <t:{start}:f> to <t:{end}:f>")
+                format!("\n**Starts** · <t:{start}:f>, <t:{start}:R>\n**Ends** · <t:{end}:f>")
             });
             // The status page shows a maintenance under /incidents too.
             let section = format!(
-                "### {}\n**{}** · {}{planned}\n-# Hypixel status · [View the {noun}]({STATUS_PAGE}/incidents/{})",
+                "**{}** · {}\n{}{planned}\n-# Hypixel status · [View the {noun}]({STATUS_PAGE}/incidents/{})",
                 OutsideText::from(update.name),
                 update.status.shown(),
                 OutsideText::from(update.body),
@@ -285,7 +285,7 @@ impl Core {
             return actions;
         }
         let section = format!(
-            "### SkyBlock was updated to {}\nServers may restart.",
+            "SkyBlock was updated to **{}**. Servers may restart.",
             OutsideText::from(version)
         );
         actions.extend(self.post_news(alert(section, GREEN)));
