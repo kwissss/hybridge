@@ -16,13 +16,13 @@ pub(super) enum Room {
     Full,
 }
 
-// The places of the app's emojis, which the heads and the marks share.
+// The places of the app's emojis, which the heads of the players and the mayors and the marks share.
 impl Core {
     // A mark of other art goes before the built art takes its name, so it frees its own place.
     pub(super) fn mark_replaced(&mut self) {
         if let Some(listed) = &mut self.head_emojis.listed {
             listed.others = listed.others.saturating_sub(1);
-            listed.marks_uploading += 1;
+            listed.others_uploading += 1;
         }
     }
 
@@ -34,15 +34,29 @@ impl Core {
         };
         let room = listed.room();
         if room != Room::Full {
-            listed.marks_uploading += 1;
+            listed.others_uploading += 1;
         }
         room
     }
 
-    // A mark that the app has now counts against the limit and stays.
-    pub(super) fn mark_upload_ended(&mut self, added: bool) {
+    // A mayor takes only a free place, so no player's head goes for one.
+    pub(super) fn room_for_mayor(&mut self) -> bool {
+        let Some(listed) = self
+            .head_emojis
+            .listed
+            .as_mut()
+            .filter(|listed| !listed.full())
+        else {
+            return false;
+        };
+        listed.others_uploading += 1;
+        true
+    }
+
+    // A mark or a mayor that the app has now counts against the limit and stays.
+    pub(super) fn upload_ended(&mut self, added: bool) {
         if let Some(listed) = &mut self.head_emojis.listed {
-            listed.marks_uploading = listed.marks_uploading.saturating_sub(1);
+            listed.others_uploading = listed.others_uploading.saturating_sub(1);
             listed.others += usize::from(added);
         }
     }
@@ -61,7 +75,7 @@ impl Listed {
 
     // A head that makes room for a check still counts until the answer, with its check.
     pub(super) fn full(&self) -> bool {
-        let taken = self.heads.len() + self.others + self.uploading.len() + self.marks_uploading;
+        let taken = self.heads.len() + self.others + self.uploading.len() + self.others_uploading;
         taken - self.making_room.len() >= EMOJI_LIMIT
     }
 

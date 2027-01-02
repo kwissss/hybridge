@@ -30,10 +30,19 @@ pub(super) fn asked(
     asks: Event,
 ) -> (String, String) {
     let (mut core, now) = core_at(settings, time);
+    asked_of(&mut core, now, election, asks)
+}
+
+pub(super) fn asked_of(
+    core: &mut Core,
+    now: Instant,
+    election: &str,
+    asks: Event,
+) -> (String, String) {
     let mut actions = core.handle(asks, now);
     assert_eq!(fetches(&actions), [&Fetch::Election]);
     actions.extend(core.handle(fetched(Fetch::Election, election), now));
-    let (line, post) = told(shown_over_time(&mut core, actions, now));
+    let (line, post) = told(shown_over_time(core, actions, now));
     (line.strip_prefix("gc ").expect(&line).into(), post)
 }
 
@@ -320,7 +329,7 @@ fn the_bridge_channel_shows_the_leader_in_bold_and_live_times() {
             ending,
             OPEN_ELECTION,
             format!("{LEADER}, voting ends in 3d 14h. Derpy is up for election in 10d 1h."),
-            "**Cole** leads with 67%, with Prospection, Mining XP Buff, Mining Fiesta, and Molten \
+            "**Cole** leads with 67% and brings Prospection, Mining XP Buff, Mining Fiesta, and Molten \
              Forge\nDiaz 16%, would be minister with Stock Exchange\nAatrox 13%, Diana 2%, Marina \
              2%\nVoting ends <t:1798758900:R>",
         ),

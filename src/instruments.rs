@@ -285,6 +285,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::HeadEmojiUploaded { .. } => "head_emoji_uploaded",
         Event::NetworthCalculated { .. } => "networth_calculated",
         Event::MarkUploaded { .. } => "mark_uploaded",
+        Event::MayorHeadUploaded { .. } => "mayor_head_uploaded",
     }
 }
 
@@ -314,6 +315,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::UploadHeadEmoji { .. } => "upload_head_emoji",
         Action::DeleteEmoji { .. } => "delete_emoji",
         Action::UploadMark { .. } => "upload_mark",
+        Action::UploadMayorHead(_) => "upload_mayor_head",
         Action::EditMessage { .. } => "edit_message",
         Action::DeleteMessage { .. } => "delete_message",
         Action::SetAccountState(_) => "set_account_state",

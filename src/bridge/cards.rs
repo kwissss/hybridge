@@ -24,6 +24,11 @@ pub fn head(player: PlayerUuid) -> String {
     format!("https://nmsr.nickac.dev/face/{player}?width=128")
 }
 
+// The face of the skin with this ID on Minecraft's texture server.
+pub fn head_of_texture(texture: &str) -> String {
+    format!("https://nmsr.nickac.dev/face/{texture}?width=128")
+}
+
 // A live chat line names the player by the current name, so the head of that name is the
 // player's own. A name from anywhere else can belong to someone else by now.
 pub fn chat_line_head(name: &str) -> String {

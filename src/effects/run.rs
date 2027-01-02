@@ -222,6 +222,14 @@ impl Effects {
                     Event::MarkUploaded { mark, emoji }
                 });
             }
+            Action::UploadMayorHead(mayor) => {
+                let poster = self.poster.clone();
+                let lost = Event::MayorHeadUploaded { mayor, emoji: None };
+                self.reply(lost, async move {
+                    let emoji = poster.upload_mayor_head(mayor).await;
+                    Event::MayorHeadUploaded { mayor, emoji }
+                });
+            }
             Action::DeleteMessage { message } => {
                 self.post(|poster| async move { poster.delete_message(message).await })
                     .await;

@@ -7,7 +7,9 @@ use crate::bridge::CommandAnswer;
 use crate::bridge::answer_style::{and_list, duration};
 use crate::bridge::bold::{bold, on_discord, without_bold};
 use crate::bridge::cards::unix;
+use crate::bridge::head_emojis::HEAD_GAP;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::mayor_heads::MayorHeads;
 use crate::bridge::skyblock_calendar::MayorVote;
 use crate::bridge::skyblock_election::{Election, Perk, Politician};
 
@@ -28,25 +30,32 @@ pub(super) fn next_mayor_answer(
     election: &Election,
     wall: SystemTime,
     filtered_words: &[String],
+    heads: &MayorHeads,
 ) -> CommandAnswer {
     let vote = MayorVote::open_or_next(wall);
-    let is_open = vote.opens() <= wall;
+    let open_end = MayorVote::open_end(wall);
     // While a special candidate runs, the candidates show it.
     let special = (vote.next_special())
         .filter(|(special, _)| special.opens() > wall)
         .map(|(special, name)| {
-            Told::at(&format!("{name} is up for election"), special.opens(), wall)
+            let mut told = Told::at(&format!("{name} is up for election"), special.opens(), wall);
+            if election.open.is_none() {
+                told.post
+                    .insert_str(0, &heads.before(&name.into(), HEAD_GAP));
+            }
+            told
         });
     let told = match &election.open {
-        None if is_open => Told::plain("Voting for the next mayor opens soon").then(&special),
+        None if open_end.is_some() => {
+            Told::plain("Voting for the next mayor opens soon").then(&special)
+        }
         None => Told::at("Voting for the next mayor opens", vote.opens(), wall).then(&special),
         Some(open) => {
             let standing = Standing::of(&open.candidates);
-            let ends = is_open.then(|| vote.ends());
-            let post = standing.post(ends);
+            let post = standing.post(open_end, heads);
             let lines = standing.lines();
             let with = |line: &String| {
-                let told = match ends {
+                let told = match open_end {
                     Some(ends) => Told::at(&format!("{line}, voting ends"), ends, wall),
                     None => Told::plain(line),
                 };
@@ -176,32 +185,31 @@ impl<'a> Standing<'a> {
     }
 
     // The text for the bridge channel, or None while nobody has votes.
-    fn post(&self, ends: Option<SystemTime>) -> Option<String> {
+    fn post(&self, ends: Option<SystemTime>, heads: &MayorHeads) -> Option<String> {
         if self.votes == 0 {
             return None;
         }
-        let mut lines = vec![self.leads()];
+        let with_head = |candidate: &Politician, line: &str| {
+            heads.before(&candidate.name, HEAD_GAP) + &on_discord(line)
+        };
+        let mut leads = self.leads();
         let perks = perk_list(self.candidates[0]);
         if !perks.is_empty() {
-            lines[0] += &format!(", with {perks}");
+            leads += &format!(" and brings {perks}");
         }
+        let mut lines = vec![with_head(self.candidates[0], &leads)];
         let mut others = &self.candidates[1..];
         if let Some(perk) = self.minister {
             let share = self.share(others[0]);
-            lines.push(format!(
-                "{share}, would be minister with {}",
-                perk.name.plain()
-            ));
+            let line = format!("{share}, would be minister with {}", perk.name.plain());
+            lines.push(with_head(others[0], &line));
             others = &others[1..];
         }
         if !others.is_empty() {
             let shares: Vec<String> = others.iter().map(|other| self.share(other)).collect();
-            lines.push(shares.join(", "));
+            lines.push(on_discord(&shares.join(", ")));
         }
-        let mut post = on_discord(&lines.join("\n"));
-        if let Some(ends) = ends {
-            post += &format!("\nVoting ends <t:{}:R>", unix(ends));
-        }
-        Some(post)
+        lines.extend(ends.map(|ends| format!("Voting ends <t:{}:R>", unix(ends))));
+        Some(lines.join("\n"))
     }
 }

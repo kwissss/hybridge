@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use super::{
     AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, GainQuestion, Interaction, KeyRequest,
-    Link, LostMessage, Mark, MemberSync, MessageRef, NetworthQuestion, Panel, Part,
+    Link, LostMessage, Mark, Mayor, MemberSync, MessageRef, NetworthQuestion, Panel, Part,
     PlayerHistoryEntry, PlayerLog, PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome,
     SeenReaction, StopReason,
 };
@@ -183,6 +183,8 @@ pub enum Action {
         mark: Mark,
         replaces: Option<NonZeroU64>,
     },
+    // Uploads the head of a mayor as an application emoji. Event::MayorHeadUploaded answers.
+    UploadMayorHead(Mayor),
     // A DM with a card, whose message ID nobody needs.
     DirectMessage {
         member: NonZeroU64,

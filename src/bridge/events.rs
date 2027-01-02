@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
-    BotAccess, CalculatedNetworth, Fetched, HeadEmoji, HeadUpload, Link, Mark, MessageRef,
+    BotAccess, CalculatedNetworth, Fetched, HeadEmoji, HeadUpload, Link, Mark, Mayor, MessageRef,
     NetworthFailure, Numbers, PlayerHistoryNews, PlayerUuid, PostOutcome, PostTag, Reaction,
     StopReason, SyncOutcome,
 };
@@ -179,6 +179,11 @@ pub enum Event {
     // The new emoji of a mark, or None when the upload failed.
     MarkUploaded {
         mark: Mark,
+        emoji: Option<NonZeroU64>,
+    },
+    // The new emoji of a mayor's head, or None when the upload failed.
+    MayorHeadUploaded {
+        mayor: Mayor,
         emoji: Option<NonZeroU64>,
     },
 }

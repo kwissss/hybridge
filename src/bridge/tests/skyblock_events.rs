@@ -36,7 +36,7 @@ fn loser_with_perk() -> String {
 }
 
 // The capture of the open election as it read before voting started.
-fn before_voting() -> String {
+pub(super) fn before_voting() -> String {
     let mut json: serde_json::Value = serde_json::from_str(OPEN_ELECTION).unwrap();
     json.as_object_mut().unwrap().remove("current").unwrap();
     json.to_string()
@@ -54,13 +54,17 @@ fn all_events() -> Settings {
 // The core is settled this many seconds before the time.
 const AHEAD: Duration = Duration::from_secs(60);
 
-fn core_before(settings: Settings, time: u64) -> (Core, Instant) {
+pub(super) fn core_before(settings: Settings, time: u64) -> (Core, Instant) {
     // settled_core_with settles 3 seconds after the wall clock of the settings.
     let wall_start = unix_time(time) - AHEAD - Duration::from_secs(3);
     settled_core_with(settings.with_wall_start(wall_start))
 }
 
 fn card(section: &str) -> Action {
+    card_of(&[section])
+}
+
+pub(super) fn card_of(sections: &[&str]) -> Action {
     Action::PostCard {
         channel: GUILD_CHANNEL,
         card: Card {
@@ -69,10 +73,19 @@ fn card(section: &str) -> Action {
             color: Some(GREEN),
             head: None,
             waits: None,
-            sections: vec![section.into()],
+            sections: sections.iter().map(|section| (*section).into()).collect(),
             buttons: Vec::new(),
         },
     }
+}
+
+// The sections sit apart with a small gap.
+pub(super) fn voting(sections: &[&str]) -> Action {
+    let mut action = card_of(sections);
+    if let Action::PostCard { card, .. } = &mut action {
+        card.spaced = true;
+    }
+    action
 }
 
 fn election_reads(actions: &[Action]) -> usize {
@@ -265,7 +278,7 @@ fn the_chat_page_says_how_many_skyblock_events_are_on() {
     );
 }
 
-fn posted(core: &mut Core, body: &str, now: Instant) -> Vec<Action> {
+pub(super) fn posted(core: &mut Core, body: &str, now: Instant) -> Vec<Action> {
     let actions = core.handle(fetched(Fetch::Election, body), now);
     news_until(core, actions, now, now + Duration::from_secs(120))
 }
@@ -280,9 +293,10 @@ fn a_new_mayor_posts_once_with_the_perks_and_the_minister() {
     let failed = fetched_with_limit(Fetch::Election, 503, "<html>", None);
     assert_eq!(without_saves(core.handle(failed, now)), []);
     let news = [
-        card(
-            "### Paul is the new mayor\n**Marauder** · Dungeon reward chests are 20% cheaper.\n**EZPZ** · Gain 10 bonus score on dungeon runs.\n**Benediction** · Blessings are 25% stronger.\n### Diana is the minister\n**Mythological Ritual** · Minister Diana will sell the Griffin Pet, which lets you find Mythological Creatures and tons of unique items.",
-        ),
+        card_of(&[
+            "### Paul is the new mayor\n**Marauder** · Dungeon reward chests are 20% cheaper.\n**EZPZ** · Gain 10 bonus score on dungeon runs.\n**Benediction** · Blessings are 25% stronger.",
+            "### Diana is the minister\n**Mythological Ritual** · Minister Diana will sell the Griffin Pet, which lets you find Mythological Creatures and tons of unique items.",
+        ]),
         // Hypixel's chat changes a line with "ez", so the game line has an underscore.
         gc(
             "Paul is the new mayor with Marauder, EZP_Z, and Benediction. Diana is the minister with Mythological Ritual.",
@@ -322,9 +336,15 @@ fn an_election_posts_once_when_voting_starts() {
     assert_eq!(
         posted(&mut core, OPEN_ELECTION, now),
         [
-            card(
-                "### Voting for the next mayor is open\n**Diana** · Sharing is Caring\n**Aatrox** · Slayer XP Buff, Pathfinder\n**Marina** · Luck of the Sea 2.0\n**Cole** · Prospection, Mining XP Buff, Mining Fiesta, Molten Forge\n**Diaz** · Stock Exchange, Volume Trading",
-            ),
+            voting(&[
+                "### The mayor election has started",
+                "**Diana** · Sharing is Caring",
+                "**Aatrox** · Slayer XP Buff, Pathfinder",
+                "**Marina** · Luck of the Sea 2.0",
+                "**Cole** · Prospection, Mining XP Buff, Mining Fiesta, Molten Forge",
+                "**Diaz** · Stock Exchange, Volume Trading",
+                "-# Voting ends <t:1798312500:f>, <t:1798312500:R>",
+            ]),
             gc(
                 "Voting for the next mayor is open. The candidates are Diana, Aatrox, Marina, Cole, and Diaz.",
             ),
