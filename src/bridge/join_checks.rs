@@ -8,6 +8,7 @@ use super::join_cards::JoinCheck;
 use super::joining::Decision;
 use super::player_api::ActiveProfiles;
 use super::questions::{PlayerRead, Question, Read};
+use super::ranked_name::RankedName;
 use super::{Action, Cause, Core, PlayerUuid};
 
 // Officers see a request this long after it at the latest, and an answer that is still missing
@@ -76,7 +77,7 @@ impl<T> Wanted<T> {
 }
 
 struct Pending {
-    player: String,
+    player: RankedName,
     uuid: PlayerUuid,
     until: Instant,
     level: Wanted<FoundLevel>,
@@ -116,13 +117,13 @@ pub(super) fn waits_until(requested: Instant) -> Instant {
 impl Core {
     pub(super) fn auto_accept_checks(
         &mut self,
-        player: &str,
+        player: RankedName,
         uuid: PlayerUuid,
         until: Instant,
         now: Instant,
     ) -> Vec<Action> {
         self.joining.checks.auto_accepts.push(Pending {
-            player: player.into(),
+            player,
             uuid,
             until,
             level: Wanted::NotLookedUp,
@@ -133,14 +134,14 @@ impl Core {
 
     pub(super) fn join_card_checks(
         &mut self,
-        player: &str,
+        player: RankedName,
         uuid: PlayerUuid,
         check: JoinCheck,
         until: Instant,
         now: Instant,
     ) -> Vec<Action> {
         let pending = Pending {
-            player: player.into(),
+            player,
             uuid,
             until,
             level: Wanted::needed(self.settings.lookups()),
@@ -188,7 +189,7 @@ impl Core {
                     (Decision::Minimums, Err(why)) => Decision::not_taken(uuid, &why),
                     (decision, _) => decision,
                 };
-                actions.extend(self.join_decided(&player, uuid, decision, until, now));
+                actions.extend(self.join_decided(player, uuid, decision, until, now));
             } else if let Some(index) = (self.joining.checks.cards.iter())
                 .position(|(pending, _)| now >= pending.until || !pending.missing())
             {
@@ -199,7 +200,7 @@ impl Core {
                     coleweight,
                     ..
                 } = pending;
-                actions.extend(self.post_join_card(&player, check, level, coleweight, now));
+                actions.extend(self.post_join_card(player, check, level, coleweight, now));
             } else {
                 return actions;
             }

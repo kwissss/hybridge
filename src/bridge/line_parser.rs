@@ -1,4 +1,5 @@
 use super::chat_line::{Chat, ChatLine, ClassifiedLine, Invitation, ListLine, Notification, Tone};
+use super::ranked_name::RankedName;
 use super::rejections::rejection;
 
 fn parse_list(line: &str) -> Option<ListLine> {
@@ -315,10 +316,8 @@ pub fn parse(line: &str) -> Option<ChatLine> {
         .map(str::trim)
         .find_map(|part| part.strip_suffix(" has requested to join the Guild!"))
         .filter(|_| !line.contains(':'));
-    if let Some(player) = request.and_then(|named| skip_bracketed(named).split(' ').next()) {
-        return Some(ChatLine::JoinRequest {
-            player: player.into(),
-        });
+    if let Some(named) = request {
+        return Some(ChatLine::JoinRequest(RankedName::read(named)));
     }
     let invitation = line
         .lines()

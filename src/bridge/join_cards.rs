@@ -13,6 +13,7 @@ use super::joining::JoinFinding;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
+use super::ranked_name::RankedName;
 use super::{
     Action, Button, ButtonKind, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag, Press,
     commands,
@@ -77,7 +78,7 @@ enum Shown {
 // A card that changes with a late answer, once the player joins or the request expires, and
 // again when its Invite button goes away.
 struct Posted {
-    player: String,
+    player: RankedName,
     uuid: Option<PlayerUuid>,
     facts: Facts,
     // A ban rules the Accept button out, also once the ban ends.
@@ -101,7 +102,7 @@ pub struct JoinCards {
 
 impl Core {
     fn join_card(&self, posted: &Posted, shown: Shown) -> Card {
-        let player = OutsideText::from(&posted.player);
+        let player = OutsideText::from(&posted.player.name);
         let (mark, text, color, button) = match shown {
             Shown::Open => (
                 self.mark(Mark::JoinRequest),
@@ -125,7 +126,7 @@ impl Core {
         let mut sections = vec![format!("## {mark} Join request\n{text}")];
         sections.extend(posted.facts.sections(!matches!(shown, Shown::Open)));
         let buttons = button
-            .map(|(prefix, label)| self::button(prefix, label, &posted.player))
+            .map(|(prefix, label)| self::button(prefix, label, &posted.player.name))
             .into_iter()
             .collect();
         Card::in_depth(color, posted.uuid, sections, buttons)
@@ -140,13 +141,13 @@ impl Core {
     // The card waits for the SkyBlock level and the Coleweight until this time at the latest.
     pub(super) fn join_request(
         &mut self,
-        player: &str,
+        player: RankedName,
         check: JoinCheck,
         until: Instant,
         now: Instant,
     ) -> Vec<Action> {
         match check.uuid {
-            Some(uuid) if self.join_card_channel(player).is_some() => {
+            Some(uuid) if self.join_card_channel(&player.name).is_some() => {
                 self.join_card_checks(player, uuid, check, until, now)
             }
             _ => vec![],
@@ -209,13 +210,13 @@ impl Core {
 
     pub(super) fn post_join_card(
         &mut self,
-        player: &str,
+        player: RankedName,
         mut check: JoinCheck,
         level: Wanted<FoundLevel>,
         coleweight: Wanted<FoundColeweight>,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(channel) = self.join_card_channel(player) else {
+        let Some(channel) = self.join_card_channel(&player.name) else {
             return vec![];
         };
         let uuid = check.uuid;
@@ -234,7 +235,7 @@ impl Core {
         let facts = Facts {
             first: self.link_and_ban(uuid, &check.ban),
             level: Lines::of(level, self.level_waits(), |level| {
-                self.level_lines(player, &level)
+                self.level_lines(&player.name, &level)
             }),
             coleweight: Lines::of(coleweight, COLEWEIGHT_WAITS.into(), |read| {
                 coleweight_line(&read)
@@ -244,7 +245,7 @@ impl Core {
         };
         let mut actions = uuid.map_or_else(Vec::new, |uuid| self.requested_again(uuid));
         let mut posted = Posted {
-            player: player.into(),
+            player,
             uuid,
             facts,
             accept,
@@ -268,7 +269,7 @@ impl Core {
         self.late_answer(uuid, |core, card| {
             let waits = card.facts.level.waits;
             if waits {
-                card.facts.level = Lines::found(core.level_lines(&card.player, level));
+                card.facts.level = Lines::found(core.level_lines(&card.player.name, level));
             }
             waits
         })

@@ -75,7 +75,7 @@ line_kinds! {
         "[VIP] Steve joined the guild!",
         vec![steve_joined()],
     ),
-    Some(ChatLine::JoinRequest { .. }) => gives(
+    Some(ChatLine::JoinRequest(_)) => gives(
         REQUEST,
         vec![Action::Fetch(Fetch::Profiles(STEVE))],
     ),

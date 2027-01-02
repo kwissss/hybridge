@@ -43,7 +43,9 @@ impl Core {
         actions.extend(self.announce_to_officers(announcement, now));
         for (finding, found) in self.joining.finding.collect(announcement) {
             actions.extend(match finding {
-                JoinFinding::Request(at) => self.join_request_checked(found, at, now),
+                JoinFinding::Request(player, at) => {
+                    self.join_request_checked(player, found, at, now)
+                }
                 JoinFinding::Card(tag, requested) => self.join_card_found(tag, requested, found),
             });
         }
