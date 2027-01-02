@@ -196,6 +196,7 @@ mod rank_records;
 mod rank_rule;
 mod rank_run;
 mod reactions;
+mod refusals;
 mod refused_commands;
 mod rejections;
 mod releases;

@@ -1,7 +1,7 @@
 // An officer sets the inactivity notice of another player with /inactivity.
 use super::accounts::forcelink;
 use super::inactivity::member_slash;
-use super::moderation::{officer_slash, refused, slash_interaction};
+use super::moderation::{officer_slash, refused_with, slash_interaction};
 use super::player_links::{directory_knows, id, link, mojang};
 use super::*;
 
@@ -37,10 +37,10 @@ fn deferred() -> Action {
     }
 }
 
-fn edited(text: &str, color: u32) -> Action {
+fn edited(card: Card) -> Action {
     Action::EditResponse {
         interaction: slash_interaction("t1"),
-        card: answer(TITLE, text, color),
+        card,
     }
 }
 
@@ -69,7 +69,7 @@ fn an_officer_sets_a_notice_by_name_and_by_tag() {
         core.handle(officer_sets("alex"), now),
         [
             deferred(),
-            edited(SET, GREEN),
+            edited(answer(TITLE, SET, GREEN)),
             saved(vec![notice(8, "exams")]),
             posted(POST),
         ]
@@ -91,10 +91,7 @@ fn an_officer_sets_a_notice_by_name_and_by_tag() {
 #[test]
 fn an_officer_sets_notices_for_players_in_a_row() {
     let (mut core, now) = ready_core_with(linked());
-    let wait = refused(
-        TITLE,
-        "Wait a few seconds before you use /inactivity again.",
-    );
+    let wait = refused_with(too_soon("inactivity"));
     for player in ["Carl", "Alex", "<@9>"] {
         let actions = core.handle(officer_sets(player), now);
         assert!(!actions.contains(&wait), "{player}: {actions:?}");
@@ -111,10 +108,9 @@ fn a_member_who_names_somebody_else_is_refused() {
                 member_slash("inactivity", &["2 weeks", "exams", player]),
                 now
             ),
-            [refused(
-                TITLE,
+            [refused_with(refused_card(
                 "Only officers can set another player's notice."
-            )],
+            ))],
             "{player}"
         );
     }
@@ -157,21 +153,20 @@ fn a_player_without_a_link_gets_no_notice() {
     let (mut core, now) = ready_core_with(linked());
     assert_eq!(
         core.handle(officer_sets("Carl"), now),
-        [deferred(), edited(&unlinked("Carl"), RED)]
+        [deferred(), edited(refused_card(&unlinked("Carl")))]
     );
     let (mut core, now) = ready_core_with(linked());
     assert_eq!(
         core.handle(officer_sets("<@10>"), now),
-        [refused(
-            TITLE,
-            "<@10> has no linked Minecraft account. Link it with /forcelink first."
-        )]
+        [refused_with(refused_card(
+            "<@10> has no linked Minecraft account. Link it with `/forcelink` first."
+        ))]
     );
     let (mut core, now) = ready_core_with(linked());
     core.handle(officer_sets("notch"), now);
     assert_eq!(
         core.handle(no_player("notch"), now),
-        [edited("No player is named notch.", RED)]
+        [edited(refused_card("No player is named notch."))]
     );
 }
 
@@ -184,7 +179,7 @@ fn a_name_that_the_directory_does_not_know_waits_for_mojang() {
     );
     let actions = core.handle(mojang("Dave"), now);
     assert!(
-        actions.contains(&edited(&unlinked("Dave"), RED)),
+        actions.contains(&edited(refused_card(&unlinked("Dave")))),
         "{actions:?}"
     );
 }
@@ -210,10 +205,9 @@ fn the_longest_time_counts_for_officers_too() {
         core.handle(too_long, now),
         [
             deferred(),
-            edited(
-                "The longest inactivity notice is 30d. Pick a shorter one.",
-                RED
-            )
+            edited(refused_card(
+                "The longest inactivity notice is 30d. Pick a shorter one."
+            ))
         ]
     );
 }

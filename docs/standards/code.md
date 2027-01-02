@@ -37,7 +37,7 @@
 - Plain text takes `plain()`, or `as_str()` for a `Rank`: a webhook's username, a menu option, a button or control ID, a form's title, a nickname, a line in the game, a command to Hypixel, a sort, a match, and a code span or block, where Discord shows an escape as typed. There, it also goes through `in_code`, because the escape is what keeps outside text from making a head place.
 - Outside text that the core keeps or passes on keeps its type, such as the bridge account's name and guild, an invitation, the reply to a guild command, and an officer's command, so the compiler makes each use pick `Display` or `plain()`. Text that stays a `String`, such as a stored ban reason, becomes `OutsideText::from` where Discord text shows it.
 - The head of a player at any place in the text of a card comes from `head_place` in `src/bridge/head_places.rs`, which holds the space after the head too, so the name follows it directly: `format!("{}**{name}**", head_place(Some(uuid)))`. The core replaces each place before the card leaves. A head place has 56 characters, as the longest head emoji, so a text that is cut by its characters needs no extra count.
-- A `&str` that a card helper takes, such as the text of `failure_card`, is Discord text and escaped already. A helper that escapes its text itself, such as `notification`, says so and takes the text plain.
+- A `&str` that a card helper takes, such as the text of `failure_card` or of `refusal`, is Discord text and escaped already. A helper that escapes its text itself, such as `notification`, says so and takes the text plain.
 
 ## Commands
 

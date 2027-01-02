@@ -3,7 +3,7 @@ use std::time::{Instant, SystemTime};
 use crate::bridge::answer_style::{decimals, duration};
 use crate::bridge::bold::{bold, on_discord, without_bold};
 use crate::bridge::cards::{GREEN, YELLOW, unix};
-use crate::bridge::commands::{Invocation, failure_card};
+use crate::bridge::commands::Invocation;
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::full_standings::{Board, Standings, full_button};
@@ -34,21 +34,18 @@ impl SignUp {
 }
 
 // Neither an answer nor a refusal holds formatting, so the card shows each name as it is.
-fn told(answer: Result<String, String>) -> CommandAnswer {
-    let card = |text: &String| OutsideText::from(text).to_string();
-    match answer {
-        Ok(text) => {
-            let card = Card::titled(TITLE, &card(&text), GREEN);
-            CommandAnswer::new(text, card)
-        }
-        Err(text) => {
-            let card = failure_card(TITLE, &card(&text));
-            CommandAnswer::new(text, card)
-        }
-    }
+fn told(text: String) -> CommandAnswer {
+    let shown = OutsideText::from(&text).to_string();
+    let card = Card::titled(TITLE, &shown, GREEN);
+    CommandAnswer::new(text, card)
 }
 
 impl Core {
+    fn competition_refusal(&self, text: String) -> CommandAnswer {
+        let card = self.refusal(OutsideText::from(&text).to_string());
+        CommandAnswer::new(text, card)
+    }
+
     pub(in crate::bridge) fn competition_command(
         &mut self,
         invocation: Invocation,
@@ -152,11 +149,11 @@ impl Core {
         wall: SystemTime,
     ) -> (CommandAnswer, Option<Action>) {
         let Some(competition) = id.and_then(|id| self.competitions.get(id)) else {
-            return (told(Err(without.into())), None);
+            return (self.competition_refusal(without.into()), None);
         };
         let uuid = match self.competitor(caller, action) {
             Ok(uuid) => uuid,
-            Err(refusal) => return (told(Err(refusal)), None),
+            Err(refusal) => return (self.competition_refusal(refusal), None),
         };
         let (id, name) = (competition.id, competition.name_in_game());
         let player = self.shown_name(&uuid);
@@ -168,7 +165,7 @@ impl Core {
         let player = player.plain();
         if action == SignUp::Join && competition.removed_players.contains(&uuid) {
             let removed = format!("{player} was removed from {name}. Ask an admin to change that.");
-            return (told(Err(removed)), None);
+            return (self.competition_refusal(removed), None);
         }
         let answer = match (action, competition.players().any(|player| *player == uuid)) {
             (SignUp::Join, false) if !competition.takes_sign_ups(wall) => {
@@ -177,7 +174,7 @@ impl Core {
                     "Sign-ups for {name} closed at the end of {} UTC.",
                     day(last)
                 );
-                return (told(Err(closed)), None);
+                return (self.competition_refusal(closed), None);
             }
             (SignUp::Join, false) => {
                 let signed = format!("{player} signed up for {name}. It");
@@ -231,7 +228,7 @@ impl Core {
         let Some(competition) = self.competitions.get(id) else {
             let gone = "This competition was cancelled, or its result is over a year old. \
                         /competition shows the latest one.";
-            return Err(Box::new(told(Err(gone.into()))));
+            return Err(Box::new(self.competition_refusal(gone.into())));
         };
         if let Some(answer) = result_to_come(competition, wall) {
             return Err(Box::new(answer));
@@ -240,7 +237,7 @@ impl Core {
         if board.is_empty() {
             let name = competition.name_in_game();
             let nobody = format!("Nobody is signed up for {name}.");
-            return Err(Box::new(told(Ok(nobody))));
+            return Err(Box::new(told(nobody)));
         }
         let own = board.iter().position(|row| Some(row.uuid) == reader);
         let mut top = heading(competition);
@@ -288,9 +285,7 @@ impl Core {
                 let (line, post) = self.result_line(last);
                 CommandAnswer::new(line, self.result_card(last)).posted_as(post)
             }
-            None => told(Ok(
-                "There is no competition yet. An admin can plan one with /config.".into(),
-            )),
+            None => told("There is no competition yet. An admin can plan one with /config.".into()),
         }
     }
 

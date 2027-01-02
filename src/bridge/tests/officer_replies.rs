@@ -140,7 +140,7 @@ fn the_member_card_shows_each_answer_as_its_line() {
     let (mut core, now) = ranked_core_with((with_approval(), ranked_kept()));
     let later = steve_picked(&mut core, now);
     let waits = officer_presses(&mut core, "demote", later);
-    let request = "⏳ Another officer must approve this. The request is in <#43>.";
+    let request = "⏳\u{2002}Another officer must approve this. The request is in <#43>.";
     assert_eq!(
         kinds(&waits),
         [Kind::Card(request.into())],
@@ -150,6 +150,6 @@ fn the_member_card_shows_each_answer_as_its_line() {
     let (mut core, now) = ranked_core_with(ranked_kept());
     let later = steve_picked(&mut core, now);
     let refused = officer_submits(&mut core, "mute", &["45 days"], later);
-    let refusal = "❌ Hypixel mutes for 30 days at most. Write a shorter duration.";
+    let refusal = "❌\u{2002}Hypixel mutes for 30 days at most. Write a shorter duration.";
     assert_eq!(kinds(&refused), [Kind::Card(refusal.into())], "refusal");
 }

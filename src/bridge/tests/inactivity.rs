@@ -1,5 +1,5 @@
 use super::members_page::{edited, feed, four_members, officer_opens};
-use super::moderation::{officer_slash, refused, slash_interaction};
+use super::moderation::{officer_slash, refused_with, slash_interaction};
 use super::panel::{panel_of, text};
 use super::player_links::link;
 use super::*;
@@ -179,10 +179,7 @@ fn a_second_notice_within_10_seconds_is_refused_and_changes_nothing() {
     core.handle(asks("vacation"), now);
     assert_eq!(
         core.handle(asks("exams"), now + Duration::from_millis(9999)),
-        [refused(
-            "Inactivity notice",
-            "Wait a few seconds before you use /inactivity again."
-        )]
+        [refused_with(too_soon("inactivity"))]
     );
     let later = core.handle(asks("exams"), now + Duration::from_secs(10));
     assert_eq!(officer_posts(&later).len(), 1, "{later:?}");
@@ -200,7 +197,7 @@ fn a_notice_over_the_limit_is_refused_with_the_limit() {
         let text = format!("The longest inactivity notice is {shown}. Pick a shorter one.");
         assert_eq!(
             core.handle(member_slash("inactivity", &[duration, ""]), now),
-            [refused("Inactivity notice", &text)],
+            [refused_with(refused_card(&text))],
             "{duration}"
         );
         let actions = core.handle(
@@ -222,10 +219,9 @@ fn an_unreadable_duration_gets_examples() {
     let (mut core, now) = ready_core_with(linked());
     assert_eq!(
         core.handle(member_slash("inactivity", &["soon", ""]), now),
-        [refused(
-            "Inactivity notice",
+        [refused_with(refused_card(
             "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
-        )]
+        ))]
     );
 }
 
@@ -235,7 +231,7 @@ fn a_member_without_a_link_is_told_to_link_first() {
     let text = "Link your Minecraft account first, with /link on Discord.";
     assert_eq!(
         core.handle(member_slash("inactivity", &["2 weeks", ""]), now),
-        [refused("Inactivity notice", text)]
+        [refused_with(refused_card(text))]
     );
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
     actions.extend(core.handle(super::player_links::mojang("Steve"), now));
@@ -262,10 +258,9 @@ fn the_member_ends_the_notice_early() {
     );
     assert_eq!(
         core.handle(member_slash("back", &[""]), now + Duration::from_secs(10)),
-        [refused(
-            "Back",
+        [refused_with(refused_card(
             "You have no inactivity notice. Set one with the inactivity command before you go away."
-        )]
+        ))]
     );
 }
 
@@ -306,10 +301,9 @@ fn an_officer_removes_a_notice() {
     );
     assert_eq!(
         core.handle(officer_slash("back", &["Steve"], "t1"), now),
-        [refused(
-            "Back",
+        [refused_with(refused_card(
             "Steve has no inactivity notice. Check the name, or see who is away on the Members page."
-        )]
+        ))]
     );
 }
 
@@ -329,7 +323,7 @@ fn only_officers_remove_the_notice_of_another_player() {
             _ => unreachable!(),
         }
     });
-    assert_eq!(core.handle(alex, now), [refused("Back", text)]);
+    assert_eq!(core.handle(alex, now), [refused_with(refused_card(text))]);
     let actions = core.handle(line("Guild > [VIP] Alex [Member]: !back Steve"), now);
     assert_eq!(sends_over_time(&mut core, actions, now), [gc(text)]);
 }

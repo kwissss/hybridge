@@ -5,10 +5,12 @@ use super::guild;
 use crate::bridge::cards::YELLOW;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::head_emojis::HEAD_GAP;
 use crate::bridge::officer_actions::{OfficerAction, Work};
-use crate::bridge::officer_answers::{HOURGLASS, answer_card};
+use crate::bridge::officer_answers::answer_card;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::outage::Outage;
+use crate::bridge::refusals::HOURGLASS;
 use crate::bridge::{Action, Button, Card, Core, Logout, Press, Response};
 
 // An officer who does not confirm a kick in this time runs /kick again.
@@ -171,7 +173,7 @@ impl Core {
             return vec![];
         };
         let refuse = |core: &mut Core, text: &str| {
-            let card = core.refusal(text);
+            let card = core.command_refusal(request.definition, text);
             core.answer_officer(reply.clone(), card)
         };
         if now >= expires {
@@ -216,7 +218,7 @@ impl Core {
         self.connections.outage = Outage::default();
         self.bridge_account.logged_out();
         let text = format!(
-            "{HOURGLASS} Logging out **{}**. {}",
+            "{HOURGLASS}{HEAD_GAP}Logging out **{}**. {}",
             OutsideText::from(&request.player),
             self.link_follows()
         );

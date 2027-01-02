@@ -188,9 +188,6 @@ pub struct Definition {
     pub always_in_game: bool,
     // The slash command starts its cooldown in `run`, because not each use of it has one.
     pub starts_own_cooldown: bool,
-    // The refusal of a member without the right has no title, as the officer commands that go
-    // through the gates of an `OfficerAction` have it.
-    pub untitled_refusal: bool,
     // An admin command that the Permissions page can turn on for any role.
     pub grantable: bool,
     // The names that the prefix takes in place of the command's own name, which is then only chat.
@@ -276,7 +273,6 @@ impl Definition {
             link_hint: false,
             always_in_game: false,
             starts_own_cooldown: false,
-            untitled_refusal: false,
             grantable: false,
             prefix_names: &[],
             second_words: &[],

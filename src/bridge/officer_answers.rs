@@ -1,6 +1,6 @@
 // The private answer to an officer's command says what Hybridge did to whom. Its texts differ from
 // the ones of the log channel.
-use super::cards::{RED, YELLOW};
+use super::cards::YELLOW;
 use super::commands::guild;
 use super::directory::{Player, valid_player_name};
 use super::discord_text::OutsideText;
@@ -8,10 +8,7 @@ use super::guild_commands::{NO_ANSWER, Outcome};
 use super::head_places::head_place;
 use super::line_parser::skip_bracketed;
 use super::officer_actions::{OfficerAction, Work};
-use super::{Card, Core, Mark, PlayerUuid};
-
-// Stands before the text of a wait.
-pub(super) const HOURGLASS: &str = "⏳";
+use super::{Card, Core, PlayerUuid};
 
 // The player's head, if the bridge knows the UUID, and the name in bold.
 pub(super) fn bold_player(uuid: Option<PlayerUuid>, name: impl Into<OutsideText>) -> String {
@@ -74,7 +71,7 @@ impl HypixelAnswer<'_> {
 #[derive(Clone)]
 pub struct Refusal {
     pub(super) logged: String,
-    shown: Vec<String>,
+    pub(super) shown: Vec<String>,
 }
 
 impl Refusal {
@@ -133,14 +130,6 @@ impl OfficerAction {
 }
 
 impl Core {
-    pub(super) fn refusal(&self, refusal: impl Into<Refusal>) -> Card {
-        let mut sections = refusal.into().shown;
-        if let Some(first) = sections.first_mut() {
-            *first = format!("{} {first}", self.mark(Mark::Error));
-        }
-        Card::new(RED, None, sections, Vec::new())
-    }
-
     // None for a question from before an update, whose buttons did not name the command.
     pub(super) fn expired_question(&self, command: Option<&str>) -> Card {
         let again = match command {
@@ -169,7 +158,8 @@ impl Core {
                 let text = text.unwrap_or_else(|| OutsideText::from(line).to_string());
                 answer_card(text, color)
             }
-            Outcome::Failed(reply) | Outcome::Forbidden(reply) => self.refusal(
+            Outcome::Failed(reply) | Outcome::Forbidden(reply) => self.command_refusal(
+                action.definition,
                 (guild.refusal)(&answer)
                     .or_else(|| answer.starts_with_player())
                     .unwrap_or_else(|| OutsideText::from(reply).to_string()),

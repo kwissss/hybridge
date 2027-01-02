@@ -65,7 +65,7 @@ fn an_admin_removes_a_player_who_cannot_sign_up_again() {
     assert_eq!(world.in_game("Alex", "!comp join"), REFUSED);
     let id = world.stored()[0].id;
     let pressed = world.presses(&format!("competition:{id}:join"), 7);
-    assert_eq!(pressed, format!("**Competition**\n{REFUSED}"));
+    assert_eq!(pressed, format!("❌\u{2002}{REFUSED}"));
     world.go_to(november(19, 0, 5));
     assert_eq!(world.stored()[0].standings, [(BOB, 1.0)]);
 }

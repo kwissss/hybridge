@@ -26,8 +26,8 @@ fn sent(line: &str) -> Action {
     Action::SendInGame(line.into())
 }
 
-fn refused(title: &str) -> Action {
-    reply("t1", answer(title, COOLDOWN, RED), false)
+fn refused() -> Action {
+    reply("t1", refused_card(COOLDOWN), false)
 }
 
 #[test]
@@ -83,7 +83,10 @@ fn a_boo_answers_in_the_game_with_the_word_of_a_boo() {
 
 #[test]
 fn a_boo_from_discord_goes_out_once_and_edits_the_answer() {
-    for (shown, text, color) in [(BOOED, "Booed Alex.", GREEN), (OFF_SEASON, OFF_SEASON, RED)] {
+    for (shown, card) in [
+        (BOOED, answer("Boo", "Booed Alex.", GREEN)),
+        (OFF_SEASON, refused_card(OFF_SEASON)),
+    ] {
         let (mut core, now) = settled_core();
         assert_eq!(
             core.handle(asks("boo", 7, "alex"), now),
@@ -99,7 +102,7 @@ fn a_boo_from_discord_goes_out_once_and_edits_the_answer() {
             core.handle(line(shown), now + Duration::from_secs(1)),
             [Action::EditResponse {
                 interaction: interaction("t1"),
-                card: answer("Boo", text, color),
+                card,
             }]
         );
     }
@@ -150,18 +153,12 @@ fn the_line_about_the_season_answers_nothing_while_no_boo_waits() {
 
 #[test]
 fn a_boop_and_a_boo_keep_5_seconds_between_them() {
-    for (first, shown, second, title) in [
-        ("boop", BOOPED, "boo", "Boo"),
-        ("boo", BOOED, "boop", "Boop"),
-    ] {
+    for (first, shown, second) in [("boop", BOOPED, "boo"), ("boo", BOOED, "boop")] {
         let (mut core, now) = settled_core();
         let at = |ms| now + Duration::from_millis(ms);
         core.handle(asks(first, 7, "alex"), now);
         core.handle(line(shown), at(100));
-        assert_eq!(
-            core.handle(asks(second, 8, "bob"), at(4_999)),
-            [refused(title)]
-        );
+        assert_eq!(core.handle(asks(second, 8, "bob"), at(4_999)), [refused()]);
         let actions = core.handle(asks(second, 9, "bob"), at(5_000));
         assert!(
             actions.contains(&sent(&format!("{second} bob"))),
@@ -176,7 +173,7 @@ fn a_boo_that_waits_to_go_out_refuses_a_boop() {
     let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
     core.handle(asks("boo", 7, "alex"), now);
-    assert_eq!(core.handle(asks("boop", 8, "bob"), now), [refused("Boop")]);
+    assert_eq!(core.handle(asks("boop", 8, "bob"), now), [refused()]);
 }
 
 fn boo(player: &str) -> Asked {

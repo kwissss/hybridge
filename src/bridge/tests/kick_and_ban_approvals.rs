@@ -4,8 +4,8 @@ use super::approvals::{
 };
 use super::daily_limits::counted;
 use super::moderation::{
-    KICKED, OFFICER, button_interaction, officer_slash, press, question, refusal_card,
-    refused_officer, result_refused, said, slash_interaction,
+    KICKED, OFFICER, button_interaction, officer_slash, press, question, refused_officer,
+    result_refused, said, slash_interaction,
 };
 use super::*;
 
@@ -24,7 +24,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                     token: "m1".into(),
                 },
                 response: Response::UpdateCard(said(
-                    "⏳ Another officer must approve this. The request is in <#43>.",
+                    "⏳\u{2002}Another officer must approve this. The request is in <#43>.",
                     YELLOW
                 )),
             },
@@ -71,7 +71,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
         [
             pressed(
                 "b8",
-                Response::UpdateCard(refusal_card("<@7> reached their daily limit."))
+                Response::UpdateCard(refused_card("<@7> reached their daily limit."))
             ),
             refusal_at("/kick Steve spam", text, Some(STEVE), 4),
             limit_alert("/kick Steve spam", "1 kick", Some(STEVE), 4),

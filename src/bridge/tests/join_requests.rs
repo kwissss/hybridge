@@ -1,7 +1,6 @@
 use super::expired_requests::{offers_invite, without_button};
 use super::moderation::{
-    button_interaction, officer_slash, press, refusal_card, result, result_refused,
-    slash_interaction,
+    button_interaction, officer_slash, press, result, result_refused, slash_interaction,
 };
 use super::player_links::{MOJANG_POLARBLUNK, directory_knows, link};
 use super::request_causes::{logged, named_player};
@@ -420,7 +419,7 @@ fn only_officers_can_accept() {
                     id: NonZeroU64::new(700).unwrap(),
                     token: "b1".into(),
                 },
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card(text)),
             },
             refusal_at("/accept Steve", text, None, 2),
         ]

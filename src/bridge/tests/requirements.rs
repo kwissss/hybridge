@@ -89,7 +89,7 @@ fn edit_of(actions: &[Action]) -> Card {
 fn refusal(text: &str) -> Action {
     Action::Respond {
         interaction: interaction("t1"),
-        response: Response::PrivateCard(answer("Requirements", text, RED)),
+        response: Response::PrivateCard(refused_card(text)),
     }
 }
 
@@ -262,7 +262,7 @@ fn a_member_without_a_link_names_a_player() {
 
 #[test]
 fn a_new_name_is_looked_up_first_and_an_unknown_one_gets_an_answer() {
-    let not_found = |text: &str| edited("t1", answer("Requirements", text, RED));
+    let not_found = |text: &str| edited("t1", refused_card(text));
     let (mut core, now) = ready_core_with((both(), Kept::default()));
     let waits = core.handle(asks(8, "Steve"), now);
     assert_eq!(waits, [deferred("t1"), Action::Fetch(uuid("steve"))]);
@@ -319,9 +319,11 @@ fn many_questions_about_a_player_share_a_read_also_after_a_failure() {
     ] {
         let (mut core, now) = ready_core_with((both(), kept()));
         core.handle(asks(8, "Steve"), now);
-        let again = "Wait a few seconds before you use /requirements again.";
         let later = now + Duration::from_secs(9);
-        assert_eq!(core.handle(asks(8, "Alex"), later), [refusal(again)]);
+        assert_eq!(
+            core.handle(asks(8, "Alex"), later),
+            [reply("t1", too_soon("requirements"), true)]
+        );
         core.handle(level, now);
         core.handle(at, now);
         for user in 10..20 {
@@ -398,7 +400,7 @@ fn only_the_member_sees_that_a_tagged_member_has_no_link() {
         core.handle(asks(8, "<@55>"), now),
         [Action::Respond {
             interaction: interaction("t1"),
-            response: Response::PrivateCard(answer("Requirements", text, RED)),
+            response: Response::PrivateCard(refused_card(text)),
         }]
     );
     let checked = core.handle(asks(9, "<@8>"), now);

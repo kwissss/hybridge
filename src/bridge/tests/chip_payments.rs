@@ -202,7 +202,7 @@ fn nobody_can_pay_before_the_login_names_the_bridge_account() {
     core.handle(Event::Connected(Side::Discord), now);
     let refused = core.handle(pays("Alex"), now);
     assert!(saves(&refused).is_empty(), "{refused:?}");
-    assert_eq!(answer_card(refused), answer("Pay", NO_ACCOUNT, RED));
+    assert_eq!(answer_card(refused), refused_card(NO_ACCOUNT));
     core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let paid = core.handle(pays("Alex"), now + Duration::from_secs(3));
     let rows = [account("Steve", 300), account("Alex", 700)];
@@ -224,5 +224,5 @@ fn a_payment_that_waits_for_a_name_stops_when_the_bridge_account_logs_out() {
     );
     let found = core.handle(mojang("Zoe"), now);
     assert!(saves(&found).is_empty(), "{found:?}");
-    assert_eq!(answer_card(found), answer("Pay", NO_ACCOUNT, RED));
+    assert_eq!(answer_card(found), refused_card(NO_ACCOUNT));
 }

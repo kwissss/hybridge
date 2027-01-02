@@ -13,7 +13,7 @@ fn with_admin_user(settings: Settings, user: u64) -> Settings {
 }
 
 fn refusal(text: &str) -> Response {
-    Response::PrivateCard(answer("Not allowed", text, RED))
+    Response::PrivateCard(refused_card(text))
 }
 
 #[test]
@@ -31,7 +31,7 @@ fn an_admin_user_without_a_role_runs_an_admin_command() {
         core.handle(raw(8), now)[0],
         Action::Respond {
             interaction: interaction("t1"),
-            response: refusal("Only admins can use /raw."),
+            response: refusal("Only admins can use `/raw`."),
         }
     );
     assert!(

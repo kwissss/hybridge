@@ -1,4 +1,4 @@
-use super::moderation::refusal_card;
+use super::link_answers::{CodeCard, code_after, linked_hint, no_reason};
 use super::panel::{member_press, panel_of, text};
 use super::*;
 
@@ -103,9 +103,15 @@ fn a_command_on_discord_only_answers_whoever_asked() {
         card,
     };
     let private = |token: &str, card| reply(token, card, true);
-    let code_text = "You're linked to Steve. To link another account instead, type `!link CODE` in guild chat within 10 minutes.";
+    let code = || {
+        let code = CodeCard {
+            expires: 1_700_000_603,
+            ..code_after(no_reason(), "CODE")
+        };
+        code.card()
+    };
     let no_answer = |title| answer(title, "Hypixel did not answer.", YELLOW);
-    let refused = |title| answer(title, "That is not a valid player name.", RED);
+    let invalid = || refused_card("That is not a valid player name.");
     let removed = || answer("Unlink", "The link to Steve is removed.", GREEN);
     let cases = [
         (
@@ -130,19 +136,19 @@ fn a_command_on_discord_only_answers_whoever_asked() {
             "/member with no player name",
             vec![slash_in(OTHER_CHANNEL, "member", Some("no such"))],
             vec![],
-            vec![private("t1", refused("Guild Member"))],
+            vec![private("t1", invalid())],
         ),
         (
             "/link without a name",
             vec![slash_in(GUILD_CHANNEL, "link", None)],
             vec![],
-            vec![private("t1", answer("Link", code_text, YELLOW))],
+            vec![private("t1", linked_hint("**Steve**"))],
         ),
         (
             "the link code button",
             vec![super::player_links::press("link-code", 7)],
             vec![],
-            vec![private("b1", answer("Link", code_text, YELLOW))],
+            vec![private("b1", code())],
         ),
         (
             "/link with a name that Mojang does not know",
@@ -153,7 +159,7 @@ fn a_command_on_discord_only_answers_whoever_asked() {
             vec![],
             vec![
                 deferred("t1", true),
-                edited("t1", answer("Link", "No player is named Nobody.", RED)),
+                edited("t1", refused_card("No player is named Nobody.")),
             ],
         ),
         (
@@ -199,7 +205,7 @@ fn a_command_on_discord_only_answers_whoever_asked() {
             "/forcelink with no player name",
             vec![slash_with(OTHER_CHANNEL, "forcelink", &["8", "no such"])],
             vec![],
-            vec![private("t1", refused("Force link"))],
+            vec![private("t1", invalid())],
         ),
         (
             "/unban",
@@ -207,7 +213,7 @@ fn a_command_on_discord_only_answers_whoever_asked() {
             vec![],
             vec![
                 deferred("t1", true),
-                edited("t1", refusal_card("**Steve** is not banned.")),
+                edited("t1", refused_card("**Steve** is not banned.")),
             ],
         ),
     ];

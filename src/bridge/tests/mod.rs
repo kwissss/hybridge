@@ -198,6 +198,7 @@ mod level_with_overflow;
 mod limbo;
 mod limited_commands;
 mod line_kinds;
+mod link_answers;
 mod link_members;
 mod link_members_large_server;
 mod link_members_without_intent;
@@ -398,6 +399,7 @@ mod setting_entries;
 mod setting_forms;
 mod settings;
 mod setup;
+mod shared_refusals;
 mod short_names;
 mod sign_up_posts;
 mod silent_connection;
@@ -451,8 +453,8 @@ use discord_inputs::{
 use expected_cards::{
     alert, answer, audited, banned_alert, card_text, card_to, chat_post, entry_at, entry_refusals,
     entry_texts, facts_of, facts_section, join_card, known, limit_alert, line_card_to, log_entry,
-    login_card, notice, notification, refusal_at, reply, said_card, steve_joined, titled,
-    unchecked_alert,
+    login_card, not_connected, notice, notification, refusal_at, refused_card, reply, said_card,
+    shown_text, steve_joined, titled, too_soon, unchecked_alert, untitled,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,

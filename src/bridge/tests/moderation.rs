@@ -77,10 +77,11 @@ pub(super) fn deferred_privately(token: &str) -> Action {
     }
 }
 
-pub(super) fn refused(title: &str, text: &str) -> Action {
+// A refusal without a title.
+pub(super) fn refused_with(card: Card) -> Action {
     Action::Respond {
         interaction: slash_interaction("t1"),
-        response: Response::PrivateCard(answer(title, text, RED)),
+        response: Response::PrivateCard(card),
     }
 }
 
@@ -123,15 +124,8 @@ pub(super) fn said(text: &str, color: u32) -> Card {
     Card::new(color, None, vec![text.into()], Vec::new())
 }
 
-pub(super) fn refusal_card(text: &str) -> Card {
-    said(&format!("❌ {text}"), RED)
-}
-
 pub(super) fn refused_officer(text: &str) -> Action {
-    Action::Respond {
-        interaction: slash_interaction("t1"),
-        response: Response::PrivateCard(refusal_card(text)),
-    }
+    refused_with(refused_card(text))
 }
 
 pub(super) fn result(interaction: Interaction, reply: &str, color: u32) -> Action {
@@ -144,7 +138,7 @@ pub(super) fn result(interaction: Interaction, reply: &str, color: u32) -> Actio
 pub(super) fn result_refused(interaction: Interaction, reply: &str) -> Action {
     Action::EditResponse {
         interaction,
-        card: refusal_card(reply),
+        card: refused_card(reply),
     }
 }
 
@@ -261,7 +255,7 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(refusal_card("Only officers can use /mute.")),
+                response: Response::PrivateCard(refused_card("Only officers can use `/mute`.")),
             },
             refusal_at("/mute Steve 1h", "Only officers can use /mute.", None, 2),
         ]
@@ -271,7 +265,7 @@ fn members_cannot_moderate_and_nothing_runs_without_hypixel() {
     assert_eq!(
         core.handle(officer_slash("invite", &["Steve"], "t1"), now),
         [
-            refused_officer("The bridge is not connected to Hypixel."),
+            refused_with(not_connected("invite")),
             refusal_at(
                 "/invite Steve",
                 "The bridge is not connected to Hypixel.",

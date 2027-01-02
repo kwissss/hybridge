@@ -401,7 +401,7 @@ fn seen_and_a_link_by_profile_about_one_player_both_get_their_answer() {
         actions.extend(core.handle(fetched(PLAYER, body), now));
         let linked = Action::EditResponse {
             interaction: interaction("t1"),
-            card: answer("Link", "You are linked to Steve.", GREEN),
+            card: link_answers::linked_card("**Steve**"),
         };
         assert!(actions.contains(&linked), "{link_first}: {actions:?}");
         let line = "Steve was last logged out 22h 24m ago on 2023-11-13 23:49 UTC";

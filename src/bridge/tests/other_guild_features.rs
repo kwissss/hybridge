@@ -328,7 +328,7 @@ fn the_guild_data_of_the_other_guild_is_no_failed_read() {
     moved(&mut world);
     top(&mut world.core, "week", "t1", world.now);
     let refused = world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, CARL]));
-    assert_eq!(answers(&refused), [MUST_CONFIRM]);
+    assert_eq!(answers(&refused), [format!("❌\u{2002}{MUST_CONFIRM}")]);
     confirmed(&mut world);
     world.wait(10);
     let mut actions = top(&mut world.core, "week", "t2", world.now);
@@ -345,7 +345,7 @@ fn top_week_says_that_the_lists_of_the_confirmed_guild_are_cut() {
     world.list(cut(other_guild()));
     top(&mut world.core, "week", "t1", world.now);
     let refused = world.handle(guild_named("MyGuild", &[BRIDGE_ACCOUNT, CARL]));
-    assert_eq!(answers(&refused), [NOT_WHOLE]);
+    assert_eq!(answers(&refused), [format!("❌\u{2002}{NOT_WHOLE}")]);
 }
 
 #[test]

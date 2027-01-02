@@ -1,5 +1,5 @@
 use super::moderation::{
-    OFFICER, button_interaction, officer_slash, press, refusal_card, result, slash_interaction,
+    OFFICER, button_interaction, officer_slash, press, result, slash_interaction,
 };
 use super::*;
 
@@ -137,7 +137,7 @@ fn refusal(text: &str) -> Vec<Action> {
     vec![
         Action::Respond {
             interaction: press_interaction(),
-            response: Response::PrivateCard(refusal_card(text)),
+            response: Response::PrivateCard(refused_card(text)),
         },
         refusal_at("/g accept Steve", text, None, 2),
     ]
@@ -279,7 +279,7 @@ fn officers_accept_no_join_request_while_the_account_is_outside_a_guild() {
         [
             Action::Respond {
                 interaction: press_interaction(),
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card(text)),
             },
             refusal_at("/accept Steve", text, None, 2),
         ]
@@ -290,7 +290,7 @@ fn officers_accept_no_join_request_while_the_account_is_outside_a_guild() {
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
-                response: Response::PrivateCard(refusal_card(text)),
+                response: Response::PrivateCard(refused_card(text)),
             },
             refusal_at("/accept Steve", text, None, 2),
         ]

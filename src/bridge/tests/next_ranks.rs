@@ -179,8 +179,10 @@ fn nextrank_without_a_name_looks_up_the_caller() {
     }
     let card = answer_card(core.handle(event, now));
     assert_eq!(
-        card_text(&card),
-        "Name a player, for example /nextrank PolarBlunk, or link your Minecraft account with /link."
+        card,
+        refused_card(
+            "Name a player, for example /nextrank PolarBlunk, or link your Minecraft account with /link."
+        )
     );
 }
 
@@ -321,7 +323,15 @@ fn each_case_without_a_next_rank_has_a_text_of_its_own() {
         let sent = sends_over_time(&mut core, actions, now);
         assert!(sent.contains(&gc(text)), "{name}: {sent:?}");
         let (_, _, actions) = ask(asked(player));
-        assert_eq!(card_text(&answer_card(actions)), text, "{name}");
+        let card = match name {
+            "outside the guild" | "joined after the member list" => refused_card(text),
+            _ => answer("Next rank", text, GREEN),
+        };
+        let shown = Card {
+            head: None,
+            ..answer_card(actions)
+        };
+        assert_eq!(shown, card, "{name}");
     }
 }
 
@@ -331,8 +341,8 @@ fn nextrank_before_the_member_list_or_for_no_player_says_so() {
     let (mut core, now) = ready_core_with(start(rules));
     let card = answer_card(core.handle(asked("Alex"), now));
     assert_eq!(
-        card_text(&card),
-        "The bridge has not read the member list yet. Try again in a minute."
+        card,
+        refused_card("The bridge has not read the member list yet. Try again in a minute.")
     );
     let mut event = slash("nextrank", 8, "t2");
     if let Event::SlashCommand(slash) = &mut event {
@@ -340,7 +350,7 @@ fn nextrank_before_the_member_list_or_for_no_player_says_so() {
     }
     core.handle(event, now);
     let card = answer_card(core.handle(no_player("nobody"), now));
-    assert_eq!(card_text(&card), "No player is named Nobody.");
+    assert_eq!(card, refused_card("No player is named Nobody."));
 }
 
 #[test]
@@ -369,7 +379,10 @@ fn a_member_who_leaves_during_the_lookup_gets_no_next_rank() {
     core.handle(line("[MVP+] Alex left the guild!"), now);
     let profile = profile(ALEX, 18_850);
     let actions = core.handle(fetched(Fetch::Profiles(ALEX), &profile), now);
-    assert_eq!(card_text(&answer_card(actions)), "Alex isn't in the guild.");
+    assert_eq!(
+        answer_card(actions),
+        refused_card("Alex isn't in the guild.")
+    );
 }
 
 #[test]

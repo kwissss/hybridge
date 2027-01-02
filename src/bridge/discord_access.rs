@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::commands::failure_card;
 use super::link_message::LinkMessage;
 use super::setting::Settings;
 use super::{Action, Chat, Core, Interaction, Part, Response};
@@ -214,7 +213,7 @@ impl Core {
         server.filter(|&server| self.is_other_server(server))?;
         Some(vec![Action::Respond {
             interaction: interaction.clone(),
-            response: Response::PrivateCard(failure_card("Not allowed", OTHER_SERVER)),
+            response: Response::PrivateCard(self.refusal(OTHER_SERVER)),
         }])
     }
 

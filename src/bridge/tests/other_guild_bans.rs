@@ -64,7 +64,7 @@ fn a_kick_of_a_ban_that_the_move_stops_is_asked_about_later() {
     runs(&mut world, "ban", &["Steve", "griefing"]);
     moved(&mut world);
     let actions = checked(&mut world, "Steve");
-    assert_eq!(answers(&actions), [format!("❌ {MUST_CONFIRM}")]);
+    assert_eq!(answers(&actions), [format!("❌\u{2002}{MUST_CONFIRM}")]);
     assert_eq!(sent(&actions), NOTHING);
     assert_eq!(ban_cards(&actions), Vec::<String>::new());
     // The account goes back instead.

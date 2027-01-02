@@ -10,7 +10,7 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::guild_commands::NO_ANSWER;
 use crate::bridge::guild_reads::{Answer, GuildList, GuildRead};
 use crate::bridge::head_places::in_code;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, commands, line_parser};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, line_parser};
 
 pub const ONLINE: Definition = Definition {
     category: Some(Category::Guild),
@@ -238,7 +238,7 @@ impl Core {
         requester: Requester,
         text: &str,
     ) -> Vec<Action> {
-        let card = commands::failure_card(ONLINE.title, text);
+        let card = self.command_refusal(&ONLINE, text);
         self.answer(requester, CommandAnswer::new(text.into(), card))
     }
 }
