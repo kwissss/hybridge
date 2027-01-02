@@ -1,6 +1,8 @@
 use super::auto_accept::accept_audit;
 use super::auto_ranks::profile;
-use super::coleweight::{GOOD, asked, at_place, coleweight, coleweight_on, hidden, throttled};
+use super::coleweight::{
+    GOOD, asked, at_place, coleweight, coleweight_on, has_none, hidden, throttled,
+};
 use super::join_requests::{CARD, JOINED, REQUEST, request_card, request_post};
 use super::lookups::{answered, profiles};
 use super::panel::{member_press, panel_press};
@@ -16,6 +18,8 @@ const READ_LATE: &str = "-# Linked to <@8> · Updated <t:1700000007:R>";
 const HIDDEN_LINE: &str = "**Coleweight** · SkyBlock API is hidden";
 const FAILED_LINE: &str =
     "**Coleweight** · not checked. The Coleweight service didn't answer. Try again later.";
+const NONE_LINE: &str =
+    "**Coleweight** · not checked. ninjune.dev has no Coleweight for this player.";
 const LEVEL_WAITS: &str = "**SkyBlock level** · still looking it up";
 const COLEWEIGHT_WAITS: &str = "**Coleweight** · still looking it up";
 
@@ -78,6 +82,7 @@ fn the_card_shows_the_coleweight_without_a_minimum_place() {
     for (label, answer, line) in [
         ("good", fetched(coleweight(STEVE), GOOD), GOOD_LINE),
         ("hidden", fetched(coleweight(STEVE), &hidden()), HIDDEN_LINE),
+        ("no Coleweight", has_none(STEVE), NONE_LINE),
         ("failed", answered(coleweight(STEVE), 502, ""), FAILED_LINE),
         ("throttled", throttled(STEVE, None), FAILED_LINE),
     ] {
@@ -241,6 +246,12 @@ fn auto_accept_leaves_a_player_without_the_place_to_the_officers() {
             "failed",
             answered(coleweight(STEVE), 502, ""),
             "⚠️ Top 5,000 in Coleweight (not checked). The Coleweight service didn't answer. Try again later.",
+            not_taken("couldn't check the Coleweight"),
+        ),
+        (
+            "no Coleweight",
+            has_none(STEVE),
+            "⚠️ Top 5,000 in Coleweight (not checked). ninjune.dev has no Coleweight for this player.",
             not_taken("couldn't check the Coleweight"),
         ),
     ] {

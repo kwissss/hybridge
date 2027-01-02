@@ -44,14 +44,15 @@ fn a_member_behind_an_old_name_learns_that_the_bridge_cannot_tell() {
     assert!(sent.contains(&gc(&cannot_tell("OldSteve"))), "{sent:?}");
     let (mut core, now) = list_shows_old_steve("NewSteve");
     let card = answer_card(core.handle(asked("NewSteve"), now));
-    assert_eq!(card_text(&card), cannot_tell("NewSteve"));
+    let text = format!("❌ {}", cannot_tell("**NewSteve**"));
+    assert_eq!(whole_text(&card), text);
 }
 
 #[test]
 fn a_player_outside_the_guild_is_outside_while_the_list_has_no_old_name() {
     let (mut core, now) = list_shows_old_steve("OldSteve");
     let card = answer_card(core.handle(asked("Bob"), now));
-    assert_eq!(card_text(&card), "Bob isn't in the guild.");
+    assert_eq!(whole_text(&card), "❌ **Bob** isn't in the guild.");
     let actions = core.handle(line("Guild > [VIP] OldSteve [Member]: !nextrank Bob"), now);
     let sent = sends_over_time(&mut core, actions, now);
     assert!(sent.contains(&gc("Bob isn't in the guild.")), "{sent:?}");

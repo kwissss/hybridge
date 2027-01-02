@@ -223,7 +223,7 @@ fn nextrank_reads_the_guild_first_while_the_ranks_are_not_known() {
         let (mut core, now, _) = logged_in_with(start(rules), &GUILD_MASTER, nobody_is_elite());
         let checked = check(&mut core, asked("Alex"), &alexs, now);
         assert_eq!(fetches(&checked), Vec::from_iter(&reads));
-        assert!(answered(&checked).starts_with("Alex's next rank is Elite."));
+        assert!(answered(&checked).starts_with("**Alex**'s next rank is **Elite**."));
         let gives = (
             Some("They get Elite now.".into()),
             vec!["Alex Elite".into()],
@@ -238,7 +238,7 @@ fn nextrank_reads_no_guild_when_every_rank_of_the_rules_has_its_place() {
     let (mut core, now, _) = logged_in_with(start(rules), &GUILD_MASTER, nobody_is_elite());
     let checked = check(&mut core, asked("Steve"), &alexs, now);
     assert_eq!(fetches(&checked), Vec::<&Fetch>::new());
-    let top = "Steve has the rank Officer, and automatic ranks give no higher one.";
+    let top = "**Steve** has the rank **Officer**, and automatic ranks give no higher one.";
     assert_eq!(answered(&checked), top);
 }
 
@@ -246,7 +246,7 @@ fn nextrank_reads_no_guild_when_every_rank_of_the_rules_has_its_place() {
 fn nextrank_does_not_say_that_no_rank_is_higher_while_the_ranks_are_not_known() {
     let (mut core, now, _) =
         logged_in_with(start(level_ladder()), &GUILD_MASTER, nobody_is_elite());
-    let unread = "Hybridge couldn't read the guild's ranks, so Alex's next rank isn't known. Try \
+    let unread = "Hybridge couldn't read the guild's ranks, so **Alex**'s next rank isn't known. Try \
                   again in 5 minutes.";
     let checked = check(&mut core, asked("Alex"), &failed, now);
     assert_eq!(fetches(&checked), [&GUILD]);
@@ -258,7 +258,7 @@ fn nextrank_does_not_say_that_no_rank_is_higher_while_the_ranks_are_not_known() 
     assert_eq!(answered(&checked), unread);
     let later = now + Duration::from_secs(310);
     let checked = check(&mut core, asked("Alex"), &alexs, later);
-    assert!(answered(&checked).starts_with("Alex's next rank is Elite."));
+    assert!(answered(&checked).starts_with("**Alex**'s next rank is **Elite**."));
 }
 
 // From Hypixel's rejections of a guild command, not captured for /g setrank.
@@ -367,7 +367,7 @@ fn after_a_rename_the_next_question_reads_the_guild_and_no_timer_does() {
         let asked_at = later + Duration::from_secs(20);
         let checked = check(&mut core, asked("Alex"), &new_data, asked_at);
         assert!(fetches(&checked).contains(&&GUILD), "{before}");
-        assert!(answered(&checked).starts_with("Alex's next rank is Elite."));
+        assert!(answered(&checked).starts_with("**Alex**'s next rank is **Elite**."));
         let new = NamedRanks {
             guild: renamed.into(),
             ..all_three()
@@ -391,7 +391,7 @@ fn an_answer_about_another_guild_does_not_hold_up_the_next_read_for_an_hour() {
     let later = now + Duration::from_secs(300);
     let checked = check(&mut core, asked("Alex"), &alexs, later);
     assert_eq!(saved(&checked), [&all_three()]);
-    assert!(answered(&checked).starts_with("Alex's next rank is Elite."));
+    assert!(answered(&checked).starts_with("**Alex**'s next rank is **Elite**."));
 }
 
 #[test]
@@ -405,7 +405,7 @@ fn nextrank_names_no_next_rank_while_an_unknown_one_can_lie_between() {
     let checked = check(&mut core, asked("Alex"), &failed, now);
     assert_eq!(
         answered(&checked),
-        "Hybridge couldn't read the guild's ranks, so Alex's next rank isn't known. Try again in \
+        "Hybridge couldn't read the guild's ranks, so **Alex**'s next rank isn't known. Try again in \
          5 minutes."
     );
 }
@@ -438,5 +438,8 @@ fn nextrank_names_the_next_rank_while_nobody_holds_the_starting_rank() {
     let (mut core, now, _) = logged_in_with(start(rules), &GUILD_MASTER, nobody_is_elite());
     let checked = check(&mut core, asked("Alex"), &failed, now);
     let text = answered(&checked);
-    assert!(text.starts_with("Alex's next rank is Officer."), "{text}");
+    assert!(
+        text.starts_with("**Alex**'s next rank is **Officer**."),
+        "{text}"
+    );
 }

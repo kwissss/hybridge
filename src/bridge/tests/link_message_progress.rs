@@ -139,7 +139,7 @@ fn the_press_runs_the_command_that_helps_the_player() {
             8,
             "OldSteve",
             |start| listed(start, no_player),
-            "Bob isn't in the guild.",
+            "**Bob** isn't in the guild.",
             REQUIREMENTS,
         ),
         (
@@ -163,7 +163,7 @@ fn the_press_runs_the_command_that_helps_the_player() {
             8,
             "NewSteve",
             |start| listed(start, no_player),
-            "Hybridge can't tell yet whether Bob is in the guild.",
+            "Hybridge can't tell yet whether **Bob** is in the guild.",
             REQUIREMENTS,
         ),
     ];
@@ -237,7 +237,7 @@ fn a_press_while_the_bridge_account_is_outside_a_guild_shows_the_requirements() 
 fn a_guild_without_requirements_says_so_to_a_player_outside_it() {
     let (settings, kept) = with_links("OldSteve");
     let (mut core, now) = listed((settings.with_min_level(0), kept), no_player);
-    let none = answer("Requirements", "This guild has no minimums.", GREEN);
+    let none = untitled("This guild has no requirements.", GREEN);
     assert_eq!(
         core.handle(press(PROGRESS, 8), now),
         [Action::Respond {

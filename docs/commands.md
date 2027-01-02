@@ -74,7 +74,7 @@ Officers and admins can also type a player's UUID in place of the name, with or 
 | `/list`                                                                                                                       | lists every guild member by rank                                                                                                        |
 | `!gexp [player]`                                                                                                              | shows how much guild experience a guild member earned in 7 days                                                                         |
 | `nextrank [player]`                                                                                                           | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
-| `/requirements [player]`                                                                                                      | checks a player against the guild's [minimums](#minimums), and only you see the answer                                                  |
+| `/requirements [player]`                                                                                                      | checks a player against the guild's [requirements](#requirements), and only you see the answer                                          |
 | `!mayor`                                                                                                                      | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                                                                  | shows who leads the vote for the next mayor, their perks, when voting opens or ends, and when Derpy or Jerry runs next                  |
 | `!events`                                                                                                                     | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
@@ -118,7 +118,7 @@ For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyB
 
 In `!firesale`, the number of an item is its full stock, and the answer doesn't say how many are left. When not all items fit in the line of the game, a bridge channel shows them all.
 
-`nextrank` promotes the member at once, to the highest rank whose conditions they meet. Any member can check another one. After a failed read, the value counts as unknown and gives no rank.
+`nextrank` promotes the member at once, to the highest rank whose conditions they meet. Any member can check another one. After a failed read, the value counts as unknown and gives no rank. The card on Discord then says why.
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
@@ -158,15 +158,15 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 An officer can set a notice for another player, by name or by tag, with the `player` of `/inactivity`. The player needs a linked account, and the longest time counts here too. The officer channel shows who set the notice, and the member can end it with `back`.
 
-## Minimums
+## Requirements
 
-A guild can ask new players for a SkyBlock level and a Coleweight place, which an admin sets on the Joining page of `/config`. `/requirements` shows each minimum that is set beside the value of the player. Without a player, it checks your linked account.
+A guild can ask new players for a SkyBlock level and a Coleweight place, which an admin sets on the Joining page of `/config`. `/requirements` shows each requirement that is set beside the value of the player. Without a player, it checks your linked account.
 
-When Hybridge can't check a minimum, the answer says why, for example that the player's SkyBlock API is hidden. An officer also sees when the player is banned from the guild.
+When Hybridge can't check a requirement, the answer says why, for example that the player's SkyBlock API is hidden. An officer also sees when the player is banned from the guild.
 
 ## Join requests
 
-When a player asks to join the guild and auto-accept doesn't take them, the officer channel gets a card. It compares the player with the minimums of the guild, and [which values it shows](configuration.md) depends on them. Below the divider, it shows what needs more attention, such as earlier kicks and the waitlist. The button SkyCrypt opens the player's page on that site.
+When a player asks to join the guild and auto-accept doesn't take them, the officer channel gets a card. It compares the player with the requirements of the guild, and [which values it shows](configuration.md) depends on them. Below the divider, it shows what needs more attention, such as earlier kicks and the waitlist. The button SkyCrypt opens the player's page on that site.
 
 Whoever may use `/accept` can press the buttons. Accept lets the player in, as `/accept` does. Deny closes the request only in Hybridge, and the log channel shows who pressed it. Hypixel and the player learn nothing of it, so the request runs out in the game after its 5 minutes.
 
@@ -344,6 +344,8 @@ An admin turns the command off with the setting `commands.networth`, on the Comm
 The weight is the one of the profile that the answer names, and the Coleweight place can come from another profile of the player. The answer in the game rounds a weight from 100 on to a whole number, and the card on Discord shows it in full. In the game and in a bridge channel, a percentile below 1% is left out, because the place alone says enough there. The card always shows it.
 
 A player whose SkyBlock API is hidden has no Coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
+
+ninjune.dev can also have no Coleweight for a player, for example when their SkyBlock profiles are gone. It gives no cause, so Hybridge only says that there is none.
 
 `nextrank` shows the Coleweight place that the next rank asks for, and the Coleweight that is missing for it. A member who lost the Coleweight place of their rank also sees how long they keep the rank.
 

@@ -143,10 +143,13 @@ With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Aut
 
 With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight), the card of a join request can show the player's Coleweight and its place on ninjune.dev, and the settings below work.
 
-The card of a [join request](commands.md#join-requests) shows other values when the guild has a minimum, which is `joining.min_level` or `joining.max_coleweight_place`. With one or both, the card compares the player only with them, and Hybridge looks up only these values. Without one, the card shows the SkyBlock level, the Coleweight with its place, and the skill average. The level and the average need a Hypixel API key, and the Coleweight needs `coleweight.enabled`.
+The card of a [join request](commands.md#join-requests) shows other values when the guild has a requirement, which is `joining.min_level` or `joining.max_coleweight_place`. With one or both, the card compares the player only with them, and Hybridge looks up only these values. Without one, the card shows the SkyBlock level, the Coleweight with its place, and the skill average. The level and the average need a Hypixel API key, and the Coleweight needs `coleweight.enabled`.
 
 - `joining.max_coleweight_place` is the lowest Coleweight place that auto-accept and the waitlist take, so `5000` takes the top 5,000. Auto-accept leaves a player to the officers when they are not in that top, their SkyBlock API is hidden, or no answer comes within 3 seconds.
 - On the Automatic ranks page, a rank can ask for a Coleweight place in the top 5,000, or in a smaller top such as the top 100. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read gets no promotion from that daily run.
+
+  If ninjune.dev has no Coleweight for a member, they stay at their rank and lose nothing. The log channel gets one alert about them. It can come again after a restart, and after a daily run that could read their place or didn't need it, for example because they had left.
+
 - `coleweight.leaderboards` turns on the [leaderboards of the guild](commands.md#coleweight). Hybridge then reads every member once a day. It works only while `coleweight.enabled` is `true`. [Competitions](commands.md#competitions) need both, so turning one of them off cancels the running and the planned ones, and only `/config` asks before that.
 - With `auto_ranks.demote_lost_place`, automatic ranks also demote a member who no longer meets the Coleweight place of their rank, or who hides their SkyBlock API. The member keeps the rank for 7 days, and two daily runs in a row with the place met end this grace period. After it, they move to the next lower rank whose place they meet, or down one rank while their API is hidden. A linked member gets a DM about it, and the officers get a notice.
 

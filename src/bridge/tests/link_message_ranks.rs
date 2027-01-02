@@ -41,7 +41,7 @@ fn privately(card: Card) -> [Action; 1] {
 
 #[test]
 fn check_my_progress_shows_only_the_member_what_nextrank_shows() {
-    let text = "Alex's next rank is Elite.\nSkyBlock level 200 of 201";
+    let text = "**Alex**'s next rank is **Elite**.\n❌ SkyBlock level 201 (has **200**)";
     let (mut core, now) = ready(alex_asks(201));
     let checked = check(&mut core, press(RANK, 7), &alexs, now);
     let first = Action::Respond {
@@ -123,7 +123,7 @@ fn a_second_press_at_once_after_a_failed_read_sends_no_request() {
     assert_eq!(fetches(&again), Vec::<&Fetch>::new());
     assert_eq!(
         answered(&again),
-        "Alex's next rank is Elite.\nSkyBlock level unknown of 200"
+        "**Alex**'s next rank is **Elite**.\n⚠️ SkyBlock level 200 (not checked). The Hypixel API is not available. Try again later."
     );
     let after = now + Duration::from_secs(60);
     let again = core.handle(press(RANK, 7), after);
@@ -137,7 +137,7 @@ fn an_old_rank_button_shows_the_requirements_while_the_bridge_gives_no_ranks() {
     let without_key = on.with_lookups(false);
     for settings in [off, without_key] {
         let (mut core, now) = ready((settings, alex_asks(200).1));
-        let none = answer("Requirements", "This guild has no minimums.", GREEN);
+        let none = untitled("This guild has no requirements.", GREEN);
         assert_eq!(core.handle(press(RANK, 7), now), privately(none).as_slice());
     }
 }
@@ -150,7 +150,7 @@ fn an_account_that_may_not_change_ranks_shows_the_requirements_without_a_promoti
     let checked = check(&mut core, press(RANK, 7), &alexs, now);
     assert_eq!(
         answered(&checked),
-        "Alex meets the minimums.\n✅ SkyBlock level 200 (has **200**)"
+        "**Alex** meets the requirements.\n✅ SkyBlock level 200 (has **200**)"
     );
     assert_eq!(outcome(&mut core, checked, now), (None, vec![]));
 }

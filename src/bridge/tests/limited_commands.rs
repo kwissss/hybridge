@@ -157,7 +157,7 @@ fn next_rank_shows_an_unknown_level_and_the_waitlist_says_to_try_again() {
     let (mut core, now, _) = logged_in(start(rules));
     let level = profiles(ALEX);
     let checked = check(&mut core, asked("Alex"), &limited_at(&level), now);
-    let text = "Alex's next rank is Elite.\nSkyBlock level unknown of 200";
+    let text = "**Alex**'s next rank is **Elite**.\n⚠️ SkyBlock level 200 (not checked). Hypixel limits the bridge right now. Try again in 4m.";
     assert_eq!(answered(&checked), text);
 
     let (mut core, now) = connected_core_with(level_200());

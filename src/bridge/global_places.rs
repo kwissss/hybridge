@@ -1,8 +1,8 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::auto_ranks::DAY;
-use super::coleweight::Reading;
+use super::coleweight::{Reading, Unread};
 use super::{Action, CheckedPlace, ColeweightChange, Core, Part, PlayerUuid};
 
 // Between an answer of ninjune.dev and the next read that nobody waits for. A small service gets
@@ -21,7 +21,7 @@ pub(super) struct GlobalPlaces {
     // SkyBlock API is hidden.
     known: HashMap<PlayerUuid, (SystemTime, Option<u32>)>,
     // Since the last round, run, or preview that started the reads again.
-    failed: HashSet<PlayerUuid>,
+    unread: HashMap<PlayerUuid, Unread>,
     reading: Option<PlayerUuid>,
     next_at: Option<Instant>,
     // The time spent on throttles, up to the end of the last one.
@@ -31,7 +31,7 @@ pub(super) struct GlobalPlaces {
 
 pub(super) enum PlaceRead {
     Known(Option<u32>),
-    Failed,
+    Unread(Unread),
     Missing,
 }
 
@@ -61,8 +61,7 @@ impl GlobalPlaces {
     pub(super) fn read(&self, uuid: PlayerUuid, wall: SystemTime) -> PlaceRead {
         match self.known.get(&uuid) {
             Some((at, place)) if counts(*at, wall) => PlaceRead::Known(*place),
-            _ if self.failed.contains(&uuid) => PlaceRead::Failed,
-            _ => PlaceRead::Missing,
+            _ => (self.unread.get(&uuid)).map_or(PlaceRead::Missing, |why| PlaceRead::Unread(*why)),
         }
     }
 
@@ -83,7 +82,7 @@ impl GlobalPlaces {
     }
 
     pub(super) fn retry_failed(&mut self) {
-        self.failed.clear();
+        self.unread.clear();
     }
 
     pub(super) fn forget_waits(&mut self) {
@@ -94,7 +93,7 @@ impl GlobalPlaces {
     // The member needs a read like one who was never read.
     pub(super) fn forget(&mut self, uuid: PlayerUuid) {
         self.known.remove(&uuid);
-        self.failed.remove(&uuid);
+        self.unread.remove(&uuid);
     }
 
     pub(super) fn reading(&self) -> bool {
@@ -102,7 +101,7 @@ impl GlobalPlaces {
     }
 
     pub(super) fn failed(&self, uuid: PlayerUuid) -> bool {
-        self.failed.contains(&uuid)
+        self.unread.contains_key(&uuid)
     }
 
     // Whether the wait until this end is longer than a round, a run, or a preview has left.
@@ -127,10 +126,13 @@ impl GlobalPlaces {
         }
         self.reading = None;
         self.next_at = Some(now + PAUSE);
-        if *reading == Reading::Failed {
-            self.failed.insert(uuid);
-        } else {
-            self.known.insert(uuid, (at, reading.place()));
+        match reading.unread() {
+            Some(why) => {
+                self.unread.insert(uuid, why);
+            }
+            None => {
+                self.known.insert(uuid, (at, reading.place()));
+            }
         }
         true
     }
@@ -156,7 +158,7 @@ impl Core {
         }
         if let Some(ends) = self.fetches.coleweight_throttled(now) {
             if places.waits_too_long(ends, now) {
-                places.failed.extend(missing);
+                (places.unread).extend(missing.iter().map(|&uuid| (uuid, Unread::Failed)));
             }
             return vec![];
         }
@@ -171,7 +173,7 @@ impl Core {
     // A run counts a known place for a day, so without this it could miss the place that /nextrank
     // showed since. The same place again changes nothing, also from a cached answer.
     pub(super) fn rank_place_changed(&mut self, uuid: PlayerUuid, reading: &Reading, now: Instant) {
-        if *reading == Reading::Failed {
+        if reading.unread().is_some() {
             return;
         }
         let place = reading.place();

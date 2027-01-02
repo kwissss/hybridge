@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 
 use super::auto_ranks::{profile, rule};
 use super::bold_lines::last_post;
+use super::failed_reads::UNAVAILABLE;
 use super::fun::steve_types;
 use super::help_cards::card_for;
 use super::join_requests::{NOT_LINKED, polarblunk_request, request_card};
@@ -281,18 +282,20 @@ fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
 // with_guild_data ends 4 seconds after the start of the wall clock.
 #[test]
 fn nextrank_shows_the_time_of_its_own_read_once_that_is_old() {
-    const LEVEL: &str = "Alex's next rank is Elite.\nSkyBlock level 188 of 200";
-    const DAYS: &str = "Alex's next rank is Elite.\n231 of 300 days in the guild";
+    const LEVEL: &str = "**Alex**'s next rank is **Elite**.\n❌ SkyBlock level 200 (has **188**)";
+    const DAYS: &str = "**Alex**'s next rank is **Elite**.\n❌ 300 days in the guild (has **231**)";
     let of_level = rule("Elite", None, None, Some(200));
     let of_days = rule("Elite", None, Some(300), None);
-    let age = "\n-# Updated <t:1700000004:R>.";
+    let age = "\n---\n-# Updated <t:1700000004:R>.";
     for (label, elite, status, expected, age) in [
         ("a level rule", &of_level, 200, LEVEL.to_string(), age),
         (
             "a failed read",
             &of_level,
             503,
-            LEVEL.replace("188", "unknown"),
+            format!(
+                "**Alex**'s next rank is **Elite**.\n⚠️ SkyBlock level 200 (not checked). {UNAVAILABLE}"
+            ),
             "",
         ),
         ("no profile read", &of_days, 200, DAYS.into(), ""),
@@ -314,7 +317,7 @@ fn nextrank_shows_the_time_of_its_own_read_once_that_is_old() {
                 next += 1;
             }
             let expected = format!("{expected}{age}");
-            assert_eq!(card_text(&answer_card(actions)), expected, "{label}");
+            assert_eq!(whole_text(&answer_card(actions)), expected, "{label}");
         }
     }
 }

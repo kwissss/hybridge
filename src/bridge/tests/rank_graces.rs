@@ -1,6 +1,6 @@
 use super::auto_rank_runs::{logged_in_with, on, read_list};
 use super::auto_ranks::{joined_days_ago, rule};
-use super::coleweight::{GOOD, at_place, coleweight, hidden};
+use super::coleweight::{GOOD, at_place, coleweight, has_none, hidden};
 use super::coleweight_ranks::{answer_reads, member_elite_officer, placed, promotions};
 use super::game_lines::GUILD_MASTER;
 use super::kept_guild_ranks::{all_three, with_ranks};
@@ -18,6 +18,7 @@ pub(super) const WEEK_LATER: u64 = 604_802;
 pub(super) enum Read {
     Place(u32),
     Hidden,
+    NoColeweight,
     Fails,
 }
 use Read::*;
@@ -76,6 +77,7 @@ pub(super) fn answer(uuid: PlayerUuid, reads: &[(PlayerUuid, Read)]) -> Event {
     match read.map_or(usual, |(_, read)| *read) {
         Place(place) => fetched(coleweight(uuid), &at_place(place)),
         Hidden => fetched(coleweight(uuid), &hidden()),
+        NoColeweight => has_none(uuid),
         Fails => answered(coleweight(uuid), 502, GOOD),
     }
 }

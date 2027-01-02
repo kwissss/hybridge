@@ -63,7 +63,7 @@ fn a_throttle_does_not_fail_a_read_that_is_on_its_way() {
 fn a_throttle_does_not_cut_the_answer_while_the_leaderboard_is_on_its_way() {
     let cards = |actions: Vec<Action>| -> Vec<String> {
         let texts = actions.into_iter().filter_map(|action| match action {
-            Action::EditResponse { card, .. } => Some(card_text(&card)),
+            Action::EditResponse { card, .. } => Some(whole_text(&card)),
             _ => None,
         });
         texts.collect()
@@ -72,7 +72,7 @@ fn a_throttle_does_not_cut_the_answer_while_the_leaderboard_is_on_its_way() {
     for (board, amount) in [
         (
             coleweight_next_ranks::leaderboard(),
-            " and 24,613.24 more Coleweight",
+            ", 24,613.24 Coleweight short",
         ),
         (failed, ""),
     ] {
@@ -89,8 +89,8 @@ fn a_throttle_does_not_cut_the_answer_while_the_leaderboard_is_on_its_way() {
         let second = core.handle(next_ranks::asked("Alex"), at);
         assert_eq!(asked(&second), []);
         assert_eq!(cards(second), [""; 0]);
-        let place = format!("Coleweight place 17,745 (needs the top 5{amount})");
-        let expected = format!("Alex's next rank is Elite.\n{place}");
+        let place = format!("❌ Top 5 in Coleweight (is **#17,745**{amount})");
+        let expected = format!("**Alex**'s next rank is **Elite**.\n{place}");
         assert_eq!(cards(core.handle(board, at)), [expected.clone(), expected]);
     }
 }

@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::coleweight::Unread;
 use super::disabled::{Feature, notice};
 use super::global_places::PlaceRead;
 use super::guild_ranks::{Place, Rank};
@@ -82,6 +83,13 @@ impl<'a> Prospects<'a> {
     }
 }
 
+// A member whose place could not be read, and who stays at their rank.
+pub(super) struct UnreadPlace {
+    pub(super) uuid: PlayerUuid,
+    pub(super) name: ShownName,
+    pub(super) why: Unread,
+}
+
 // The promotions that the daily run gives by rules now, and what they still wait for.
 #[derive(Default)]
 pub(super) struct Judgement {
@@ -91,8 +99,7 @@ pub(super) struct Judgement {
     // for a place.
     pub(super) places_wanted: usize,
     pub(super) places_missing: Vec<PlayerUuid>,
-    // The members whose read failed, who stay at their rank.
-    pub(super) places_failed: Vec<ShownName>,
+    pub(super) places_unread: Vec<UnreadPlace>,
     pub(super) waiting: Option<&'static str>,
     // The members of chosen ranks whose listed name has no answer yet, or a failed one.
     pub(super) unknown: Vec<String>,
@@ -124,6 +131,8 @@ pub(super) struct AutoRanks {
     pub(super) missed: bool,
     // The last run had a failed read of a place, and its alert went out.
     pub(super) places_alerted: bool,
+    // The members whom an alert named or counted because ninjune.dev has no Coleweight for them.
+    pub(super) without_coleweight: HashSet<PlayerUuid>,
     // Whom the last full run left out and an alert named, by lowercase listed name, because no
     // player has the name and so no UUID stands for it.
     pub(super) left_out: HashSet<String>,
@@ -260,8 +269,9 @@ impl Core {
                 match self.global_places.read(uuid, self.wall_time(now)) {
                     PlaceRead::Known(_) => {}
                     PlaceRead::Missing => judgement.places_missing.push(uuid),
-                    PlaceRead::Failed => {
-                        judgement.places_failed.push(name.clone());
+                    PlaceRead::Unread(why) => {
+                        let name = name.clone();
+                        (judgement.places_unread).push(UnreadPlace { uuid, name, why });
                         place_failed = true;
                     }
                 }
@@ -287,7 +297,7 @@ impl Core {
             .promotions
             .sort_by_key(|promotion| promotion.name.sort_key());
         judgement.held.sort_by_key(|(name, _)| name.sort_key());
-        judgement.places_failed.sort_by_key(ShownName::sort_key);
+        (judgement.places_unread).sort_by_key(|member| member.name.sort_key());
         judgement.left_out.sort_by_key(ShownName::sort_key);
         judgement
     }

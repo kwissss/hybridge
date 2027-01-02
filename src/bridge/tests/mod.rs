@@ -63,6 +63,7 @@ mod coleweight_next_rank_lines;
 mod coleweight_next_ranks;
 mod coleweight_previews;
 mod coleweight_ranks;
+mod coleweight_refusals;
 mod coleweight_rounds;
 mod coleweight_run_throttles;
 mod coleweight_top;
@@ -265,6 +266,7 @@ mod networth_reads;
 mod new_member_ranks;
 mod next_mayor;
 mod next_mayor_perks;
+mod next_rank_cards;
 mod next_rank_line_ends;
 mod next_rank_old_names;
 mod next_rank_promotions;
@@ -458,7 +460,7 @@ use expected_cards::{
     alert, answer, audited, banned_alert, card_text, card_to, chat_post, entry_at, entry_refusals,
     entry_texts, facts_of, facts_section, join_card, known, limit_alert, line_card_to, log_entry,
     login_card, notice, notification, refusal_at, reply, said_card, steve_joined, titled,
-    unchecked_alert,
+    unchecked_alert, untitled, whole_text,
 };
 use game_lines::{
     ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,

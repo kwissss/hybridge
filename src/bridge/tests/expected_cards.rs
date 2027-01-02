@@ -252,6 +252,11 @@ pub(super) fn card_text(card: &Card) -> String {
     }
 }
 
+// The text of a card without a title, where a line of dashes stands for a divider.
+pub(super) fn whole_text(card: &Card) -> String {
+    card.sections.join("\n---\n")
+}
+
 // The facts of a card from `titled`, read back from their lines.
 pub(super) fn facts_of(card: &Card) -> Vec<(String, String)> {
     let mut facts: Vec<(String, String)> = Vec::new();
@@ -383,6 +388,10 @@ pub(super) fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
             Response::Card(card)
         },
     }
+}
+
+pub(super) fn untitled(text: &str, color: u32) -> Card {
+    Card::new(color, None, vec![text.into()], Vec::new())
 }
 
 pub(super) fn answer(title: &str, text: &str, color: u32) -> Card {
