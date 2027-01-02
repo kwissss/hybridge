@@ -5,8 +5,7 @@ use super::escaped_officer_names::admin_slash;
 use super::members_page::fetches;
 use super::mentioned_names::prefix;
 use super::moderation::{
-    MUTED, audit_at, deferred_privately, officer_slash, press, result, slash_interaction, submit,
-    title,
+    MUTED, deferred_privately, officer_slash, press, result, slash_interaction, submit, title,
 };
 use super::player_links::{MOJANG_STEVE, directory_knows, uuid_for};
 use super::*;
@@ -145,7 +144,7 @@ fn a_typed_uuid_that_mojang_does_not_name_runs_no_command() {
                 core.handle(mojang(status), now),
                 [
                     result(slash_interaction("t1"), &title(command), text, RED),
-                    audit_at(&title(command), &written, text, RED, 3),
+                    refusal_at(&written, text, Some(STEVE), 3),
                 ],
                 "{command} {status}"
             );
@@ -167,7 +166,7 @@ fn the_answer_and_the_audit_entry_have_the_name() {
         actions[..2],
         [
             result(slash_interaction("t1"), "Mute", MUTED, GREEN),
-            entry_at("Member muted", MUTED, GREEN, Some(STEVE), &facts, 3),
+            log_entry("", "Member muted", RED, Some(STEVE), &facts, 3),
         ]
     );
 }

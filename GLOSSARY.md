@@ -184,7 +184,7 @@ The Discord role that an alert pings when somebody must act.
 _Avoid_: Admin role (it opens the config), staff role
 
 **Audit entry**:
-A record in the log channel of one moderation command or one change on the `/config` panel: who did it, what it did, and how Hypixel replied.
+A record in the log channel of one moderation command, of one change on the `/config` panel, or of what the bridge did on its own, such as an auto-accept: what happened, to whom, and who or which feature did it.
 _Avoid_: Mod log, action log, audit log reason (the text beside a change in Discord's own audit log)
 
 **SkyBlock event**:

@@ -1,4 +1,6 @@
-use super::bans::{ban, banned_kick_audit, core_with_ban, steve, steve_a_member};
+use super::bans::{
+    ban, banned_kick_audit, banned_kick_refused, core_with_ban, steve, steve_a_member,
+};
 use super::join_requests::{JOINED, NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::members_page::{feed, officer_opens};
 use super::moderation::{KICKED, officer_slash};
@@ -45,11 +47,7 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
         without_saves(core.handle(steve(), now)),
         [
             steve_joined(),
-            alert(
-                AlertKind::BannedJoinKicked,
-                "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
-                RED
-            ),
+            banned_alert(AlertKind::BannedJoinKicked, "Steve", "griefing", 2),
             Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
             Action::SendInGame(format!("g kick {STEVE} griefing")),
         ]
@@ -59,11 +57,11 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
 #[test]
 fn the_kick_of_a_banned_player_who_joins_waits_for_its_answer_and_is_audited() {
     let cases = [
-        ("kicked", Some(KICKED), banned_kick_audit(KICKED, GREEN, 2)),
+        ("kicked", Some(KICKED), banned_kick_audit(2)),
         (
             "no answer",
             None,
-            banned_kick_audit("Hypixel did not answer.", YELLOW, 12),
+            banned_kick_refused("Hypixel did not answer.", 12),
         ),
     ];
     for (label, reply, expected) in cases {
@@ -91,17 +89,13 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
     let refusal = "You do not have permission to kick people from the guild!";
     assert_eq!(
         core.handle(line(refusal), kicked),
-        [banned_kick_audit(refusal, RED, 4)]
+        [banned_kick_refused(refusal, 4)]
     );
     let later = now + Duration::from_secs(60);
     assert_eq!(
         without_saves(core.handle(line(JOINED), later)),
         [
-            alert(
-                AlertKind::BannedJoinNotKicked,
-                "Steve joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
-                RED
-            ),
+            banned_alert(AlertKind::BannedJoinNotKicked, "Steve", "griefing", 62),
             steve_joined(),
             Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
         ]
@@ -130,11 +124,7 @@ fn a_banned_player_in_the_first_member_list_is_kicked_with_an_alert() {
         "{actions:?}"
     );
     let kicked = [
-        alert(
-            AlertKind::BannedJoinKicked,
-            "Steve is in the guild but is banned, so Hybridge kicks them. Reason: griefing",
-            RED,
-        ),
+        banned_alert(AlertKind::BannedJoinKicked, "Steve", "griefing", 2),
         Action::SendInGame(format!("g kick {STEVE} griefing")),
     ];
     let mut actions = core.handle(steve(), now);
@@ -171,10 +161,11 @@ fn a_banned_player_whom_the_directory_knows_is_kicked_at_the_first_member_list()
     let mut actions = feed(&mut core, steve_a_member(), now);
     actions.extend(sends_over_time(&mut core, Vec::new(), now));
     assert!(
-        actions.contains(&alert(
+        actions.contains(&banned_alert(
             AlertKind::BannedJoinKicked,
-            "Steve is in the guild but is banned, so Hybridge kicks them. Reason: griefing",
-            RED,
+            "Steve",
+            "griefing",
+            2
         )) && actions.contains(&Action::SendInGame(format!("g kick {STEVE} griefing"))),
         "{actions:?}"
     );
@@ -212,20 +203,17 @@ fn the_kick_of_a_banned_player_who_joins_is_cut_to_one_line_when_the_filter_grow
         without_saves(core.handle(steve(), now)),
         [
             steve_joined(),
-            alert(
-                AlertKind::BannedJoinKicked,
-                &format!(
-                    "Steve joined the guild but is banned, so Hybridge kicks them. Reason: {reason}"
-                ),
-                RED
-            ),
+            banned_alert(AlertKind::BannedJoinKicked, "Steve", &reason, 2),
             Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
             cut_kick(),
         ]
     );
-    let audited = format!("Banned: {reason}");
-    let facts = [("Player", "Steve"), ("Reason", audited.as_str())];
-    let audit = entry_at("Member kicked", KICKED, GREEN, Some(STEVE), &facts, 2);
+    let facts = [
+        ("Player", "Steve"),
+        ("By", "Ban list"),
+        ("Reason", reason.as_str()),
+    ];
+    let audit = log_entry("", "Member kicked", RED, Some(STEVE), &facts, 2);
     let actions = core.handle(line(KICKED), now);
     assert!(actions.contains(&audit), "{actions:?}");
 }
@@ -237,11 +225,7 @@ fn the_kick_of_a_banned_player_in_a_member_list_is_cut_to_one_line_when_the_filt
     let mut actions = feed(&mut core, steve_a_member(), now);
     actions.extend(core.handle(steve(), now));
     actions.extend(sends_over_time(&mut core, Vec::new(), now));
-    let alerted = alert(
-        AlertKind::BannedJoinKicked,
-        &format!("Steve is in the guild but is banned, so Hybridge kicks them. Reason: {reason}"),
-        RED,
-    );
+    let alerted = banned_alert(AlertKind::BannedJoinKicked, "Steve", &reason, 2);
     assert!(
         actions.contains(&alerted) && actions.contains(&cut_kick()),
         "{actions:?}"

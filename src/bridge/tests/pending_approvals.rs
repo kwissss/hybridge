@@ -62,12 +62,16 @@ fn a_restart_ends_each_kept_request() {
                 enabled: true,
                 pings: Vec::new(),
             },
-            entry_at(
-                "Demote",
-                "The bridge restarted, so the request ended.",
+            log_entry(
+                "⌨️",
+                "Request expired",
                 YELLOW,
                 Some(STEVE),
-                &[("Player", "Stevie"), ("By", "<@7>")],
+                &[
+                    ("Command", "/demote Steve"),
+                    ("By", "<@7>"),
+                    ("Reason", "The bridge restarted")
+                ],
                 0
             ),
             told(
@@ -100,12 +104,16 @@ fn the_restart_entry_of_a_request_without_a_uuid_shows_the_command() {
     ));
     let actions = core.handle(Event::Tick, Instant::now());
     assert!(
-        actions.contains(&entry_at(
-            "Kick",
-            "The bridge restarted, so the request ended.",
+        actions.contains(&log_entry(
+            "⌨️",
+            "Request expired",
             YELLOW,
             None,
-            &[("By", "<@7>"), ("Command", "/kick Bob spam")],
+            &[
+                ("Command", "/kick Bob spam"),
+                ("By", "<@7>"),
+                ("Reason", "The bridge restarted")
+            ],
             0
         )),
         "{actions:?}"

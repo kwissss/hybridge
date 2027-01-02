@@ -7,7 +7,6 @@ use super::next_rank_promotions::{answered, check, failed, outcome};
 use super::next_ranks::{asked, member_start, start};
 use super::own_permissions::NO_PERMISSIONS;
 use super::player_links::{link, press};
-use super::setting_entries::audits;
 use super::*;
 
 const RANK: &str = "link-message:rank";
@@ -68,13 +67,13 @@ fn check_my_rank_promotes_and_the_entry_names_the_member() {
     let promoted = "[MVP+] Alex was promoted from Member to Elite";
     let confirmed = core.handle(line(promoted), now + Duration::from_secs(5));
     assert_eq!(
-        audits(&confirmed),
-        [format!(
-            "{promoted}\n\
-             **Player:** Alex\n\
-             **By:** <@7>\n\
-             **Reason:** From Member to Elite, whose rule asks for SkyBlock level 200."
-        )]
+        entry_texts(&confirmed),
+        ["**Member promoted**\n\
+          **Player** · Alex\n\
+          **Before** · Member\n\
+          **After** · Elite\n\
+          **By** · Automatic ranks, asked by <@7>\n\
+          **Reason** · Elite asks for SkyBlock level 200."]
     );
 }
 

@@ -1,9 +1,8 @@
 use std::time::Instant;
 
 use super::answer_style::and_list;
-use super::audit_entries::{OwnAudited, moderation_entry};
+use super::audit_entries::{CommandEntry, RankMove};
 use super::auto_ranks::Promotion;
-use super::cards::GREEN;
 use super::commands::guild::{self, LineError, Reply};
 use super::commands::set_rank::SETRANK;
 use super::commands::{Definition, replies};
@@ -13,10 +12,12 @@ use super::requester::Caller;
 use super::shown_name::ShownName;
 use super::{Action, Core, PendingDemotion, PlayerUuid, Rank};
 
+const FEATURE: &str = "Automatic ranks";
+
 // An officer can give the member another rank while the line is out, and the line of that is
 // not the answer.
 struct AutoMove {
-    entry: OwnAudited,
+    entry: CommandEntry,
     uuid: PlayerUuid,
     to: Rank,
     demotion: bool,
@@ -50,7 +51,8 @@ impl EntryCommand for AutoMove {
         } else {
             core.rank_records.promotion_answered(self.uuid, &outcome);
         }
-        actions.extend(Box::new(self.entry).answered(core, outcome, now));
+        let entry = self.entry.answered(outcome, core.guild_ranks());
+        actions.push(Action::audit(entry));
         actions
     }
 }
@@ -63,19 +65,12 @@ fn auto_move(
     by: Option<Caller>,
     reason: String,
 ) -> AutoMove {
-    let done = match demotion {
-        true => "Member demoted",
-        false => "Member promoted",
+    let by = match by {
+        Some(caller) => format!("{FEATURE}, asked by {caller}"),
+        None => FEATURE.into(),
     };
     AutoMove {
-        entry: OwnAudited {
-            definition: &SETRANK,
-            titles: ("Automatic rank", done),
-            player: name.plain().to_string(),
-            uuid: Some(uuid),
-            by,
-            reason,
-        },
+        entry: CommandEntry::own(&SETRANK, name.plain(), to.as_str(), uuid, by, reason),
         uuid,
         to,
         demotion,
@@ -96,8 +91,7 @@ impl Core {
         let mut actions = Vec::new();
         for promotion in promotions {
             let reason = format!(
-                "From {} to {}, whose rule asks for {}.",
-                promotion.from,
+                "{} asks for {}.",
                 promotion.to,
                 and_list(&promotion.rule.conditions())
             );
@@ -147,11 +141,11 @@ impl Core {
     // For a demotion whose answer the bridge did not see.
     pub(super) fn demotion_entry(&self, demotion: &PendingDemotion) -> Action {
         let name = self.shown_name(&demotion.uuid);
-        let text = format!(
-            "{name} was demoted from {} to {}.",
-            demotion.from, demotion.to
-        );
-        let facts = [("Player", name.to_string()), ("Reason", demotion.reason())];
-        moderation_entry("Member demoted", &text, GREEN, Some(demotion.uuid), &facts)
+        let (from, to) = (demotion.from.clone(), demotion.to.clone());
+        let entry = (RankMove::Down)
+            .entry(Some(demotion.uuid), name, from, to)
+            .fact("By", FEATURE)
+            .fact("Reason", demotion.reason());
+        Action::audit(entry)
     }
 }

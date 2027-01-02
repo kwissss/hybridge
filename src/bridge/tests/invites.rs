@@ -2,7 +2,7 @@ use super::bans::{ban, steve};
 use super::join_requests::JOINED;
 use super::members_page::BRIDGE_ACCOUNT;
 use super::moderation::{
-    OFFICER, audit, deferred_privately, officer_slash, refused, result, slash_interaction,
+    OFFICER, deferred_privately, officer_slash, refused, result, slash_interaction,
 };
 use super::old_name_bridge::{Bridge, NEW_NAME, guild_of, kept};
 use super::*;
@@ -40,30 +40,10 @@ fn the_join_card(actions: Vec<Action>) -> Vec<Action> {
 }
 
 // The audit entry of an officer's invite, with the head once the player directory knows them.
-fn invite_entry(player: &str, uuid: Option<PlayerUuid>, reply: &str, color: u32) -> Action {
-    invite_entry_at(player, uuid, reply, color, 2)
-}
-
-fn invite_entry_at(
-    player: &str,
-    uuid: Option<PlayerUuid>,
-    reply: &str,
-    color: u32,
-    at: u64,
-) -> Action {
-    let title = if color == GREEN {
-        "Player invited"
-    } else {
-        "Invite"
-    };
-    entry_at(
-        title,
-        reply,
-        color,
-        uuid,
-        &[("Player", player), ("By", "<@7>")],
-        at,
-    )
+fn invite_entry(player: &str, uuid: Option<PlayerUuid>) -> Action {
+    let icon = if uuid.is_some() { "" } else { "📨" };
+    let facts = [("Player", player), ("By", "<@7>")];
+    log_entry(icon, "Player invited", GREEN, uuid, &facts, 2)
 }
 
 #[test]
@@ -156,6 +136,11 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             "Steve" => STEVE,
             _ => members_page::BRIDGE_ACCOUNT,
         };
+        let facts = [("Player", player), ("By", "<@7>")];
+        let entry = match color {
+            GREEN => log_entry("", "Player invited", GREEN, Some(uuid), &facts, 12),
+            _ => refusal_at(&format!("/invite {player}"), reply, Some(uuid), 12),
+        };
         assert_eq!(
             invite(&mut core, player, now),
             [
@@ -168,7 +153,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
             core.handle(line(answer), now)[..2],
             [
                 result(slash_interaction("t1"), "Invite", reply, color),
-                invite_entry_at(player, Some(uuid), reply, color, 12),
+                entry,
             ],
             "{label}"
         );
@@ -205,7 +190,7 @@ fn inviting_a_member_or_a_banned_player_sends_nothing_and_says_why() {
             without_saves(invite(&mut core, "steve", now)),
             [
                 refused("Invite", reply),
-                invite_entry("Steve", Some(STEVE), reply, RED),
+                refusal_at("/invite Steve", reply, Some(STEVE), 2),
             ],
             "{label}"
         );
@@ -235,7 +220,7 @@ fn an_invite_waits_for_the_uuid_and_an_unknown_name_sends_nothing() {
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
             result(slash_interaction("t1"), "Invite", reply, RED),
-            invite_entry("NoSuchPlayer123", None, reply, RED),
+            refusal_at("/invite NoSuchPlayer123", reply, None, 2),
         ]
     );
 }
@@ -332,7 +317,7 @@ fn an_invite_goes_out_unchecked_when_mojang_cannot_answer() {
             core.handle(line(INVITED), now)[..2],
             [
                 result(slash_interaction("t1"), "Invite", reply, GREEN),
-                invite_entry("steve", None, reply, GREEN),
+                invite_entry("steve", None),
             ],
             "{label}"
         );
@@ -371,7 +356,7 @@ fn an_officer_invites_with_the_prefix_and_hears_the_outcome_in_the_channel() {
         core.handle(line(INVITED), now)[..2],
         [
             in_channel(answer("Invite", reply, GREEN)),
-            invite_entry("Steve", Some(STEVE), reply, GREEN),
+            invite_entry("Steve", Some(STEVE)),
         ]
     );
 }
@@ -384,7 +369,7 @@ fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
         without_saves(core.handle(prefix_invite("steve", &[OFFICER_ROLE]), now)),
         [
             in_channel(answer("Invite", reply, RED)),
-            invite_entry("Steve", Some(STEVE), reply, RED),
+            refusal_at("/invite Steve", reply, Some(STEVE), 2),
         ]
     );
     let (mut core, now) = ready_core();
@@ -399,7 +384,7 @@ fn an_invite_with_the_prefix_refuses_in_the_channel_after_the_checks() {
         core.handle(fetched_with_limit(fetch, 404, unknown, None), now),
         [
             in_channel(answer("Invite", reply, RED)),
-            invite_entry("steve", None, reply, RED),
+            refusal_at("/invite steve", reply, None, 2),
         ]
     );
 }
@@ -412,7 +397,7 @@ fn a_non_officer_is_refused_and_the_game_never_sees_the_invite() {
         core.handle(prefix_invite("Steve", &[]), now),
         [
             in_channel(answer("Not allowed", text, RED)),
-            audit("Invite", "/invite Steve", text, RED),
+            refusal_at("/invite Steve", text, Some(STEVE), 2),
         ]
     );
     assert_eq!(sends_over_time(&mut core, vec![], now), []);

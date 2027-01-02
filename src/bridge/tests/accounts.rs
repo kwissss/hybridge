@@ -446,12 +446,18 @@ fn an_admin_force_links_and_replaces_both_old_links() {
             Action::LogPlayer(player_logs::unlinked(7, player_logs::named(ALEX, "Alex"))),
             Action::LogPlayer(player_logs::unlinked(8, player_logs::named(STEVE, "Steve"))),
             Action::LogPlayer(player_logs::linked(7, player_logs::named(STEVE, "Steve"))),
-            entry(
-                "Force link",
-                text,
+            log_entry(
+                "",
+                "Account linked",
                 GREEN,
-                None,
-                &[("By", "<@3>"), ("Command", "/forcelink <@7> Steve")]
+                Some(STEVE),
+                &[
+                    ("Player", "Steve"),
+                    ("Member", "<@7>"),
+                    ("Replaces", "Alex (<@7>), Steve (<@8>)"),
+                    ("By", "<@3>")
+                ],
+                2
             ),
         ]
     );

@@ -30,8 +30,8 @@ impl PendingDemotion {
         };
         let needed = top(self.needed);
         format!(
-            "From {} to {}, because {} asks for a Coleweight place in {needed}, and {why}.",
-            self.from, self.to, self.from
+            "{} asks for a Coleweight place in {needed}, and {why}.",
+            self.from
         )
     }
 }

@@ -3,11 +3,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::asking::Asking;
-use super::cards::GREEN;
 use super::member_list::Membership;
 use super::member_searches::discord_username;
 use super::questions::{Question, Read};
-use super::{Action, Card, CardHead, Cause, Core, Link, MemberSearch, Part, PlayerUuid};
+use super::{Action, Cause, Core, Link, MemberSearch, Part, PlayerUuid};
 
 const NAME_KEPT: Duration = Duration::from_secs(7 * 24 * 3600);
 
@@ -264,16 +263,12 @@ impl Core {
     // member never hears about.
     fn auto_link(&mut self, link: Link) -> Vec<Action> {
         let mut actions = vec![self.link_notices.add(link.clone())];
-        let player = self.link_name(&link);
-        let text = format!(
-            "<@{}> is linked to {player}, because {player}'s Hypixel profile names their Discord account.",
-            link.discord
+        actions.extend(self.make_link(link.clone()).0);
+        let reason = format!(
+            "{}'s Hypixel profile names their Discord account.",
+            self.link_name(&link)
         );
-        let head = CardHead::Thumbnail(link.uuid);
-        let uuid = link.uuid;
-        actions.extend(self.make_link(link).0);
-        let entry = Card::entry(GREEN, Some(head), "Auto-link", &text, &[], uuid.as_str());
-        actions.push(Action::audit(entry));
+        actions.push(self.linked_entry(&link, &[], "Auto-link", &reason));
         actions
     }
 }

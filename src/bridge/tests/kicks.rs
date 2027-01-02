@@ -9,9 +9,10 @@ use super::rank_limits::slash_as;
 use super::*;
 
 // The audit entry of the kick of Steve for spam.
-fn steve_kick(title: &str, reply: &str, color: u32, at: u64) -> Action {
-    let facts = [("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")];
-    entry_at(title, reply, color, Some(STEVE), &facts, at)
+// The entry of a kick of Steve that did not run, because nobody confirmed it.
+fn kick_ended(header: &str, at: u64) -> Action {
+    let facts = [("Command", "/kick Steve spam"), ("By", "<@7>")];
+    log_entry("⌨️", header, YELLOW, Some(STEVE), &facts, at)
 }
 
 #[test]
@@ -84,7 +85,14 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         without_last_seen(after_the_wait(&mut core, line(KICKED), now)),
         [
             result(modal_interaction(), "Kick", KICKED, GREEN),
-            steve_kick("Member kicked", KICKED, GREEN, 3),
+            log_entry(
+                "",
+                "Member kicked",
+                RED,
+                Some(STEVE),
+                &[("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")],
+                3
+            ),
             card_to(
                 GUILD_CHANNEL,
                 notification(
@@ -99,14 +107,13 @@ fn a_kick_runs_only_after_the_officer_confirms() {
 
 #[test]
 fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
-    let expired = "Nobody confirmed it within a minute.";
     let (mut core, now) = ranked_core_with(ranked_kept());
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     assert_eq!(
         core.handle(press("cancel:600", "b1"), now),
         [
             updated(answer("Kick", "Cancelled.", YELLOW)),
-            steve_kick("Kick", "Cancelled before it ran.", YELLOW, 3),
+            kick_ended("Command cancelled", 3),
         ]
     );
     let gone = updated(answer(
@@ -128,7 +135,7 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
                 "This confirmation expired. Run /kick again.",
                 RED
             )),
-            steve_kick("Kick", expired, YELLOW, 63),
+            kick_ended("Command expired", 63),
         ]
     );
 
@@ -138,7 +145,7 @@ fn a_cancelled_or_expired_kick_sends_nothing_but_leaves_an_audit_entry() {
     assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(59)), []);
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(60)),
-        [steve_kick("Kick", expired, YELLOW, 63)]
+        [kick_ended("Command expired", 63)]
     );
 }
 
@@ -167,13 +174,13 @@ fn a_kick_is_refused_when_the_filter_grows_its_reason_while_it_waits_for_the_pla
     );
     core.handle(panel_press("text:relay.filtered_words", &["x"], "p2"), now);
     let text = "The reason is too long.";
-    let facts = [("Player", "Steve"), ("By", "<@7>"), ("Reason", &reason)];
+    let command = format!("/kick Steve {reason}");
     assert_eq!(
         core.handle(steve(), now),
         [
             steve_stored(),
             result(slash_interaction("t1"), "Kick", text, RED),
-            entry("Kick", text, RED, Some(STEVE), &facts),
+            refusal_at(&command, text, Some(STEVE), 2),
         ]
     );
 }
@@ -191,16 +198,10 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
         core.handle(line(refusal), now),
         [
             result(modal_interaction(), "Kick", refusal, RED),
-            entry_at(
-                "Kick",
+            refusal_at(
+                "/kick TIDEWATERRRRRRRR test",
                 refusal,
-                RED,
                 Some(members_page::BRIDGE_ACCOUNT),
-                &[
-                    ("Player", "TIDEWATERRRRRRRR"),
-                    ("By", "<@7>"),
-                    ("Reason", "test")
-                ],
                 3
             ),
         ]
@@ -227,7 +228,7 @@ fn confirmed_kick(queued: bool) -> (Core, Instant) {
 fn failed_kick(reply: &str, at: u64) -> [Action; 2] {
     [
         result(modal_interaction(), "Kick", reply, RED),
-        steve_kick("Kick", reply, RED, at),
+        refusal_at("/kick Steve spam", reply, Some(STEVE), at),
     ]
 }
 

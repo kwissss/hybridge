@@ -35,19 +35,25 @@ fn edited_panel(actions: &[Action]) -> &Panel {
 }
 
 // The audit entry of the purge's kick of Alex or Bob, `at` seconds after the start.
-pub(super) fn kick_audit(player: &str, reply: &str, color: u32, at: u64) -> Action {
-    let title = if color == GREEN {
-        "Member kicked"
-    } else {
-        "Kick"
-    };
+pub(super) fn kick_audit(player: &str, at: u64) -> Action {
     let uuid = if player == "Alex" { ALEX } else { BOB };
     let facts = [
         ("Player", player),
-        ("By", "<@7>"),
+        ("By", "Purge, started by <@7>"),
         ("Reason", "Did not meet the stay conditions"),
     ];
-    entry_at(title, reply, color, Some(uuid), &facts, at)
+    log_entry("", "Member kicked", RED, Some(uuid), &facts, at)
+}
+
+pub(super) fn kick_refused(player: &str, reason: &str, at: u64) -> Action {
+    let uuid = if player == "Alex" { ALEX } else { BOB };
+    let command = format!("/kick {player} Did not meet the stay conditions");
+    let facts = [
+        ("Command", command.as_str()),
+        ("By", "Purge, started by <@7>"),
+        ("Reason", reason),
+    ];
+    log_entry("❌", "Command refused", RED, Some(uuid), &facts, at)
 }
 
 #[test]
@@ -75,10 +81,7 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
     );
     let later = now + Duration::from_secs(6);
     let actions = core.handle(line(ALEX_KICKED), later);
-    assert!(
-        actions.contains(&kick_audit("Alex", ALEX_KICKED, GREEN, 16)),
-        "{actions:?}"
-    );
+    assert!(actions.contains(&kick_audit("Alex", 16)), "{actions:?}");
     assert!(
         actions.contains(&card_to(
             GUILD_CHANNEL,
@@ -98,10 +101,7 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
     );
     let last = later + Duration::from_secs(6);
     let actions = core.handle(line(BOB_KICKED), last);
-    assert!(
-        actions.contains(&kick_audit("Bob", BOB_KICKED, GREEN, 22)),
-        "{actions:?}"
-    );
+    assert!(actions.contains(&kick_audit("Bob", 22)), "{actions:?}");
     let panel = edited_panel(&actions);
     assert!(
         text(panel).ends_with("Kicked 2 of 2 members."),
@@ -141,10 +141,7 @@ fn stop_ends_the_kicks_after_the_one_that_already_went_out() {
         [("Back", "cfg:900:area:members_topic", Style::Secondary)]
     );
     let actions = core.handle(line(ALEX_KICKED), later);
-    assert!(
-        actions.contains(&kick_audit("Alex", ALEX_KICKED, GREEN, 16)),
-        "{actions:?}"
-    );
+    assert!(actions.contains(&kick_audit("Alex", 16)), "{actions:?}");
     assert!(text(edited_panel(&actions)).ends_with("Stopped. Kicked 1 of 2 members."));
     assert_eq!(sends_over_time(&mut core, actions, later), []);
 }
@@ -156,7 +153,7 @@ fn a_kick_without_an_answer_is_audited_and_the_next_one_follows() {
     sends_over_time(&mut core, actions, now);
     let actions = core.handle(Event::Tick, now + Duration::from_secs(11));
     assert!(
-        actions.contains(&kick_audit("Alex", "Hypixel did not answer.", YELLOW, 21)),
+        actions.contains(&kick_refused("Alex", "Hypixel did not answer.", 21)),
         "{actions:?}"
     );
     let later = now + Duration::from_secs(12);
@@ -221,10 +218,7 @@ fn the_kicks_stop_when_their_panel_closes() {
     );
     let later = closed + Duration::from_secs(1);
     let actions = core.handle(line(BOB_KICKED), later);
-    assert!(
-        actions.contains(&kick_audit("Bob", BOB_KICKED, GREEN, 611)),
-        "{actions:?}"
-    );
+    assert!(actions.contains(&kick_audit("Bob", 611)), "{actions:?}");
     assert_eq!(sends_over_time(&mut core, actions, later), []);
     let opened = admin_opens(&mut core, later);
     assert!(

@@ -104,18 +104,7 @@ fn an_invites_rank_that_no_game_line_can_name_fails_at_once_and_sends_nothing() 
     core.handle(line(INVITED), now + Duration::from_secs(6));
     let joined = now + Duration::from_secs(60);
     let actions = core.handle(line(JOINED), joined);
-    let failed = entry_at(
-        "Set Rank",
-        "That is not a valid rank name. Steve keeps the guild's default rank. Give Co-Leader with /setrank.",
-        RED,
-        Some(STEVE),
-        &[
-            ("Player", "Steve"),
-            ("Invited by", "<@7>"),
-            ("Rank", "Co-Leader"),
-        ],
-        73,
-    );
+    let failed = rank_refused("Co-Leader", "That is not a valid rank name.", 73);
     assert!(actions.contains(&failed), "{actions:?}");
     assert_eq!(sends_over_time(&mut core, actions, joined), []);
 }
@@ -127,18 +116,16 @@ fn audits(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
-fn rank_audit(reply: &str, color: u32, at: u64) -> Action {
-    let title = if color == GREEN {
-        "Rank changed"
-    } else {
-        "Set Rank"
-    };
+fn rank_refused(rank: &str, reason: &str, at: u64) -> Action {
+    let command = format!("/setrank Steve {rank}");
+    let to_do = format!("Give {rank} with /setrank.");
     let facts = [
-        ("Player", "Steve"),
-        ("Invited by", "<@7>"),
-        ("Rank", "Veteran"),
+        ("Command", command.as_str()),
+        ("By", "<@7>"),
+        ("Reason", reason),
+        ("What to do", to_do.as_str()),
     ];
-    entry_at(title, reply, color, Some(STEVE), &facts, at)
+    log_entry("❌", "Command refused", RED, Some(STEVE), &facts, at)
 }
 
 // An officer invited Steve with Veteran, Hypixel took the invite, and Steve joined.
@@ -157,16 +144,15 @@ fn the_audit_entry_and_the_join_card_name_the_rank() {
     let (mut core, now) = listed_core(linked_officer());
     core.handle(officer_slash("invite", &["Steve", "veteran"], "t1"), now);
     sends_over_time(&mut core, vec![], now);
-    let reply = "Invited Steve, who has 5m to accept.";
     assert_eq!(
         audits(core.handle(line(INVITED), now + Duration::from_secs(6))),
-        [entry_at(
+        [log_entry(
+            "",
             "Player invited",
-            reply,
             GREEN,
             Some(STEVE),
             &[("Player", "Steve"), ("By", "<@7>"), ("Rank", "Veteran")],
-            19,
+            19
         )]
     );
     let joined = now + Duration::from_secs(60);
@@ -187,31 +173,27 @@ fn the_audit_entry_and_the_join_card_name_the_rank() {
 fn the_answer_to_the_rank_after_the_join_is_audited() {
     let promoted = "[VIP] Steve was promoted from Member to Veteran";
     let refused = "Your guild rank does not have permission to use this!";
+    let given = [
+        ("Player", "Steve"),
+        ("Before", "Member"),
+        ("After", "Veteran"),
+        ("By", "<@7>"),
+    ];
     let cases = [
         (
             "research: given",
             Some(promoted),
-            rank_audit(promoted, GREEN, 74),
+            log_entry("", "Member promoted", GREEN, Some(STEVE), &given, 74),
         ),
         (
             "refused",
             Some(refused),
-            rank_audit(
-                "Your guild rank does not have permission to use this! Steve keeps the guild's \
-                 default rank. Give Veteran with /setrank.",
-                RED,
-                74,
-            ),
+            rank_refused("Veteran", refused, 74),
         ),
         (
             "no answer",
             None,
-            rank_audit(
-                "Hypixel did not answer. Steve keeps the guild's default rank. Give Veteran with \
-                 /setrank.",
-                YELLOW,
-                84,
-            ),
+            rank_refused("Veteran", "Hypixel did not answer.", 84),
         ),
     ];
     for (label, hypixel, audit) in cases {

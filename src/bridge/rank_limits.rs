@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use super::cards::RED;
 use super::commands::demote::DEMOTE;
 use super::commands::guild::RankChange;
 use super::commands::{Level, failure_card};
@@ -46,7 +45,7 @@ impl Core {
         let answer = self.answer_officer(reply, failure_card(action.definition.title, text));
         answer
             .into_iter()
-            .chain([action.audit(text, RED)])
+            .chain([action.refused_entry(text)])
             .collect()
     }
 

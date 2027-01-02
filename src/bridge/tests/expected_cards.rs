@@ -33,6 +33,110 @@ pub(super) fn audited(card: Card) -> Action {
     }
 }
 
+// The space after the icon of a log entry.
+pub(super) const GAP: &str = "\u{2002}";
+
+// A card of the log channel: the header with its icon, if any, the facts, and the small line with
+// the player's UUID and the time, `at` seconds after the tests' wall start. Without the list of
+// head emojis, an entry about a player has no head.
+pub(super) fn log_card(
+    icon: &str,
+    header: &str,
+    color: u32,
+    player: Option<PlayerUuid>,
+    facts: &[(&str, &str)],
+    at: u64,
+) -> Card {
+    let icon = match icon {
+        "" => String::new(),
+        icon => format!("{icon}{GAP}"),
+    };
+    let time = format!("<t:{}:f>", 1_700_000_000 + at);
+    let small = match player {
+        Some(uuid) => format!("-# {uuid} · {time}"),
+        None => format!("-# {time}"),
+    };
+    Card::new(
+        color,
+        None,
+        vec![format!("{icon}**{header}**"), facts_section(facts), small],
+        Vec::new(),
+    )
+}
+
+pub(super) fn log_entry(
+    icon: &str,
+    header: &str,
+    color: u32,
+    player: Option<PlayerUuid>,
+    facts: &[(&str, &str)],
+    at: u64,
+) -> Action {
+    audited(log_card(icon, header, color, player, facts, at))
+}
+
+pub(super) fn log_alert(kind: AlertKind, card: Card) -> Action {
+    Action::Alert {
+        channel: Some(LOG_CHANNEL),
+        kind,
+        role: None,
+        card,
+    }
+}
+
+// The entry about a command of the officer with the ID 7 that Hypixel or Hybridge refused.
+pub(super) fn refusal_at(
+    command: &str,
+    reason: &str,
+    player: Option<PlayerUuid>,
+    at: u64,
+) -> Action {
+    let facts = [("Command", command), ("By", "<@7>"), ("Reason", reason)];
+    log_entry("❌", "Command refused", RED, player, &facts, at)
+}
+
+// The alert about the officer with the ID 7, such as for a limit of `3 kicks`.
+pub(super) fn limit_alert(
+    command: &str,
+    limit: &str,
+    player: Option<PlayerUuid>,
+    at: u64,
+) -> Action {
+    let limit = format!("{limit} in 24 hours");
+    let facts = [
+        ("Command", command),
+        ("By", "<@7>"),
+        ("Limit", limit.as_str()),
+    ];
+    let card = log_card("❌", "Daily limit reached", RED, player, &facts, at);
+    log_alert(AlertKind::DailyLimit, card)
+}
+
+// The alert about the banned player with Steve's UUID.
+pub(super) fn banned_alert(kind: AlertKind, player: &str, reason: &str, at: u64) -> Action {
+    let to_do = "Ask the Guild Master to add the Kick Members permission to the bridge account's rank. Or ask a member with Change ranks to move the bridge account to a rank that has it.";
+    let mut facts = vec![("Player", player), ("Reason of the ban", reason)];
+    if kind == AlertKind::BannedJoinNotKicked {
+        facts.push(("What to do", to_do));
+    }
+    let card = log_card(
+        "",
+        "Banned player in the guild",
+        RED,
+        Some(STEVE),
+        &facts,
+        at,
+    );
+    log_alert(kind, card)
+}
+
+pub(super) fn unchecked_alert(player: &str, error: &str) -> Action {
+    let to_do = "Look for the player under Bans in /config. If they are banned, kick them.";
+    let facts = [("Player", player), ("Error", error), ("What to do", to_do)];
+    let card = log_card("❌", "Ban check failed", RED, None, &facts, 2);
+    log_alert(AlertKind::BanCheckFailed, card)
+}
+
 // An audit entry in one section beside the player's head: the title, the text, a labeled line
 // for each fact, and the footer with the player's UUID and the time, `at` seconds after the
 // tests' wall start.
@@ -67,17 +171,6 @@ pub(super) fn entry_at(
         sections: vec![lines.join("\n")],
         buttons: Vec::new(),
     })
-}
-
-// An audit entry 2 seconds after the start, when the ready core takes its first command.
-pub(super) fn entry(
-    title: &str,
-    text: &str,
-    color: u32,
-    player: Option<PlayerUuid>,
-    facts: &[(&str, &str)],
-) -> Action {
-    entry_at(title, text, color, player, facts, 2)
 }
 
 pub(super) fn card_to(channel: NonZeroU64, card: Card) -> Action {
@@ -120,16 +213,25 @@ pub(super) fn facts_section(facts: &[(&str, &str)]) -> String {
     lines.join("\n")
 }
 
-// The title and the first line under it of each audit entry, for tables of refusals.
+// The command and the reason of each entry, for tables of refusals.
 pub(super) fn entry_refusals(actions: &[Action]) -> Vec<(String, String)> {
-    actions
-        .iter()
+    (actions.iter())
         .filter_map(|action| match action {
-            Action::Audit { card, .. } => {
-                let mut lines = card.sections.first()?.lines();
-                let title = lines.next()?.trim_matches('*').to_string();
-                Some((title, lines.next().unwrap_or_default().to_string()))
-            }
+            Action::Audit { card, .. } => Some(facts_of(card)),
+            _ => None,
+        })
+        .map(|facts| match &facts[..] {
+            [(_, command), _, (_, reason)] => (command.clone(), reason.clone()),
+            _ => panic!("{facts:?}"),
+        })
+        .collect()
+}
+
+// The header and the facts of each entry, without its small line.
+pub(super) fn entry_texts(actions: &[Action]) -> Vec<String> {
+    (actions.iter())
+        .filter_map(|action| match action {
+            Action::Audit { card, .. } => Some(card.sections[..2].join("\n")),
             _ => None,
         })
         .collect()

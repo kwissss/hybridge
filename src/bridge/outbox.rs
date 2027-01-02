@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::log_entry::small_line;
 use super::{Action, Core, Interaction, MemberSync, routes};
 
 impl Core {
@@ -35,18 +36,23 @@ impl Core {
     }
 
     // The core knows the channels and the server, so it addresses what the adapter does for it,
-    // and it stamps the time on the footer of each audit entry.
+    // and it puts the icon and the time on each log entry.
     fn address(&self, actions: &mut [Action], now: Instant) {
         for action in actions {
             match action {
-                Action::Alert { channel, .. } => {
+                Action::Alert { channel, card, .. } => {
                     *channel = self.access().log_channel();
+                    self.put_icon(card);
+                    if small_line(card).is_some() {
+                        card.stamp(self.wall_time(now));
+                    }
                 }
                 // The entry of a move already names the old server's log channel.
                 Action::Audit { channel, card } => {
                     if channel.is_none() {
                         *channel = self.access().log_channel();
                     }
+                    self.put_icon(card);
                     card.stamp(self.wall_time(now));
                 }
                 Action::SyncRoles(MemberSync { server, .. })

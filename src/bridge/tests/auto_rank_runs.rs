@@ -81,13 +81,19 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
         .iter()
         .filter(|action| matches!(action, Action::Audit { .. }))
         .collect();
-    let reason = "From Member to Elite, whose rule asks for 200 days in the guild.";
-    let facts = [("Player", "Alex"), ("Reason", reason)];
+    let reason = "Elite asks for 200 days in the guild.";
+    let facts = [
+        ("Player", "Alex"),
+        ("Before", "Member"),
+        ("After", "Elite"),
+        ("By", "Automatic ranks"),
+        ("Reason", reason),
+    ];
     assert_eq!(
         audits,
-        [&entry_at(
+        [&log_entry(
+            "",
             "Member promoted",
-            promoted,
             GREEN,
             Some(ALEX),
             &facts,
@@ -121,7 +127,7 @@ fn a_promotion_to_a_rank_that_no_game_line_can_name_fails_at_once_and_sends_noth
     let (mut core, now, started) = logged_in(on(rules));
     let (later, ended) = read_list(&mut core, started, now, list);
     let failed = ended.iter().any(|action| {
-        matches!(action, Action::Audit { card, .. } if card.sections[0].contains("That is not a valid rank name."))
+        matches!(action, Action::Audit { card, .. } if card.sections[1].contains("That is not a valid rank name."))
     });
     assert!(failed, "{ended:?}");
     assert_eq!(sends_over_time(&mut core, ended, later), []);

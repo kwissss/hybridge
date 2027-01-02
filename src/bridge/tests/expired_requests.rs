@@ -4,7 +4,7 @@ use super::invites::INVITED;
 use super::join_requests::{
     CARD, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, edits, request_posted, without_key,
 };
-use super::moderation::{audit_at, button_interaction, officer_slash, press, result};
+use super::moderation::{button_interaction, officer_slash, press, result};
 use super::*;
 
 pub(super) const EXPIRY: Duration = Duration::from_secs(300);
@@ -116,7 +116,7 @@ fn the_button_invites_the_player_as_the_slash_command_does() {
         core.handle(line(INVITED), now + Duration::from_secs(5))[..2],
         [
             result(button_interaction("b1"), "Invite", reply, GREEN),
-            entry_at("Player invited", reply, GREEN, Some(STEVE), &facts, 307),
+            log_entry("", "Player invited", GREEN, Some(STEVE), &facts, 307),
         ]
     );
 }
@@ -136,7 +136,7 @@ fn a_member_without_the_permission_cannot_invite_with_the_button() {
                 interaction: button_interaction("b1"),
                 response: Response::PrivateCard(answer("Not allowed", text, RED)),
             },
-            audit_at("Invite", "/invite Steve", text, RED, 302),
+            refusal_at("/invite Steve", text, Some(STEVE), 302),
         ]
     );
 }

@@ -159,7 +159,7 @@ fn every_command_that_gives_a_rank_keeps_to_the_officers_rank_limit() {
                 assert_eq!(actions[..1], [refused(guild_title(name), text)], "{label}");
                 assert_eq!(
                     entry_refusals(&actions),
-                    [(guild_title(name).to_string(), text.to_string())],
+                    [(format!("/{name} {}", arguments.join(" ")), text.to_string())],
                     "{label}"
                 );
             }
@@ -268,7 +268,7 @@ fn a_kick_a_mute_and_a_ban_keep_to_the_officers_rank_limit() {
         assert_eq!(actions[..1], [refused(title, text)], "/{name}");
         assert_eq!(
             entry_refusals(&actions),
-            [(title.to_string(), text.to_string())],
+            [(format!("/{name} {}", arguments.join(" ")), text.to_string())],
             "/{name}"
         );
     }

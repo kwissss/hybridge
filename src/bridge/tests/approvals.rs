@@ -86,19 +86,14 @@ pub(super) fn told_to_wait(title: &str) -> Action {
 }
 
 // The audit entry of an action on Steve that a second officer approved.
-pub(super) fn approved_entry(
-    title: &str,
-    reply: &str,
-    player: Option<PlayerUuid>,
-    reason: &str,
-    at: u64,
-) -> Action {
-    let mut facts = vec![("Player", "Steve"), ("By", "<@7>")];
-    if !reason.is_empty() {
-        facts.push(("Reason", reason));
-    }
-    facts.push(("Approved by", "<@9>"));
-    entry_at(title, reply, GREEN, player, &facts, at)
+pub(super) fn approved_kick(reason: &str, at: u64) -> Action {
+    let facts = [
+        ("Player", "Steve"),
+        ("By", "<@7>"),
+        ("Approved by", "<@9>"),
+        ("Reason", reason),
+    ];
+    log_entry("", "Member kicked", RED, Some(STEVE), &facts, at)
 }
 
 #[test]
@@ -130,6 +125,13 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
             Action::SendInGame(format!("g demote {STEVE}")),
         ]
     );
+    let facts = [
+        ("Player", "Steve"),
+        ("Before", "Officer"),
+        ("After", "Member"),
+        ("By", "<@7>"),
+        ("Approved by", "<@9>"),
+    ];
     assert_eq!(
         without_last_seen(core.handle(line(DEMOTED), now))[..2],
         [
@@ -137,7 +139,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
                 interaction: button_interaction("b9"),
                 card: answer("Demote", DEMOTED, GREEN)
             },
-            approved_entry("Member demoted", DEMOTED, Some(STEVE), "", 4),
+            log_entry("", "Member demoted", RED, Some(STEVE), &facts, 4),
         ]
     );
 }
@@ -198,21 +200,6 @@ pub(super) fn told(text: &str) -> Action {
     }
 }
 
-pub(super) fn audit_of(title: &str, command: &str, reply: &str, color: u32) -> Action {
-    entry(
-        title,
-        reply,
-        color,
-        None,
-        &[("By", "<@7>"), ("Command", command)],
-    )
-}
-
-fn steve_entry(title: &str, reply: &str, color: u32, at: u64) -> Action {
-    let facts = [("Player", "Steve"), ("By", "<@7>")];
-    entry_at(title, reply, color, Some(STEVE), &facts, at)
-}
-
 #[test]
 fn an_officer_whose_roles_cannot_use_the_command_cannot_answer_its_request() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
@@ -260,7 +247,18 @@ fn a_denied_request_tells_the_officer_who_asked() {
                 "b9",
                 Response::UpdateCard(answer("Demote", "<@9> denied /demote Steve.", RED))
             ),
-            steve_entry("Demote", "Denied by <@9>.", RED, 2),
+            log_entry(
+                "❌",
+                "Request denied",
+                RED,
+                Some(STEVE),
+                &[
+                    ("Command", "/demote Steve"),
+                    ("By", "<@7>"),
+                    ("Denied by", "<@9>")
+                ],
+                2
+            ),
             told("<@9> denied your request for /demote Steve."),
         ]
     );
@@ -317,10 +315,16 @@ fn a_request_ends_unanswered_after_24_hours() {
                 "b9",
                 Response::UpdateCard(answer("Approval", "This request ended.", RED))
             ),
-            steve_entry(
-                "Demote",
-                "Nobody approved it within 24 hours.",
+            log_entry(
+                "⌨️",
+                "Request expired",
                 YELLOW,
+                Some(STEVE),
+                &[
+                    ("Command", "/demote Steve"),
+                    ("By", "<@7>"),
+                    ("Reason", "Nobody approved it within 24 hours")
+                ],
                 86_402
             ),
             told("Nobody approved your request for /demote Steve within 24 hours."),
