@@ -116,7 +116,7 @@ fn the_button_invites_the_player_as_the_slash_command_does() {
         core.handle(line(INVITED), now + Duration::from_secs(5))[..2],
         [
             result(button_interaction("b1"), "Invite", reply, GREEN),
-            log_entry("", "Player invited", GREEN, Some(STEVE), &facts, 307),
+            log_entry("📨", "Player invited", GREEN, Some(STEVE), &facts, 307),
         ]
     );
 }

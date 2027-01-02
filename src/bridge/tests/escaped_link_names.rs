@@ -119,7 +119,7 @@ fn a_force_link_escapes_the_names_in_its_answer_and_audit_entry() {
     let answered = core.handle(mojang(STEVE_K), now);
     assert_eq!(first_card(&answered), format!("**Force link**\n{text}"));
     assert!(
-        answered.contains(&log_entry("", "Account linked", GREEN, linked, &facts, 2)),
+        answered.contains(&log_entry("🔗", "Account linked", GREEN, linked, &facts, 2)),
         "{answered:?}"
     );
 }
@@ -212,7 +212,7 @@ fn the_answers_and_the_audit_entry_about_another_members_link_escape_the_name() 
         ("By", "Link code"),
     ];
     let linked = Some(uuid_for(STEVE_K));
-    let audit = log_entry("", "Account linked", GREEN, linked, &facts, 2);
+    let audit = log_entry("🔗", "Account linked", GREEN, linked, &facts, 2);
     assert!(moved.contains(&audit), "{moved:?}");
 }
 

@@ -166,7 +166,7 @@ fn the_answer_and_the_audit_entry_have_the_name() {
         actions[..2],
         [
             result(slash_interaction("t1"), "Mute", MUTED, GREEN),
-            log_entry("", "Member muted", RED, Some(STEVE), &facts, 3),
+            log_entry("🗨️", "Member muted", RED, Some(STEVE), &facts, 3),
         ]
     );
 }

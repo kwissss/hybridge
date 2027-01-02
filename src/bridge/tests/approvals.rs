@@ -93,7 +93,7 @@ pub(super) fn approved_kick(reason: &str, at: u64) -> Action {
         ("Approved by", "<@9>"),
         ("Reason", reason),
     ];
-    log_entry("", "Member kicked", RED, Some(STEVE), &facts, at)
+    log_entry("👢", "Member kicked", RED, Some(STEVE), &facts, at)
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn an_officers_demote_waits_for_a_second_officer_who_approves_it() {
                 interaction: button_interaction("b9"),
                 card: answer("Demote", DEMOTED, GREEN)
             },
-            log_entry("", "Member demoted", RED, Some(STEVE), &facts, 4),
+            log_entry("📈", "Member demoted", RED, Some(STEVE), &facts, 4),
         ]
     );
 }

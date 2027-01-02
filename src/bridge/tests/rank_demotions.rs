@@ -100,7 +100,7 @@ fn the_line_of_an_automatic_demotion_settles_it_without_a_rank_hold() {
     assert_eq!(pending(&confirmed), [(vec![], vec![CARL])]);
     assert_eq!(
         entry_texts(&confirmed),
-        ["**Member demoted**\n\
+        ["📈\u{2002}**Member demoted**\n\
           **Player** · Carl\n\
           **Before** · Elite\n\
           **After** · Member\n\
@@ -199,7 +199,7 @@ fn a_demotion_that_hypixel_made_during_a_restart_settles_with_the_member_list() 
     assert_eq!(pending(&listed), [(vec![], vec![CARL])]);
     assert_eq!(
         entry_texts(&listed),
-        ["**Member demoted**\n\
+        ["📈\u{2002}**Member demoted**\n\
           **Player** · Carl\n\
           **Before** · Elite\n\
           **After** · Member\n\

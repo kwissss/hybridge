@@ -68,7 +68,7 @@ fn check_my_rank_promotes_and_the_entry_names_the_member() {
     let confirmed = core.handle(line(promoted), now + Duration::from_secs(5));
     assert_eq!(
         entry_texts(&confirmed),
-        ["**Member promoted**\n\
+        ["📈\u{2002}**Member promoted**\n\
           **Player** · Alex\n\
           **Before** · Member\n\
           **After** · Elite\n\

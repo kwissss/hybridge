@@ -30,6 +30,9 @@ pub(super) struct OfficerAction {
     // As the officer wrote it, until the player directory gives its spelling.
     pub(super) player: String,
     pub(super) lookup: Lookup,
+    // The UUID that the bridge knew for the player when the officer asked, for the log entry of an
+    // action that stops before the lookup.
+    pub(super) named: Option<PlayerUuid>,
     // Empty for an action other than a kick or a ban.
     pub(super) reason: String,
     // The length of a mute.
@@ -147,6 +150,7 @@ impl OfficerAction {
             command: commands::written(definition, arguments).into(),
             player: arguments.first().cloned().unwrap_or_default(),
             lookup: Lookup::NotNeeded(None),
+            named: None,
             reason: String::new(),
             length: None,
             limit: None,

@@ -211,7 +211,7 @@ fn a_check_of_another_member_promotes_that_member_and_the_entry_names_who_asked(
         assert_eq!(
             entry_texts(&confirmed),
             [format!(
-                "**Member promoted**\n\
+                "📈\u{2002}**Member promoted**\n\
                  **Player** · Alex\n\
                  **Before** · Member\n\
                  **After** · Elite\n\

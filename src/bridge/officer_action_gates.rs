@@ -56,6 +56,7 @@ impl Core {
         OfficerAction {
             limit: definition.limit.filter(|_| level < Level::Admin),
             approval: self.approval(definition, level),
+            named: self.named_player_uuid(definition, arguments),
             ..OfficerAction::new(definition, arguments, officer, work)
         }
     }

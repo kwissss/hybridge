@@ -100,7 +100,7 @@ impl Core {
         let most = plural(u64::from(most), limit.name());
         let answer = format!("You reached your daily limit of {most}.{next}");
         let entry = LogEntry::new(Mark::Error, "Daily limit reached", RED)
-            .uuid(action.player_uuid())
+            .uuid(action.logged_uuid())
             .fact("Command", &action.command)
             .fact("By", format!("<@{officer}>"))
             .fact("Limit", format!("{most} in 24 hours"));

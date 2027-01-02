@@ -167,7 +167,7 @@ impl EntryCommand for InviteRank {
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
         let failed = !matches!(outcome, Outcome::Answered(_));
         let to_do = failed.then(|| format!("Give {} with /setrank.", self.rank));
-        let entry = self.entry.answered(outcome, core.guild_ranks());
+        let entry = self.entry.outcome_entry(outcome, core.guild_ranks());
         vec![Action::audit(entry.fact_if("What to do", to_do))]
     }
 }

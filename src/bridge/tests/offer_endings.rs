@@ -22,7 +22,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
         core.handle(line(JOINED), later),
         [
             log_entry(
-                "",
+                "✅",
                 "Join request accepted",
                 GREEN,
                 Some(STEVE),

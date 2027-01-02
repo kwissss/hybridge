@@ -42,7 +42,7 @@ pub(super) fn kick_audit(player: &str, at: u64) -> Action {
         ("By", "Purge, started by <@7>"),
         ("Reason", "Did not meet the stay conditions"),
     ];
-    log_entry("", "Member kicked", RED, Some(uuid), &facts, at)
+    log_entry("👢", "Member kicked", RED, Some(uuid), &facts, at)
 }
 
 pub(super) fn kick_refused(player: &str, reason: &str, at: u64) -> Action {

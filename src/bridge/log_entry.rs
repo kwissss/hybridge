@@ -6,8 +6,8 @@ use super::{Card, Core, Mark, PlayerUuid};
 
 // An entry or an alert of the log channel, in the three parts of docs/standards/discord-messages.md:
 // the header, the facts in the order in which they come, and the small line. Its card goes into
-// `Action::audit` or `Action::alert`, and the core adds the icon and the time of the event before
-// the card leaves.
+// `Action::audit` or `Action::alert`, and the core adds the time of the event, and the head or the
+// icon once the card leaves.
 pub(super) struct LogEntry {
     icon: Mark,
     header: &'static str,
@@ -30,8 +30,8 @@ impl LogEntry {
         }
     }
 
-    // For an entry about a player. The head takes the place of the icon when the UUID is known, and
-    // the small line has the UUID.
+    // For an entry about a player. The head takes the place of the icon when there is one, and the
+    // small line has the UUID.
     pub(super) fn about(mut self, player: Option<PlayerUuid>) -> Self {
         self.head = player;
         self.uuid(player)
@@ -63,11 +63,7 @@ impl LogEntry {
 
 impl From<LogEntry> for Card {
     fn from(entry: LogEntry) -> Self {
-        let icon = match entry.head {
-            Some(_) => String::new(),
-            None => icon_place(entry.icon),
-        };
-        let header = format!("{icon}**{}**", entry.header);
+        let header = format!("{}**{}**", icon_place(entry.icon), entry.header);
         let uuid = (entry.uuid).map_or_else(String::new, |uuid| uuid.to_string());
         let mut card =
             Card::new(entry.color, entry.head, vec![header], Vec::new()).with_facts(entry.facts);
@@ -90,13 +86,17 @@ pub(super) fn small_line(card: &mut Card) -> Option<&mut String> {
 }
 
 impl Core {
-    pub(super) fn put_icon(&self, card: &mut Card) {
+    // The icon stands in for a head that is missing.
+    pub(super) fn put_icon(&self, card: &mut Card, has_head: bool) {
         let Some(header) = card.sections.first_mut() else {
             return;
         };
         for icon in Mark::ALL {
             if let Some(rest) = header.strip_prefix(&icon_place(icon)) {
-                *header = format!("{}{HEAD_GAP}{rest}", self.mark(icon));
+                *header = match has_head {
+                    true => rest.into(),
+                    false => format!("{}{HEAD_GAP}{rest}", self.mark(icon)),
+                };
                 return;
             }
         }

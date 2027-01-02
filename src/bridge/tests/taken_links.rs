@@ -198,7 +198,7 @@ fn a_code_that_takes_the_link_of_another_member_writes_one_audit_entry() {
             ("Replaces", links),
             ("By", "Link code"),
         ];
-        log_entry("", "Account linked", GREEN, Some(STEVE), &facts, 2)
+        log_entry("🔗", "Account linked", GREEN, Some(STEVE), &facts, 2)
     };
     // The bridge doesn't know the name of Alex.
     let both = format!("Steve (<@7>), {ALEX} (<@8>)");

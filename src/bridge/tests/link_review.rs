@@ -74,7 +74,7 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
         third[1..],
         [
             log_entry(
-                "",
+                "🔗",
                 "Account linked",
                 GREEN,
                 Some(lanternmoth),

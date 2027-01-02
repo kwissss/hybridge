@@ -92,7 +92,7 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
     assert_eq!(
         audits,
         [&log_entry(
-            "",
+            "📈",
             "Member promoted",
             GREEN,
             Some(ALEX),

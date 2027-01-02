@@ -60,7 +60,7 @@ impl CommandEntry {
         }
     }
 
-    pub(super) fn answered(&self, outcome: Outcome, ranks: &GuildRanks) -> LogEntry {
+    pub(super) fn outcome_entry(&self, outcome: Outcome, ranks: &GuildRanks) -> LogEntry {
         match outcome {
             Outcome::Answered(reply) => self.worked(&reply, ranks),
             refused => self.refused(&refused.reply().0.to_string()),
@@ -130,11 +130,8 @@ impl EntryCommand for CommandEntry {
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
-        vec![Action::audit(CommandEntry::answered(
-            &self,
-            outcome,
-            core.guild_ranks(),
-        ))]
+        let entry = self.outcome_entry(outcome, core.guild_ranks());
+        vec![Action::audit(entry)]
     }
 }
 
@@ -209,14 +206,24 @@ fn rank_change(reply: &str, ranks: &GuildRanks) -> Option<(RankMove, Rank, Rank)
     Some((change, from, to))
 }
 
+// The argument of another command, such as the guild of /join, can have the name of a player.
+fn names_player(definition: &Definition) -> bool {
+    (definition.arguments.first())
+        .is_some_and(|argument| matches!(argument.kind, Kind::Player | Kind::GuildMember))
+}
+
 impl OfficerAction {
+    pub(super) fn logged_uuid(&self) -> Option<PlayerUuid> {
+        (self.player_uuid().or(self.named)).filter(|_| names_player(self.definition))
+    }
+
     fn log_entry(&self) -> CommandEntry {
         let officer = format!("<@{}>", self.officer.asker.id);
         CommandEntry {
             definition: self.definition,
             command: self.command.clone(),
             player: self.player.clone(),
-            uuid: self.player_uuid(),
+            uuid: self.logged_uuid(),
             by: match self.of_purge {
                 true => format!("Purge, started by {officer}"),
                 false => officer,
@@ -256,7 +263,7 @@ impl OfficerAction {
             until: self.length.map(|length| at + length),
             ..self.log_entry()
         };
-        Action::audit(entry.answered(outcome, ranks))
+        Action::audit(entry.outcome_entry(outcome, ranks))
     }
 
     // The reason is Discord text.
@@ -311,15 +318,12 @@ impl Core {
         Action::audit(refused(&written, &format!("<@{by}>"), reason).uuid(player))
     }
 
-    fn named_player_uuid(
+    pub(super) fn named_player_uuid(
         &self,
         definition: &Definition,
         arguments: &[String],
     ) -> Option<PlayerUuid> {
-        let (kind, named) = (&definition.arguments.first()?.kind, arguments.first()?);
-        if !matches!(kind, Kind::Player | Kind::GuildMember) {
-            return None;
-        }
+        let named = (arguments.first()).filter(|_| names_player(definition))?;
         if let Some(uuid) = typed_uuid(definition, arguments) {
             return Some(uuid);
         }

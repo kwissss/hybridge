@@ -88,7 +88,7 @@ fn a_profile_that_names_a_server_member_makes_the_link_the_audit_entry_and_the_n
     let notices = Action::Save(Part::LinkNotices(vec![steve.clone()]));
     assert!(linked.contains(&notices), "{linked:?}");
     let audit = log_entry(
-        "",
+        "🔗",
         "Account linked",
         GREEN,
         Some(STEVE),

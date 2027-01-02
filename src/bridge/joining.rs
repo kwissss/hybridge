@@ -387,6 +387,6 @@ impl EntryCommand for BannedKick {
             core.bans.kicking.remove(&uuid);
         }
         core.bans.kick_missed |= core.kick_waits_for_guild();
-        EntryCommand::answered(Box::new(self.0), core, outcome, now)
+        Box::new(self.0).answered(core, outcome, now)
     }
 }

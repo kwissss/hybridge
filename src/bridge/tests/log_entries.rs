@@ -43,14 +43,14 @@ fn a_command_that_worked_has_a_header_and_facts_of_its_own() {
             "mute",
             &["Steve", "1h"],
             MUTED,
-            ("", "Member muted", RED, Some(STEVE)),
+            ("🗨️", "Member muted", RED, Some(STEVE)),
             &[player, by, until],
         ),
         (
             "unmute",
             &["Steve"],
             "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve",
-            ("", "Member unmuted", GREEN, Some(STEVE)),
+            ("🗨️", "Member unmuted", GREEN, Some(STEVE)),
             &[player, by],
         ),
         (
@@ -71,28 +71,28 @@ fn a_command_that_worked_has_a_header_and_facts_of_its_own() {
             "promote",
             &["Steve"],
             "[VIP] Steve was promoted from Member to Officer",
-            ("", "Member promoted", GREEN, Some(STEVE)),
+            ("📈", "Member promoted", GREEN, Some(STEVE)),
             &[player, member, officer, by],
         ),
         (
             "demote",
             &["Steve"],
             "[VIP] Steve was demoted from Officer to Member",
-            ("", "Member demoted", RED, Some(STEVE)),
+            ("📈", "Member demoted", RED, Some(STEVE)),
             &[player, was_officer, now_member, by],
         ),
         (
             "setrank",
             &["Steve", "Officer"],
             "[VIP] Steve was promoted from Member to Officer",
-            ("", "Member promoted", GREEN, Some(STEVE)),
+            ("📈", "Member promoted", GREEN, Some(STEVE)),
             &[player, member, officer, by],
         ),
         (
             "setrank",
             &["Steve", "Member"],
             "[VIP] Steve was demoted from Officer to Member",
-            ("", "Member demoted", RED, Some(STEVE)),
+            ("📈", "Member demoted", RED, Some(STEVE)),
             &[player, was_officer, now_member, by],
         ),
         (
@@ -232,25 +232,68 @@ fn a_command_that_did_not_work_is_refused_with_the_reason_and_the_error_icon() {
     }
 }
 
-// The head is on the way for 3 seconds, and the entry keeps the time of the mute.
+// The head is on the way for 3 seconds or doesn't come, and the entry keeps the time of the mute.
 #[test]
 fn an_entry_that_waits_for_the_head_has_the_time_of_its_event() {
-    let (mut core, now) = ranked_core_with(ranked_kept());
-    core.handle(listed(&[]), now);
-    core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now);
-    assert_eq!(entries(core.handle(line(MUTED), now)), []);
-    let later = now + Duration::from_secs(3);
-    let posted = entries(core.handle(uploaded(STEVE, Some(UPLOADED)), later));
     let facts = [
         ("Player", "Steve"),
         ("By", "<@7>"),
         ("Until", "<t:1700003603:f>"),
     ];
     let head = head(STEVE, UPLOADED);
-    let head = head.trim_end();
+    for (after, event, before) in [
+        (3, uploaded(STEVE, Some(UPLOADED)), head.trim_end()),
+        (3, uploaded(STEVE, None), "🗨️"),
+        (5, Event::Tick, "🗨️"),
+    ] {
+        let (mut core, now) = ranked_core_with(ranked_kept());
+        core.handle(listed(&[]), now);
+        core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now);
+        assert_eq!(entries(core.handle(line(MUTED), now)), []);
+        let later = now + Duration::from_secs(after);
+        assert_eq!(
+            entries(core.handle(event, later)),
+            [log_entry(
+                before,
+                "Member muted",
+                RED,
+                Some(STEVE),
+                &facts,
+                3
+            )]
+        );
+    }
+}
+
+// The limit stops the command before the bridge looks the player up.
+#[test]
+fn a_command_over_the_limit_has_the_uuid_that_the_bridge_knows() {
+    let none = settings().with_mute_limit(Some(0));
+    let (mut core, now) = ranked_core_with((none, ranked_kept()));
+    let refused = core.handle(officer_slash("mute", &["Steve", "1h"], "t1"), now);
+    let text = "You reached your daily limit of 0 mutes. Ask an admin to raise it.";
     assert_eq!(
-        posted,
-        [log_entry(head, "Member muted", RED, Some(STEVE), &facts, 3)]
+        entries(refused),
+        [
+            refusal_at("/mute Steve 1h", text, Some(STEVE), 3),
+            limit_alert("/mute Steve 1h", "0 mutes", Some(STEVE), 3),
+        ]
+    );
+}
+
+#[test]
+fn a_guild_with_the_name_of_a_player_gets_no_uuid() {
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    core.handle(slash_as("join", &["Steve"], &[ADMIN_ROLE]), now);
+    let late = core.handle(Event::Tick, now + Duration::from_secs(10));
+    assert_eq!(
+        entries(late),
+        [refusal_at(
+            "/join Steve",
+            "Hypixel did not answer.",
+            None,
+            13
+        )]
     );
 }
 

@@ -144,6 +144,11 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
         ),
     ];
     for (button, game_line, title, done, color, facts, reply) in rows {
+        let icon = if button == "unmute" {
+            "🗨️"
+        } else {
+            "📈"
+        };
         let (mut core, now) = ranked_core_with(ranked_kept());
         let later = steve_picked(&mut core, now);
         let pressed = officer_presses(&mut core, button, later);
@@ -159,7 +164,7 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
             "{button}"
         );
         assert!(
-            answered.contains(&log_entry("", done, color, Some(STEVE), facts, 12)),
+            answered.contains(&log_entry(icon, done, color, Some(STEVE), facts, 12)),
             "{button}: {answered:?}"
         );
     }
@@ -313,7 +318,7 @@ fn a_kick_from_the_card_asks_on_the_card_for_the_confirmation_and_the_name() {
     );
     assert!(
         answered.contains(&log_entry(
-            "",
+            "👢",
             "Member kicked",
             RED,
             Some(STEVE),

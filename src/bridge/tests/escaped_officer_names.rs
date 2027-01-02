@@ -33,7 +33,7 @@ fn an_officers_answer_and_audit_entry_escape_the_reply() {
         core.handle(line(answer), now)[..2],
         [
             result(slash_interaction("t1"), "Invite", reply, GREEN),
-            log_entry("", "Player invited", GREEN, Some(STEVE), &facts, 2),
+            log_entry("📨", "Player invited", GREEN, Some(STEVE), &facts, 2),
         ]
     );
 }

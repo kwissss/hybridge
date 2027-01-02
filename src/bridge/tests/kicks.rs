@@ -8,7 +8,6 @@ use super::player_links::steve_stored;
 use super::rank_limits::slash_as;
 use super::*;
 
-// The audit entry of the kick of Steve for spam.
 // The entry of a kick of Steve that did not run, because nobody confirmed it.
 fn kick_ended(header: &str, at: u64) -> Action {
     let facts = [("Command", "/kick Steve spam"), ("By", "<@7>")];
@@ -86,7 +85,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         [
             result(modal_interaction(), "Kick", KICKED, GREEN),
             log_entry(
-                "",
+                "👢",
                 "Member kicked",
                 RED,
                 Some(STEVE),

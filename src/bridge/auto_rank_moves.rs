@@ -51,7 +51,7 @@ impl EntryCommand for AutoMove {
         } else {
             core.rank_records.promotion_answered(self.uuid, &outcome);
         }
-        let entry = self.entry.answered(outcome, core.guild_ranks());
+        let entry = self.entry.outcome_entry(outcome, core.guild_ranks());
         actions.push(Action::audit(entry));
         actions
     }

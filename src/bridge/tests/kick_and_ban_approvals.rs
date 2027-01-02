@@ -178,7 +178,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
             },
             Action::Save(Part::Bans(vec![ban])),
             log_entry(
-                "",
+                "🚫",
                 "Player banned",
                 RED,
                 Some(STEVE),

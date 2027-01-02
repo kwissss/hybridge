@@ -41,9 +41,8 @@ fn the_join_card(actions: Vec<Action>) -> Vec<Action> {
 
 // The audit entry of an officer's invite, with the head once the player directory knows them.
 fn invite_entry(player: &str, uuid: Option<PlayerUuid>) -> Action {
-    let icon = if uuid.is_some() { "" } else { "📨" };
     let facts = [("Player", player), ("By", "<@7>")];
-    log_entry(icon, "Player invited", GREEN, uuid, &facts, 2)
+    log_entry("📨", "Player invited", GREEN, uuid, &facts, 2)
 }
 
 #[test]
@@ -138,7 +137,7 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
         };
         let facts = [("Player", player), ("By", "<@7>")];
         let entry = match color {
-            GREEN => log_entry("", "Player invited", GREEN, Some(uuid), &facts, 12),
+            GREEN => log_entry("📨", "Player invited", GREEN, Some(uuid), &facts, 12),
             _ => refusal_at(&format!("/invite {player}"), reply, Some(uuid), 12),
         };
         assert_eq!(

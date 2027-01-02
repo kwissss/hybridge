@@ -327,7 +327,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
         actions[1..],
         [
             log_entry(
-                "",
+                "🔗",
                 "Account linked",
                 GREEN,
                 Some(lanternmoth),

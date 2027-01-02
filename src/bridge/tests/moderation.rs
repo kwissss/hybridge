@@ -101,7 +101,6 @@ pub(super) fn result(interaction: Interaction, title: &str, reply: &str, color: 
     }
 }
 
-// The audit entry of a command that stopped before it found its player.
 #[test]
 fn mute_runs_in_game_and_answers_with_hypixels_reply() {
     let (mut core, now) = ranked_core_with(ranked_kept());
@@ -119,7 +118,7 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
         [
             result(slash_interaction("t1"), "Mute", MUTED, GREEN),
             log_entry(
-                "",
+                "🗨️",
                 "Member muted",
                 RED,
                 Some(STEVE),
@@ -259,7 +258,7 @@ fn setrank_runs_and_names_the_officer() {
         [
             result(slash_interaction("t1"), "Set Rank", PROMOTED, GREEN),
             log_entry(
-                "",
+                "📈",
                 "Member promoted",
                 GREEN,
                 Some(STEVE),

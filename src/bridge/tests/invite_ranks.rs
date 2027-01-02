@@ -147,7 +147,7 @@ fn the_audit_entry_and_the_join_card_name_the_rank() {
     assert_eq!(
         audits(core.handle(line(INVITED), now + Duration::from_secs(6))),
         [log_entry(
-            "",
+            "📨",
             "Player invited",
             GREEN,
             Some(STEVE),
@@ -183,7 +183,7 @@ fn the_answer_to_the_rank_after_the_join_is_audited() {
         (
             "research: given",
             Some(promoted),
-            log_entry("", "Member promoted", GREEN, Some(STEVE), &given, 74),
+            log_entry("📈", "Member promoted", GREEN, Some(STEVE), &given, 74),
         ),
         (
             "refused",

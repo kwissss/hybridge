@@ -447,7 +447,7 @@ fn an_admin_force_links_and_replaces_both_old_links() {
             Action::LogPlayer(player_logs::unlinked(8, player_logs::named(STEVE, "Steve"))),
             Action::LogPlayer(player_logs::linked(7, player_logs::named(STEVE, "Steve"))),
             log_entry(
-                "",
+                "🔗",
                 "Account linked",
                 GREEN,
                 Some(STEVE),

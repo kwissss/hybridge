@@ -247,9 +247,16 @@ fn an_invite_by_mention_gives_the_rank_and_answers_with_the_name() {
 #[test]
 fn the_audit_entry_of_an_officers_command_has_the_name() {
     let invited = "Invited Steve, who has 5m to accept.";
-    for (command, title, done, game, text) in [
-        ("invite", "Invite", "Player invited", INVITED, invited),
-        ("accept", "Accept", "Join request accepted", JOINED, JOINED),
+    for (command, title, icon, done, game, text) in [
+        ("invite", "Invite", "📨", "Player invited", INVITED, invited),
+        (
+            "accept",
+            "Accept",
+            "✅",
+            "Join request accepted",
+            JOINED,
+            JOINED,
+        ),
     ] {
         for age in [DAY, 15 * DAY] {
             let (mut core, now) = settled_core_with(linked(age));
@@ -263,7 +270,7 @@ fn the_audit_entry_of_an_officers_command_has_the_name() {
                 [
                     result(slash_interaction("t1"), title, text, GREEN),
                     log_entry(
-                        "",
+                        icon,
                         done,
                         GREEN,
                         Some(STEVE),

@@ -187,6 +187,10 @@ _Avoid_: Admin role (it opens the config), staff role
 A record in the log channel of one moderation command, of one change on the `/config` panel, or of what the bridge did on its own, such as an auto-accept: what happened, to whom, and who or which feature did it.
 _Avoid_: Mod log, action log, audit log reason (the text beside a change in Discord's own audit log)
 
+**Log entry**:
+The form of an audit entry or an alert in the log channel: a header, the facts, and a small line with the time.
+_Avoid_: Log line (a line of the bridge's own logs on stdout)
+
 **SkyBlock event**:
 A new mayor, or an event of the SkyBlock calendar, such as a Spooky Festival, a Dark Auction, or the opening of the vote for the mayor.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core), competition (the guild's own, for Coleweight)

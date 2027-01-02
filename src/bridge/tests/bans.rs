@@ -31,7 +31,7 @@ fn ban_audit(reason: &str, ends: &str) -> Action {
         ("Until", ends),
         ("Reason", reason),
     ];
-    log_entry("", "Player banned", RED, Some(STEVE), &facts, 2)
+    log_entry("🚫", "Player banned", RED, Some(STEVE), &facts, 2)
 }
 
 fn confirm_buttons(id: u64) -> Vec<Button> {
@@ -285,7 +285,7 @@ fn unban_audit() -> Action {
         ("By", "<@7>"),
         ("Reason of the ban", "spam"),
     ];
-    log_entry("", "Ban lifted", GREEN, Some(STEVE), &facts, 2)
+    log_entry("✅", "Ban lifted", GREEN, Some(STEVE), &facts, 2)
 }
 
 #[test]
@@ -400,7 +400,7 @@ pub(super) fn banned_kick_audit(at: u64) -> Action {
         ("By", "Ban list"),
         ("Reason", "griefing"),
     ];
-    log_entry("", "Member kicked", RED, Some(STEVE), &facts, at)
+    log_entry("👢", "Member kicked", RED, Some(STEVE), &facts, at)
 }
 
 pub(super) fn banned_kick_refused(reason: &str, at: u64) -> Action {
@@ -421,7 +421,7 @@ fn a_timed_ban_ends_with_one_audit_entry() {
         vec![
             Action::Save(Part::Bans(vec![])),
             log_entry(
-                "",
+                "✅",
                 "Ban ended",
                 GREEN,
                 Some(STEVE),

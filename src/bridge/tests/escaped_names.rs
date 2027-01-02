@@ -109,7 +109,7 @@ fn the_audit_entry_of_a_purge_kick_escapes_the_reply() {
         ("By", "Purge, started by <@7>"),
         ("Reason", "Did not meet the stay conditions"),
     ];
-    let audit = log_entry("", "Member kicked", RED, Some(ALEX), &facts, 16);
+    let audit = log_entry("👢", "Member kicked", RED, Some(ALEX), &facts, 16);
     let later = now + Duration::from_secs(6);
     let actions = core.handle(line(kicked), later);
     assert!(actions.contains(&audit), "{actions:?}");
@@ -141,7 +141,7 @@ fn the_kick_of_a_banned_player_who_joins_escapes_the_alert_and_the_audit_entry()
         ("By", "Ban list"),
         ("Reason", "griefing"),
     ];
-    let audit = log_entry("", "Member kicked", RED, Some(STEVE), &facts, 2);
+    let audit = log_entry("👢", "Member kicked", RED, Some(STEVE), &facts, 2);
     let actions = core.handle(line(kicked), now);
     assert!(actions.contains(&audit), "{actions:?}");
 }

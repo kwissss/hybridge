@@ -213,7 +213,7 @@ fn the_kick_of_a_banned_player_who_joins_is_cut_to_one_line_when_the_filter_grow
         ("By", "Ban list"),
         ("Reason", reason.as_str()),
     ];
-    let audit = log_entry("", "Member kicked", RED, Some(STEVE), &facts, 2);
+    let audit = log_entry("👢", "Member kicked", RED, Some(STEVE), &facts, 2);
     let actions = core.handle(line(KICKED), now);
     assert!(actions.contains(&audit), "{actions:?}");
 }

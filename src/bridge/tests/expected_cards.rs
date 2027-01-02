@@ -36,9 +36,9 @@ pub(super) fn audited(card: Card) -> Action {
 // The space after the icon of a log entry.
 pub(super) const GAP: &str = "\u{2002}";
 
-// A card of the log channel: the header with its icon, if any, the facts, and the small line with
+// A card of the log channel: the header with its icon or head, the facts, and the small line with
 // the player's UUID and the time, `at` seconds after the tests' wall start. Without the list of
-// head emojis, an entry about a player has no head.
+// head emojis, an entry about a player has its icon.
 pub(super) fn log_card(
     icon: &str,
     header: &str,
@@ -47,10 +47,6 @@ pub(super) fn log_card(
     facts: &[(&str, &str)],
     at: u64,
 ) -> Card {
-    let icon = match icon {
-        "" => String::new(),
-        icon => format!("{icon}{GAP}"),
-    };
     let time = format!("<t:{}:f>", 1_700_000_000 + at);
     let small = match player {
         Some(uuid) => format!("-# {uuid} · {time}"),
@@ -59,7 +55,11 @@ pub(super) fn log_card(
     Card::new(
         color,
         None,
-        vec![format!("{icon}**{header}**"), facts_section(facts), small],
+        vec![
+            format!("{icon}{GAP}**{header}**"),
+            facts_section(facts),
+            small,
+        ],
         Vec::new(),
     )
 }
@@ -120,7 +120,7 @@ pub(super) fn banned_alert(kind: AlertKind, player: &str, reason: &str, at: u64)
         facts.push(("What to do", to_do));
     }
     let card = log_card(
-        "",
+        "🚫",
         "Banned player in the guild",
         RED,
         Some(STEVE),

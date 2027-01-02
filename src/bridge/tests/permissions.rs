@@ -52,7 +52,7 @@ fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix
         [
             result(slash_interaction("t1"), "Invite", reply, GREEN),
             log_entry(
-                "",
+                "📨",
                 "Player invited",
                 GREEN,
                 Some(STEVE),

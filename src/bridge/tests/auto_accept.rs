@@ -29,7 +29,7 @@ pub(super) fn accept_audit(player: &str, reason: &str, at: u64) -> Action {
         ("By", "Auto-accept"),
         ("Reason", reason),
     ];
-    log_entry("", "Join request accepted", GREEN, Some(uuid), &facts, at)
+    log_entry("✅", "Join request accepted", GREEN, Some(uuid), &facts, at)
 }
 
 pub(super) fn accept_refused(player: &str, reason: &str, at: u64) -> Action {
