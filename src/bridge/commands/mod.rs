@@ -41,6 +41,7 @@ mod eight_ball;
 pub(super) mod essence;
 mod events;
 mod faction;
+mod fairy_souls;
 mod fetchur;
 pub(super) mod fire_sale;
 mod fishing;
@@ -201,6 +202,7 @@ const COMMANDS: &[Definition] = &[
     trees::TREES,
     forge::FORGE,
     fetchur::FETCHUR,
+    fairy_souls::FAIRY_SOULS,
     coleweight::COLEWEIGHT,
     coleweight_top::COLEWEIGHT_TOP,
     competition::COMPETITION,

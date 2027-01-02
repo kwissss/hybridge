@@ -272,6 +272,7 @@ fn the_stored_words_stay_as_released() {
             "trees",
             "forge",
             "fetchur",
+            "fairysouls",
             "coleweight",
             "coleweighttop",
             "competition",

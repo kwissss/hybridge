@@ -36,7 +36,7 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
 const SKYBLOCK: &str = "SkyBlock commands are !level, !sb, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !pb, !kuudra, !lastrun, !trophyfish, !essence, and !purse. For more, use !help skyblock 2.";
 const SKYBLOCK_2: &str = "SkyBlock commands are !networth, !museum, !collection, !sack, !deaths, !kills, !damage, !ap, !diana, !dragons, !gifts, !chocolate, !pet, !dojo, !faction, !rift, and !fishing. For more, use !help skyblock 3.";
 const SKYBLOCK_3: &str = "SkyBlock commands are !minions, !garden, !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, and !forge. For more, use !help skyblock 4.";
-const SKYBLOCK_4: &str = "SkyBlock commands are !fetchur, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, !bz, and !ah.";
+const SKYBLOCK_4: &str = "SkyBlock commands are !fetchur, !fairysouls, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, !bz, and !ah.";
 const GUILD: &str = "Guild commands are !online, !seen, !guildof, !guild, !gexp, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str =
     "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, and !calc.";
@@ -172,11 +172,11 @@ fn help_in_the_game_says_what_is_off() {
         ),
         (
             "!help skyblock 3",
-            "SkyBlock commands are !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, !forge, !fetchur, and !mayor. For more, use !help skyblock 4.",
+            "SkyBlock commands are !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, !forge, and !fetchur. For more, use !help skyblock 4.",
         ),
         (
             "!help skyblock 4",
-            "SkyBlock commands are !nextmayor, !events, !bingo, !firesale, !weather, and !bz.",
+            "SkyBlock commands are !fairysouls, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, and !bz.",
         ),
     ] {
         assert_eq!(answer_in_game(off.clone(), typed), expected, "{typed}");
@@ -277,7 +277,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
 }
 
 // Each command with the names that work with the prefix, but that no help text shows.
-const OTHER_NAMES: [(&str, &[&str]); 21] = [
+const OTHER_NAMES: [(&str, &[&str]); 22] = [
     ("skills", &["oskill", "osk"]),
     ("lastrun", &["currentdungeon", "currentkuudra"]),
     ("trophyfish", &["trophy", "trophyfishing", "tfish"]),
@@ -300,6 +300,7 @@ const OTHER_NAMES: [(&str, &[&str]); 21] = [
     ("safari", &["critter", "critters"]),
     ("hotm", &["mining"]),
     ("corpses", &["mineshaft", "mineshafts"]),
+    ("fairysouls", &["fairysoul"]),
     ("guildof", &["gof"]),
     ("guild", &["g"]),
     ("nextrank", &["rank", "rankcheck"]),
@@ -362,7 +363,7 @@ fn the_longest_list_of_help_fits_in_the_game() {
         .with_coleweight(true)
         .with_coleweight_leaderboards(true);
     let third = "SkyBlock commands are !minions, !garden, !jacob, !safari, !shards, !traps, !powder, !hotm, !nucleus, !scatha, !corpses, !commissions, !ores, !fossils, !hotf, !trees, and !forge. For more, use !help skyblock 4.";
-    let last = "SkyBlock commands are !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, !bz, and !ah.";
+    let last = "SkyBlock commands are !fetchur, !fairysouls, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bingo, !firesale, !weather, !bz, and !ah.";
     for (typed, expected) in [
         ("!help skyblock", SKYBLOCK),
         ("!help skyblock 2", SKYBLOCK_2),
