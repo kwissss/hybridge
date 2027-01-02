@@ -120,7 +120,7 @@ fn mobs(total: u64) -> Value {
 
 // Each command with the member of a day ago, the one of now, and the text in a bridge channel. The
 // line in the game is the same without the bold.
-pub(super) fn commands() -> [(&'static str, Value, Value, &'static str); 19] {
+pub(super) fn commands() -> [(&'static str, Value, Value, &'static str); 20] {
     [
         (
             "!scatha",
@@ -179,6 +179,12 @@ pub(super) fn commands() -> [(&'static str, Value, Value, &'static str); 19] {
             gifts(5, 9),
             gifts(6, 12),
             "**PolarBlunk** (Apple) has given **6** (+1) gifts and received **12** (+3).",
+        ),
+        (
+            "!fairysouls",
+            json!({"fairy_soul": {"total_collected": 236}}),
+            json!({"fairy_soul": {"total_collected": 240}}),
+            "**PolarBlunk** (Apple) has found **240** (+4) Fairy Souls.",
         ),
         (
             "!safari",
@@ -287,7 +293,7 @@ fn a_line_that_is_too_long_loses_all_its_gains_in_the_game_and_keeps_them_on_dis
     };
     let given = |count: u64| json!({"FIG": count, "MANGROVE": count, "HELIX": count});
     type Member<'a> = &'a dyn Fn(u64) -> Value;
-    let rows: [(&str, Member, bool, &str); 17] = [
+    let rows: [(&str, Member, bool, &str); 18] = [
         (
             "!scatha",
             &|count| worms(json!({"worm": count, "scatha": count})),
@@ -341,6 +347,12 @@ fn a_line_that_is_too_long_loses_all_its_gains_in_the_game_and_keeps_them_on_dis
             &|count| gifts(count, count),
             true,
             "{player} (Pomegranate) has given 1,234,567 (+1,234,567) gifts and received 1,234,567 (+1,234,567).",
+        ),
+        (
+            "!fairysouls",
+            &|count| json!({"fairy_soul": {"total_collected": count}}),
+            true,
+            "{player} (Pomegranate) has found 1,234,567 (+1,234,567) Fairy Souls.",
         ),
         (
             "!safari",

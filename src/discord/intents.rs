@@ -1,10 +1,9 @@
 use tracing::{info, warn};
 use twilight_gateway::Intents;
-use twilight_http::Client;
 use twilight_model::gateway::{CloseCode, CloseFrame};
 use twilight_model::oauth::ApplicationFlags;
 
-use super::http::{Error, read_answer};
+use super::http::{CurrentClient, Error, read_answer};
 use super::members::{flags_of, has_members_intent};
 use super::retries::retried;
 use crate::telemetry;
@@ -14,7 +13,7 @@ const NEEDED: Intents = Intents::GUILDS
     .union(Intents::GUILD_MESSAGE_REACTIONS)
     .union(Intents::MESSAGE_CONTENT);
 
-pub(super) async fn login_intents(client: &Client) -> Intents {
+pub(super) async fn login_intents(client: &CurrentClient) -> Intents {
     // The answer holds until the next restart, so one failed read must not decide it.
     let read = || async {
         flags_of(retried(|| read_answer(client, client.current_user_application())).await?)

@@ -1,22 +1,21 @@
 use std::sync::Arc;
 
 use tokio::sync::{OnceCell, SetOnce};
-use twilight_http::Client;
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 
-use super::http::read_answer;
+use super::http::{CurrentClient, read_answer};
 use crate::telemetry;
 
 // The posters share one, so Discord is asked for the ID at most once after a start.
 pub struct Application {
-    client: Arc<Client>,
+    client: Arc<CurrentClient>,
     id: OnceCell<Id<ApplicationMarker>>,
     ready: SetOnce<()>,
 }
 
 impl Application {
-    pub fn new(client: Arc<Client>) -> Self {
+    pub fn new(client: Arc<CurrentClient>) -> Self {
         Self {
             client,
             id: OnceCell::new(),
