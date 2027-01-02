@@ -9,7 +9,7 @@ use super::rank_limits::slash_as;
 use super::*;
 
 // The audit entry of the kick of Steve for spam.
-fn steve_kick(title: &str, reply: &str, color: u32, at: u64) -> Action {
+pub(super) fn steve_kick(title: &str, reply: &str, color: u32, at: u64) -> Action {
     let facts = [("Player", "Steve"), ("By", "<@7>"), ("Reason", "spam")];
     entry_at(title, reply, color, Some(STEVE), &facts, at)
 }
@@ -212,7 +212,7 @@ const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 
 // A confirmed kick of Steve that goes out at once, or that waits behind a chat line that went
 // out at the same time.
-fn confirmed_kick(queued: bool) -> (Core, Instant) {
+pub(super) fn confirmed_kick(queued: bool) -> (Core, Instant) {
     let (mut core, now) = ranked_core_with(ranked_kept());
     core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
     core.handle(press("confirm:600", "b1"), now);

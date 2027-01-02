@@ -135,6 +135,21 @@ fn a_command_right_after_a_login_waits_for_the_member_list() {
     }
 }
 
+#[test]
+fn a_command_that_waits_for_the_member_list_waits_for_the_next_one_after_a_disconnect() {
+    let mut world = World::new("other-guild-login-lost");
+    world.reconnect();
+    let mut actions = mutes(&mut world, "Carl");
+    actions.extend(world.wait(4));
+    assert!(sent(&actions).contains(&"g members"), "{actions:?}");
+    actions.extend(world.handle(Event::Disconnected(Side::Minecraft)));
+    actions.extend(world.handle(Event::Connected(Side::Minecraft)));
+    actions.extend(world.wait(2));
+    assert_eq!(answers(&actions), NOTHING);
+    let listed = world.list(four_members());
+    assert!(sends_mute(&listed), "{listed:?}");
+}
+
 // Lists that stay cut show the guild too.
 #[test]
 fn a_cut_list_with_the_name_of_the_kept_guild_ends_the_wait() {

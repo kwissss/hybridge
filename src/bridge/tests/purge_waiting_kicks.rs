@@ -15,7 +15,7 @@ const BOB_KICK: &str = "g kick b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0 Did not meet the
 const CARL_KICK: &str = "g kick ca410000ca410000ca410000ca410000 Did not meet the stay conditions";
 const BOB_JOINED: &str = "Guild > Bob joined.";
 
-const DISCONNECTED: &str = "Stopped, because the bridge disconnected from Hypixel.";
+pub(super) const DISCONNECTED: &str = "Stopped, because the bridge disconnected from Hypixel.";
 
 // Bob's dot tells whether he is online.
 fn member_list(bob: bool) -> Vec<Event> {
@@ -237,21 +237,34 @@ fn stop_takes_back_the_kick_that_waits() {
 }
 
 #[test]
-fn a_login_or_a_disconnect_after_the_kick_went_out_changes_nothing() {
-    for event in [line(BOB_JOINED), Event::Disconnected(Side::Minecraft)] {
-        let (mut core, now) = bob_waits(false);
-        let sent = after(now, 1);
-        assert_eq!(kicks(&core.handle(Event::Tick, sent)), [BOB_KICK]);
-        core.handle(event, sent);
-        assert_eq!(summary(&mut core, sent), "Kicking **Bob**… 1 of 2 done.");
-        let kicked = "Bob was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
-        let answered = core.handle(line(kicked), sent);
-        assert!(
-            answered.contains(&kick_audit("Bob", kicked, GREEN, 11)),
-            "{answered:?}"
-        );
-        assert_eq!(summary(&mut core, sent), "Kicked 2 of 2 members.");
-    }
+fn a_login_after_the_kick_went_out_changes_nothing() {
+    let (mut core, now) = bob_waits(false);
+    let sent = after(now, 1);
+    assert_eq!(kicks(&core.handle(Event::Tick, sent)), [BOB_KICK]);
+    core.handle(line(BOB_JOINED), sent);
+    assert_eq!(summary(&mut core, sent), "Kicking **Bob**… 1 of 2 done.");
+    let kicked = "Bob was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
+    let answered = core.handle(line(kicked), sent);
+    assert!(
+        answered.contains(&kick_audit("Bob", kicked, GREEN, 11)),
+        "{answered:?}"
+    );
+    assert_eq!(summary(&mut core, sent), "Kicked 2 of 2 members.");
+}
+
+// The kick can have run, so no text says that Bob is still in the guild.
+#[test]
+fn a_disconnect_after_the_kick_went_out_ends_it_without_an_answer() {
+    let (mut core, now) = bob_waits(false);
+    let sent = after(now, 1);
+    assert_eq!(kicks(&core.handle(Event::Tick, sent)), [BOB_KICK]);
+    let lost = core.handle(Event::Disconnected(Side::Minecraft), sent);
+    let audit = kick_audit("Bob", "Hypixel did not answer.", YELLOW, 11);
+    assert!(lost.contains(&audit), "{lost:?}");
+    assert_eq!(
+        summary(&mut core, sent),
+        "Kicked 1 of 2 members.\n-# Hypixel didn't confirm the kick of Bob."
+    );
 }
 
 // An idle panel closes, and its purge ends after the kick that waits.

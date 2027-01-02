@@ -6,6 +6,7 @@ use super::player_directory::{MOJANG_BOB, guild_with};
 use super::purge::{LONG_AGO, admin_opens, listed_without_key, stay};
 use super::purge_kicks::{ALEX_KICKED, reviewed};
 use super::purge_spare::kicks;
+use super::purge_waiting_kicks::DISCONNECTED;
 use super::*;
 
 pub(super) fn summary(core: &mut Core, now: Instant) -> String {
@@ -92,7 +93,6 @@ fn no_kick_starts_between_a_reconnect_and_the_member_list() {
     assert_eq!(summary(&mut core, back), expected);
 }
 
-// The bridge is connected again when it gives up on the answer to Alex's kick.
 #[test]
 fn a_purge_does_not_go_on_after_a_short_disconnect() {
     let (mut core, now) = reviewed();
@@ -106,7 +106,7 @@ fn a_purge_does_not_go_on_after_a_short_disconnect() {
     }
     assert_eq!(kicks(&sends(sent)), Vec::<&str>::new());
     let shown = summary(&mut core, after(30));
-    assert!(shown.starts_with(GUILD_UNKNOWN), "{shown}");
+    assert!(shown.starts_with(DISCONNECTED), "{shown}");
 }
 
 #[test]

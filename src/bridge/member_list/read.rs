@@ -11,7 +11,6 @@ use crate::bridge::rejections::{self, Rejection};
 use crate::bridge::{Action, Core, PlayerUuid};
 
 const RETRY: Duration = Duration::from_secs(60);
-pub(super) const G_MEMBERS: &str = "g members";
 
 pub(super) struct MemberListRead {
     // How often the bridge account had left a guild when the read was asked for.
@@ -20,7 +19,7 @@ pub(super) struct MemberListRead {
 
 impl GuildRead for MemberListRead {
     fn kind(&self) -> &'static str {
-        G_MEMBERS
+        "g members"
     }
 
     fn answered(
@@ -83,7 +82,9 @@ impl Core {
 
     // A refusal or a cut list would look like a guild without members, so the old list stays.
     fn member_list_failed(&mut self, before_leave: bool, now: Instant) -> Vec<Action> {
-        if !before_leave {
+        // After a lost connection, the next login reads the list again, and the lines that change the
+        // guild wait for that one.
+        if !before_leave && self.connections.minecraft() {
             self.guild_not_read();
         }
         self.member_list.reading = false;
