@@ -3,7 +3,7 @@ use super::hypixel_news::{
 };
 use super::*;
 
-const COMPLETED: &str = "**Completed** · The scheduled maintenance has been completed.";
+const COMPLETED: &str = "Completed\nThe scheduled maintenance has been completed.";
 const LINK: &str =
     "-# Hypixel status · [View the maintenance](https://status.hypixel.net/incidents/64k317jqkfdc)";
 
@@ -33,7 +33,7 @@ fn skyblock_maintenance(color: u32, update: &str) -> Action {
     card(
         color,
         &format!(
-            "### SkyBlock Maintenance\n{update}\nPlanned from <t:1796734800:f> to <t:1796756400:f>\n{LINK}"
+            "**SkyBlock Maintenance** · {update}\n**Starts** · <t:1796734800:f>, <t:1796734800:R>\n**Ends** · <t:1796756400:f>\n{LINK}"
         ),
     )
 }
@@ -56,25 +56,25 @@ fn a_new_maintenance_and_each_new_update_post_once_with_the_planned_times_on_the
         (
             1,
             YELLOW,
-            "**Scheduled** · SkyBlock will be undergoing maintenance to deploy the 0.28 update. During this time, SkyBlock will be unavailable. We are estimating this maintenance to take up to 6 hours, assuming no unforeseen issues occur.",
+            "Scheduled\nSkyBlock will be undergoing maintenance to deploy the 0.28 update. During this time, SkyBlock will be unavailable. We are estimating this maintenance to take up to 6 hours, assuming no unforeseen issues occur.",
             "SkyBlock will be undergoing maintenance to deploy the 0.28 update. During this time, SkyBlock will be unavailable. We are estimating this maintenance to take up to 6 hours, assuming no unforeseen issues occur.",
         ),
         (
             2,
             YELLOW,
-            "**Scheduled** · Maintenance will begin as scheduled in 60 minutes.",
+            "Scheduled\nMaintenance will begin as scheduled in 60 minutes.",
             "Maintenance will begin as scheduled in 60 minutes.",
         ),
         (
             3,
             RED,
-            "**In progress** · Scheduled maintenance is currently in progress. We will provide updates as necessary.",
+            "In progress\nScheduled maintenance is currently in progress. We will provide updates as necessary.",
             "Scheduled maintenance is currently in progress. We will provide updates as necessary.",
         ),
         (
             4,
             GREEN,
-            "**Completed** · The scheduled maintenance has been completed.",
+            "Completed\nThe scheduled maintenance has been completed.",
             "The scheduled maintenance has been completed.",
         ),
     ] {
@@ -223,11 +223,11 @@ fn the_card_leaves_out_planned_times_that_the_bridge_cannot_read() {
         let time = start.trim_start_matches("captured: ");
         let page = MAINTENANCE.replace("2026-12-08T08:00:00.000-05:00", time);
         let line = planned.map_or(String::new(), |start| {
-            format!("\nPlanned from <t:{start}:f> to <t:1796756400:f>")
+            format!("\n**Starts** · <t:{start}:f>, <t:{start}:R>\n**Ends** · <t:1796756400:f>")
         });
         let expected = card(
             GREEN,
-            &format!("### SkyBlock Maintenance\n{COMPLETED}{line}\n{LINK}"),
+            &format!("**SkyBlock Maintenance** · {COMPLETED}{line}\n{LINK}"),
         );
         let seen = read_maintenance(&mut core, &page, now);
         assert_eq!(seen[0], expected, "{start}");

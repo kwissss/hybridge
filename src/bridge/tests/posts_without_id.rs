@@ -107,7 +107,7 @@ fn a_member_whose_demotion_dm_has_no_id_does_not_count_as_one_without_a_dm() {
     assert_eq!(
         notices(&answered),
         ["**Automatic ranks**\n\
-          These members have a week to meet the coleweight place of their rank again:\n\
+          These members have a week to meet the Coleweight place of their rank again:\n\
           Carl (Elite), Steve (Officer, SkyBlock API hidden)"]
     );
 }

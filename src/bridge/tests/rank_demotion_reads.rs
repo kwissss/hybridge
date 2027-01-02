@@ -191,7 +191,7 @@ fn a_long_throttle_while_places_are_missing_demotes_nobody_by_an_old_place() {
     // The new read of Carl failed too.
     let shown = format!("{ran:?}");
     assert!(
-        shown.contains("couldn't check the coleweight of Alex, Bob, Carl, so they stay"),
+        shown.contains("couldn't check the Coleweight of Alex, Bob, Carl, so they stay"),
         "{shown}"
     );
 }

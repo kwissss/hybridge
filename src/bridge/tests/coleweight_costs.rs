@@ -30,13 +30,13 @@ fn a_cost_table_that_changed_between_two_rounds_sets_new_starting_values() {
     // The earlier gains stay, and the board shows only weights of the new table.
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +5 (2d)"
+        "Top Coleweight (7d), #1 Alex +5 (2d)"
     );
-    assert_eq!(days.asks("!cw top"), "Top coleweight, #1 Alex 80");
+    assert_eq!(days.asks("!cw top"), "Top Coleweight, #1 Alex 80");
     days.round_with(3, table(), weights(&[(ALEX, 81.0), (BOB, 90.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +6 (3d)"
+        "Top Coleweight (7d), #1 Alex +6 (3d)"
     );
 }
 
@@ -49,18 +49,18 @@ fn a_round_whose_cost_table_changed_counts_nothing_and_the_next_one_starts_again
     days.round_with(2, change, weights(&[(ALEX, 200.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +5 (1d)"
+        "Top Coleweight (7d), #1 Alex +5 (1d)"
     );
     // Even when the table is the one of the first rounds again.
     days.round(3, weights(&[(ALEX, 300.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +5 (3d)"
+        "Top Coleweight (7d), #1 Alex +5 (3d)"
     );
     days.round(4, weights(&[(ALEX, 301.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "Top coleweight (7d), #1 Alex +6 (4d)"
+        "Top Coleweight (7d), #1 Alex +6 (4d)"
     );
 }
 
@@ -74,7 +74,7 @@ fn a_round_without_its_second_cost_table_counts_nothing_and_the_next_one_catches
         days.round(2, weights(&[(ALEX, 120.0)]));
         assert_eq!(
             days.asks("!cw week"),
-            "Top coleweight (7d), #1 Alex +20 (2d)"
+            "Top Coleweight (7d), #1 Alex +20 (2d)"
         );
     }
 }
@@ -91,6 +91,6 @@ fn a_round_without_its_first_cost_table_reads_nobody_and_tries_again_in_an_hour(
         days.waiting = days.core.handle(Event::Tick, hour);
         days.at = hour;
         days.round(0, weights(&[(ALEX, 100.0)]));
-        assert_eq!(days.asks("!cw top"), "Top coleweight, #1 Alex 100");
+        assert_eq!(days.asks("!cw top"), "Top Coleweight, #1 Alex 100");
     }
 }

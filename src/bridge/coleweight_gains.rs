@@ -37,7 +37,7 @@ pub struct ColeweightGain {
     pub gain: f64,
 }
 
-// The coleweight place that a round read, or None for a hidden SkyBlock API.
+// The Coleweight place that a round read, or None for a hidden SkyBlock API.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedPlace {
     pub uuid: PlayerUuid,

@@ -55,7 +55,7 @@ fn a_message_names_only_the_channel_that_it_mentions() {
     cache.update(&ChannelCreate(channel(42, SERVER, "bridge")));
     cache.update(&ChannelCreate(channel(43, SERVER, "general")));
     cache.update(&ChannelCreate(channel(44, SERVER, "staff")));
-    let received = discord_message(message("see <#43> please"), &cache, None, None);
+    let received = discord_message(message("see <#43> please"), &cache, None, None, false);
     assert_eq!(
         received.names.channels,
         HashMap::from([(43, "general".to_string())])
@@ -69,7 +69,7 @@ fn a_message_names_no_channel_of_another_server() {
         .build();
     cache.update(&ChannelCreate(channel(43, SERVER, "general")));
     cache.update(&ChannelCreate(channel(90, 900, "secret")));
-    let received = discord_message(message("<#43> <#90>"), &cache, None, None);
+    let received = discord_message(message("<#43> <#90>"), &cache, None, None, false);
     assert_eq!(
         received.names.channels,
         HashMap::from([(43, "general".to_string())])
@@ -161,6 +161,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
         &cache,
         None,
         None,
+        false,
     );
     assert!(received.forwarded);
     assert_eq!(received.content, "<@8> <@&60> <@&61> raid in <#43>");
@@ -189,7 +190,7 @@ fn a_forward_with_two_snapshots_holds_the_first() {
         json!({ "content": "first" }),
         json!({ "content": "second" }),
     ];
-    let received = discord_message(forward(&snapshots), &cache, None, None);
+    let received = discord_message(forward(&snapshots), &cache, None, None, false);
     assert!(received.forwarded);
     assert_eq!(received.content, "first");
 }
@@ -200,7 +201,7 @@ fn a_message_holds_the_names_of_its_stickers() {
     let mut value = serde_json::to_value(message("look")).expect("a message as JSON");
     value["sticker_items"] = json!([{ "id": "200", "name": "Wave", "format_type": 1 }]);
     let sticker = serde_json::from_value(value).expect("a gateway message");
-    let received = discord_message(sticker, &cache, None, None);
+    let received = discord_message(sticker, &cache, None, None, false);
     assert_eq!(received.sticker_names, ["Wave"]);
     assert_eq!(received.content, "look");
     assert!(!received.forwarded);
@@ -215,7 +216,7 @@ fn only_the_test_webhook_writes_as_a_member() {
         message.webhook_id = webhook.map(Id::new);
         message.author.bot = webhook.is_some();
         let test_webhook = test_webhook.and_then(NonZeroU64::new);
-        discord_message(message, &cache, None, test_webhook)
+        discord_message(message, &cache, None, test_webhook, false)
             .author
             .bot
     };
@@ -232,7 +233,7 @@ fn a_reply_names_the_member_who_wrote_its_target() {
     let mut value = serde_json::to_value(message("hi")).expect("a message as JSON");
     value["referenced_message"] = target;
     let reply = serde_json::from_value(value).expect("a gateway message");
-    let received = discord_message(reply, &empty_cache(), None, None);
+    let received = discord_message(reply, &empty_cache(), None, None, false);
     let reply_to = received.reply_to.expect("a reply");
     assert_eq!(reply_to.user.get(), 8);
 }
@@ -245,7 +246,7 @@ fn a_reply_to_a_post_of_the_bridge_that_is_no_card_holds_no_text_of_it() {
     let mut value = serde_json::to_value(message("hi")).expect("a message as JSON");
     value["referenced_message"] = target;
     let reply = serde_json::from_value(value).expect("a gateway message");
-    let received = discord_message(reply, &empty_cache(), Some(Id::new(7)), None);
+    let received = discord_message(reply, &empty_cache(), Some(Id::new(7)), None, false);
     let reply_to = received.reply_to.expect("a reply");
     assert_eq!(reply_to.bridge_post.as_deref(), Some(""));
 }
@@ -294,7 +295,7 @@ fn a_voice_message_holds_its_length_and_no_attachment() {
             (false, message_with(&fields)),
             (true, forward(std::slice::from_ref(&fields))),
         ] {
-            let received = discord_message(message, &empty_cache(), None, None);
+            let received = discord_message(message, &empty_cache(), None, None, false);
             assert_eq!(received.forwarded, forwarded, "{name}");
             assert_eq!(
                 received.voice_message,
@@ -313,7 +314,7 @@ fn an_audio_file_with_a_length_stays_an_attachment() {
         message_with(&fields),
         forward(std::slice::from_ref(&fields)),
     ] {
-        let received = discord_message(message, &empty_cache(), None, None);
+        let received = discord_message(message, &empty_cache(), None, None, false);
         assert_eq!(received.voice_message, None);
         assert_eq!(
             received.attachments,
@@ -346,7 +347,7 @@ fn a_message_holds_the_question_of_its_poll() {
         ("no poll", json!({}), None),
     ];
     for (name, fields, question) in cases {
-        let received = discord_message(message_with(&fields), &empty_cache(), None, None);
+        let received = discord_message(message_with(&fields), &empty_cache(), None, None, false);
         assert_eq!(received.poll.as_deref(), question, "{name}");
     }
 }
@@ -417,7 +418,7 @@ fn a_mention_names_a_member_as_the_server_shows_them() {
         let mut mention = person(id, name, display_name);
         mention["member"] = member(nick);
         let message = message_with(&json!({ "mentions": [mention] }));
-        let received = discord_message(message, &cache, None, None);
+        let received = discord_message(message, &cache, None, None, false);
         let expected = HashMap::from([(id, shown.to_string())]);
         assert_eq!(received.names.users, expected, "{case}");
     }
@@ -425,7 +426,16 @@ fn a_mention_names_a_member_as_the_server_shows_them() {
     let mut mention = person(13, "carla", None);
     mention["member"] = member(None);
     let message = message_with(&json!({ "mentions": [mention] }));
-    let received = discord_message(message, &cache, None, None);
+    let received = discord_message(message, &cache, None, None, false);
     let expected = HashMap::from([(13, "carla".to_string())]);
     assert_eq!(received.names.users, expected);
+}
+
+// The core drops a resent message that is too old.
+#[test]
+fn a_message_that_comes_during_a_resume_is_marked_as_resent() {
+    for resuming in [true, false] {
+        let received = discord_message(message("hi"), &empty_cache(), None, None, resuming);
+        assert_eq!(received.resent, resuming);
+    }
 }

@@ -9,6 +9,8 @@ use super::NamedPlayer;
 pub struct TraceNote {
     // The kind of the line from the game that the event handled, such as `guild_chat`.
     pub received: Option<&'static str>,
+    // The name of the command that the event is, or `unknown`.
+    pub command: Option<&'static str>,
     pub player: Option<NamedPlayer>,
     pub sent: Option<SentLine>,
     // The events that sent the lines of the guild commands in flight that ended in this event.

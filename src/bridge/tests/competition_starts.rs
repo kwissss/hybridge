@@ -3,8 +3,8 @@ use super::*;
 
 const SIGN_UP: &str =
     "-# You need a linked Minecraft account. Run /link first, or type `!comp join` in guild chat.";
-const PLANNED_LINE: &str = "Winter Rush starts on 2023-11-16. Whoever gains the most coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
-const STARTED_LINE: &str = "Winter Rush has started. Whoever gains the most coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
+const PLANNED_LINE: &str = "Winter Rush starts on 2023-11-16. Whoever gains the most Coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
+const STARTED_LINE: &str = "Winter Rush has started. Whoever gains the most Coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
 const EVERYONE: [PlayerUuid; 4] = [STEVE, ALEX, BOB, CARL];
 
 fn shown(card: &Card) -> String {
@@ -30,9 +30,9 @@ fn a_planned_competition_gets_a_card_with_buttons_and_a_line() {
     assert_eq!(
         shown(card),
         format!(
-            "## 🏆 Winter Rush\nWho gains the most coleweight?\n\
-             **Starts** <t:1700092800:F>, <t:1700092800:R>\n**Ends** <t:1700352000:F>\n\
-             **Nobody has signed up yet.**\n{SIGN_UP}"
+            "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
+             **Starts** · <t:1700092800:F>, <t:1700092800:R>\n**Ends** · <t:1700352000:F>\n\
+             Nobody has signed up yet.\n{SIGN_UP}"
         )
     );
     assert_eq!(buttons(card), [("Join", false), ("Leave", false)]);
@@ -59,9 +59,9 @@ fn planned(name: &str) -> World {
 
 fn started_card() -> String {
     format!(
-        "## 🏆 Winter Rush\nWho gains the most coleweight?\n\
-         **Started** <t:1700092800:F>\n**Ends** <t:1700352000:F>, <t:1700352000:R>\n\
-         **Nobody has signed up yet.**\n{SIGN_UP}"
+        "## 🏆 Winter Rush\nWho gains the most Coleweight?\n\
+         **Started** · <t:1700092800:F>\n**Ends** · <t:1700352000:F>, <t:1700352000:R>\n\
+         Nobody has signed up yet.\n{SIGN_UP}"
     )
 }
 
@@ -104,7 +104,7 @@ fn a_competition_that_starts_today_gets_one_post_and_one_line() {
     let [card] = &world.posts[..] else {
         panic!("{:?}", world.posts);
     };
-    assert!(shown(card).contains("**Started** <t:1699920000:F>"));
+    assert!(shown(card).contains("**Started** · <t:1699920000:F>"));
     assert_eq!(world.lines, [STARTED_LINE]);
     assert_eq!(world.edits, []);
     // The daily round of today counts for the start.
@@ -215,10 +215,10 @@ fn a_round_at_a_start_adds_no_day_to_the_gain_of_the_last_7_days() {
     assert_eq!(world.plan("Winter Rush", "2023-11-24", "2023-11-24"), None);
     world.go_to(november(23, 12, 0));
     let line = world.in_game("Bob", "!cw week");
-    assert_eq!(line, "Top coleweight (7d), #1 Alex +11");
+    assert_eq!(line, "Top Coleweight (7d), #1 Alex +11");
     world.go_to(november(24, 0, 4));
     let line = world.in_game("Bob", "!cw week");
-    assert_eq!(line, "Top coleweight (7d), #1 Alex +1");
+    assert_eq!(line, "Top Coleweight (7d), #1 Alex +1");
 }
 
 // The daily reads come at 22:13, so most of the day before those of the 16th lies in the last 7
@@ -233,5 +233,5 @@ fn a_round_at_a_start_keeps_a_day_that_lies_mostly_in_the_last_7_days() {
     assert_eq!(world.plan("Winter Rush", "2023-11-23", "2023-11-23"), None);
     world.go_to(november(23, 0, 5));
     let line = world.in_game("Bob", "!cw week");
-    assert_eq!(line, "Top coleweight (7d), #1 Alex +11");
+    assert_eq!(line, "Top Coleweight (7d), #1 Alex +11");
 }

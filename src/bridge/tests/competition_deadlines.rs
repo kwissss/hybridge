@@ -48,12 +48,12 @@ fn signed_up(world: &World, name: &str) -> Vec<PlayerUuid> {
 fn sign_ups_close_at_the_end_of_their_last_day() {
     let mut world = with_deadline("deadline-close", &["Alex"]);
     let planned = &world.posts[0];
-    assert!(planned.sections[0].ends_with(
-        "**Ends** <t:1700352000:F>\n**Sign-ups close** <t:1700179200:F>, <t:1700179200:R>"
+    assert!(planned.sections[1].ends_with(
+        "**Ends** · <t:1700352000:F>\n**Sign-ups close** · <t:1700179200:F>, <t:1700179200:R>"
     ));
     world.go_to(november(16, 0, 5));
     assert!(world.lines.iter().any(|line| line
-        == "Winter Rush has started. Whoever gains the most coleweight by the end of 2023-11-18 \
+        == "Winter Rush has started. Whoever gains the most Coleweight by the end of 2023-11-18 \
             UTC wins. Sign up with !comp join by the end of 2023-11-16 UTC."));
     world.go_to(november(16, 23, 50));
     let line = world.in_game("Bob", "!comp join");
@@ -65,10 +65,10 @@ fn sign_ups_close_at_the_end_of_their_last_day() {
     let [(_, card, true)] = &world.edits[..] else {
         panic!("{:?}", world.edits);
     };
-    assert!(card.sections[0].ends_with("\n**Sign-ups closed** <t:1700179200:F>"));
+    assert!(card.sections[1].ends_with("\n**Sign-ups closed** · <t:1700179200:F>"));
     assert_eq!(
         card.sections.last().unwrap(),
-        "**2 members have signed up.**"
+        "**2** members have signed up."
     );
     let buttons: Vec<(&str, bool)> = (card.buttons.iter())
         .map(|button| (button.label, button.disabled))
@@ -116,7 +116,7 @@ fn sign_ups_can_close_before_the_start() {
     world.forget();
     world.go_to(november(16, 0, 5));
     assert!(world.lines.iter().any(|line| line
-        == "Winter Rush has started. Whoever gains the most coleweight by the end of 2023-11-18 \
+        == "Winter Rush has started. Whoever gains the most Coleweight by the end of 2023-11-18 \
             UTC wins. Sign-ups are closed."));
 }
 

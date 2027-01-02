@@ -29,6 +29,7 @@ mod inactivity;
 mod join_dates;
 mod join_links;
 mod kept_guild;
+mod last_patch_notes;
 mod last_seen;
 mod left_server;
 mod limits;
@@ -125,6 +126,7 @@ impl Store {
             pending_demotions: self.pending_demotions()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
+            last_patch_notes: self.last_patch_notes()?,
             announced_version: self.announced_version()?,
             told_release: self.told_release()?,
             been_in_guild: self.been_in_guild()?,
@@ -176,6 +178,7 @@ impl Store {
             Part::PendingDemotions(changes) => self.save_pending_demotions(changes),
             Part::Invites(invites) => self.save_invites(invites, now),
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
+            Part::LastPatchNotes(at) => self.save_last_patch_notes(*at),
             Part::AnnouncedVersion(version) => self.save_announced_version(version.as_deref()),
             Part::ToldRelease(version) => self.save_told_release(version.as_deref()),
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),
@@ -291,6 +294,8 @@ mod guild_rank_tests;
 mod join_link_tests;
 #[cfg(test)]
 mod kept_guild_tests;
+#[cfg(test)]
+mod last_patch_notes_tests;
 #[cfg(test)]
 mod link_message_tests;
 #[cfg(test)]

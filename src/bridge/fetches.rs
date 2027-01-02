@@ -40,6 +40,8 @@ pub enum Fetch {
     HypixelMaintenance,
     // The SkyBlock skills resource, for the SkyBlock version in it.
     SkyBlockVersion,
+    // The feed of the patch notes section on Hypixel's forum, as RSS.
+    PatchNotes,
     // The mayor of SkyBlock, and the election while voting is open.
     Election,
     // The Fire Sales of SkyBlock that run or are announced.
@@ -60,11 +62,11 @@ pub enum Fetch {
     BestiaryFamilies,
     // The SkyBlock collections with the amounts that their tiers need.
     Collections,
-    // A player UUID, for the player's coleweight from ninjune.dev.
+    // A player UUID, for the player's Coleweight from ninjune.dev.
     Coleweight(PlayerUuid),
     // The weights of the first 5,000 places on the leaderboard of ninjune.dev.
     ColeweightLeaderboard,
-    // What a coleweight counts for each thing that a player does, from ninjune.dev.
+    // What a Coleweight counts for each thing that a player does, from ninjune.dev.
     ColeweightCosts,
     // The newest release of Hybridge on GitHub, which is never a draft or a pre-release.
     LatestRelease,
@@ -109,6 +111,7 @@ impl Fetch {
             Fetch::HypixelStatus => "hypixel_status",
             Fetch::HypixelMaintenance => "hypixel_maintenance",
             Fetch::SkyBlockVersion => "skyblock_version",
+            Fetch::PatchNotes => "patch_notes",
             Fetch::Election => "election",
             Fetch::FireSales => "fire_sales",
             Fetch::ItemNames => "item_names",
@@ -151,6 +154,7 @@ impl Fetch {
             | Fetch::HypixelStatus
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
+            | Fetch::PatchNotes
             | Fetch::Election
             | Fetch::FireSales
             | Fetch::BingoEvent
@@ -181,6 +185,7 @@ impl Fetch {
             Fetch::HypixelStatus
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
+            | Fetch::PatchNotes
             | Fetch::Election
             | Fetch::FireSales
             | Fetch::BingoEvent => Source::News,
@@ -274,7 +279,7 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
             return format!("The list of {entries} is not available. Try again later.");
         }
         Source::Coleweight => {
-            return "The coleweight service didn't answer. Try again later.".into();
+            return "The Coleweight service didn't answer. Try again later.".into();
         }
     };
     format!("The {api} API is not available. Try again later.")

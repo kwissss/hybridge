@@ -34,6 +34,7 @@ impl Core {
             Fetch::HypixelStatus => self.status_fetched(body, Listed::Incident),
             Fetch::HypixelMaintenance => self.status_fetched(body, Listed::Maintenance),
             Fetch::SkyBlockVersion => self.version_fetched(body, now),
+            Fetch::PatchNotes => self.patch_notes_fetched(&fetched.result, now),
             Fetch::Election => self.election_fetched(body, now),
             Fetch::FireSales => self.fire_sales_fetched(body, now),
             Fetch::BingoEvent => self.bingo_event_fetched(body, now),

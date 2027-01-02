@@ -3,6 +3,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::commands::boop::Greeting;
 use super::commands::moderation::PassedCommand;
 use super::commands::run::without_signs;
 use super::commands::{Definition, Invocation, Kind, failure_card};
@@ -89,16 +90,16 @@ pub(super) const UNKNOWN_NAME: &str =
 
 // A command that sends the name of the linked player to Hypixel.
 pub(super) enum NamedCommand {
-    Boop(Requester),
+    Greeting(&'static Greeting, Requester),
     Officer(Box<PassedCommand>),
 }
 
 impl NamedCommand {
     fn waits(self) -> (Option<Action>, Self) {
         match self {
-            NamedCommand::Boop(requester) => {
+            NamedCommand::Greeting(greeting, requester) => {
                 let (wait, requester) = requester.waits(false);
-                (wait, NamedCommand::Boop(requester))
+                (wait, NamedCommand::Greeting(greeting, requester))
             }
             NamedCommand::Officer(mut command) => {
                 let (wait, reply) = command.reply.waits();
@@ -183,7 +184,9 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         match command {
-            NamedCommand::Boop(requester) => self.boop_mentioned(requester, player, now),
+            NamedCommand::Greeting(greeting, requester) => {
+                self.greet_mentioned(greeting, requester, player, now)
+            }
             NamedCommand::Officer(command) => self.mentioned_named(*command, player, now),
         }
     }

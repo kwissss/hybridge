@@ -107,13 +107,13 @@ fn a_festival_posts_once_when_it_starts() {
         (
             settings().with_spooky_festival(true),
             SPOOKY_FESTIVAL,
-            "### The Spooky Festival has started\nUntil <t:1798058100:t>.",
+            "### 🎃 Spooky Festival has started\nIt ends at <t:1798058100:t>, <t:1798058100:R>.",
             "The Spooky Festival has started. It lasts 1h.",
         ),
         (
             settings().with_season_of_jerry(true),
             SEASON_OF_JERRY,
-            "### The Season of Jerry has started\nUntil <t:1798200900:t>.",
+            "### 🎁 Season of Jerry has started\nIt ends at <t:1798200900:t>, <t:1798200900:R>.",
             "The Season of Jerry has started. It lasts 1h.",
         ),
     ] {
@@ -165,7 +165,9 @@ fn the_fishing_festival_posts_once_while_the_mayor_or_the_minister_has_the_perk(
         assert_eq!(
             news_until(&mut core, actions, start, start + FOUR_DAYS),
             [
-                card("### The Fishing Festival has started\nUntil <t:1797987300:t>."),
+                card(
+                    "### 🎣 Fishing Festival has started\nIt ends at <t:1797987300:t>, <t:1797987300:R>."
+                ),
                 gc("The Fishing Festival has started. It lasts 1h."),
             ],
             "{from}"
@@ -247,6 +249,7 @@ fn the_chat_page_says_how_many_skyblock_events_are_on() {
     let (mut core, now) = settled_core_with(
         settings()
             .with_hypixel_status(true)
+            .with_patch_notes(true)
             .with_new_mayor(true)
             .with_season_of_jerry(true),
     );
@@ -255,7 +258,8 @@ fn the_chat_page_says_how_many_skyblock_events_are_on() {
         now,
     );
     let panel = super::panel::panel_of(&opened);
-    let summary = "Hypixel status on · SkyBlock updates off · 2 of 5 SkyBlock events on";
+    let summary =
+        "Hypixel status on · SkyBlock updates off · Patch notes on · 2 of 5 SkyBlock events on";
     assert!(
         (panel.blocks.iter())
             .any(|block| matches!(block, Block::Section { text, .. } if text.contains(summary))),
