@@ -56,8 +56,8 @@ fn an_admin_removes_a_player_who_cannot_sign_up_again() {
     // The card in the guild channel follows.
     world.wait(5);
     let (_, card, _) = world.edits.last().unwrap();
-    assert_eq!(card.sections[1], "**1 member has signed up.**");
-    assert!(card.sections[2].starts_with("🥇 **Bob** · 1\n-# "));
+    assert_eq!(card.sections[3], "**1** member has signed up.");
+    assert!(card.sections[1].starts_with("🥇 **Bob** · 1\n-# "));
     assert_eq!(world.lines, Vec::<String>::new());
     // Neither the game nor the button lets the player back, also after a restart.
     world.start_again();

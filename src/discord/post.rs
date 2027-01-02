@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_model::channel::message::component::{
     ActionRow, Button as DiscordButton, ButtonStyle, Component,
@@ -15,7 +14,7 @@ use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker
 
 use super::application::Application;
 use super::card;
-use super::http::{Error, read_answer, send};
+use super::http::{CurrentClient, Error, read_answer, send};
 use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
@@ -93,7 +92,7 @@ pub(super) fn outcome(
 
 // The card's head can come as a file.
 pub async fn create_message(
-    client: &Client,
+    client: &CurrentClient,
     channel: NonZeroU64,
     components: &[Component],
     attachments: &[Attachment],
@@ -119,7 +118,7 @@ pub async fn create_message(
 
 // Discord gives the same channel again, so another try shows the member nothing.
 pub(super) async fn open_dm(
-    client: &Client,
+    client: &CurrentClient,
     member: NonZeroU64,
 ) -> Result<Id<ChannelMarker>, Error> {
     let open = || read_answer(client, client.create_private_channel(Id::from(member)));
@@ -159,7 +158,7 @@ fn discord_button(button: &Button, enabled: bool) -> Component {
 }
 
 pub struct Poster {
-    pub(super) client: Arc<Client>,
+    pub(super) client: Arc<CurrentClient>,
     pub(super) application: Arc<Application>,
     heads: Heads,
     webhooks: Webhooks,
@@ -167,7 +166,7 @@ pub struct Poster {
 
 impl Poster {
     pub fn new(
-        client: Arc<Client>,
+        client: Arc<CurrentClient>,
         heads: Heads,
         application: Arc<Application>,
         test_webhook: Option<NonZeroU64>,

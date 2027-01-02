@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::answer_style::{duration, plural, thousands};
+use super::head_places::in_code;
 use super::setting_choices::{Choice, Choices};
 use super::{Rank, durations, eight_ball_answers, joining};
 
@@ -279,7 +280,9 @@ impl SettingValue {
                     .collect(),
             ),
             SettingValue::Flag(on) => if *on { "on" } else { "off" }.into(),
-            SettingValue::Prefix(text) | SettingValue::Template(text) => format!("`{text}`"),
+            SettingValue::Prefix(text) | SettingValue::Template(text) => {
+                format!("`{}`", in_code(text))
+            }
             SettingValue::Pick(choice, _) => choice.name.into(),
             SettingValue::Words(words) => plural(words.len() as u64, "word"),
             SettingValue::Answers(answers) => plural(answers.len() as u64, "answer"),

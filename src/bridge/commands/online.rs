@@ -9,6 +9,7 @@ use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::guild_commands::NO_ANSWER;
 use crate::bridge::guild_reads::{Answer, GuildList, GuildRead};
+use crate::bridge::head_places::in_code;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, commands, line_parser};
 
 pub const ONLINE: Definition = Definition {
@@ -199,7 +200,9 @@ pub fn online_card(list: &GuildList, options: &OnlineOptions) -> Card {
     let shown: Vec<(String, Vec<String>)> = groups
         .into_iter()
         .map(|(rank, members)| {
-            let members = members.iter().map(|member| format!("`{member}`"));
+            let members = members
+                .iter()
+                .map(|member| format!("`{}`", in_code(member)));
             (format!("**{rank}**"), members.collect())
         })
         .collect();

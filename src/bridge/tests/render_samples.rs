@@ -1,5 +1,6 @@
 // Cards and panel pages as the core makes them, for the render tests of the Discord adapter in
 // src/discord/render_tests.rs.
+use super::board_heads::emojis_of;
 use super::competition_full_standings::{ended_with, pressed, result_of};
 use super::grey_card_buttons::{KICKER_ROLE, account_an_officer, card_picked};
 use super::link_members::{each_source, page_core, press};
@@ -10,6 +11,7 @@ use super::member_list::{full_guild, full_guild_core};
 use super::nickname_previews::{edit_of, nickname_core, read_answered, turn_on};
 use super::panel::{open, panel_press};
 use super::panel_lists::{members_list, purge_list};
+use super::player_links::uuid_for;
 use super::*;
 
 // A fresh install with the setup marks uploaded, a login link, and no guild channel, which an
@@ -107,15 +109,26 @@ pub(crate) fn long_member_list() -> Card {
     }
 }
 
-// The result of a competition that everyone in a full guild signed up for.
-pub(crate) fn full_competition_result() -> Card {
+// A competition that everyone in a full guild signed up for, with the head of each of them.
+fn full_competition() -> (Core, Instant) {
     let (mut core, now) = ended_with(125);
+    let heads: Vec<(PlayerUuid, u64)> = (1..=125)
+        .map(|index| (uuid_for(&format!("Player{index:03}")), index))
+        .collect();
+    for event in emojis_of(&heads) {
+        core.handle(event, now);
+    }
+    (core, now)
+}
+
+pub(crate) fn full_competition_result() -> Card {
+    let (mut core, now) = full_competition();
     result_of(&mut core, now)
 }
 
 // The page of its full standings with the place of the member who pressed the button.
 pub(crate) fn full_standings_page() -> Card {
-    let (mut core, now) = ended_with(125);
+    let (mut core, now) = full_competition();
     pressed(&mut core, "standings:1", 7, now)
 }
 

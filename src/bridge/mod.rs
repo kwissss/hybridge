@@ -24,6 +24,7 @@ mod bans;
 mod bans_page;
 mod bestiary;
 mod blank_marks;
+mod board_rows;
 mod bold;
 mod bot_reach;
 mod bridge_account;
@@ -69,6 +70,7 @@ mod fetch_answers;
 mod fetch_queue;
 mod fetches;
 mod first_listed;
+mod forum_feed;
 mod full_standings;
 mod gains;
 mod game_answers;
@@ -87,6 +89,7 @@ mod guild_ranks;
 mod guild_reads;
 mod head_emojis;
 mod head_names;
+mod head_places;
 mod held_demotions;
 mod held_posts;
 mod hypixel_answers;
@@ -146,6 +149,7 @@ mod motd;
 mod motd_page;
 mod motd_schedule;
 mod mute_sync;
+mod mute_texts;
 mod name_changes;
 mod name_pings;
 mod named_players;
@@ -166,6 +170,7 @@ mod page_view;
 mod panel;
 mod panel_pages;
 mod panel_view;
+mod patch_notes;
 mod permissions;
 mod permissions_page;
 mod places;
@@ -534,6 +539,7 @@ impl Core {
             pending_demotions,
             invites,
             skyblock_version,
+            last_patch_notes,
             announced_version,
             told_release,
             been_in_guild,
@@ -641,7 +647,7 @@ impl Core {
             posts: Posts::default(),
             grouped_notices: GroupedNotices::default(),
             unhandled: Unhandled::default(),
-            news: HypixelNews::new(skyblock_version),
+            news: HypixelNews::new(skyblock_version, last_patch_notes),
             head_emojis: HeadEmojis::new(head_art),
             held_posts: HeldPosts::default(),
             blank_marks: BlankMarks::default(),

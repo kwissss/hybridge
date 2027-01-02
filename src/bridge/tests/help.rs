@@ -10,7 +10,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online, or !lin
 
 // Each command that works in the game, with the first and the last floor of each kind.
 pub(super) const IN_THE_GAME: &str = "level sb profiles skills catacombs slayer bestiary f1 f7 m1 m7 pb kuudra lastrun trophyfish \
-    essence purse networth museum collection sack deaths kills damage ap diana dragons gifts chocolate pet dojo faction rift fishing minions garden jacob safari shards traps powder hotm nucleus scatha corpses commissions ores fossils hotf trees forge fetchur coleweight coleweighttop competition online seen guildof guild gexp nextrank mayor nextmayor events bingo firesale weather boop 8ball coinflip dice pick dicestats dicetop calc status \
+    essence purse networth museum collection sack deaths kills damage ap diana dragons gifts chocolate pet dojo faction rift fishing minions garden jacob safari shards traps powder hotm nucleus scatha corpses commissions ores fossils hotf trees forge fetchur fairysouls coleweight coleweighttop competition online seen guildof guild gexp nextrank mayor nextmayor events bingo firesale weather boop boo 8ball coinflip dice pick dicestats dicetop calc status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -112,10 +112,10 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
          -# Commands with `!` work in the bridge channels, and `!help level` does too.\n\
          **SkyBlock**\n\
          `!level`, `!sb`, `!profiles`, `!skills`, `!catacombs`, `!slayer`, `!bestiary`, `!f1 to !f7, !m1 to !m7`, \
-         `!pb`, `!kuudra`, `!lastrun`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!museum`, `!collection`, `!sack`, `!deaths`, `!kills`, `!damage`, `!ap`, `!diana`, `!dragons`, `!gifts`, `!chocolate`, `!pet`, `!dojo`, `!faction`, `!rift`, `!fishing`, `!minions`, `!garden`, `!jacob`, `!safari`, `!shards`, `!traps`, `!powder`, `!hotm`, `!nucleus`, `!scatha`, `!corpses`, `!commissions`, `!ores`, `!fossils`, `!hotf`, `!trees`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
+         `!pb`, `!kuudra`, `!lastrun`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!museum`, `!collection`, `!sack`, `!deaths`, `!kills`, `!damage`, `!ap`, `!diana`, `!dragons`, `!gifts`, `!chocolate`, `!pet`, `!dojo`, `!faction`, `!rift`, `!fishing`, `!minions`, `!garden`, `!jacob`, `!safari`, `!shards`, `!traps`, `!powder`, `!hotm`, `!nucleus`, `!scatha`, `!corpses`, `!commissions`, `!ores`, `!fossils`, `!hotf`, `!trees`, `!forge`, `!fetchur`, `!fairysouls`, `!mayor`, `!nextmayor`, \
          `!events`, `!bingo`, `!firesale`, `!weather`, `!bz`, `!ah`\n\
          **Guild**\n\
-         `/online`, `!seen`, `!guildof`, `!guild`, `/list`, `!gexp`, `/nextrank`, `/requirements`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
+         `/online`, `!seen`, `!guildof`, `!guild`, `/list`, `!gexp`, `/nextrank`, `/requirements`, `/boop`, `/boo`, `/status`, `/guildinfo`, `/quest`, \
          `/top`, `/member`, `/link`, `/unlink`, `/inactivity`, `/back`\n\
          **Fun**\n\
          `/8ball`, `/coinflip`, `/dice`, `/pick`, `/dicestats`, `/dicetop`, `!calc`\n\

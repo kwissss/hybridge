@@ -61,6 +61,7 @@ Where a row lists several values, the first one is the default.
 | `auto_ranks.demote_lost_place`  | `HYBRIDGE__AUTO_RANKS__DEMOTE_LOST_PLACE`  | `false`                                                                                  |
 | `hypixel_news.status`           | `HYBRIDGE__HYPIXEL_NEWS__STATUS`           | `true`                                                                                   |
 | `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true`                                                                                   |
+| `hypixel_news.patch_notes`      | `HYBRIDGE__HYPIXEL_NEWS__PATCH_NOTES`      | `true`                                                                                   |
 | `hypixel_news.new_mayor`        | `HYBRIDGE__HYPIXEL_NEWS__NEW_MAYOR`        | `false`                                                                                  |
 | `hypixel_news.election_opens`   | `HYBRIDGE__HYPIXEL_NEWS__ELECTION_OPENS`   | `false`                                                                                  |
 | `hypixel_news.fishing_festival` | `HYBRIDGE__HYPIXEL_NEWS__FISHING_FESTIVAL` | `false`                                                                                  |

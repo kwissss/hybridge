@@ -59,7 +59,7 @@ fn new_name_card(text: &str) -> Action {
 pub(super) fn assert_tells_the_guild(core: &mut Core, actions: Vec<Action>, now: Instant) {
     assert_eq!(
         new_name_cards(&actions),
-        [&new_name_card("-# OldSteve is now Steve")],
+        [&new_name_card("-# **OldSteve** is now **Steve**")],
         "{actions:?}"
     );
     assert_eq!(
@@ -215,7 +215,7 @@ fn a_name_change_replaces_no_other_link() {
     );
     assert_eq!(
         new_name_cards(&actions),
-        [&new_name_card("-# OldSteve is now Steve")],
+        [&new_name_card("-# **OldSteve** is now **Steve**")],
         "{actions:?}"
     );
     assert!(!saves_links(&actions), "{actions:?}");
@@ -242,7 +242,7 @@ fn an_underscore_in_a_name_is_escaped_on_discord_and_not_in_the_game() {
     let actions = core.handle(fetched(Fetch::UuidOfName("new_steve".into()), &mojang), now);
     assert_eq!(
         new_name_cards(&actions),
-        [&new_name_card(r"-# Old\_Steve is now New\_Steve")],
+        [&new_name_card(r"-# **Old\_Steve** is now **New\_Steve**")],
         "{actions:?}"
     );
     assert_eq!(

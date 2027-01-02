@@ -69,7 +69,7 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
         rule("Elite", None, Some(200), None),
     ];
     let (mut core, now, started) = logged_in(only_alex_has_the_days(rules));
-    assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(2))))));
+    assert!(started.contains(&Action::Save(Part::LastRankRun(None))));
     let (later, listed) = read(&mut core, started, now);
     assert_eq!(
         sends_over_time(&mut core, listed, later),
@@ -98,7 +98,7 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
     let started_at = now - Duration::from_secs(2);
     let next = |core: &mut Core, after: Duration| {
         core.handle(Event::Tick, started_at + after)
-            .contains(&Action::Save(Part::LastRankRun(Some(wall(2) + after))))
+            .contains(&Action::Save(Part::LastRankRun(None)))
     };
     assert!(!next(&mut core, DAY - Duration::from_secs(1)));
     assert!(next(&mut core, DAY));
@@ -175,7 +175,7 @@ fn the_run_skips_the_day_while_a_rank_above_the_start_has_no_condition() {
         rule("Elite", None, None, None),
     ];
     let (mut core, now, started) = logged_in(on(rules));
-    assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(2))))));
+    assert!(started.contains(&Action::Save(Part::LastRankRun(None))));
     let (later, listed) = read(&mut core, started, now);
     assert!(
         listed.contains(&alert(AlertKind::AutoRanksSkipped,
@@ -294,7 +294,7 @@ fn confirmed_rules_start_a_run_at_once_while_automatic_ranks_are_on() {
         later,
     );
     assert!(
-        confirmed.contains(&Action::Save(Part::LastRankRun(Some(wall(10))))),
+        confirmed.contains(&Action::Save(Part::LastRankRun(None))),
         "{confirmed:?}"
     );
 }

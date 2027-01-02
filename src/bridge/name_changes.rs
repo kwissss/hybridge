@@ -1,5 +1,6 @@
 use super::cards::small_lines;
 use super::discord_text::OutsideText;
+use super::head_places::head_place;
 use super::{Action, Chat, Core, PlayerLog, PlayerUuid};
 
 impl Core {
@@ -16,7 +17,12 @@ impl Core {
         };
         let text = format!("{old} is now {new}");
         if let Some(channel) = self.settings.guild_channel() {
-            let line = format!("-# {}", OutsideText::from(&text));
+            let line = format!(
+                "-# {}**{}** is now **{}**",
+                head_place(Some(uuid)),
+                OutsideText::from(old),
+                OutsideText::from(new)
+            );
             actions.extend(self.post_card(channel, small_lines(&[line])));
         }
         self.answer_in_game(Some(Chat::Guild), format!("{text}."));
