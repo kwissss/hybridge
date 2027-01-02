@@ -4,6 +4,7 @@ use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::{ChatLine, ClassifiedLine};
 use super::chat_posts::WebhookRefusal;
 use super::connection::OFFLINE;
+use super::discord_text::OutsideText;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::unhandled::watchdog_broadcast;
@@ -127,7 +128,10 @@ impl Core {
             }
             Event::ConnectFailed(error) => self.connect_failed(&error),
             Event::Closed(reason) => self.closed(&reason),
-            Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
+            Event::Problem(problem) => vec![Action::alert(
+                AlertKind::Problem,
+                alert(OutsideText::from(problem).to_string(), RED),
+            )],
             Event::LoginFailed {
                 problem,
                 saved_login,

@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use super::discord_text::OutsideText;
 use super::{Action, AlertKind, Core, RED, alert};
 
 // The time without a connection to Hypixel, which starts anew at each change of the connection and
@@ -35,7 +36,7 @@ impl Core {
         self.connections.outage.try_failed();
         self.failure_alert(
             AlertKind::Problem,
-            format!("Cannot connect to Hypixel: {error}"),
+            format!("Cannot connect to Hypixel: {}", OutsideText::from(error)),
         )
         .into_iter()
         .collect()

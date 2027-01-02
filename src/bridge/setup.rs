@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::commands::{Level, failure_card};
+use super::discord_text::OutsideText;
 use super::head_places::in_code;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
@@ -265,13 +266,14 @@ impl Core {
     ) -> Vec<Action> {
         self.bridge_account.login_failed(saved_login);
         self.connections.outage.try_failed();
+        let problem = OutsideText::from(problem);
         let (problem, reply) = match saved_login {
             true => (
                 format!("{problem}\n{WRONG_ACCOUNT}"),
                 format!("The login failed. The bridge tries again by itself. {WRONG_ACCOUNT}"),
             ),
             false => (
-                problem,
+                problem.to_string(),
                 "The login failed. Press Log in again to get a new code.".into(),
             ),
         };

@@ -199,6 +199,31 @@ fn the_alert_of_a_reconnect_escapes_the_bridge_accounts_name() {
     );
 }
 
+// An error of a library can hold the name of a host or of a file.
+#[test]
+fn the_alert_about_a_failed_connection_shows_the_error_as_it_is() {
+    let error = "no route to *my_proxy_1*";
+    let shown = r"no route to \*my\_proxy\_1\*";
+    let login = |saved_login| Event::LoginFailed {
+        problem: error.into(),
+        saved_login,
+    };
+    let wrong_account = "If you used the wrong account, run `/logout` to get a new link.";
+    for (event, text) in [
+        (
+            Event::ConnectFailed(error.into()),
+            format!("Cannot connect to Hypixel: {shown}"),
+        ),
+        (login(false), shown.into()),
+        (login(true), format!("{shown}\n{wrong_account}")),
+        (Event::Problem(error.into()), shown.into()),
+    ] {
+        let mut core = core_from(settings());
+        let actions = without_saves(core.handle(event, Instant::now()));
+        assert_eq!(actions, [alert(AlertKind::Problem, &text, RED)]);
+    }
+}
+
 #[test]
 fn the_alert_of_an_account_outside_a_guild_escapes_the_bridge_accounts_name() {
     let mut core = core_from(settings());
