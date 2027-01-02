@@ -130,7 +130,7 @@ fn help_on_discord_explains_one_command() {
         ),
         (
             "xyz",
-            refused_card("No command or category is named that. Try /help."),
+            refused_card("No command or category is named that. Try `/help`."),
         ),
     ] {
         assert_eq!(card_for(settings(), word), expected, "{word}");

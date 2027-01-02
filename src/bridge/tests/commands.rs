@@ -206,7 +206,7 @@ fn unknown_slash_commands_get_a_private_error() {
         core.handle(slash("dance", 7, "t1"), now),
         [reply(
             "t1",
-            refused_card("Hybridge has no /dance command."),
+            refused_card("Hybridge has no `/dance` command."),
             true
         )]
     );

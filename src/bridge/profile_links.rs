@@ -20,8 +20,6 @@ use super::{
 // the last request.
 const LINK_RETRY: Duration = Duration::from_secs(5 * 60);
 
-const CODE_NOW: &str = "-# Guild members can run `/link` without a name to link with a code now.";
-
 const AGAIN: &str = "link-again:";
 
 // A link through the Hypixel profile.
@@ -144,6 +142,13 @@ impl Core {
         actions
     }
 
+    fn way_to_code(&self, member: NonZeroU64) -> &'static str {
+        match self.links.of_discord(member) {
+            Some(_) => "`/link` without a name and press Link another account",
+            None => "`/link` without a name",
+        }
+    }
+
     fn pass_link_gate(
         &mut self,
         member: NonZeroU64,
@@ -153,8 +158,11 @@ impl Core {
         now: Instant,
     ) -> Result<(Option<Action>, ProfileLink), Vec<Action>> {
         if !self.settings.lookups() {
-            let text = "Linking by Hypixel profile needs a Hypixel key. Run /link without a name to get a code instead.";
-            return Err(self.profile_link_failed(requester, self.refusal(text)));
+            let text = format!(
+                "Linking by Hypixel profile needs a Hypixel key. Run {} to get a code instead.",
+                self.way_to_code(member)
+            );
+            return Err(self.profile_link_failed(requester, self.refusal(&text)));
         }
         // A failed read is not kept, so without this each try in an outage sends a request. A code
         // needs no read and starts no cooldown.
@@ -264,7 +272,10 @@ impl Core {
                 let mut sections = vec![text, last];
                 // The code needs no read.
                 if matches!(link.fallback, Fallback::Reason) {
-                    sections.push(CODE_NOW.into());
+                    sections.push(format!(
+                        "-# Guild members can run {} to link with a code now.",
+                        self.way_to_code(link.member)
+                    ));
                 }
                 Card::new(YELLOW, None, sections, Vec::new())
             };
@@ -363,7 +374,7 @@ impl Core {
                 return self.profile_link_failed(requester, card);
             }
         };
-        let why = Some(self.refusal(&taken));
+        let why = Some(self.refusal(&format!("**{taken}**")));
         self.link_code_after(member, username, why, only_members, requester, now)
     }
 
@@ -376,7 +387,11 @@ impl Core {
     ) -> Vec<Action> {
         // The member list can miss a member who joined a moment ago.
         let only_members = text == ONLY_MEMBERS;
-        self.not_linked_by_profile(link, self.refusal(text), only_members, now)
+        let why = match link.fallback {
+            Fallback::Reason => self.refusal(text),
+            Fallback::ReasonAndCode => self.refusal(&format!("**{text}**")),
+        };
+        self.not_linked_by_profile(link, why, only_members, now)
     }
 
     fn profile_link_failed(&mut self, requester: Requester, card: Card) -> Vec<Action> {

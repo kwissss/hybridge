@@ -116,7 +116,7 @@ fn without_the_setting_there_is_no_raw_command() {
         core.handle(admin_raw("g online"), now),
         [reply(
             "t1",
-            refused_card("Hybridge has no /raw command."),
+            refused_card("Hybridge has no `/raw` command."),
             true
         )]
     );

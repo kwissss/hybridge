@@ -198,7 +198,7 @@ fn the_answers_and_the_audit_entry_about_another_members_link_escape_the_name() 
     let given = asks(&mut core, now);
     assert_eq!(
         first_card(&given),
-        "❌\u{2002}\\_Steve\\_K\\_ is already linked to another Discord account."
+        "❌\u{2002}**\\_Steve\\_K\\_ is already linked to another Discord account.**"
     );
     let typed = format!(
         "Guild > [VIP] _Steve_K_ [Member]: !link {}",

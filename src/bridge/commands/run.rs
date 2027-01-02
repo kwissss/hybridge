@@ -290,7 +290,7 @@ impl Core {
         let Some(definition) =
             commands::slash(self.settings.raw_commands()).find(|command| command.name == name)
         else {
-            return refusal(self.refusal(&format!("Hybridge has no /{name} command.")));
+            return refusal(self.refusal(&format!("Hybridge has no `/{name}` command.")));
         };
         if let Some(text) = self.switched_off(definition) {
             return refusal(self.refusal(&text));

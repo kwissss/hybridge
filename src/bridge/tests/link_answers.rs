@@ -390,7 +390,7 @@ fn try_again_works_after_a_restart() {
     assert_eq!(
         *answered(&refused),
         refused_card(
-            "Linking by Hypixel profile needs a Hypixel key. Run /link without a name to get a code instead."
+            "Linking by Hypixel profile needs a Hypixel key. Run `/link` without a name to get a code instead."
         )
     );
 }
@@ -411,6 +411,28 @@ fn try_again_acts_for_whoever_presses_it() {
     );
     let linked = reads(&mut core, Some("bob"), later);
     assert_eq!(links_of(&linked), Some(&vec![link(8, "Steve")]));
+}
+
+// For a linked member, /link without a name shows the link, and its button gives the code.
+#[test]
+fn the_way_to_a_code_names_the_button_for_a_linked_member() {
+    let (mut core, now) = ready_core_with(linked_steve());
+    let asked = || link_slash(9, "t1", &["Steve"]);
+    core.handle(asked(), now);
+    reads(&mut core, None, now);
+    let early = core.handle(asked(), at(now, 60));
+    assert_eq!(
+        answered(&early).sections[2],
+        "-# Guild members can run `/link` without a name and press Link another account to link with a code now."
+    );
+
+    let (mut core, now) = ready_core_with((keys(false, false), linked_steve()));
+    assert_eq!(
+        *answered(&core.handle(asked(), now)),
+        refused_card(
+            "Linking by Hypixel profile needs a Hypixel key. Run `/link` without a name and press Link another account to get a code instead."
+        )
+    );
 }
 
 // The form of the link message gives a code as the way out.

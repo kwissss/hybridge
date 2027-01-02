@@ -159,7 +159,7 @@ fn a_player_without_a_link_gets_no_notice() {
     assert_eq!(
         core.handle(officer_sets("<@10>"), now),
         [refused_with(refused_card(
-            "<@10> has no linked Minecraft account. Link it with /forcelink first."
+            "<@10> has no linked Minecraft account. Link it with `/forcelink` first."
         ))]
     );
     let (mut core, now) = ready_core_with(linked());

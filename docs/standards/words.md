@@ -115,7 +115,7 @@ The member card shows each of its buttons, with its emoji at the start of its la
 
 ## Answers on the member card
 
-The member card is a page of the panel, so the answer to its action is one line at the bottom of the card, not a private message. The line is the action's title in bold, a "·", and the answer, as the answer card shows them. A kick's question shows the same way, with a "Confirm" and a "Cancel" button under it. A new action, another member, or Back takes the line away.
+The member card is a page of the panel, so the answer to its action is one line at the bottom of the card, not a private message. The line is the action's title in bold, a "·", and the answer, as the answer card shows them. A refusal without a title starts with its icon, and a lost connection has a second line in small text. A kick's question shows the same way, with a "Confirm" and a "Cancel" button under it. A new action, another member, or Back takes the line away.
 
 ## Link members
 

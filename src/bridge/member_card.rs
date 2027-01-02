@@ -347,7 +347,7 @@ impl Core {
         if let Some(shown) = self.shown_card_mut(panel)
             && shown.id == card
         {
-            // Only the first section has a title.
+            // Only a title in the first section takes the dot.
             let (first, rest) = answer.sections.split_first().expect("a card has a section");
             let first = first.replacen('\n', " · ", 1);
             shown.line = Some([&[first], rest].concat().join("\n"));

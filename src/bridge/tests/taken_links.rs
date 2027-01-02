@@ -45,7 +45,7 @@ fn answered(actions: &[Action]) -> &Card {
 fn assert_code(actions: &[Action], only_members: bool) -> String {
     let card = answered(actions);
     let code = code_in(card);
-    let why = refused_card("Steve is already linked to another Discord account.");
+    let why = refused_card("**Steve is already linked to another Discord account.**");
     let expected = CodeCard {
         only_members,
         ..code_after(why, &code)

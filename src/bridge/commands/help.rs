@@ -238,7 +238,7 @@ impl Core {
                 "Config",
                 &format!("`/{CONFIG} [area]` · For officers and admins\nOpen the settings panel"),
             ),
-            Topic::Unknown => self.refusal(&format!("{UNKNOWN} Try /{}.", HELP.name)),
+            Topic::Unknown => self.refusal(&format!("{UNKNOWN} Try `/{}`.", HELP.name)),
         }
     }
 }

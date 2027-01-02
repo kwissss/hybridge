@@ -17,7 +17,7 @@ pub(super) enum UuidCommand {
         officer: NonZeroU64,
         requester: Requester,
     },
-    // A press on "Try again" of a member who is not staff.
+    // A press on "Try again", by any member.
     Link(ProfileLink),
 }
 

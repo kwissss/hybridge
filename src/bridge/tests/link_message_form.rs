@@ -169,7 +169,7 @@ fn a_lookup_that_hypixel_or_mojang_does_not_answer_gives_the_failure_and_a_code(
         let (mut core, now) = ready_core_with(kept);
         core.handle(form("PolarBlunk"), now);
         let actions = core.handle(failed(&fetch), now);
-        assert_code(&actions, refused_card(failure));
+        assert_code(&actions, refused_card(&format!("**{failure}**")));
     }
 }
 
@@ -195,7 +195,7 @@ fn a_limit_of_hypixel_or_mojang_gives_its_text_and_a_code_at_once() {
         core.handle(form("PolarBlunk"), now);
         let actions = core.handle(limited, now);
         let text = format!("{source} limits the bridge right now. Try again in 4m.");
-        assert_code(&actions, refused_card(&text));
+        assert_code(&actions, refused_card(&format!("**{text}**")));
         assert_eq!(core.handle(Event::Tick, at(240)), [], "{source}");
         let again = core.handle(form("PolarBlunk"), at(240));
         assert_eq!(fetches(&again), [&fetch], "{source}");
@@ -209,7 +209,7 @@ fn a_player_whom_the_guild_key_does_not_read_gets_a_code_that_works_only_for_mem
         let code = CodeCard {
             only_members: true,
             expires,
-            ..code_after(refused_card(ONLY_MEMBERS), &code_in(card))
+            ..code_after(refused_card(&format!("**{ONLY_MEMBERS}**")), &code_in(card))
         }
         .card();
         assert_eq!(*card, code);
