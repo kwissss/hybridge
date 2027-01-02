@@ -118,6 +118,13 @@ fn shown(lines: &[&str]) -> String {
     }
 }
 
+// A number as Hypixel writes it, with or without commas.
+pub(super) fn number(text: &str) -> Option<u64> {
+    let digits = text.replace(',', "");
+    let all_digits = digits.bytes().all(|byte| byte.is_ascii_digit());
+    all_digits.then(|| digits.parse().ok()).flatten()
+}
+
 pub(super) fn code_block(text: String) -> String {
     let mut text = in_code(&text);
     if text.len() > MAX_OUTPUT {

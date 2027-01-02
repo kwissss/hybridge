@@ -1,7 +1,7 @@
 use std::time::SystemTime;
 
-use super::experience_days::{ExperienceDays, number};
-use super::queries::query;
+use super::experience_days::ExperienceDays;
+use super::queries::{number, query};
 use super::{Definition, Level, Query, Run};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::calendar::game_time;

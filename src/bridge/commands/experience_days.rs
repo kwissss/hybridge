@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use super::queries::number;
 use crate::bridge::answer_style::thousands;
 use crate::bridge::calendar::named_date;
 
@@ -56,11 +57,4 @@ impl<'a> ExperienceDays<'a> {
 fn day_line(line: &str) -> Option<(&str, u64)> {
     let (day, experience) = line.strip_suffix(" Guild Experience")?.split_once(':')?;
     Some((day, number(experience.trim())?))
-}
-
-// A number as Hypixel writes it, with or without commas.
-pub(super) fn number(text: &str) -> Option<u64> {
-    let digits = text.replace(',', "");
-    let all_digits = digits.bytes().all(|byte| byte.is_ascii_digit());
-    all_digits.then(|| digits.parse().ok()).flatten()
 }
