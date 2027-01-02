@@ -192,6 +192,7 @@ fn the_card_adds_the_split_of_the_weight() {
     let card = Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(GREEN),
         head: Some(CardHead::Thumbnail(ALEX)),
         waits: None,

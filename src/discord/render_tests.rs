@@ -424,3 +424,17 @@ fn small_text_below_a_divider_needs_no_second_divider_above_the_buttons() {
         assert_eq!(separator, divided, "{name}");
     }
 }
+
+#[test]
+fn a_card_can_leave_out_the_divider_above_its_buttons() {
+    let mut card = render_samples::logout_confirmation();
+    for (undivided_buttons, dividers) in [(false, 1), (true, 0)] {
+        card.undivided_buttons = undivided_buttons;
+        let [Component::Container(container)] = &drawn(&card)[..] else {
+            panic!("one container");
+        };
+        let shown = container.components.iter();
+        let count = shown.filter(|part| matches!(part, Component::Separator(_)));
+        assert_eq!(count.count(), dividers, "{undivided_buttons}");
+    }
+}

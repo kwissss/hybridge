@@ -43,6 +43,7 @@ pub(super) fn denied_card(lines: &[&str]) -> Card {
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(RED),
         head: Some(CardHead::Thumbnail(STEVE)),
         waits: None,

@@ -65,6 +65,7 @@ fn offer_dm_with(head: &str, icon: Option<&str>) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(GREEN),
             head: icon.map(|icon| CardHead::Picture(icon.into())),
             waits: None,
@@ -85,6 +86,7 @@ pub(super) fn ended_dm(heading: &str, text: &str, color: u32) -> Card {
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(color),
         head: Some(CardHead::Picture(SERVER_ICON.into())),
         waits: None,

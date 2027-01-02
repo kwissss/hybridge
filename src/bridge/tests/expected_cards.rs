@@ -17,6 +17,7 @@ pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(color),
             head: None,
             waits: None,
@@ -61,6 +62,7 @@ pub(super) fn entry_at(
     audited(Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(color),
         head: player.map(CardHead::Thumbnail),
         waits: None,
@@ -98,6 +100,7 @@ pub(super) fn titled(title: &str, text: &str, color: u32, facts: &[(&str, &str)]
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(color),
         head: None,
         waits: None,
@@ -170,6 +173,7 @@ pub(super) fn notification(text: &str, color: u32) -> Card {
     Card {
         footnote: None,
         spaced: false,
+        undivided_buttons: false,
         color: Some(color),
         head: None,
         waits: None,
@@ -199,6 +203,7 @@ pub(super) fn said_card(name: &str, color: u32, lines: &[&str]) -> Card {
         buttons: Vec::new(),
         footnote: None,
         spaced: true,
+        undivided_buttons: false,
     }
 }
 
@@ -227,6 +232,7 @@ pub(super) fn join_card(section: &str) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(GREEN),
             head: None,
             waits: None,

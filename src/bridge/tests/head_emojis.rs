@@ -262,6 +262,7 @@ fn the_card_look_shows_the_head_before_the_name() {
     let expected = Card {
         color: Some(GRAY),
         spaced: true,
+        undivided_buttons: false,
         sections: vec![
             format!("{}**Steve**", head(STEVE, 77)),
             "hi all".into(),

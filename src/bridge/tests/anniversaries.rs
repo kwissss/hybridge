@@ -60,6 +60,7 @@ fn anniversary_card(text: &str) -> Action {
         card: Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(GREEN),
             head: None,
             waits: None,
@@ -270,6 +271,7 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
         [&Card {
             footnote: None,
             spaced: false,
+            undivided_buttons: false,
             color: Some(GREEN),
             head: None,
             waits: None,
