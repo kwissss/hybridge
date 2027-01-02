@@ -142,7 +142,7 @@ pub(super) fn connected_core_with(start: impl Start) -> (Core, Instant) {
     let wall_start = settings.wall_start() - Duration::from_secs(1);
     let mut core = core_from((settings.with_wall_start(wall_start), kept, random));
     let start = Instant::now();
-    core.handle(Event::Connected(Side::Minecraft), start);
+    logs_in(&mut core, start);
     core.handle(Event::Tick, start + Duration::from_secs(2));
     core.handle(line(REPEAT), start + Duration::from_secs(2));
     core.handle(Event::Tick, start + Duration::from_millis(2500));

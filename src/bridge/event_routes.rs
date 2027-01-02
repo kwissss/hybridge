@@ -95,6 +95,10 @@ impl Core {
                 self.in_limbo(in_limbo, now);
                 self.message_privacy_moved(in_limbo, now)
             }
+            Event::TabHeader(header) => {
+                self.tab_header(&header);
+                vec![]
+            }
             Event::GameMenuOpened(menu) => self.game_menu_opened(&menu, now),
             Event::GameMenuClosed => {
                 self.message_privacy.menu_closed();

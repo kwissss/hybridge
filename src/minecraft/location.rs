@@ -1,5 +1,4 @@
 use std::io::Cursor;
-use std::sync::{Arc, Mutex, MutexGuard};
 
 use azalea::app::{App, Plugin, Update};
 use azalea::buf::{AzBuf, Ctx};
@@ -17,25 +16,6 @@ const CHANNEL: &str = "hyevent:location";
 const REGISTRATION: &[u8] = b"\x01\x01\x10hyevent:location\x01";
 const VERSION: u8 = 1;
 const LIMBO: &str = "limbo";
-
-// Whether the bridge account is in Limbo, by the newest location event that the core does not
-// know yet. Only the newest one counts, so nothing waits for the core. The lock is one of its
-// own, because the system below holds azalea's world, which the handler takes under the lock of
-// its session.
-#[derive(Clone, Default)]
-pub(super) struct NewLocation(Arc<Mutex<Option<bool>>>);
-
-impl NewLocation {
-    pub(super) fn take(&self) -> Option<bool> {
-        self.lock().take()
-    }
-
-    fn lock(&self) -> MutexGuard<'_, Option<bool>> {
-        self.0
-            .lock()
-            .expect("nothing panics while it holds the lock")
-    }
-}
 
 pub(super) fn registration() -> ServerboundCustomPayload {
     ServerboundCustomPayload {
@@ -67,7 +47,7 @@ fn read_locations(mut packets: MessageReader<ReceiveGamePacketEvent>, states: Qu
         };
         info!(server, "Hypixel named the server of the bridge account");
         if let Ok(state) = states.get(event.entity) {
-            *state.location.lock() = Some(server == LIMBO);
+            state.in_limbo.set(server == LIMBO);
         }
     }
 }

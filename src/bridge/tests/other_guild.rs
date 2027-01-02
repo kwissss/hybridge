@@ -115,6 +115,7 @@ impl World {
     pub(super) fn reconnect(&mut self) {
         self.handle(Event::Disconnected(Side::Minecraft));
         self.handle(Event::Connected(Side::Minecraft));
+        self.handle(english_header());
     }
 
     pub(super) fn handle(&mut self, event: Event) -> Vec<Action> {

@@ -12,6 +12,7 @@ impl Account {
             start: Instant::now(),
         };
         account.handle(0, Event::Connected(Side::Minecraft));
+        account.handle(0, english_header());
         account
     }
 
@@ -89,7 +90,7 @@ fn a_waiting_limbo_does_not_go_out_once_the_account_is_in_limbo() {
     let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
-    core.handle(Event::Connected(Side::Minecraft), at(0));
+    logs_in(&mut core, at(0));
     assert_eq!(sends(core.handle(Event::InLimbo(false), at(100))), []);
     core.handle(Event::InLimbo(true), at(200));
     let members = Action::SendInGame("g members".into());
@@ -101,10 +102,10 @@ fn a_login_sends_one_limbo_while_another_waits() {
     let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
-    core.handle(Event::Connected(Side::Minecraft), at(0));
+    logs_in(&mut core, at(0));
     assert_eq!(sends(core.handle(Event::InLimbo(false), at(100))), []);
     core.handle(Event::Disconnected(Side::Minecraft), at(200));
-    core.handle(Event::Connected(Side::Minecraft), at(300));
+    logs_in(&mut core, at(300));
     let sent = (500..=5000)
         .step_by(500)
         .flat_map(|ms| sends(core.handle(Event::Tick, at(ms))));
@@ -117,7 +118,8 @@ fn a_disconnect_ends_the_tries_and_a_login_sends_one_limbo() {
     assert!(account.handle(5, Event::InLimbo(false)));
     account.handle(6, Event::Disconnected(Side::Minecraft));
     assert!(account.limbos(7, 99).is_empty());
-    assert!(account.handle(100, Event::Connected(Side::Minecraft)));
+    account.handle(100, Event::Connected(Side::Minecraft));
+    assert!(account.handle(100, english_header()));
     assert!(account.limbos(101, 200).is_empty());
     assert!(account.handle(201, Event::InLimbo(false)));
     assert_eq!(account.limbos(202, 240), [211, 231]);

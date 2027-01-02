@@ -172,7 +172,7 @@ fn a_disconnect_while_a_kick_waits_stops_the_run() {
             let (mut core, now) = bob_waits(carl_too);
             let mut actions = core.handle(Event::Disconnected(Side::Minecraft), now);
             let back = after(now, 3);
-            actions.extend(core.handle(Event::Connected(Side::Minecraft), back));
+            actions.extend(logs_in(&mut core, back));
             actions.extend(core.handle(Event::Tick, after(back, 1)));
             actions.extend(core.handle(Event::Tick, after(back, 2)));
             assert!(

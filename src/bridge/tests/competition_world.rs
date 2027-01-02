@@ -134,6 +134,7 @@ impl World {
         self.core = core_from((settings, kept));
         self.start = (Instant::now(), self.now);
         self.handle(Event::Connected(Side::Minecraft));
+        self.handle(english_header());
         self.handle(Event::Connected(Side::Discord));
         self.handle(account_login("TIDEWATERRRRRRRR"));
     }

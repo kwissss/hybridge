@@ -86,6 +86,7 @@ impl Core {
         actions.extend(self.name_search_tick(now));
         self.member_list_tick(now);
         self.speak_check_tick(now);
+        self.login_language_tick(now);
         actions.extend(self.message_privacy_tick(now));
         self.limbo_tick(now);
         actions.extend(self.recheck_waiting_kick(now));

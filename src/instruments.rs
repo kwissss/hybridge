@@ -242,6 +242,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Tick => "tick",
         Event::KeepAlive => "keep_alive",
         Event::InLimbo(_) => "in_limbo",
+        Event::TabHeader(_) => "tab_header",
         Event::GameMenuOpened(_) => "game_menu_opened",
         Event::GameMenuClosed => "game_menu_closed",
         Event::GameMenuNotOpen => "game_menu_not_open",

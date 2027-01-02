@@ -312,6 +312,7 @@ fn the_bridge_account_has_no_time_and_the_old_account_starts_with_the_next_list(
     assert_eq!(time_of(&world, ALEX), None, "at the login");
     assert_eq!(time_of(&world, BRIDGE_ACCOUNT), None);
     world.handle(Event::Connected(Side::Minecraft));
+    world.handle(english_header());
     let members = ["TIDEWATERRRRRRRR", "Steve", "Bob"];
     world.list(list_with(GUILD, "Alex", &members));
     assert_eq!(time_of(&world, ALEX), None, "after a list");

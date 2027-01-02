@@ -24,7 +24,7 @@ fn alex_and_bob() -> (Settings, Kept) {
 
 // The time at which the bridge asks for the member list after the event.
 fn list_asked(core: &mut Core, event: Event, now: Instant) -> Instant {
-    let mut sent = sends(core.handle(event, now));
+    let mut sent = sends(feed(core, with_header(event), now));
     for second in 1..=6 {
         let at = after(now, second);
         if sent.contains(&online_line()) {
@@ -185,7 +185,7 @@ fn the_days_away_leave_out_the_part_of_a_gap_after_the_last_seen_time() {
         };
         core.handle(Event::Disconnected(Side::Minecraft), gap);
         let connected = after(gap, 10 * DAY);
-        core.handle(Event::Connected(Side::Minecraft), connected);
+        logs_in(&mut core, connected);
         if seen == "in the gap, before the member list" {
             core.handle(left(), connected);
         }

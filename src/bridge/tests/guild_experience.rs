@@ -162,7 +162,7 @@ fn before_the_first_member_list_nobody_is_told_to_be_outside() {
     let mut core = core_from((settings(), kept()));
     let now = Instant::now();
     core.handle(account_login("TIDEWATERRRRRRRR"), now);
-    core.handle(Event::Connected(Side::Minecraft), now);
+    logs_in(&mut core, now);
     core.handle(line(ACCOUNT_JOINED), now);
     let mut actions = core.handle(prefix_from(7, "!gexp Bob"), now);
     assert!(reads_guild(&actions), "{actions:?}");
@@ -413,7 +413,7 @@ fn gexp_says_what_it_needs_and_asks_no_api() {
     let now = Instant::now();
     let mut actions = core.handle(prefix_from(7, "!gexp"), now);
     actions.extend(core.handle(account_login("TIDEWATERRRRRRRR"), now));
-    actions.extend(core.handle(Event::Connected(Side::Minecraft), now));
+    actions.extend(logs_in(&mut core, now));
     let (_, post) = told(shown_over_time(&mut core, actions, now));
     assert_eq!(post, "The bridge is not connected to Hypixel.");
 }

@@ -26,8 +26,9 @@ fn the_lines_after_a_login_name_the_login() {
     let mut core = core_from(settings());
     let start = Instant::now();
     let at = |seconds| start + Duration::from_secs(seconds);
-    let (actions, note) = core.handle_traced(Event::Connected(Side::Minecraft), at(0));
-    assert_eq!(without_saves(without_alerts(actions)), [limbo()]);
+    core.handle(Event::Connected(Side::Minecraft), at(0));
+    let (actions, note) = core.handle_traced(english_header(), at(0));
+    assert_eq!(actions, [limbo()]);
     assert_eq!(note.sent, sent("limbo", None));
     let (actions, note) = core.handle_traced(Event::Tick, at(2));
     assert_eq!(without_saves(actions), [online_line()]);

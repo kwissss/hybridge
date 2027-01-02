@@ -122,6 +122,7 @@ mod link_suggestions;
 mod links;
 mod list_announcements;
 mod list_lookups;
+mod login_language;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
@@ -333,6 +334,7 @@ use link_notice::LinkNotices;
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
 use list_lookups::ListLookups;
+use login_language::LoginLanguage;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
@@ -395,6 +397,7 @@ pub struct Core {
     settings: Settings,
     connections: Connections,
     limbo: Limbo,
+    login_language: LoginLanguage,
     message_privacy: MessagePrivacy,
     bridge_account: BridgeAccount,
     send_queue: SendQueue,
@@ -585,6 +588,7 @@ impl Core {
             settings,
             connections: Connections::default(),
             limbo: Limbo::default(),
+            login_language: LoginLanguage::default(),
             message_privacy: MessagePrivacy::default(),
             bridge_account: BridgeAccount::new(been_in_guild),
             send_queue: SendQueue::default(),
