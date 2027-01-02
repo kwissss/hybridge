@@ -51,9 +51,9 @@ pub(super) fn with_heads(card: &Card, mut head: impl FnMut(PlayerUuid) -> Option
 pub(super) fn fill_awaited(card: &mut Card, player: Option<PlayerUuid>) -> bool {
     let mut had = false;
     for text in &mut card.sections {
-        *text = replaced(text, |place, _| {
-            had |= place.is_none();
-            head_place(place.or(player))
+        *text = replaced(text, |named, _| {
+            had |= named.is_none();
+            head_place(named.or(player))
         });
     }
     had

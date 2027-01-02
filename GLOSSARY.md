@@ -164,7 +164,7 @@ What a bridge channel shows for one line of a command's answer, which the bridge
 _Avoid_: Echo (that is Hypixel's line)
 
 **Head place**:
-A mark in the text of a card where the head emoji of a player goes before the card leaves the core.
+A spot in the text of a card where the head emoji of a player goes before the card leaves the core.
 _Avoid_: Placeholder, head slot
 
 **Guild notification**:
