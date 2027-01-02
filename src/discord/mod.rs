@@ -28,7 +28,6 @@ use twilight_gateway::{
     ConfigBuilder, Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, ShardState,
     StreamExt as _,
 };
-use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
 use twilight_model::application::interaction::{
     Interaction as DiscordInteraction, InteractionData, InteractionType,
@@ -45,13 +44,14 @@ use crate::bridge::{
 use crate::instruments::{Instruments, Queue};
 use crate::telemetry::{self, Linked};
 use application::Application;
+use http::CurrentClient;
 use message::discord_message;
 use slash_commands::{arguments, focused};
 
 pub async fn run_gateway(
     token: String,
     test_webhook: Option<NonZeroU64>,
-    client: Arc<Client>,
+    client: Arc<CurrentClient>,
     application: Arc<Application>,
     events: mpsc::Sender<Event>,
     priority: Linked<Event>,
