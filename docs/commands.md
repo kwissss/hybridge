@@ -370,7 +370,7 @@ The fun commands are on until an admin turns them off with the setting `commands
 
 ## Calculator
 
-`!calc <sum>` works out a sum, such as `!calc 64 * 2.5m`, which gives `64 * 2.5m = 160,000,000`. It takes `+`, `-`, `*` or `x`, `/`, and brackets. A number can end with `k`, `m`, or `b` for a thousand, a million, or a billion.
+`!calc <sum>` works out a sum, such as `!calc 64 * 2.5m`, which gives `64 * 2.5m = 160,000,000`. It takes `+`, `-`, `*` or `x`, `/`, and brackets. A number can end with `k`, `m`, `b`, or `t` for a thousand, a million, a billion, or a trillion.
 
 The result has at most two decimals. When the sum and the result don't fit in one line of the game, the answer is only the result. A result must be smaller than a quadrillion (1,000,000,000,000,000).
 
