@@ -16,9 +16,9 @@ const READ_INTERVAL: Duration = Duration::from_secs(300);
 const STATUS_PAGE: &str = "https://status.hypixel.net";
 // The words that name the parts of Hypixel that nobody plays on.
 const OUTSIDE_THE_GAME: [&str; 6] = ["Forums", "Wiki", "Store", "Support", "Dashboard", "API"];
-// A version that Hypixel changed longer ago is old news, such as one from while the bridge was
-// down or the news was off.
-pub(super) const NEW_VERSION: Duration = Duration::from_secs(24 * 3600);
+// A version or a thread of patch notes that is older is old news, such as one from while the bridge
+// was down or the news was off.
+pub(super) const OLD_NEWS: Duration = Duration::from_secs(24 * 3600);
 
 // The cards in the guild channel and the lines in guild chat about Hypixel itself: incidents and
 // maintenance on its status page, new SkyBlock versions, patch notes, and SkyBlock events.
@@ -285,7 +285,7 @@ impl Core {
         let updated = updated.map(|millis| UNIX_EPOCH + Duration::from_millis(millis));
         // Hypixel's clock can be ahead of the bridge's.
         let new = updated.is_some_and(|at| {
-            (self.wall_time(now).duration_since(at)).map_or(true, |age| age < NEW_VERSION)
+            (self.wall_time(now).duration_since(at)).map_or(true, |age| age < OLD_NEWS)
         });
         if first || !new {
             return actions;

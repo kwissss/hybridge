@@ -1,9 +1,8 @@
 use std::time::{Instant, SystemTime};
 
 use super::cards::{GREEN, alert};
-use super::discord_text::OutsideText;
 use super::forum_feed::{Thread, threads};
-use super::hypixel_news::NEW_VERSION;
+use super::hypixel_news::OLD_NEWS;
 use super::in_game::GameLine;
 use super::links;
 use super::{Action, ApiResponse, Chat, Core, Part};
@@ -56,7 +55,7 @@ impl Core {
             .filter(|thread| last.is_some_and(|last| thread.posted > last))
             // Hypixel's clock can be ahead of the bridge's.
             .filter(|thread| {
-                (time.duration_since(thread.posted)).map_or(true, |age| age < NEW_VERSION)
+                (time.duration_since(thread.posted)).map_or(true, |age| age < OLD_NEWS)
             })
             .collect();
         new.sort_by_key(|thread| thread.posted);
@@ -80,10 +79,10 @@ impl Core {
         let link = format!("https://hypixel.net/threads/{}/", thread.number);
         let section = format!(
             "### {}\n-# Hypixel forum · [View the thread]({link})",
-            OutsideText::from(&thread.title)
+            thread.title
         );
         let actions = self.post_news(alert(section, GREEN));
-        let line = game_line(&thread.title, &link, self.settings.filtered_words());
+        let line = game_line(thread.title.plain(), &link, self.settings.filtered_words());
         self.answer_in_game(Some(Chat::Guild), line);
         actions
     }

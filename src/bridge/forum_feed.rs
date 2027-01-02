@@ -1,12 +1,13 @@
 use std::time::SystemTime;
 
 use super::calendar::mail_date;
+use super::discord_text::OutsideText;
 
 const THREAD: &str = "urn:xenforo:thread:";
 
 // A thread in the RSS feed of a section on Hypixel's forum.
 pub(super) struct Thread {
-    pub(super) title: String,
+    pub(super) title: OutsideText,
     // It follows no order: a later thread can have a lower one.
     pub(super) number: u64,
     pub(super) posted: SystemTime,
@@ -25,7 +26,7 @@ fn thread(item: &str) -> Option<Thread> {
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
     let number = element(item, "guid")?.trim().strip_prefix(THREAD)?;
     Some(Thread {
-        title: Some(title).filter(|title| !title.is_empty())?,
+        title: Some(title).filter(|title| !title.is_empty())?.into(),
         number: number.parse().ok()?,
         posted: mail_date(element(item, "pubDate")?)?,
     })
