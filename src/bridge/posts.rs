@@ -32,6 +32,7 @@ pub(super) enum Owner {
     Approval(NonZeroU64),
     BanCard(PlayerUuid),
     Offer,
+    Invitation,
     GroupedNotices,
     RankGrace,
     Chat(LinePost),
@@ -54,10 +55,15 @@ pub struct Posts {
 
 impl Posts {
     pub(super) fn post(&mut self, owner: Owner, post: Post) -> (PostTag, Action) {
+        let tag = self.tag(owner);
+        (tag, Action::Post { tag, post })
+    }
+
+    pub(super) fn tag(&mut self, owner: Owner) -> PostTag {
         self.next += 1;
         let tag = PostTag(self.next);
         self.waiting.insert(tag, Waiting::Owner(owner));
-        (tag, Action::Post { tag, post })
+        tag
     }
 
     pub(super) fn ended(&mut self, tag: PostTag, card: Card) {
@@ -126,6 +132,9 @@ impl Core {
             }
             (Waiting::Owner(Owner::BanCard(uuid)), message) => self.ban_card_posted(uuid, message),
             (Waiting::Owner(Owner::Offer), _) => self.offer_dm_sent(tag, outcome, now),
+            (Waiting::Owner(Owner::Invitation), message) => {
+                self.invitation_posted(tag, message).into_iter().collect()
+            }
             (Waiting::Owner(Owner::GroupedNotices), message) => {
                 self.grouped_notices_posted(tag, message)
             }

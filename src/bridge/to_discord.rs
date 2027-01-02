@@ -4,6 +4,7 @@ use super::chat_authors::{Author, Typed};
 use super::chat_line::ClassifiedLine;
 use super::chat_look::{LineAuthor, NameColors};
 use super::commands::{officer_prefix, works_in_game};
+use super::invitation_cards::INVITATION_TIME;
 use super::{
     Action, Chat, ChatLine, Core, Mark, NO_RANK_COLOR, RelayLine, commands::moderation::Credit,
 };
@@ -48,8 +49,12 @@ impl Core {
                 actions
             }
             Some(ChatLine::JoinRequest(player)) => self.join_requested(player, now),
-            Some(ChatLine::Invitation(invitation)) => self.account_invited(&[invitation]),
-            Some(ChatLine::OfflineInvitations(invitations)) => self.account_invited(&invitations),
+            Some(ChatLine::Invitation(invitation)) => {
+                self.account_invited(&[invitation], Some(now + INVITATION_TIME), now)
+            }
+            Some(ChatLine::OfflineInvitations(invitations)) => {
+                self.account_invited(&invitations, None, now)
+            }
             Some(ChatLine::GuildNotification {
                 kind,
                 text,
@@ -57,8 +62,9 @@ impl Core {
                 tone,
             }) => self.guild_notification(kind, text, player, tone, officer, now),
             Some(ChatLine::AccountJoined { guild }) => {
+                let ended = self.invitations_joined(&guild.as_str().into());
                 self.account_joined(Some(guild));
-                vec![]
+                ended
             }
             Some(ChatLine::AccountLeft { text }) => self.account_left(text.into(), now),
             Some(ChatLine::MessagePrivacySet { value }) => self.message_privacy_set(&value, now),

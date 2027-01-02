@@ -328,8 +328,17 @@ pub enum AccountState {
 impl Action {
     // Core::handle addresses it to the log channel.
     pub(super) fn alert(kind: AlertKind, card: Card) -> Action {
+        Self::alert_with(None, kind, card)
+    }
+
+    // The owner of the tag gets the message of the alert.
+    pub(super) fn tagged_alert(tag: PostTag, kind: AlertKind, card: Card) -> Action {
+        Self::alert_with(Some(tag), kind, card)
+    }
+
+    fn alert_with(tag: Option<PostTag>, kind: AlertKind, card: Card) -> Action {
         Action::Alert {
-            tag: None,
+            tag,
             channel: None,
             kind,
             role: None,

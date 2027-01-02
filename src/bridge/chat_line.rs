@@ -36,7 +36,7 @@ pub enum ListLine {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Invitation {
-    pub inviter: OutsideText,
+    pub inviter: RankedName,
     // The name in Hypixel's "/guild accept" hint, such as the Guild Master's, which can differ from the inviter's.
     pub accept_as: String,
     pub guild: OutsideText,

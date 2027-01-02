@@ -96,7 +96,10 @@ impl OfficerAction {
         };
         let mut facts = match &self.invitation {
             Some(invitation) => vec![
-                ("Inviter", invitation.inviter.to_string()),
+                (
+                    "Inviter",
+                    OutsideText::from(&invitation.inviter.name).to_string(),
+                ),
                 ("Guild", invitation.guild.to_string()),
             ],
             None => vec![("Player", OutsideText::from(&self.player).to_string())],

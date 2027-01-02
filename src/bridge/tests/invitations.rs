@@ -1,3 +1,4 @@
+use super::invitation_cards::{OFFLINE, invitation_alert, invited_by, open_card};
 use super::moderation::{
     OFFICER, audit, audit_at, button_interaction, officer_slash, press, result, slash_interaction,
 };
@@ -44,34 +45,23 @@ pub(super) fn was_in_a_guild() -> Kept {
     }
 }
 
-fn invitation_alert() -> Action {
-    Action::Alert {
-        tag: None,
-        channel: Some(LOG_CHANNEL),
-        kind: AlertKind::Invitation,
-        role: None,
-        card: Card {
-            buttons: vec![Button {
-                id: "invitation-accept:Steve:Steve:MyGuild".into(),
-                label: "Accept",
-                kind: ButtonKind::Grey,
-                emoji: None,
-                disabled: false,
-            }],
-            ..answer(
-                "Invitation",
-                "**Steve** invited the bridge account to join **MyGuild**. Accept only if it's your guild.",
-                YELLOW,
-            )
-        },
-    }
+// Nobody knows Steve, so the bridge asks Mojang for his UUID.
+fn steve_invited(until: u64) -> [Action; 2] {
+    [
+        invitation_alert(open_card(
+            "invitation-accept:Steve:Steve:MyGuild",
+            "MyGuild",
+            &invited_by("[MVP++] Steve", until),
+        )),
+        Action::Fetch(Fetch::UuidOfName("steve".into())),
+    ]
 }
 
 #[test]
 fn an_account_that_was_in_a_guild_asks_admins_about_an_invitation() {
     let (mut core, now) = ready_core_with(was_in_a_guild());
-    let actions = core.handle(line(INVITATION), now);
-    assert_eq!(actions, [invitation_alert()]);
+    let actions = untagged(core.handle(line(INVITATION), now));
+    assert_eq!(actions, steve_invited(302));
     assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
 
@@ -92,8 +82,8 @@ fn the_bridge_keeps_that_the_account_was_in_a_guild() {
 fn a_kicked_account_asks_admins_about_an_invitation() {
     let (mut core, now) = settled_core();
     core.handle(line(super::account_leaves::KICKED), now);
-    let actions = core.handle(line(INVITATION), now);
-    assert_eq!(actions, [invitation_alert()]);
+    let actions = untagged(core.handle(line(INVITATION), now));
+    assert_eq!(actions, steve_invited(303));
     assert_eq!(sends_over_time(&mut core, actions, now), []);
 }
 
@@ -346,41 +336,31 @@ pub(super) const OFFLINE_INVITATIONS: &str = "You have been invited to these gui
 #[test]
 fn invitations_from_while_offline_ask_admins_one_by_one() {
     let (mut core, now) = ready_core_with(was_in_a_guild());
-    let actions = core.handle(line(OFFLINE_INVITATIONS), now);
-    assert_eq!(actions, [invitation_alert(), other_invitation_alert()]);
+    let actions = untagged(core.handle(line(OFFLINE_INVITATIONS), now));
+    let id = "invitation-accept:Steve:Steve:MyGuild";
+    assert_eq!(
+        actions,
+        [
+            invitation_alert(open_card(id, "MyGuild", OFFLINE)),
+            other_offline_invitation()
+        ]
+    );
 }
 
-fn other_invitation_alert() -> Action {
-    Action::Alert {
-        tag: None,
-        channel: Some(LOG_CHANNEL),
-        kind: AlertKind::Invitation,
-        role: None,
-        card: Card {
-            buttons: vec![Button {
-                id: "invitation-accept:Alex_2:Alex_2:Other Guild".into(),
-                label: "Accept",
-                kind: ButtonKind::Grey,
-                emoji: None,
-                disabled: false,
-            }],
-            ..answer(
-                "Invitation",
-                "**Alex\\_2** invited the bridge account to join **Other Guild**. Accept only if it's your guild.",
-                YELLOW,
-            )
-        },
-    }
+// The second one of OFFLINE_INVITATIONS.
+fn other_offline_invitation() -> Action {
+    let id = "invitation-accept:Alex_2:Alex_2:Other Guild";
+    invitation_alert(open_card(id, "Other Guild", OFFLINE))
 }
 
 // After the first accept, Hypixel could read another accept as accepting a join request.
 #[test]
 fn an_account_never_in_a_guild_accepts_only_the_first_invitation_from_while_offline() {
     let (mut core, now) = ready_core();
-    let (sent, rest): (Vec<Action>, Vec<Action>) = core
-        .handle(line(OFFLINE_INVITATIONS), now)
-        .into_iter()
-        .partition(|action| matches!(action, Action::SendInGame(_)));
+    let (sent, rest): (Vec<Action>, Vec<Action>) =
+        untagged(core.handle(line(OFFLINE_INVITATIONS), now))
+            .into_iter()
+            .partition(|action| matches!(action, Action::SendInGame(_)));
     assert_eq!(
         rest,
         [
@@ -389,7 +369,7 @@ fn an_account_never_in_a_guild_accepts_only_the_first_invitation_from_while_offl
                 "The bridge account accepts Steve's invitation to join MyGuild.",
                 YELLOW
             ),
-            other_invitation_alert(),
+            other_offline_invitation(),
         ]
     );
     assert_eq!(
@@ -405,7 +385,15 @@ fn an_invitation_during_the_accounts_first_join_asks_admins() {
         .replace("MyGuild", "Other Guild");
     let (mut core, now) = ready_core();
     core.handle(line(INVITATION), now);
-    assert_eq!(core.handle(line(&other), now), [other_invitation_alert()]);
+    let id = "invitation-accept:Alex_2:Alex_2:Other Guild";
+    let by = invited_by("[MVP++] Alex\\_2", 302);
+    assert_eq!(
+        untagged(core.handle(line(&other), now)),
+        [
+            invitation_alert(open_card(id, "Other Guild", &by)),
+            Action::Fetch(Fetch::UuidOfName("alex_2".into())),
+        ]
+    );
 }
 
 #[test]

@@ -165,6 +165,7 @@ mod hypixel_news;
 mod hypixel_profile_links;
 mod inactivity;
 mod interaction_answers;
+mod invitation_cards;
 mod invitation_names;
 mod invitations;
 mod invite_rank_limits;

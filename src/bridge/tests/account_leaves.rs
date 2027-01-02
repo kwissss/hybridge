@@ -133,7 +133,7 @@ fn after_its_own_kick_the_account_asks_admins_about_an_invitation() {
     core.handle(line(KICKED), now);
     let actions = core.handle(line(INVITATION), now);
     assert!(
-        matches!(actions.as_slice(), [Action::Alert { card, .. }] if card.buttons.len() == 1),
+        matches!(actions.as_slice(), [Action::Alert { card, .. }, Action::Fetch(_)] if card.buttons.len() == 1),
         "{actions:?}"
     );
 }

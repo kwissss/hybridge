@@ -159,6 +159,15 @@ pub(crate) fn denied_join_request() -> Card {
     ended_request(|core, now| core.handle(deny, now))
 }
 
+// The invitation of the bridge account with the inviter's head, and the same card once it expired.
+pub(crate) fn invitation() -> Card {
+    super::invitation_cards::open_and_expired().0
+}
+
+pub(crate) fn expired_invitation() -> Card {
+    super::invitation_cards::open_and_expired().1
+}
+
 fn ended_request(end: impl FnOnce(&mut Core, Instant) -> Vec<Action>) -> Card {
     let (_, mut core, now) = requested();
     end(&mut core, now)

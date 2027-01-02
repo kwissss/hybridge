@@ -352,6 +352,16 @@ fn a_denied_join_request_keeps_only_the_link() {
 }
 
 #[test]
+fn an_invitation_shows_the_inviters_head_and_a_green_accept_below_a_divider() {
+    check_card("invitation", &render_samples::invitation());
+}
+
+#[test]
+fn an_expired_invitation_has_no_button() {
+    check_card("expired_invitation", &render_samples::expired_invitation());
+}
+
+#[test]
 fn the_next_rank_marks_each_met_condition() {
     check_card("next_rank", &render_samples::next_rank());
 }

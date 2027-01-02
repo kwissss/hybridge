@@ -14,6 +14,7 @@ impl Core {
     ) -> Vec<Action> {
         self.send_queue.drop_deleted(messages);
         self.join_cards_deleted(messages);
+        self.invitations_deleted(messages);
         self.grouped_notices_deleted(messages);
         self.notice_replies_deleted(messages);
         let mut actions = self.approval_posts_deleted(messages);

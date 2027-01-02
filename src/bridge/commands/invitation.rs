@@ -5,10 +5,10 @@ use super::guild::{Credited, Guild, officer, plain};
 use super::join::joined;
 use super::{Definition, Level, PLAYER};
 use crate::bridge::bridge_account::Accept;
-use crate::bridge::cards::YELLOW;
 use crate::bridge::chat_line::Invitation;
 use crate::bridge::officer_actions::{Asker, Via};
-use crate::bridge::{Action, AlertKind, Button, ButtonKind, Card, Core, Press};
+use crate::bridge::ranked_name::RankedName;
+use crate::bridge::{Action, Button, ButtonKind, Core, Press};
 
 const INVITATION_ACCEPT: &str = "invitation-accept:";
 
@@ -30,36 +30,26 @@ const INVITATION: Definition = Definition {
     )
 };
 
-// The invitation that the Accept button accepts, as `invitation_alert` writes it.
+// The invitation that the Accept button accepts, as `accept_button` writes it.
 pub(in crate::bridge) fn invitation_button(id: &str) -> Option<&str> {
     id.strip_prefix(INVITATION_ACCEPT)
 }
 
-// Asks the admins, because only they know whether the guild is theirs.
-pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
-    let text = format!(
-        "**{}** invited the bridge account to join **{}**. Accept only if it's your guild.",
-        invitation.inviter, invitation.guild
-    );
-    let button = Button {
+pub(in crate::bridge) fn accept_button(invitation: &Invitation) -> Button {
+    Button {
         // Player names hold no colons, and the guild's name goes last. The button carries the
         // invitation, so its audit entry names it after a restart too.
         id: format!(
             "{INVITATION_ACCEPT}{}:{}:{}",
             invitation.accept_as,
-            invitation.inviter.plain(),
+            invitation.inviter.name,
             invitation.guild.plain()
         ),
         label: "Accept",
-        kind: ButtonKind::Grey,
+        kind: ButtonKind::Green,
         emoji: None,
         disabled: false,
-    };
-    let card = Card {
-        buttons: vec![button],
-        ..Card::titled("Invitation", &text, YELLOW)
-    };
-    Action::alert(AlertKind::Invitation, card)
+    }
 }
 
 impl Core {
@@ -73,7 +63,7 @@ impl Core {
         let mut parts = button.splitn(3, ':');
         let invitation = Invitation {
             accept_as: parts.next().unwrap_or_default().into(),
-            inviter: parts.next().unwrap_or_default().into(),
+            inviter: RankedName::read(parts.next().unwrap_or_default()),
             guild: parts.next().unwrap_or_default().into(),
         };
         let Press {

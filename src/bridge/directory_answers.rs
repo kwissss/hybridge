@@ -13,6 +13,7 @@ impl Core {
             name: player.name.plain().to_ascii_lowercase(),
             answer: Ok(player.clone()),
         };
+        actions.extend(self.inviter_found(&announcement));
         // A request still waits for the lookup of its name. The join of its player can wait for the
         // same lookup, and must be on record before the request goes on.
         let card = |finding: &JoinFinding| matches!(finding, JoinFinding::Card(..));
@@ -49,6 +50,7 @@ impl Core {
                 JoinFinding::Card(tag, requested) => self.join_card_found(tag, requested, found),
             });
         }
+        actions.extend(self.inviter_found(announcement));
         actions.extend(self.announce_to_members(announcement, now));
         actions
     }
@@ -69,6 +71,7 @@ impl Core {
         self.chat_authors.finding.has(name, |_| true)
             || self.notifications.finding.has(name, |_| true)
             || self.joining.finding.has(name, |_| true)
+            || self.invitation_cards.finding.has(name, |_| true)
     }
 
     // Only the people who wait hear of the answer. The line of a command stays for its author.
